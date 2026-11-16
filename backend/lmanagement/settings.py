@@ -479,7 +479,8 @@ except ImportError:
     ]
 
 # Optional: expose headers to browser
-CORS_EXPOSE_HEADERS = ["Content-Type", "Content-Disposition", "X-CSRFToken", "Authorization"]
+# Retry-After: lets the SPA honour DRF throttle waits (429) on cross-origin deployments.
+CORS_EXPOSE_HEADERS = ["Content-Type", "Content-Disposition", "X-CSRFToken", "Authorization", "Retry-After"]
 
 # CSRF trusted origins for Django's CSRF checks (if you use session auth)
 _csrf_extra = [

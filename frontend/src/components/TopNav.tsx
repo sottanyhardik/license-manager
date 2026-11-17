@@ -4,7 +4,7 @@ import { AuthContext } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { reportEntities, masterEntities } from "../routes/config";
 import {
-    ALLOTMENT_ROLES, BOE_LIST_ROLES, INCENTIVE_LICENSE_ROLES, LEDGER_READ_ROLES, LEDGER_UPLOAD_ROLES,
+    ACCOUNTING_ROLES, ALLOTMENT_ROLES, BOE_LIST_ROLES, INCENTIVE_LICENSE_ROLES, LEDGER_READ_ROLES, LEDGER_UPLOAD_ROLES,
     LICENSE_ROLES, RECONCILIATION_ISSUES_ROLES, RECONCILIATION_ROLES, REPORT_ROLES, ROLES, TRADE_ROLES, USER_ADMIN_ROLES,
 } from "../routes/authorizationRoles";
 import { ChevronDown, Gauge, Menu, Search, ShieldCheck, X } from "lucide-react";
@@ -36,6 +36,17 @@ const NAV_GROUPS = [
             { path: "/trades",          label: "Trade In & Out", icon: "arrow-left-right", roles: TRADE_ROLES },
             { path: "/reconciliation",  label: "Reconciliation", icon: "check2-square",    roles: RECONCILIATION_ROLES },
             { path: "/reconciliation-issues", label: "Reconciliation Issues", icon: "exclamation-triangle", roles: RECONCILIATION_ISSUES_ROLES },
+        ],
+    },
+    {
+        label: "Accounting",
+        icon: "journal-text",
+        items: [
+            { path: "/accounting/dashboard",   label: "Accounting Overview",   icon: "speedometer2",     roles: ACCOUNTING_ROLES },
+            { path: "/accounting/trades",      label: "Trade → Invoice",       icon: "arrow-left-right", roles: ACCOUNTING_ROLES },
+            { path: "/accounting/vouchers",    label: "Vouchers",              icon: "journal-text",     roles: ACCOUNTING_ROLES },
+            { path: "/accounting/banking",     label: "Banking & Reconciliation", icon: "receipt-cutoff", roles: ACCOUNTING_ROLES },
+            { path: "/accounting/reports",     label: "Financial Reports",     icon: "graph-up-arrow",   roles: ACCOUNTING_ROLES },
         ],
     },
 ];

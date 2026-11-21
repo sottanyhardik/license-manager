@@ -483,3 +483,103 @@ Detail: `docs/erp-architecture/boe-modernization-progress.md`, `docs/boe-moderni
 **CHECKPOINT:sat-ws1 — 2026-11-20 (uncommitted)**
 - WS0 + WS1 implemented and verified: backend app-level 4,194 passed / 1 xfailed; `tests/` 246 passed after fixes; ruff/flake8/check/migrations clean. Evidence `~/lm_sat_evidence/ws1/`. Opus cif-balance-auditor APPROVE-WITH-FIXES (F1/F4/F6 fixed).
 - Open: F2 (exception/over-use surfaces not exposed), F3, F5, F7, F9 legacy consumers (→ WS3/WS4). Next: commit approval, then WS2.
+
+<!-- CHECKPOINT:item-name-merge:BEGIN -->
+**Item Name merge engine — VERIFIED + 6 approved merges EXECUTED on local dev DB (2026-11-21; uncommitted)**
+- Owner reviewed all 15 similarity groups one by one: 6 MERGE (final-confirmed), 7 KEEP SEPARATE, 0 deferred.
+  Record: `docs/decisions/2026-11-21-item-name-similarity-review-decisions.md` (+ `data/*.json`).
+- Engine: `apps/core/services/item_name_merge.py`, command `item_name_merge` (register/list/preview/execute/rollback),
+  models ItemNameMerge/Source/Audit (`core/0020_item_name_merge_engine`, additive, reversible — tested down/up).
+  Merges that move references are refused by default (review B1/S1: replan/cache propagation + item-level snapshot missing).
+- Local DB: applied `license/0067` + `core/0020` only (reconciliation 0006/0007 left unapplied). Executed 6 merges:
+  0 refs moved, financial difference 0; 110 names kept, 9 sources inactive, 271 gained E126/E132/A3627.
+- Tests: engine 16 passed (exit 0); core + architecture + item-name/mapping suites 871 passed (exit 0);
+  backend gate exit 1 = 4222 passed, 1 failed (`test_sat_dec50…::test_new_boe_row_records_transfer_once_per_transaction`,
+  order-dependent: file passes alone 12/12; unrelated to this change), ruff PASS.
+- Next: commit (needs owner OK); API + Item Names review workspace UI; replan/cache wiring before enabling reference-moving merges.
+<!-- CHECKPOINT:item-name-merge:END -->
+
+<!-- CHECKPOINT:item-report-wpc:BEGIN -->
+**WPC Item Report — backend retained on `feature/v5` (uncommitted)**
+
+- The WPC page presentation was superseded by the two-tab licence-wise list below.
+- `/api/reports/item-report/?layout=wpc` exposes the full persisted DFIA plan CIF for each included licence, the display-only item planned CIF ÷ planned quantity, and filtered totals. Excel uses the same projection. Protected balance and planning calculations were left intact.
+- Verification: 21 Item Report frontend tests passed. TypeScript, scoped ESLint and production build passed. Reports menu Playwright passed 12/12, including a 1,000-item mobile WPC scroll and export-request check. The pagination scroll-reset check passed on rerun. The frontend gate reported two unrelated Item Pivot summary precision assertions.
+- Local PostgreSQL Item Report regression rerun passed 34/34, including JSON and Excel WPC assertions. Targeted Ruff and Flake8 passed. The broad backend gate reported an unrelated cross-app private import and unused imports.
+<!-- CHECKPOINT:item-report-wpc:END -->
+
+
+<!-- CHECKPOINT:item-report-licence-list:BEGIN -->
+**Item Report licence-wise list — implemented on `feature/v5` (uncommitted)**
+
+- The existing product and import tabs now use the same grouped ten-column list. The product tab keeps product/SION selection and on-demand licence references. The import tab uses the existing Item Name PATCH and reloads the list after edits.
+- The Products API accepts `include_items=1` for a bulk read of existing display fields and attribution keys. Existing product metrics, import source, permissions, mapping rules, and exports retain their behavior.
+- Focused PostgreSQL report regressions passed 35/35, including the opt-in projection, legacy Excel, and flat product-list query count. Scoped Ruff and Flake8 passed.
+- Mapping approval and propagation suites passed 48/48. The frontend quality gate passed 1,079 tests, TypeScript, ESLint, and production build. The report menu Playwright suite passed 12/12, including a 1,000-item mobile test across both tabs. The final table styling passed a focused browser rerun.
+<!-- CHECKPOINT:item-report-licence-list:END -->
+
+<!-- CHECKPOINT:item-report-licence-ui:BEGIN -->
+**Item Report toolbar and table modernization on `feature/v5`**
+
+- Both report tabs use the Licenses workspace toolbar, collapsible filter grid and reset, common pagination, and a shared ten-column ERP table with merged licence cells. Product context and import-item mapping still use their respective existing report sources.
+- The frontend quality gate passed with 1,079 unit tests. All 12 Reports menu browser tests passed. The focused mobile retest also verified top-aligned merged cells and the Item Name menu outside the table scroller.
+- The isolated local PostgreSQL run passed 88 report, licence-item permission, mapping validation, and cross-licence propagation tests.
+<!-- CHECKPOINT:item-report-licence-ui:END -->
+
+<!-- CHECKPOINT:item-report-performance:BEGIN -->
+**Item Report performance on `feature/v5`**
+
+- Read-only local PostgreSQL benchmark of both Django views with the requested active, minimum-CIF and purchase-status filters. The scope returned 3,134 import rows and 3,292 product-attributed rows across 216 licences.
+- Three-run server medians: full import JSON 1.26 s / 32 queries → 0.62 s / 24 queries. The import tab now opts into `layout=list` at 0.44 s / 19 queries and 1.26 MB, down from 63.5 MB. Products with `include_items=1` went from 2.39 s / 541 queries to 1.76 s / 199 queries.
+- The default JSON and product JSON matched before/after in a single repeatable-read snapshot. The list projection matched the corresponding full-response fields and kept all rows. Signed balance and condition-pool arithmetic, permissions, and export schemas were preserved. The scoped SQL plans did not justify an index or migration.
+- PostgreSQL report, Item Pivot and balance regressions passed 173/173. The frontend gate passed 1,079 tests, TypeScript, ESLint and build. Reports menu Playwright passed 12/12 with a 1,000-item two-tab browser fixture.
+- The final report and balance rerun passed 54/54 after replacing the legacy whitespace condition fallback's per-row credit query with the same batched export credit. The broad backend gate passed Django and migration checks, then failed on existing architecture, Ruff, and allotment issues outside this change.
+<!-- CHECKPOINT:item-report-performance:END -->
+
+<!-- CHECKPOINT:item-report-mapping-and-batch-reads:BEGIN -->
+**Item Report batching and continuous mapping on `feature/v5`**
+
+- The active-scope Django view benchmark used read-only local PostgreSQL with 2,185 licences and 26,818 import items in the database. Two-run averages for Product were 1,798 → 1,108 ms, 199 → 83 SQL statements and 695 → 312 ms in captured SQL. Import Item went from 409 → 294 ms and 116 → 93 ms in captured SQL, with 19 statements in both runs. Duplicate statements fell from 20 → 0 and 1 → 0 respectively. Both sorted JSON hashes matched the pre-change baseline.
+- The all-status scope returned identical payloads and took 8,032 → 5,731 ms for Product (462 → 175 statements) and 2,317 → 1,427 ms for Import Item (22 statements). The common bottlenecks were norm-specific allocation and usage reads, model hydration, and Python matrix projection. No indexes or Redis response caching were needed for these improvements.
+- The report's Item Name cell uses the existing debounced master search and licence mapping approval endpoint. The compact save response includes exact applied import-item IDs. Only those cells receive the confirmed link, including cached rows on other licences. Mapping saves preserve the loaded report snapshot and never trigger a list GET. Product group membership and totals remain scoped to the loaded snapshot until the next normal report query.
+- All 12 Reports browser tests passed. With 1,000 mocked records and 500 rows rendered per page, Chromium recorded 104 ms Product and 62 ms Import Item from response end to table commit, 24 ms for cached Product activation, and 285 ms for the mocked save interaction. The save kept both scroll offsets and page two, and the run issued exactly two report GETs.
+- Focused tests passed 105 report/mapping regressions, 55 final report/pivot regressions, and 130 balance/mapping regressions. The broad backend gate encountered the existing cross-app private import, four Ruff errors and an allotment query budget failure. Its app suite was interrupted after the failure to isolate the benchmark.
+<!-- CHECKPOINT:item-report-mapping-and-batch-reads:END -->
+
+<!-- CHECKPOINT:item-report-continuous-mapping:BEGIN -->
+**Continuous Item Report mapping on `feature/v5`**
+
+- The existing global approval save returns confirmed affected IDs through `return=changes`. The report updates those chips in both loaded tabs and keeps its table, filter, page and scroll state. Failed saves leave confirmed values intact. Product membership/totals and active filter membership remain at the loaded report snapshot while corrections are applied.
+- The shared Licenses table uses an on-demand searchable editor. The master search is debounced and cached per user. The loaded tab panes remain mounted with independent pagination.
+- With the exact report filters on local PostgreSQL, three-run median product time was 1.25 s and 83 queries, down from 1.65 s and 154 queries. Import list was 0.30 s and 19 queries, comparable to its 0.29 s and 19-query baseline. Both response hashes matched.
+- Backend regressions passed 205/205 and the final focused rerun passed 6/6. Frontend gate passed 1,082 tests, TypeScript, ESLint and build. Chromium passed 12/12. Its 1,000-item fixture measured 26 ms to cached product table commit and 207 ms from the mocked save action to the updated chip. The real three-record save test measured 3.80 s in the isolated PostgreSQL fixture.
+<!-- CHECKPOINT:item-report-continuous-mapping:END -->
+
+<!-- CHECKPOINT:item-report-fourteen-columns:BEGIN -->
+**Shared 14-column Item Report table on `feature/v5`**
+
+- Both tabs put ITEM NAME immediately after DESCRIPTION, in column 8. DFIA number, expiry, total CIF and balance CIF are merged per licence. Quantity, debit, unit price and planned CIF remain per import item. Both tabs use the existing searchable editor and targeted approval updates.
+- Bulk projections reuse the canonical licence credit and signed balance, raw-item debit and availability, persisted plan CIF, and the existing Item Report unit price calculation.
+- Local read-only active query averaged 1.30 s for Product (3,292 rows, 95 queries) and 0.33 s for Import Item (3,134 rows, 23 queries). The browser fixture measured 93 ms and 51 ms from mock response end to table commit, and verified no report reload after saving.
+- The frontend gate passed 1,082 tests, TypeScript, ESLint and build. The two-tab Chromium regression and 124 focused PostgreSQL regressions passed.
+<!-- CHECKPOINT:item-report-fourteen-columns:END -->
+
+<!-- CHECKPOINT:item-report-frozen-totals-excel:BEGIN -->
+**Frozen columns, report totals and matching Excel on `feature/v5`**
+
+- Both tabs freeze the first five columns and keep the header sticky. Desktop widths are preserved. Narrow layouts reduce the frozen widths and Item Name column so the scrolling section and editor remain reachable.
+- The final page footer sums the full filtered snapshot with one CIF contribution per licence and per-item quantity, debit and planned CIF totals. ITEM NAME is column 14 in both tabs.
+- ExcelJS generates workbooks from the same sorted, grouped snapshot and totals, including confirmed Item Name edits. The workbook has 14 columns, merged licence details, frozen header and first five columns, filters, and typed dates, amounts and codes.
+- The frontend gate passed 1,082 tests, ESLint, TypeScript and build. All 12 Reports browser tests passed; the final targeted rerun verified the original desktop widths and workbook parity with 1,000 records per tab.
+<!-- CHECKPOINT:item-report-frozen-totals-excel:END -->
+
+- Follow-up column order: both report tabs and their Excel exports now show HSN CODE, DESCRIPTION, then ITEM NAME in column 8. The frozen columns and total row remain aligned. TypeScript, 12 focused unit tests, and the two-tab Chromium workbook and mapping regression passed.
+
+- Item Report inline approval saves request `extend_sion: true`. The licence mapping API adds missing SION associations for eligible rows in the same transaction as Description + HSN propagation and records the additions in the mapping audit. Existing HSN validation, permission checks, record overrides, and master restrictions still apply. The focused PostgreSQL suites passed 51 tests; the Item Report frontend suite passed 12 and TypeScript passed.
+
+- Item Name detail actions now resolve expired licences independently of the Licenses list defaults. Verified read-only that local licence ID 2195 is excluded from the default list and reachable by the mapping save action. The approval regression suite passed 40 tests, including the expired-licence save and manager permission check.
+
+- Item Report now saves a complete multi-name selection to every row covered by a Description + HSN approval. Migration `license.0068_approval_additional_item_names` adds protected references for additional selections and preserves older single-name approvals. The migration ran in isolated regression databases. The backend mapping suites passed 54 tests, the frontend gate passed 1,082 tests, and the focused Chromium mapping test passed.
+
+- `/mapping` now shows a four-column Product Mapping workspace grouped by the existing Description + HSN approval identity. It uses the existing approval endpoint for inline multi-name saves, updates the affected cached row, and preserves search, pagination, and scroll. Existing BOE, allotment, and audit tools remain at `/mapping/tools`. The read-only local benchmark over 26,818 import items measured 123–150 ms and five SQL queries for the new listing, compared with 542–653 ms and eight queries for the prior description-only listing. The two projections return different group populations. Verified with 1,087 frontend tests and the frontend gate, 62 backend mapping tests plus two focused workspace reruns, and the mobile Chromium route and save test.
+- Product Mapping saves with `item_ids` now extend missing SION master associations for otherwise eligible rows, matching Item Report. A rolled-back local dry run for DFIA `0511040285`, HSN `15132110`, added E132 to SUNFLOWER OIL and applied the two-name set to one row with zero conflicts.

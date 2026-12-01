@@ -7,6 +7,11 @@ set to `acceptEdits` plus an allowlist. The actions listed in `.claude/rules/saf
 
 Entry point: `/orchestrate <task>`. For small tasks (a handful of tool calls), skip all of this and just do the work.
 
+For V5 work, record the planned file ownership, acceptance criteria and verification
+commands in the [upgrade plan](../engineering/MASTER_UPGRADE_PLAN.md). Use the
+[engineering lifecycle](../engineering/SUPERPOWERS_INTEGRATION.md) for the design
+approval checkpoints, test evidence and review disposition.
+
 ## Flow
 
 ```mermaid

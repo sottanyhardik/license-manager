@@ -87,6 +87,17 @@ def to_number(value: Any) -> int | float | Decimal | None:
     return None
 
 
+def indian_number_format(amount: int | float | Decimal, precision: int = 2) -> str:
+    """Use literal separators so numeric Excel cells display Indian grouping."""
+    digits = len(format(abs(amount), f".{precision}f").partition(".")[0])
+    fraction = "." + "0" * precision if precision else ""
+    if digits <= 3:
+        return "0" + fraction
+    pairs, leading_digit = divmod(digits - 3, 2)
+    parts = (["0"] if leading_digit else []) + ["00"] * pairs + ["000" + fraction]
+    return '","'.join(parts)
+
+
 def write_number(cell, value: Any, number_format: str = AMOUNT_FORMAT):
     """Write a numeric cell (None/blank → empty cell, format still applied)."""
     cell.value = to_number(value)

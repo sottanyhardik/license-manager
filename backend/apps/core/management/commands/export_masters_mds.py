@@ -249,7 +249,7 @@ class Command(BaseCommand):
         return self._rows("name", recs)
 
     def _export_item_name(self):
-        qs = ItemNameModel.objects.select_related("group", "sion_norm_class").iterator()
+        qs = ItemNameModel.objects.select_related("group", "sion_norm_class", "parent").iterator()
         recs = [build_export_record(i) for i in qs]
         return self._rows("name", recs)
 

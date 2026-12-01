@@ -119,6 +119,8 @@ def _clean_row(row: dict, natural_key: str, model) -> dict:
                 continue
             parent = parent_model.objects.filter(**{parent_nk: value}).first()
             if parent is None:
+                if parent_model is model:
+                    raise ValueError(f"Cannot resolve {model.__name__}.{key} by natural key {value!r}")
                 logger.warning(
                     "Skipping FK %s.%s -> %s[%s=%r]: parent not in mirror yet",
                     model.__name__, key, parent_model.__name__, parent_nk, value,
@@ -140,6 +142,14 @@ def upsert_rows(model, natural_key: str, rows) -> tuple[int, int]:
 
     Returns (created, updated). Runs inside the caller's transaction.
     """
+    self_fks = [
+        field.name for field in model._meta.get_fields()
+        if getattr(field, "concrete", False) and field.many_to_one and field.related_model is model
+    ]
+    if self_fks:
+        # Item Name hierarchies are one level deep. A delta can put a child
+        # before its parent, especially when either row was edited later.
+        rows = sorted(rows, key=lambda row: any(row.get(field) for field in self_fks))
     created = updated = 0
     for row in rows:
         key_value = row.get(natural_key)

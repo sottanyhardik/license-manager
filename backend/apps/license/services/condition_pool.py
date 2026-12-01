@@ -132,7 +132,7 @@ def compute_condition_pools(license_obj) -> dict[str, Decimal]:
     return pools
 
 
-def compute_condition_pools_bulk(license_ids) -> dict[int, dict[str, Decimal]]:
+def compute_condition_pools_bulk(license_ids, *, credit_by_license=None) -> dict[int, dict[str, Decimal]]:
     """Batched equivalent of :func:`compute_condition_pools` for many licences.
 
     Returns ``{license_id: {condition_type: remaining}}``, byte-identical to
@@ -147,8 +147,9 @@ def compute_condition_pools_bulk(license_ids) -> dict[int, dict[str, Decimal]]:
     """
     from collections import defaultdict
 
-    from apps.license.models import LicenseImportItemsModel, LicenseExportItemModel
+    from apps.license.models import LicenseImportItemsModel
     from apps.bill_of_entry.models import RowDetails, annotate_and_exclude_hidden
+    from apps.license.services.balance_calculator import LicenseBalanceCalculator
 
     license_ids = list(license_ids)
     if not license_ids:
@@ -169,16 +170,9 @@ def compute_condition_pools_bulk(license_ids) -> dict[int, dict[str, Decimal]]:
             groups[lid][cond].append(iid)
             all_item_ids.append(iid)
 
-    # 2. Licence credit (Sum export cif_fc), one grouped query.
-    credit_by_license: dict[int, Decimal] = {}
-    for lid, tot in (
-        LicenseExportItemModel.objects
-        .filter(license_id__in=license_ids)
-        .values("license_id")
-        .annotate(t=Coalesce(Sum("cif_fc"), Value(DEC_0), output_field=DecimalField()))
-        .values_list("license_id", "t")
-    ):
-        credit_by_license[lid] = tot or DEC_0
+    # Share the same grouped export credit with the available-value fallback.
+    if credit_by_license is None:
+        credit_by_license = LicenseBalanceCalculator.calculate_credit_for_licenses(license_ids)
 
     # 3. Per-item component sums (three grouped queries total).
     def _per_item(qs, key) -> dict:
@@ -197,8 +191,6 @@ def compute_condition_pools_bulk(license_ids) -> dict[int, dict[str, Decimal]]:
             ),
             "sr_number_id",
         )
-        from apps.license.services.balance_calculator import LicenseBalanceCalculator
-
         # Same Balance Engine outstanding-allotment rule as the single path.
         allotted_map = {
             iid: cif
@@ -253,7 +245,7 @@ def remaining_for_condition(license_obj, condition_type: str) -> Decimal | None:
     return pools.get(condition_type, license_obj._calculate_license_credit() * pct / Decimal("100"))
 
 
-def _resolve_available_value(item, balance_map: dict, pools_map: dict, attributed_map: dict) -> Decimal:
+def _resolve_available_value(item, balance_map: dict, pools_map: dict, attributed_map: dict, credit_by_license: dict) -> Decimal:
     """
     Per-item resolver shared by `available_value_bulk_map` — mirrors
     `LicenseImportItemsModel.available_value_calculated`'s branches EXACTLY
@@ -279,23 +271,23 @@ def _resolve_available_value(item, balance_map: dict, pools_map: dict, attribute
         if cond in pools:
             remaining = pools[cond]
         else:
-            # Defensive fallback — should be unreachable in practice, since
-            # `compute_condition_pools_bulk` derives its groups from a fresh
-            # query over the same licence/condition_type, so an item with a
-            # valid "%" condition always lands in its licence's pool map.
-            # Mirrors `remaining_for_condition`'s own miss-path (full pool,
-            # no usage subtracted) for a licence this defensive branch has
-            # no batched credit for.
-            remaining = item.license._calculate_license_credit() * pct / Decimal("100")
+            # Keep the existing full-pool fallback for a missing key, including
+            # legacy condition strings whose surrounding whitespace was trimmed.
+            remaining = credit_by_license.get(item.license_id, DEC_0) * pct / Decimal("100")
         return min(remaining, license_balance)
 
-    # A positive import-credit CIF is item-attributed. Absence from this map
-    # means the row has no individual CIF and retains the live licence-level
-    # Financial Ledger fallback.
-    return attributed_map.get(item.id, license_balance)
+    # D-A (owner 2026-11-20): the item-attributed value is used ONLY for a
+    # licence whose `individual_item_cif_override` is literally True (the
+    # caller puts attributed values for such licences only into
+    # `attributed_map`); every other row shows the licence balance. Either
+    # way the value never exceeds max(licence balance, 0).
+    attributed = attributed_map.get(item.id)
+    if attributed is None:
+        return license_balance
+    return min(attributed, license_balance)
 
 
-def available_value_bulk_map(items) -> dict[int, Decimal]:
+def available_value_bulk_map(items, *, financial_balances=None, credit_by_license=None) -> dict[int, Decimal]:
     """
     Batched equivalent of `LicenseImportItemsModel.available_value_calculated`
     for MANY items, possibly spanning MANY different licences — byte-
@@ -315,6 +307,9 @@ def available_value_bulk_map(items) -> dict[int, Decimal]:
       - `compute_condition_pools_bulk` for the "%"-condition shared-pool
         component.
 
+    Callers may supply the signed financial balances for the same item scope,
+    allowing a report to reuse the batch it also displays.
+
     Returns `{item_id: Decimal}`. Keep in lock-step with
     `available_value_calculated` / `_resolve_available_value` — never
     duplicate the branching logic elsewhere.
@@ -332,14 +327,25 @@ def available_value_bulk_map(items) -> dict[int, Decimal]:
     # Financial Ledger formula — must match `available_value_calculated`'s
     # own `get_balance_cif` exactly (see this function's docstring: "keep
     # in lock-step... never duplicate the branching logic elsewhere").
-    balance_map = {
-        lid: max(val, DEC_0)  # CAP clamp
-        for lid, val in LicenseBalanceCalculator.calculate_financial_balance_for_licenses(license_ids).items()
-    } if license_ids else {}
-    pools_map = compute_condition_pools_bulk(license_ids) if license_ids else {}
-    attributed_map = ItemBalanceCalculator.calculate_item_attributed_balances_for_items(items)
+    if financial_balances is None:
+        financial_balances = LicenseBalanceCalculator.calculate_financial_balance_for_licenses(license_ids)
+    balance_map = {lid: max(financial_balances.get(lid, DEC_0), DEC_0) for lid in license_ids}
+    if credit_by_license is None:
+        credit_by_license = LicenseBalanceCalculator.calculate_credit_for_licenses(license_ids)
+    pools_map = compute_condition_pools_bulk(license_ids, credit_by_license=credit_by_license)
+    # D-A: attributed values only matter for licences with the override
+    # literally True (one query for the flags, no per-item licence access).
+    from apps.license.models import LicenseDetailsModel
+
+    override_ids = set(
+        LicenseDetailsModel.objects.filter(pk__in=license_ids, individual_item_cif_override=True)
+        .values_list("pk", flat=True)
+    ) if license_ids else set()
+    attributed_map = ItemBalanceCalculator.calculate_item_attributed_balances_for_items(
+        [item for item in items if item.license_id in override_ids]
+    )
 
     return {
-        item.id: _resolve_available_value(item, balance_map, pools_map, attributed_map)
+        item.id: _resolve_available_value(item, balance_map, pools_map, attributed_map, credit_by_license)
         for item in items
     }

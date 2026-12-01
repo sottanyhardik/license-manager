@@ -257,10 +257,10 @@ const REPORT_DATA = {
     report_date: "2026-01-08",
 };
 
-function mockApi(reportPayload: unknown = REPORT_DATA) {
+function mockApi(reportPayload: unknown = REPORT_DATA, norm = "E1") {
     mockedApiGet.mockImplementation((url: string) => {
         if (url.startsWith("item-pivot/available-norms/")) {
-            return Promise.resolve({ data: [{ norm_class: "E1", description: "Confectionery" }] });
+            return Promise.resolve({ data: [{ norm_class: norm, description: "Test norm" }] });
         }
         if (url.startsWith("masters/sion-classes/")) {
             return Promise.resolve({ data: { results: [] } });
@@ -457,7 +457,7 @@ describe("ItemPivotReport — Notification/Norm Summary panel (Phase 2B.2B backe
         // read from notification_summary.regular_items["FRUIT JUICE - E1"].
         const fruitRow = within(panel).getByText("FRUIT JUICE - E1").closest("tr") as HTMLElement;
         expect(within(fruitRow).getByText("111.11")).toBeInTheDocument();
-        expect(within(fruitRow).getByText("10.00")).toBeInTheDocument();
+        expect(within(fruitRow).getByText("10.000")).toBeInTheDocument(); // D-F (owner 2026-11-20): planned qty 3dp
         expect(within(fruitRow).getByText("22.22")).toBeInTheDocument();
         expect(within(fruitRow).getByText("222.22")).toBeInTheDocument();
 
@@ -470,7 +470,7 @@ describe("ItemPivotReport — Notification/Norm Summary panel (Phase 2B.2B backe
 
         const restrictedRow = within(panel).getByText("PP - E1").closest("tr") as HTMLElement;
         expect(within(restrictedRow).getByText("50.00")).toBeInTheDocument();
-        expect(within(restrictedRow).getByText("5.00")).toBeInTheDocument();
+        expect(within(restrictedRow).getByText("5.000")).toBeInTheDocument(); // D-F (owner 2026-11-20): planned qty 3dp
         expect(within(restrictedRow).getByText("12.00")).toBeInTheDocument();
         expect(within(restrictedRow).getByText("60.00")).toBeInTheDocument();
         expect(within(panel).getByText("999.99")).toBeInTheDocument();
@@ -480,7 +480,7 @@ describe("ItemPivotReport — Notification/Norm Summary panel (Phase 2B.2B backe
         // recomputed client-side as planned/qty).
         const totalRow = within(panel).getByText("TOTAL REMAINING CIF ($)").closest("tr") as HTMLElement;
         expect(within(totalRow).getByText("444.44")).toBeInTheDocument();
-        expect(within(totalRow).getByText("22.22")).toBeInTheDocument();
+        expect(within(totalRow).getByText("22.220")).toBeInTheDocument(); // D-F (owner 2026-11-20): planned qty 3dp
         expect(within(totalRow).getByText("15.00")).toBeInTheDocument();
         expect(within(totalRow).getByText("333.33")).toBeInTheDocument();
     });
@@ -499,13 +499,13 @@ describe("ItemPivotReport — Notification/Norm Summary panel (Phase 2B.2B backe
 
         const fruitRow = within(card).getByText("FRUIT JUICE - E1").closest("tr") as HTMLElement;
         expect(within(fruitRow).getByText("121.21")).toBeInTheDocument();
-        expect(within(fruitRow).getByText("11.00")).toBeInTheDocument();
+        expect(within(fruitRow).getByText("11.000")).toBeInTheDocument(); // D-F (owner 2026-11-20): planned qty 3dp
         expect(within(fruitRow).getByText("21.12")).toBeInTheDocument();
         expect(within(fruitRow).getByText("232.32")).toBeInTheDocument();
 
         const totalRow = within(card).getByText("TOTAL REMAINING CIF ($)").closest("tr") as HTMLElement;
         expect(within(totalRow).getByText("666.66")).toBeInTheDocument();
-        expect(within(totalRow).getByText("33.33")).toBeInTheDocument();
+        expect(within(totalRow).getByText("33.330")).toBeInTheDocument(); // D-F (owner 2026-11-20): planned qty 3dp
         expect(within(totalRow).getByText("16.67")).toBeInTheDocument();
         expect(within(totalRow).getByText("888.88")).toBeInTheDocument();
     });
@@ -523,7 +523,8 @@ const ITEM_SUMMARY_RUTILE = {
     balance_qty: "800.00", unit_price: "1.60", planned_qty: "100.00", planned_cif: "160.00",
 };
 const ITEM_SUMMARY_OLIVE = {
-    canonical_item_id: 2, item_name: "OLIVE OIL", sion: "E1", hsn_codes: [], license_count: 2,
+    canonical_item_id: 2, item_name: "OLIVE OIL", sion: "E1", sions: ["E1", "E5"],
+    hsn_codes: ["15091000", "15099090"], license_count: 2, planning_priority: 2,
     total_qty: "50.00", allotted_qty: "0.00", allotted_cif: "0.00", boe_used_qty: "0.00", boe_used_cif: "0.00",
     balance_qty: "50.00", unit_price: null, planned_qty: "0.00", planned_cif: "0.00",
 };
@@ -554,7 +555,7 @@ describe("ItemPivotReport — Item Summary table for non-C969 norms", () => {
         expect(table).not.toBeNull();
 
         const headerRow = Array.from(table.querySelectorAll("thead tr:first-child th")).map((th) => th.textContent);
-        expect(headerRow).toEqual(["ITEM", "SION", "HSN CODES", "LICENCES", "QUANTITY POSITION", "CIF POSITION"]);
+        expect(headerRow).toEqual(["ITEM NAME", "SION", "HSN CODES", "LICENCES", "QUANTITY POSITION", "CIF POSITION"]);
         const metricRow = Array.from(table.querySelectorAll("thead tr:nth-child(2) th")).map((th) => th.textContent);
         expect(metricRow).toEqual([
             "TOTAL QTY", "ALLOTTED QTY", "ALLOTTED CIF", "DEBITED QTY", "DEBITED CIF", "BALANCE QTY", "UNIT PRICE", "PLAN QTY", "PLANNED CIF",
@@ -564,17 +565,60 @@ describe("ItemPivotReport — Item Summary table for non-C969 norms", () => {
 
         // A calculated zero shows as 0.00 and a missing value (no unit price) as "—" — never a blank cell that could hide
         // real transactions; the subtotal's unit price is RUTILE's, the only priced row.
-        const bodyRows = Array.from(table.querySelectorAll("tbody tr")).map((tr) => Array.from(tr.querySelectorAll("td")).map((td) => td.textContent));
+        const bodyRows = Array.from(table.querySelectorAll("tbody tr, tfoot tr")).map((tr) => Array.from(tr.querySelectorAll("td")).map((td) => td.textContent));
         expect(bodyRows).toEqual([
             ["RUTILE", "A3627", "32061190", "25", "1,000.00", "0.00", "0.00", "200.00", "300.00", "800.00", "1.60", "100.00", "160.00"],
-            ["OLIVE OIL", "E1", "—", "2", "50.00", "0.00", "0.00", "0.00", "0.00", "50.00", "—", "0.00", "0.00"],
+            ["OLIVE OIL", "E1, E5", "15091000, 15099090", "2", "50.00", "0.00", "0.00", "0.00", "0.00", "50.00", "—", "0.00", "0.00"],
             ["SUBTOTAL", "1,050.00", "0.00", "0.00", "200.00", "300.00", "850.00", "1.60", "100.00", "160.00"],
         ]);
     });
 });
 
+describe("ItemPivotReport — canonical Item Summary across report views", () => {
+    it("shows exact canonical names and a separate Unmapped Items section", async () => {
+        const unmapped = { ...ITEM_SUMMARY_OLIVE, canonical_item_id: null, item_name: "Fruit juice stock", product_category: "FRUIT JUICE" };
+        mockApi({ ...ITEM_SUMMARY_PAYLOAD, grand_total: {
+            ...ITEM_SUMMARY_PAYLOAD.grand_total, item_summary: [unmapped, ITEM_SUMMARY_OLIVE],
+        } });
+
+        render(<ItemPivotReport />);
+        fireEvent.click((await screen.findAllByRole("button", { name: /E1/ }))[0]);
+
+        const summary = (await screen.findByText("TOTAL SUMMARY — ALL NOTIFICATIONS")).closest("div.mt-4") as HTMLElement;
+        const unmappedGroup = within(summary).getByRole("rowgroup", { name: "Unmapped Items" });
+        expect(within(unmappedGroup).getByText("Unmapped Item")).toBeInTheDocument();
+        expect(within(summary).getByText("OLIVE OIL", { exact: true })).toBeInTheDocument();
+        expect(within(summary).queryByText("FRUIT JUICE")).not.toBeInTheDocument();
+        expect(within(summary).queryByText("Fruit juice stock")).not.toBeInTheDocument();
+    });
+
+    it("shows canonical names alongside C969 category entitlement on each view", async () => {
+        const entitlement = {
+            columns: [{ key: "description", label: "DESCRIPTION" }],
+            rows: [{ category: "AIR FILTER", description: "AIR FILTER", source_descriptions: [], license_count: 1 }],
+        };
+        mockApi({ ...ITEM_SUMMARY_PAYLOAD, c969_entitlement: entitlement, groups: [{
+            ...ITEM_SUMMARY_PAYLOAD.groups[0],
+            item_summary: [ITEM_SUMMARY_OLIVE],
+            c969_entitlement: entitlement,
+        }] }, "C969");
+
+        render(<ItemPivotReport />);
+        fireEvent.click((await screen.findAllByRole("button", { name: /C969/ }))[0]);
+
+        expect(await screen.findByText("OLIVE OIL", { exact: true })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "C969 Entitlement by Category" })).toBeInTheDocument();
+        expect(screen.getByText("AIR FILTER", { exact: true })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole("button", { name: "Notification NOTIF-1 · Global Exim (0)" }));
+        expect(await screen.findByRole("heading", { name: "Item Summary — Notification NOTIF-1 · Global Exim" })).toBeInTheDocument();
+        expect(screen.getByText("OLIVE OIL", { exact: true })).toBeInTheDocument();
+        expect(screen.getByRole("heading", { name: "C969 Entitlement by Category" })).toBeInTheDocument();
+        expect(screen.getByText("AIR FILTER", { exact: true })).toBeInTheDocument();
+    });
+});
+
 describe("ItemPivotReport — Item Summary ↔ Licence Summary reconciliation status", () => {
-    it("shows the reconciliation line and the NOT ATTRIBUTED hint from the backend reconciliation", async () => {
+    it("shows the reconciliation line and the unallocated usage count", async () => {
         vi.clearAllMocks();
         const reconciliation = {
             reconciled: false, license_ids: [7], unreconciled_license_count: 1,
@@ -593,6 +637,7 @@ describe("ItemPivotReport — Item Summary ↔ Licence Summary reconciliation st
         expect(status.textContent).toContain("1 of 1 licences differ");
         expect(status.textContent).toContain("Debited CIF 600.00 / 500.00 (difference 100.00)");
         expect(status.textContent).toContain("1 BOE / allotment / billed record(s) are not carried by a planned item");
+        expect(status.textContent).toContain("Their values remain included in the Item Summary.");
     });
 });
 

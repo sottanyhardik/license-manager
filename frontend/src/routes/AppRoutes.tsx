@@ -1,6 +1,8 @@
 import { lazy, Suspense, type ReactElement } from "react";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 
+import { useLicenseOverviewSummary } from "../pages/license-overview/useLicenseOverviewSummary";
+
 import ProtectedRoute from "./ProtectedRoute";
 import AdminLayout from "../layout/AdminLayout";
 import { PageLoader } from "../components/LoadingFallback";
@@ -23,7 +25,6 @@ import {
     LEDGER_PACKAGE_READINESS_ROLES,
     LEDGER_READ_ROLES,
     LEDGER_UPLOAD_ROLES,
-    LICENSE_OVERVIEW_ROLES,
     LICENSE_ROLES,
     RECONCILIATION_ISSUES_ROLES,
     RECONCILIATION_ROLES,
@@ -54,7 +55,8 @@ const ExpiringLicenses = lazy(() => import("../pages/reports/ExpiringLicenses"))
 const ActiveLicenses = lazy(() => import("../pages/reports/ActiveLicenses"));
 const DownloadLicense = lazy(() => import("../pages/reports/DownloadLicense"));
 const ItemPivotReport = lazyLoadWithRetry(() => import("../pages/reports/ItemPivotReport"));
-const MappingWorkspace = lazyLoadWithRetry(() => import("../pages/mapping/MappingWorkspace"));
+const ProductMappingWorkspace = lazyLoadWithRetry(() => import("../pages/mapping/ProductMappingWorkspace"));
+const BulkProductMapping = lazyLoadWithRetry(() => import("../pages/mapping/BulkProductMapping"));
 const ItemReport = lazyLoadWithRetry(() => import("../pages/reports/ItemReport"));
 const PlannedReport = lazyLoadWithRetry(() => import("../pages/reports/PlannedReport"));
 const LicensePurchaseProfitReport = lazyLoadWithRetry(() => import("../pages/reports/LicensePurchaseProfitReport"));
@@ -68,15 +70,27 @@ const LicenseLedgerPackageReadiness = lazyLoadWithRetry(() => import("../pages/L
 const LicenseDownloadRequests = lazyLoadWithRetry(() => import("../pages/LicenseDownloadRequests"));
 const LicenseDownloadRequestDetail = lazyLoadWithRetry(() => import("../pages/LicenseDownloadRequestDetail"));
 const BoeDetailPage = lazy(() => import("../pages/bill-of-entry/BoeDetailPage"));
-const LicenseOverviewPage = lazy(() => import("../pages/license-overview/LicenseOverviewPage"));
+
 const LicensePlanningWorkspace = lazy(() => import("../pages/planning/LicensePlanningWorkspace"));
 const PDFViewer = lazy(() => import("../pages/PDFViewer"));
 
-/** Old `/licenses/:id/balance` bookmarks/links redirect to the new Overview page — explicit absolute target (built from the route's own `:id` param) rather than a relative `Navigate` path, so the destination is unambiguous. */
-function RedirectToLicenseOverview() {
+function OpenLicenceInList() {
     const { id } = useParams<{ id: string }>();
     const location = useLocation();
-    return <Navigate to={`/licenses/${id}/overview${location.search}${location.hash}`} replace />;
+    const params = new URLSearchParams(location.search);
+    const requested = params.get("tab");
+    params.delete("tab");
+    const tab = requested === "planning" || requested === "plan" ? "plan"
+        : requested === "items" || requested === "import-item" ? "import-item"
+        : requested === "boes" || requested === "allotments" ? "boe-allotment"
+        : requested === "transactions" || requested === "invoice-ledger" ? "invoices" : "overview";
+    const summary = useLicenseOverviewSummary(id);
+    if (summary.isPending) return <PageLoader />;
+    const licenceTarget = summary.data?.license_number
+        ? { id: Number(id), license_number: summary.data.license_number, tab, bypassFilters: true }
+        : null;
+    return <Navigate to={{ pathname: "/licenses", search: params.toString(), hash: location.hash }}
+        state={{ licenceTarget }} replace />;
 }
 
 const REPORT_ROUTES: [string, ReactElement][] = [
@@ -88,7 +102,9 @@ const REPORT_ROUTES: [string, ReactElement][] = [
     ["/reports/active-licenses", <ActiveLicenses />],
     ["/reports/download-license", <DownloadLicense />],
     ["/reports/item-pivot", <ItemPivotReport />],
-    ["/mapping", <MappingWorkspace />],
+    ["/mapping", <ProductMappingWorkspace />],
+    ["/mapping/bulk", <BulkProductMapping />],
+    ["/mapping/tools", <Navigate to="/mapping" replace />],
     ["/reports/item-report", <ItemReport />],
     ["/reports/planned-report", <PlannedReport />],
     ["/reports/license-purchase-profit", <LicensePurchaseProfitReport />],
@@ -293,20 +309,13 @@ export default function AppRoutes() {
                     </ProtectedRoute>
                 } />
 
-                {/* License Overview dashboard — replaces the old Balance Workspace */}
-                <Route path="/licenses/:id/overview" element={
-                    <ProtectedRoute requiredAnyRole={LICENSE_OVERVIEW_ROLES}>
-                        <AdminLayout><LicenseOverviewPage /></AdminLayout>
-                    </ProtectedRoute>
-                } />
-                {/* Bare `/licenses/:id` -> workspace, same guard as /overview. Static `/licenses/create` outranks this dynamic segment; `/:id/edit` has more segments. */}
-                <Route path="/licenses/:id" element={
-                    <ProtectedRoute requiredAnyRole={LICENSE_OVERVIEW_ROLES}>
-                        <RedirectToLicenseOverview />
-                    </ProtectedRoute>
-                } />
-                {/* Old bookmarks/links to the retired Balance Workspace redirect here. */}
-                <Route path="/licenses/:id/balance" element={<RedirectToLicenseOverview />} />
+                {["/licenses/:id", "/licenses/:id/overview", "/licenses/:id/balance"].map((path) => (
+                    <Route key={path} path={path} element={
+                        <ProtectedRoute requiredAnyRole={LICENSE_ROLES}>
+                            <OpenLicenceInList />
+                        </ProtectedRoute>
+                    } />
+                ))}
 
                 {/* PDF Viewer */}
                 <Route path="/pdf-viewer" element={

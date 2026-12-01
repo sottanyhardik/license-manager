@@ -1,3 +1,4 @@
+import NormMappingPanel from "./NormMappingPanel";
 import { useCallback, useContext, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -232,6 +233,7 @@ export default function LicenseOverviewPage() {
                     )}
                 </TabsContent>
                 <TabsContent value="items" className="mt-4">
+                    {id && <NormMappingPanel licenseId={id} canWrite={hasRole(ROLES.LICENSE_MANAGER)} />}
                     <ItemsTab licenseId={id} isActive={activeTab === "items"} />
                 </TabsContent>
                 <TabsContent value="invoice-ledger" className="mt-4">

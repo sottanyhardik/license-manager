@@ -616,6 +616,8 @@ export default function MasterForm({
                     value={value}
                     onChange={(val) => handleChange(fieldName, val)}
                     isMulti={isMulti}
+                    isDisabled={entityName === "item-names" && fieldName === "parent" &&
+                        Boolean(formData.parent_name || formData.sub_items?.length)}
                     placeholder={`Select ${fieldName.replace(/_/g, " ")}`}
                     inputId={fieldId}
                 />

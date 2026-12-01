@@ -1,6 +1,5 @@
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { TOTAL_SUMMARY_TITLE } from "./itemPivotReportUtils";
 
 // Flat C969 entitlement table: one row per product category, eight standard columns.
 // Columns and values come from the backend (`c969_entitlement`); the layout is the flat
@@ -104,7 +103,7 @@ export default function C969EntitlementTable({ data, licenceCount }: { data: C96
         <>
             <Card className="mt-4 rounded-md border-2 border-primary shadow-none">
                 <CardHeader className="border-b bg-primary py-3 text-primary-foreground">
-                    <h2 className="text-base font-semibold">{TOTAL_SUMMARY_TITLE}</h2>
+                    <h2 className="text-base font-semibold">C969 Entitlement by Category</h2>
                     <p className="text-xs opacity-80">{licenceCount != null ? `${licenceCount} Licences · ` : ""}{rows.length} categories</p>
                 </CardHeader>
                 <CardContent className="p-0">
@@ -155,7 +154,7 @@ export default function C969EntitlementTable({ data, licenceCount }: { data: C96
     );
 }
 
-// Per-notification "Item Summary" for C969: one row per product category, summarising the
+// Per-notification entitlement for C969: one row per product category, summarising the
 // same entitlement lines as the flat table. HSN CODES are the distinct codes of those lines.
 const GROUP_SUMMARY_COLUMNS: { key: keyof EntitlementRow | "licenses"; label: string; digits?: number; align: "left" | "right" }[] = [
     { key: "description", label: "ITEM", align: "left" },

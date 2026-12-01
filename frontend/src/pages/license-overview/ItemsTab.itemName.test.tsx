@@ -264,6 +264,18 @@ describe("ItemsTab Item Name column", () => {
         expect(h.post.mock.calls[0][1]).toEqual({ changes: [{ import_item_id: 1, item_id: 9, expected_item_ids: [1], scope: "record" }] });
     });
 
+    it("shows every approved Item Name when a licence source has several approved names", async () => {
+        namesPayload.rows[0] = nameRow(1, {
+            items: [{ id: 1, name: "Zinc" }, { id: 2, name: "Tin" }], status: "MULTIPLE", source: "APPROVAL",
+            approval: { id: 7, status: "USER_APPROVED", version: 3, item: { id: 1, name: "Zinc" }, records: 5, licences: 2,
+                updated_by: "ann", updated_on: "2026-01-01" },
+        });
+        setup();
+        expect(await screen.findByText("Zinc")).toBeVisible();
+        expect(screen.getByText("Tin")).toBeVisible();
+        expect(screen.getByText("Approved v3")).toBeVisible();
+    });
+
     it("sends expected_approval_version for an approved row and shows records, licences and overridden in the preview", async () => {
         const user = userEvent.setup();
         namesPayload.rows[0] = nameRow(1, {

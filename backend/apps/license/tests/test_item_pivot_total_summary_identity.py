@@ -5,22 +5,30 @@ Root causes pinned here:
    Total Summary from the canonical projection — two row identities. Both now read the one projection.
 2. The projection keyed by the merged cell's single ``canonical_item_id``: every source in a category cell was credited to
    the first Item Name, and every cell with no Item Name merged into one row named after whichever came first
-   ("Packing Material :- PP film grade" holding nuts / starch HSNs). Cells now carry identity parts (Item Name × SION, or an
-   explicit no-Item-Name / ambiguous identity with its source rows) and the projection aggregates the parts.
+   ("Packing Material :- PP film grade" holding nuts / starch HSNs). Cells carry separate identity parts, and the Item
+   Pivot summary aggregates their amounts under the approved Item Name across SIONs.
 """
 import io
+import json
 from datetime import date, timedelta
 from decimal import Decimal
 
 import openpyxl
-from django.test import TestCase
+from django.contrib.auth import get_user_model
+from django.test import RequestFactory, TestCase
 
+from apps.allotment.models import AllotmentItems, AllotmentModel
 from apps.bill_of_entry.models import BillOfEntryModel, RowDetails
 from apps.core.constants import DEBIT, GE
 from apps.core.models import (CompanyModel, HeadSIONNormsModel, HSCodeModel, ItemNameModel, NotificationNumber, PurchaseStatus,
                               SionNormClassModel)
-from apps.license.models import LicenseDetailsModel, LicenseExportItemModel, LicenseImportItemsModel, LicenseItemPlan
+from apps.license.models import (
+    LicenseDetailsModel, LicenseExportItemModel, LicenseImportItemsModel, LicenseItemPlan, ProductIdentificationConfirmation,
+)
 from apps.license.services.item_pivot_item_summary import NO_ITEM_NAME_CATEGORY, project_item_summary
+from apps.license.services.item_pivot_mapping_identity import ReportingIdentities
+from apps.license.services.item_pivot_service import UNATTRIBUTED_CATEGORY
+from apps.license.services.product_intelligence import import_item_approval
 from apps.license.views.item_pivot_report import ItemPivotReportView
 
 METRICS = (("total_qty", "adjusted_total_qty"), ("allotted_qty", "allotted_qty"), ("allotted_cif", "allotted_cif"),
@@ -77,8 +85,8 @@ class TotalSummaryIdentityTests(TestCase):
         row.items.set(names)
         return row
 
-    def report(self, **filters):
-        data = ItemPivotReportView().generate_report(min_balance=-10 ** 9, license_status="all", sion_norm="E1", **filters)
+    def report(self, sion_norm="E1", **filters):
+        data = ItemPivotReportView().generate_report(min_balance=-10 ** 9, license_status="all", sion_norm=sion_norm, **filters)
         ours = {self.l1.pk, self.l2.pk, self.l3.pk}
         groups = [g for g in data["notification_groups"] if {r["license_id"] for r in g["licenses"]} & ours]
         return data, groups
@@ -128,12 +136,149 @@ class TotalSummaryIdentityTests(TestCase):
         assert Decimal(rows[(self.foil.pk, "ALUMINIUM FOIL TOTALTEST")]["total_qty"]) == Decimal("400")
         assert rows[(self.foil.pk, "ALUMINIUM FOIL TOTALTEST")]["hsn_codes"] == ["39021000"]
 
-    def test_same_item_under_two_norms_stays_two_rows(self):
+    def test_shared_item_report_projection_retains_separate_norm_rows(self):
         def cell(sion, qty):
             return {"canonical_item_id": 7, "item_name": "SUGAR", "sion": sion, "total_qty": qty, "adjusted_total_qty": qty,
                     "debited_qty": "0", "allotted_qty": "0", "boe_used_cif": "0", "allotted_cif": "0"}
         projection = project_item_summary([{"license_id": 1, "items": {"SUGAR:E1": cell("E1", "10"), "SUGAR:E5": cell("E5", "4")}}])
         assert sorted((r["sion"], r["total_qty"]) for r in projection["item_summary"]) == [("E1", "10.000"), ("E5", "4.000")]
+
+    def test_item_pivot_uses_one_master_id_across_sions_licences_and_hsns(self):
+        other_norm = self.pp.sion_norm_class
+        LicenseExportItemModel.objects.filter(license=self.l3).update(norm_class=other_norm)
+        additional_hsn, _ = HSCodeModel.objects.get_or_create(hs_code="39023000")
+        LicenseImportItemsModel.objects.filter(pk=self.pp_src3.pk).update(hs_code=additional_hsn)
+        data, _groups = self.report(sion_norm=None)
+        matches = [row for row in data["grand_total"]["item_summary"] if row["canonical_item_id"] == self.pp.pk]
+        assert len(matches) == 1
+        row = matches[0]
+        assert row["item_name"] == self.pp.name
+        assert row["sions"] == [other_norm.norm_class, self.sion.norm_class]
+        assert row["hsn_codes"] == [self.hsn.hs_code, additional_hsn.hs_code]
+        assert row["license_count"] == 3
+        assert Decimal(row["total_qty"]) == Decimal("1700")
+        assert Decimal(row["planned_cif"]) == Decimal("500")
+        assert Decimal(row["boe_used_cif"]) == Decimal("250")
+        assert data["grand_total"]["summary_check"]["consistent"]
+
+    def test_approved_master_name_relabels_a_stale_plan_without_changing_financial_amounts(self):
+        exact_name = ItemNameModel.objects.create(name="Polypropylene, food-grade (Canonical)", sion_norm_class=self.sion)
+        description = "Legacy packing grade with an exact product approval"
+        first = self.item(self.l1, 6, description, "120", "600", names=[self.pp])
+        second = self.item(self.l2, 2, description, "50", "250", names=[self.pp])
+        plan = LicenseItemPlan.objects.create(
+            license=self.l1, import_item=first, item_name=self.pp,
+            planned_quantity=Decimal("40"), planned_cif_fc=Decimal("200"), planning_rule_priority=7,
+            allocation_provenance={"strategy": "STANDARD", "source_item_ids": [first.pk], "sion": "E1"},
+        )
+        before, _ = self.report()
+        view = ItemPivotReportView()
+        request = RequestFactory().get("/item-pivot/", {
+            "license_numbers": f"{self.l1.license_number},{self.l2.license_number}", "license_status": "all",
+            "min_balance": -10**9, "sion_norm": "E1",
+        })
+        cached = json.loads(view.get(request).content)
+        assert (exact_name.pk, exact_name.name) not in self.rows(cached["grand_total"])
+        approver = get_user_model().objects.create_user(username="pivot-canonical-approval")
+        with self.captureOnCommitCallbacks(execute=True):
+            approval = import_item_approval.approve(
+                description=description, hsn=self.hsn.hs_code, item_id=exact_name.pk, user=approver,
+            )
+        refreshed = json.loads(view.get(request).content)
+        assert (exact_name.pk, exact_name.name) in self.rows(refreshed["grand_total"])
+        assert approval["applied"] == 2
+        assert list(second.items.values_list("pk", flat=True)) == [exact_name.pk]
+
+        after, _ = self.report()
+        canonical = self.rows(after["grand_total"])[(exact_name.pk, exact_name.name)]
+        assert canonical["license_count"] == 2
+        assert Decimal(canonical["total_qty"]) == Decimal("170")
+        assert Decimal(canonical["planned_qty"]) == Decimal("40")
+        assert Decimal(canonical["planned_cif"]) == Decimal("200")
+        assert Decimal(self.rows(after["grand_total"])[(self.pp.pk, self.pp.name)]["planned_cif"]) == Decimal("500")
+        for field in ("total_qty", "planned_qty", "planned_cif", "boe_used_cif", "allotted_cif", "balance_qty", "balance_cif"):
+            assert after["grand_total"]["item_summary_totals"][field] == before["grand_total"]["item_summary_totals"][field]
+        assert after["global_summary"] == before["global_summary"]
+        assert after["grand_total"]["summary_check"]["consistent"]
+        plan.refresh_from_db()
+        assert plan.item_name_id == self.pp.pk and plan.planned_cif_fc == Decimal("200")
+        response = ItemPivotReportView().export_to_excel_streaming(min_balance=-10 ** 9, license_status="all", sion_norm="E1")
+        workbook = openpyxl.load_workbook(io.BytesIO(b"".join(response.streaming_content)), data_only=True)
+        exported_names = [row[0] for row in workbook["TOTAL_Summary"].values if row[0]]
+        assert exact_name.name in exported_names
+        assert f"7 · {exact_name.name}" not in exported_names
+        assert any(str(name).casefold() == "unmapped items" for name in exported_names)
+
+    def test_category_like_description_and_plan_target_do_not_guess_a_missing_mapping(self):
+        source = self.item(self.l1, 6, self.pp.name, "65", "325", names=[])
+        LicenseItemPlan.objects.create(
+            license=self.l1, import_item=source, item_name=self.pp,
+            planned_quantity=Decimal("10"), planned_cif_fc=Decimal("50"),
+            allocation_provenance={"strategy": "STANDARD", "source_item_ids": [source.pk], "sion": "E1"},
+        )
+        data, _groups = self.report()
+        mapped = self.rows(data["grand_total"])[(self.pp.pk, self.pp.name)]
+        assert Decimal(mapped["planned_cif"]) == Decimal("500")
+        unmatched = next(row for row in data["grand_total"]["item_summary"] if (
+            row["canonical_item_id"] is None and any(record["import_item_id"] == source.pk for record in row.get("source_records", []))
+        ))
+        assert Decimal(unmatched["planned_cif"]) == Decimal("50")
+        assert data["grand_total"]["summary_check"]["consistent"]
+
+    def test_c969_keeps_entitlement_categories_separate_from_the_canonical_summary(self):
+        c969, _ = SionNormClassModel.objects.get_or_create(
+            norm_class="C969", defaults={"head_norm": self.sion.head_norm, "is_active": True},
+        )
+        LicenseExportItemModel.objects.filter(license=self.l3).update(norm_class=c969)
+        exact = ItemNameModel.objects.create(name="Polypropylene – C969 grade", sion_norm_class=c969)
+        self.pp_src3.items.set([exact])
+        data, groups = self.report(sion_norm="C969")
+        assert len(groups) == 1
+        for projection in (groups[0], data["grand_total"]):
+            row = self.rows(projection)[(exact.pk, exact.name)]
+            assert row["sions"] == ["C969"]
+            assert Decimal(row["total_qty"]) == Decimal("200")
+        assert data["c969_entitlement"]["rows"]
+        assert groups[0]["c969_entitlement"]["rows"]
+
+    def test_linked_import_item_groups_usage_while_engine_attribution_stays_intact(self):
+        boe = BillOfEntryModel.objects.create(
+            company=self.company, bill_of_entry_number="E1TOT-CANONICAL-DOC", bill_of_entry_date=date.today(),
+            product_name="FOIL",
+        )
+        BillOfEntryModel.objects.filter(pk=boe.pk).update(planning_target_item=self.foil, planning_mapping_status="MAPPED_EXPLICIT")
+        RowDetails.objects.create(
+            bill_of_entry=boe, sr_number=self.pp_src, transaction_type=DEBIT,
+            qty=Decimal("5"), cif_fc=Decimal("40"), cif_inr=Decimal("3200"),
+        )
+        allotment = AllotmentModel.objects.create(company=self.company, item_name="FOIL")
+        AllotmentModel.objects.filter(pk=allotment.pk).update(planning_target_item=self.foil, planning_mapping_status="MAPPED_EXPLICIT")
+        AllotmentItems.objects.create(
+            allotment=allotment, item=self.pp_src, qty=Decimal("3"), cif_fc=Decimal("24"), cif_inr=Decimal("1920"),
+        )
+        before, _ = self.report()
+        approver = get_user_model().objects.create_user(username="pivot-canonical-document")
+        for kind, document in (("boe", boe), ("allotment", allotment)):
+            ProductIdentificationConfirmation.objects.create(
+                kind=kind, row_id=0, document_id=document.pk, import_item_id=0, source_revision=0,
+                planning_item=self.foil, approval_version=0, confirmed_by=approver,
+            )
+
+        after, groups = self.report()
+        before_rows = self.rows(before["grand_total"])
+        after_rows = self.rows(after["grand_total"])
+        pp = after_rows[(self.pp.pk, self.pp.name)]
+        assert Decimal(pp["boe_used_qty"]) == Decimal(before_rows[(self.pp.pk, self.pp.name)]["boe_used_qty"])
+        assert Decimal(pp["allotted_qty"]) >= Decimal("3")
+        foil = after_rows[(self.foil.pk, self.foil.name)]
+        assert Decimal(foil["boe_used_cif"]) == Decimal("0")
+        assert Decimal(foil["allotted_cif"]) == Decimal("0")
+        licence = next(row for group in groups for row in group["licenses"] if row["license_id"] == self.l1.pk)
+        engine_cell = licence["items"][f"{UNATTRIBUTED_CATEGORY}:E1"]
+        assert Decimal(engine_cell["boe_used_cif"]) == Decimal("40")
+        assert Decimal(engine_cell["allotted_cif"]) == Decimal("24")
+        assert after["global_summary"] == before["global_summary"]
+        assert after["grand_total"]["summary_check"]["consistent"]
 
     def test_boe_counted_once_and_excel_matches_the_screen(self):
         data, groups = self.report()
@@ -171,7 +316,15 @@ class TotalSummaryIdentityTests(TestCase):
         g2 = next(g for g in groups if any(r["license_id"] == self.l2.pk for r in g["licenses"]))
         assert (self.pp.pk, "PP TOTALTEST") in self.rows(g2)  # PP: legacy FK another norm, E1 via ItemNameModel.norms
 
-    def test_mapped_item_without_target_is_distinct_from_a_missing_mapping(self):
+    def test_sion_scope_cannot_resolve_an_unplanned_source_with_multiple_legacy_names(self):
+        source = self.item(self.l1, 6, "Legacy multiple master names", "37", "185", names=[self.pp, self.e5_only])
+        _data, groups = self.report()
+        group = next(g for g in groups if any(row["license_id"] == self.l1.pk for row in g["licenses"]))
+        rows = self.rows(group)
+        assert Decimal(rows[(self.pp.pk, self.pp.name)]["total_qty"]) == Decimal("1000")
+        assert any(record["import_item_id"] == source.pk for record in rows[(None, NO_ITEM_NAME_CATEGORY)]["source_records"])
+
+    def test_parent_retains_usage_with_missing_planning_target(self):
         own = BillOfEntryModel.objects.create(company=self.company, bill_of_entry_number="E1TOT-PP", bill_of_entry_date=date.today(),
                                               exchange_rate=Decimal("80"), product_name="PP")
         BillOfEntryModel.objects.filter(pk=own.pk).update(planning_target_item=self.pp, planning_mapping_status="MAPPED_EXPLICIT")
@@ -185,8 +338,8 @@ class TotalSummaryIdentityTests(TestCase):
         _data, groups = self.report()
         g1 = next(g for g in groups if any(r["license_id"] == self.l1.pk for r in g["licenses"]))
         rows = self.rows(g1)
-        missing_target = next(r for r in g1["item_summary"] if r["item_name"].startswith("NOT ATTRIBUTED (TARGET"))
-        assert Decimal(missing_target["boe_used_cif"]) == Decimal("40")  # mapped to FOIL, FOIL not planned on this source
+        parent = rows[(self.pp.pk, self.pp.name)]
+        assert any(record.get("record_id") == boe.pk for record in parent["source_records"])
         rec = g1["reconciliation"]["not_attributed_records"][0]
         assert (rec["reason"], rec["planning_target_item_id"]) == ("target_not_planned", self.foil.pk)
         assert Decimal(rows[(None, NO_ITEM_NAME_CATEGORY)]["boe_used_cif"]) == 0  # never relabelled as a missing mapping
@@ -212,6 +365,23 @@ class TotalSummaryIdentityTests(TestCase):
         rows = {r["canonical_item_id"]: r for r in project_item_summary([{"license_id": 1, "items": {"K:E1": cell}}])["item_summary"]}
         assert Decimal(rows[1]["available_qty"]) + Decimal(rows[2]["available_qty"]) == Decimal("50")
         assert Decimal(rows[2]["over_utilized_qty"]) == 0 and Decimal(rows[1]["over_utilized_qty"]) == 0
+
+    def test_unattributed_adjustments_keep_the_engine_net(self):
+        cell = {
+            "unattributed": True, "item_name": UNATTRIBUTED_CATEGORY, "sion": "E1",
+            "debited_qty": "8", "boe_used_cif": "8",
+            "unattributed_records": [
+                {"kind": "BOE", "record_id": 101, "qty": "10", "cif_fc": "10"},
+                {"kind": "BOE", "record_id": 102, "qty": "-2", "cif_fc": "-2"},
+            ],
+        }
+        identities = ReportingIdentities(sources={}, names={7: "Canonical item"})
+        rows = project_item_summary(
+            [{"license_id": 1, "items": {"unattributed": cell}}], reporting_identities=identities,
+        )["item_summary"]
+        assert len(rows) == 1 and rows[0]["canonical_item_id"] is None
+        assert Decimal(rows[0]["boe_used_qty"]) == Decimal("8")
+        assert Decimal(rows[0]["boe_used_cif"]) == Decimal("8")
 
     def test_summary_check_compares_the_projection_with_the_licence_cells(self):
         data, _groups = self.report()

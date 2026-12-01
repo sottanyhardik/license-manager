@@ -64,7 +64,7 @@ export type SionPlanningRule = {
     modified_by_username?: string;
 };
 
-function safeRuleExpression(value: unknown): RuleGroup {
+export function safeRuleExpression(value: unknown): RuleGroup {
     if (!value || typeof value !== "object") return { operator: "AND", conditions: [] };
     const node = value as Record<string, unknown>;
     const rawChildren = Array.isArray(node.conditions) ? node.conditions : Array.isArray(node.args) ? node.args : null;

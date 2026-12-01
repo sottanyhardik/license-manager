@@ -4,7 +4,11 @@ from datetime import datetime, date
 from rest_framework import serializers
 
 from apps.allotment.models import AllotmentModel, AllotmentItems
+from apps.allotment.services.transfer_status import format_transfer_status, latest_transfer, summarize_transfer
 from apps.core.serializers.fields import IndianDateField
+from apps.license.api.serializers.operational_products import (
+    OperationalProductDocumentMixin, OperationalProductListSerializer, OperationalProductRowMixin,
+)
 from apps.license.serializers.license import PlanningOptionSerializer
 
 
@@ -43,7 +47,7 @@ class BalancedValueField(serializers.DecimalField):
         return remaining_allotment_value(instance.required_value, allotted)
 
 
-class AllotmentItemSerializer(serializers.ModelSerializer):
+class AllotmentItemSerializer(OperationalProductRowMixin, serializers.ModelSerializer):
     # Read-only fields from cached properties. allow_null=True on every chain
     # that walks self.item.license.* so an item or license that's been unset
     # doesn't raise AttributeError before DRF's safety net catches it.
@@ -53,6 +57,9 @@ class AllotmentItemSerializer(serializers.ModelSerializer):
     hs_code = serializers.CharField(read_only=True, required=False, allow_null=True)
     license_number = serializers.CharField(read_only=True, required=False, allow_null=True)
     license_id = serializers.IntegerField(source='item.license.id', read_only=True)
+    dfia_port = serializers.CharField(source="item.license.port.code", read_only=True, default=None)
+    dfia_quantity = serializers.DecimalField(source="item.quantity", max_digits=15, decimal_places=3, read_only=True, default=None)
+    dfia_usd = serializers.DecimalField(source="item.cif_fc", max_digits=15, decimal_places=2, read_only=True, default=None)
     license_date = serializers.SerializerMethodField()
     exporter = serializers.CharField(read_only=True, required=False, allow_null=True, source='exporter.name')
     license_expiry = serializers.SerializerMethodField()
@@ -65,12 +72,16 @@ class AllotmentItemSerializer(serializers.ModelSerializer):
     current_owner = serializers.SerializerMethodField()
     file_transfer_status = serializers.SerializerMethodField()
     condition_type = serializers.SerializerMethodField()
+    approved_item_names = serializers.SerializerMethodField()
     id = serializers.IntegerField(required=False)
 
     # Planning options from the related import item — all LicenseItemPlan rows split
     # across this item, each with its own remaining availability after allocations.
     # Loaded via prefetch_related to avoid N+1 queries.
     planning_options = serializers.SerializerMethodField(read_only=True)
+
+    def get_approved_item_names(self, obj):
+        return self.context.get("approved_products_by_source", {}).get(obj.item_id, [])
 
     def get_ledger(self, obj):
         ledger = obj.ledger
@@ -146,17 +157,23 @@ class AllotmentItemSerializer(serializers.ModelSerializer):
         # here would incorrectly reject an unchanged existing allocation.
         validators = []
         fields = [
+            'approved_item_names',
             'id', 'item', 'allotment', 'cif_inr', 'cif_fc', 'qty', 'is_boe',
             'search_mode', 'allocation_basis', 'planning_target_item', 'planning_sion_key',
             'effective_unit_price',
             'serial_number', 'ledger', 'product_description', 'hs_code', 'license_number', 'license_id',
-            'license_date', 'exporter', 'license_expiry', 'registration_number',
+            'dfia_port', 'dfia_quantity', 'dfia_usd', 'license_date', 'exporter', 'license_expiry', 'registration_number',
             'registration_date', 'notification_number', 'file_number', 'port_code',
             'purchase_status', 'current_owner', 'file_transfer_status', 'condition_type', 'planning_options',
         ]
 
 
-class AllotmentSerializer(serializers.ModelSerializer):
+class AllotmentSerializer(OperationalProductDocumentMixin, serializers.ModelSerializer):
+    product_lines = "allotment_details"
+    product_source = "item"
+    # Expanded allocation panels fetch the detail endpoint.
+    include_approved_products_on_list = False
+
     # Nested rows are source/allocation read-only in the edit form.  The one
     # writable field is planning_target_item, persisted by update() below.
     allotment_details = AllotmentItemSerializer(many=True, required=False)
@@ -174,6 +191,7 @@ class AllotmentSerializer(serializers.ModelSerializer):
         fallback_attr="required_value", max_digits=15, decimal_places=2
     )
     dfia_list = serializers.SerializerMethodField()
+    dfia_transfers = serializers.SerializerMethodField()
     balanced_value = BalancedValueField()
     balanced_quantity = ListProjectionDecimalField(
         annotation_name="_list_balanced_quantity", fallback_attr="balanced_quantity",
@@ -221,6 +239,32 @@ class AllotmentSerializer(serializers.ModelSerializer):
         if details is None:
             return obj.dfia_list
         return ', '.join(filter(None, (detail.license_number for detail in details)))
+
+    def get_dfia_transfers(self, obj):
+        # The list queryset supplies this projection in a single batch.
+        details = self._prefetched_details(obj)
+        if details is None:
+            return []
+        licences = {}
+        for detail in details:
+            licence = detail.item.license if detail.item_id else None
+            if licence is None or licence.pk in licences:
+                continue
+            transfers = getattr(licence, "allotment_transfer_history", None)
+            if transfers is None:
+                continue
+            transfer = latest_transfer(transfers)
+            party, status = summarize_transfer(transfer)
+            licences[licence.pk] = {
+                "dfia_number": licence.license_number,
+                "latest_party": party,
+                "transfer_status": format_transfer_status(
+                    transfer, lookup_state=getattr(getattr(licence, "ownership", None), "dgft_transfer_lookup", ""),
+                    has_history=bool(transfers),
+                ),
+                "acceptance_status": status,
+            }
+        return list(licences.values())
 
     def get_display_label(self, obj):
         """Generate display label: Company Name - Invoice - Required Qty"""
@@ -316,6 +360,7 @@ class AllotmentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = AllotmentModel
+        list_serializer_class = OperationalProductListSerializer
         fields = [
             'id', 'company', 'type', 'required_quantity', 'unit_value_per_unit',
             'cif_fc', 'cif_inr', 'exchange_rate',
@@ -324,7 +369,7 @@ class AllotmentSerializer(serializers.ModelSerializer):
             'planning_target_item_name', 'planning_target_sion',
             'estimated_arrival_date', 'bl_detail', 'port', 'related_company',
             'is_boe', 'is_approved', 'created_on', 'modified_on', 'created_by', 'modified_by',
-            'required_value', 'dfia_list', 'balanced_quantity',
+            'required_value', 'dfia_list', 'dfia_transfers', 'balanced_quantity',
             'alloted_quantity', 'allotted_value', 'balanced_value', 'company_name', 'port_name',
             'related_company_name', 'display_label', 'allotment_details',
             'allotted_items_count', 'allocated_licenses_count'

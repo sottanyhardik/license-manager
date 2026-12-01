@@ -19,7 +19,9 @@
  *   3-way auto-calc  ·  remaining cap per split  ·  bulkUpsert on save
  */
 
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { AuthContext } from "@/context/AuthContext";
+import { ROLES } from "@/routes/authorizationRoles";
 import { formatDate } from "@/utils/dateFormatter";
 import {
     AlertTriangle,
@@ -48,6 +50,8 @@ import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
     bulkUpsertItemPlans,
+    previewItemPlanPrices,
+    type PlanningPricePreview,
     deleteItemPlan,
     fetchItemPlans,
 } from "@/api/licenseApi";
@@ -92,12 +96,9 @@ function apiErrorMessage(error: unknown, fallback: string): string {
     return fallback;
 }
 
-// A split "counts" for display once it carries a real quantity or CIF — mirrors
-// the same filter the Download License Excel exporter uses (see
-// license_balance_excel.py's split sub-row block) so both surfaces agree on
-// what a "planning allocation" is.
+// Percentage entitlements remain visible when the operational plan is zero.
 const validSplitsOf = (g: Group): Split[] =>
-    g.splits.filter((sp) => num(sp.planned_quantity) > 0 || num(sp.planned_cif_fc) > 0);
+    g.splits.filter((sp) => sp.split_percentage != null || num(sp.planned_quantity) > 0 || num(sp.planned_cif_fc) > 0);
 
 // Prefer the plan API's authoritative item-name label. The parent group's
 // selectable names are only a compatibility fallback for older responses.
@@ -114,9 +115,45 @@ const splitLabel = (sp: Split, group: Group, index: number): string => {
 // Types
 // ─────────────────────────────────────────────────────────────────────────────
 
+interface PercentageUtilization {
+    target_quantity: string | null;
+    target_cif: string | null;
+    utilized_quantity: string | null;
+    utilized_cif: string | null;
+    remaining_quantity: string | null;
+    remaining_cif: string | null;
+    over_utilized: boolean | null;
+    issue: string | null;
+    boe_diagnostics?: {
+        count: number;
+        quantity: string;
+        cif: string;
+        records: { row_id: number; boe_id: number; boe_number: string; reason: string }[];
+    };
+}
+
+const utilizationIssueLabels: Record<string, string> = {
+    TARGET_ATTRIBUTION_REQUIRED: "Percentage target attribution requires review",
+    UNIT_MISMATCH: "Source units require review",
+    INVOICE_ATTRIBUTION_REQUIRED: "Invoice attribution requires review",
+    BOE_ATTRIBUTION_REQUIRED: "BOE attribution required",
+};
+
+const boeIssueLabels: Record<string, string> = {
+    UNMAPPED_AMBIGUOUS: "No confirmed target among possible matches",
+    UNMAPPED_NO_TARGET: "No eligible planning target",
+    MISSING_PLANNING_TARGET: "BOE planning target is missing",
+    MISSING_PLAN_TARGET: "Planning line target is missing",
+    INVALID_PERSISTED_TARGET: "Saved target is invalid for this source",
+    MULTIPLE_PLANNING_LINES: "More than one planning line claims this debit",
+};
+
 interface Split {
     key: string;
     id: number | null;
+    importItemId?: number;
+    childMembershipId?: number | null;
+    mappingReviewRequired?: boolean;
     item_name: string;
     planning_item_name?: string | null;
     planned_quantity: string;
@@ -125,34 +162,40 @@ interface Split {
     note: string;
     modified_on?: string | null;
     modified_by_username?: string | null;
-    boe_used_quantity?: string;
-    boe_used_cif?: string;
-    unlinked_allotment_quantity?: string;
-    unlinked_allotment_cif?: string;
     effective_used_quantity?: string;
     effective_used_cif?: string;
-    percentage_theoretical_quantity?: string;
-    percentage_theoretical_cif?: string;
+    percentage_utilization?: PercentageUtilization | null;
     theoretical_quantity?: string;
     theoretical_cif?: string;
     reconciled_planned_quantity?: string;
     reconciled_planned_cif?: string;
     adjusted_planned_cif?: string;
     effective_unit_price?: string;
+    requested_unit_price?: string | null;
+    manual_effective_quantity?: string | null;
     effective_planned_cif?: string;
     candidate_planned_cif?: string;
     cif_cap_adjustment?: string;
     split_percentage?: string | null;
-    excess_other_item_qty?: string;
-    excess_other_item_cif?: string;
     remaining_entitlement_qty?: string;
-    percentage_target_qty?: string;
     remaining_quantity?: string;
     remaining_cif?: string;
     excess_quantity?: string;
     excess_cif?: string;
     reconciliation_status?: "NOT_USED" | "PARTIALLY_UTILIZED" | "FULLY_UTILIZED" | "MANUAL_PLANNING_REQUIRED";
     needs_rebuild?: boolean;
+}
+
+interface ConfiguredItemGroup {
+    import_item_id: number;
+    serial_number: number;
+    parent_item_name_id: number;
+    parent_item_name?: string | null;
+    norm_parent_id?: number | null;
+    norm_code?: string | null;
+    entitlement_quantity: string;
+    entitlement_cif: string;
+    children: { id: number; name: string; child_membership_id?: number }[];
 }
 
 interface Group {
@@ -172,6 +215,9 @@ interface Group {
     balance_cif_fc: number;
     itemNames: { id: number; name: string; hsCode?: string | null }[];
     splits: Split[];
+    configuredItemGroups?: ConfiguredItemGroup[];
+    normBoeExceptions?: {product: string; quantity: string; status: string}[];
+    requiresScopedPlanSave?: boolean;
     // Utilization-plan status (Original/Used/Remaining), identical across
     // every member of the group — see plan_status_for on the backend. Used
     // only counts allotments made since this plan was last (re)saved, so
@@ -192,6 +238,23 @@ interface Group {
     presentation_status?: string;
     shortage_qty?: number;
     feasible?: boolean;
+}
+
+
+function configuredParent(group: Group, split: Split) {
+    return group.configuredItemGroups?.find((parent) => parent.import_item_id === split.importItemId);
+}
+
+function availableForSplit(group: Group, split: Split): number {
+    const otherSplits = group.splits.filter((other) => other.key !== split.key);
+    const groupAvailable = group.available_quantity
+        - otherSplits.reduce((sum, other) => sum + num(other.planned_quantity), 0);
+    const parent = configuredParent(group, split);
+    if (!parent) return Math.max(0, groupAvailable);
+    const parentAllocated = otherSplits
+        .filter((other) => other.importItemId === parent.import_item_id)
+        .reduce((sum, other) => sum + num(other.planned_quantity), 0);
+    return Math.max(0, Math.min(groupAvailable, num(parent.entitlement_quantity) - parentAllocated));
 }
 
 type PlanStatus = "not_planned" | "partial" | "completed" | "over" | "blocked";
@@ -324,15 +387,17 @@ function SummaryCard({ label, value, variant = "default", tooltip }: {
 // ─────────────────────────────────────────────────────────────────────────────
 
 function SplitCard({
-    split, index, group, canRemove,
+    split, index, group, canRemove, price,
     onChange, onRemove,
 }: {
     split: Split; index: number; group: Group; canRemove: boolean;
+    price?: PlanningPricePreview["lines"][number];
     onChange: (key: string, field: string, value: string) => void;
     onRemove: (key: string) => void;
 }) {
-    const otherQty  = group.splits.filter((s) => s.key !== split.key).reduce((s, s2) => s + num(s2.planned_quantity), 0);
-    const maxForRow = Math.max(0, group.available_quantity - otherQty);
+    const parent = configuredParent(group, split);
+    const fixedProduct = parent || split.childMembershipId;
+    const maxForRow = availableForSplit(group, split);
     const rowOver   = num(split.planned_quantity) > maxForRow + 1e-6;
 
     return (
@@ -342,8 +407,9 @@ function SplitCard({
         )}>
             <div className="mb-3 flex items-center justify-between">
                 <div className="flex items-center gap-2">
-                    <span className="flex size-5 items-center justify-center rounded-full bg-primary/10 text-xs font-bold text-primary">{index + 1}</span>
-                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">Planning Entry {index + 1}</span>
+                    <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider">
+                        {parent ? `S.No ${parent.serial_number}` : `Planning Entry ${index + 1}`}
+                    </span>
                     {rowOver && (
                         <span className="rounded-full bg-destructive/10 px-1.5 py-0.5 text-xs font-semibold text-destructive">Over</span>
                     )}
@@ -360,12 +426,14 @@ function SplitCard({
             <div className="grid gap-2.5 sm:grid-cols-2">
                 <div className="sm:col-span-2">
                     <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Item Name</label>
-                    <select value={split.item_name} onChange={(e) => onChange(split.key, "item_name", e.target.value)}
+                    {fixedProduct ? (
+                        <div className="text-sm">{splitLabel(split, group, index)}</div>
+                    ) : <select value={split.item_name} onChange={(e) => onChange(split.key, "item_name", e.target.value)}
                         className="h-8 w-full rounded-lg border border-input bg-background px-2.5 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         aria-label="Item name">
                         <option value="">— None —</option>
                         {group.itemNames.map((n) => <option key={n.id} value={n.id}>{n.name}{n.hsCode ? ` (HSN ${n.hsCode})` : ''}</option>)}
-                    </select>
+                    </select>}
                 </div>
 
                 <div>
@@ -380,14 +448,14 @@ function SplitCard({
                 </div>
 
                 <div>
-                    <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Unit Price ($)</label>
+                    <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Requested Unit Price ($)</label>
                     <Input type="number" min="0" step="0.01" value={split.unit_price}
                         onChange={(e) => onChange(split.key, "unit_price", e.target.value)}
                         className="h-8 text-right tabular-nums" placeholder="0.00" aria-label="Unit price" />
                 </div>
 
                 <div>
-                    <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">CIF ($)</label>
+                    <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">Requested CIF ($)</label>
                     <Input type="number" min="0" step="0.01" value={split.planned_cif_fc}
                         onChange={(e) => onChange(split.key, "planned_cif_fc", e.target.value)}
                         className="h-8 text-right tabular-nums" placeholder="0.00" aria-label="Planned CIF" />
@@ -400,11 +468,11 @@ function SplitCard({
                 </div>
             </div>
 
-            {/* Computed preview */}
-            {num(split.planned_quantity) > 0 && num(split.unit_price) > 0 && (
-                <div className="mt-2.5 flex items-center justify-between rounded-lg bg-muted/40 px-2.5 py-1.5 text-xs">
-                    <span className="text-muted-foreground">{fmtQty(num(split.planned_quantity))} × ${num(split.unit_price).toFixed(2)}</span>
-                    <span className="font-semibold tabular-nums text-primary">= {fmtUsd(num(split.planned_quantity) * num(split.unit_price))}</span>
+            {price && (
+                <div className="mt-2.5 flex flex-wrap justify-between gap-2 rounded-lg bg-muted/40 px-2.5 py-1.5 text-xs">
+                    <span>Effective Unit Price {fmtUsd(num(price.unit_price))}</span>
+                    <span>Planned CIF {fmtUsd(num(price.planned_cif_fc))}</span>
+                    {num(price.unit_price) < num(split.unit_price) && <span>Adjusted to available CIF</span>}
                 </div>
             )}
         </div>
@@ -416,13 +484,14 @@ function SplitCard({
 // ─────────────────────────────────────────────────────────────────────────────
 
 function InlineEditor({
-    group, poolBalance, allGroups, saving,
+    group, previewPrices, remainingCif, priceError, saving,
     onChange, onAddSplit, onRemoveSplit,
     onSave, onCancel,
 }: {
     group: Group;
-    poolBalance: number;
-    allGroups: Group[];
+    previewPrices: Record<string, PlanningPricePreview["lines"][number]>;
+    remainingCif?: string;
+    priceError: string;
     saving: boolean;
     onChange: (key: string, field: string, value: string) => void;
     onAddSplit: () => void;
@@ -432,12 +501,13 @@ function InlineEditor({
 }) {
     const planned    = group.splits.reduce((s, sp) => s + num(sp.planned_quantity), 0);
     const remaining  = group.available_quantity - planned;
-    const qtyOver    = planned > group.available_quantity + 1e-6;
-
-    // Total CIF across ALL groups after this group's draft
-    const totalCif     = allGroups.reduce((s, g) => s + g.splits.reduce((ss, sp) => ss + num(sp.planned_cif_fc), 0), 0);
-    const cifRemaining = poolBalance - totalCif;
-    const cifOver      = cifRemaining < -1e-6;
+    const configuredParents = group.configuredItemGroups ?? [];
+    const groupQtyOver = planned > group.available_quantity + 1e-6;
+    const parentQtyOver = configuredParents.some((parent) =>
+        group.splits.filter((split) => split.importItemId === parent.import_item_id)
+            .reduce((sum, split) => sum + num(split.planned_quantity), 0) > num(parent.entitlement_quantity) + 1e-6,
+    );
+    const qtyOver = groupQtyOver || parentQtyOver;
 
     return (
         <div className="border-t border-border/50 bg-muted/5 px-4 pb-4 pt-3">
@@ -449,12 +519,35 @@ function InlineEditor({
                 <SummaryCard label="Remaining Qty"  value={fmtQty(remaining)}
                     variant={remaining < -1e-6 ? "danger" : remaining < 1e-6 && planned > 0 ? "success" : "muted"} />
                 <SummaryCard label="Balance CIF"    value={fmtUsd(group.balance_cif_fc)} variant="muted" />
-                <SummaryCard label="Remaining CIF"  value={fmtUsd(Math.max(0, cifRemaining))}
-                    variant={cifOver ? "danger" : "success"} />
+                <SummaryCard label="Remaining CIF"  value={remainingCif === undefined ? "—" : fmtUsd(num(remainingCif))} />
             </div>
 
+            {configuredParents.map((parent) => {
+                const parentSplits = group.splits.filter((split) => split.importItemId === parent.import_item_id);
+                const allocated = parentSplits.reduce((total, split) => total + num(split.planned_quantity), 0);
+                const allocatedCif = parentSplits.reduce((total, split) => total + num(split.planned_cif_fc), 0);
+                const parentName = parent.parent_item_name
+                    ?? group.itemNames.find((name) => name.id === parent.parent_item_name_id)?.name
+                    ?? group.description;
+                return (
+                    <section key={parent.import_item_id} className="mb-3" aria-label={`Parent entitlement for serial ${parent.serial_number}`}>
+                        <h4 className="mb-1 text-sm font-semibold">
+                            {parentName} · S.No {parent.serial_number}{parent.norm_code && ` · ${parent.norm_code}`}
+                        </h4>
+                        <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
+                            <SummaryCard label="Entitlement Qty" value={fmtQty(num(parent.entitlement_quantity))} />
+                            <SummaryCard label="Entitlement CIF" value={fmtUsd(num(parent.entitlement_cif))} />
+                            <SummaryCard label="Allocated Qty" value={fmtQty(allocated)} />
+                            <SummaryCard label="Allocated CIF" value={fmtUsd(allocatedCif)} />
+                            <SummaryCard label="Unallocated Qty" value={fmtQty(num(parent.entitlement_quantity) - allocated)}
+                                variant={allocated > num(parent.entitlement_quantity) + 1e-6 ? "danger" : "default"} />
+                        </div>
+                    </section>
+                );
+            })}
+
             {/* Over-planned warning */}
-            {qtyOver && (
+            {groupQtyOver && (
                 <div className="mb-3 flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-3">
                     <AlertTriangle className="mt-0.5 size-4 shrink-0 text-destructive" />
                     <div>
@@ -474,8 +567,8 @@ function InlineEditor({
                 {group.splits.map((sp, idx) => (
                     <SplitCard
                         key={sp.key}
-                        split={sp} index={idx} group={group}
-                        canRemove={group.splits.length > 1}
+                        split={sp} index={idx} group={group} price={previewPrices[sp.key]}
+                        canRemove={group.splits.length > 1 && !configuredParent(group, sp)}
                         onChange={onChange}
                         onRemove={onRemoveSplit}
                     />
@@ -483,10 +576,12 @@ function InlineEditor({
             </div>
 
             {/* Add split */}
-            <button type="button" onClick={onAddSplit}
+            {(configuredParents.length === 0 || configuredParents.length < group.memberIds.length) && <button type="button" onClick={onAddSplit}
                 className="mt-2.5 flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-dashed border-border py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:border-primary hover:bg-primary/5 hover:text-primary">
                 <Plus className="size-3.5" />Add Split
-            </button>
+            </button>}
+
+            {priceError && <p role="alert" className="mt-2 text-sm text-destructive">{priceError}</p>}
 
             {/* Action bar */}
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
@@ -496,7 +591,7 @@ function InlineEditor({
                         <X className="size-3.5" />Cancel
                     </Button>
                     <Button size="sm" onClick={onSave}
-                        disabled={saving || qtyOver} className="h-7 gap-1.5 text-xs">
+                        disabled={saving || qtyOver || Boolean(priceError)} className="h-7 gap-1.5 text-xs">
                         {saving ? <Loader2 className="size-3.5 animate-spin" /> : <Save className="size-3.5" />}
                         Save Changes
                     </Button>
@@ -512,22 +607,21 @@ function InlineEditor({
 
 /** Plan row shape returned by `license-item-plans/` (fields as consumed below). */
 type LoadedPlanRow = {
-                id: number; import_item: number; item_name?: number | null;
+                id: number; import_item: number; item_name?: number | null; child_membership_id?: number | null;
+                item_name_review_required?: boolean;
                 planning_item_name?: string | null; item_name_label?: string | null;
                 planned_quantity?: number | null; unit_price?: number | null;
+                requested_unit_price?: string | null; manual_effective_quantity?: string | null;
                 planned_cif_fc?: number | null; note?: string | null;
                 modified_on?: string | null; modified_by_username?: string | null;
-                boe_used_quantity?: string; boe_used_cif?: string;
-                unlinked_allotment_quantity?: string; unlinked_allotment_cif?: string;
                 effective_used_quantity?: string; effective_used_cif?: string;
-                percentage_theoretical_quantity?: string; percentage_theoretical_cif?: string;
+                percentage_utilization?: PercentageUtilization | null;
                 theoretical_quantity?: string; theoretical_cif?: string;
                 reconciled_planned_quantity?: string; reconciled_planned_cif?: string;
                 adjusted_planned_cif?: string; effective_unit_price?: string;
                 effective_planned_cif?: string; candidate_planned_cif?: string; cif_cap_adjustment?: string;
                 split_percentage?: string | null;
-                excess_other_item_qty?: string; excess_other_item_cif?: string;
-                remaining_entitlement_qty?: string; percentage_target_qty?: string;
+                remaining_entitlement_qty?: string;
                 remaining_quantity?: string; remaining_cif?: string;
                 excess_quantity?: string; excess_cif?: string;
                 reconciliation_status?: Split["reconciliation_status"];
@@ -537,12 +631,13 @@ type LoadedPlanRow = {
 export default function PlanningEditor({
     licenseId, licenseNumber: _licenseNumber, balanceCif = 0, canWrite, onSaved,
 }: PlanningEditorProps) {
+    const { hasRole } = useContext(AuthContext);
+    const canMapBoe = hasRole(ROLES.BOE_MANAGER);
     const [loading, setLoading]           = useState(false);
     const [isPlanning, setIsPlanning]     = useState(false);
 
     const [groups, setGroups]             = useState<Group[]>([]);
     const [savedGroups, setSavedGroups]   = useState<Group[]>([]);
-    const [poolBalance, setPoolBalance]   = useState(Number(balanceCif) || 0);
     const [licenseTotalCif, setLicenseTotalCif] = useState(Number(balanceCif) || 0);
     const [operational, setOperational] = useState<Record<string, number> | null>(null);
 
@@ -589,22 +684,22 @@ export default function PlanningEditor({
             planList.forEach((p) => {
                 (splitsByItem[p.import_item] ||= []).push({
                     key: nextKey(), id: p.id,
+                    importItemId: p.import_item,
+                    childMembershipId: p.child_membership_id,
+                    mappingReviewRequired: p.item_name_review_required,
                     item_name:        p.item_name != null ? String(p.item_name) : "",
                     planning_item_name: p.planning_item_name ?? p.item_name_label ?? null,
                     planned_quantity: p.planned_quantity != null ? String(p.planned_quantity) : "",
-                    unit_price:       p.unit_price != null ? String(p.unit_price) : "",
+                    unit_price:       p.requested_unit_price ?? (p.unit_price != null ? String(p.unit_price) : ""),
+                    requested_unit_price: p.requested_unit_price,
+                    manual_effective_quantity: p.manual_effective_quantity,
                     planned_cif_fc:   p.planned_cif_fc != null ? String(p.planned_cif_fc) : "",
                     note:             p.note ?? "",
                     modified_on:           p.modified_on,
                     modified_by_username:  p.modified_by_username,
-                    boe_used_quantity: p.boe_used_quantity,
-                    boe_used_cif: p.boe_used_cif,
-                    unlinked_allotment_quantity: p.unlinked_allotment_quantity,
-                    unlinked_allotment_cif: p.unlinked_allotment_cif,
                     effective_used_quantity: p.effective_used_quantity,
                     effective_used_cif: p.effective_used_cif,
-                    percentage_theoretical_quantity: p.percentage_theoretical_quantity,
-                    percentage_theoretical_cif: p.percentage_theoretical_cif,
+                    percentage_utilization: p.percentage_utilization,
                     theoretical_quantity: p.theoretical_quantity,
                     theoretical_cif: p.theoretical_cif,
                     reconciled_planned_quantity: p.reconciled_planned_quantity,
@@ -615,10 +710,7 @@ export default function PlanningEditor({
                     candidate_planned_cif: p.candidate_planned_cif,
                     cif_cap_adjustment: p.cif_cap_adjustment,
                     split_percentage: p.split_percentage,
-                    excess_other_item_qty: p.excess_other_item_qty,
-                    excess_other_item_cif: p.excess_other_item_cif,
                     remaining_entitlement_qty: p.remaining_entitlement_qty,
-                    percentage_target_qty: p.percentage_target_qty,
                     remaining_quantity: p.remaining_quantity,
                     remaining_cif: p.remaining_cif,
                     excess_quantity: p.excess_quantity,
@@ -639,6 +731,9 @@ export default function PlanningEditor({
                 group_id: number; description?: string | null; hs_code?: string | null;
                 serials?: number[]; member_ids?: number[];
                 item_names?: { id: number; name: string; hs_code?: string | null }[];
+                configured_item_groups?: ConfiguredItemGroup[];
+                norm_boe_exceptions?: Group["normBoeExceptions"];
+                requires_scoped_plan_save?: boolean;
                 available_quantity?: string | number; total_quantity?: string | number;
                 total_qty?: string | number; total_utilized_qty?: string | number; balance_qty?: string | number;
                 effective_available_quantity?: string | number;
@@ -660,6 +755,31 @@ export default function PlanningEditor({
                 // the backend's own union across group_ids_of — rather than
                 // assuming plans only ever live on the representative member.
                 const splits = memberIds.flatMap((mid) => splitsByItem[mid] ?? []);
+                const configuredItemGroups = grp.configured_item_groups ?? [];
+                const missingChildren = configuredItemGroups.flatMap((parent) =>
+                    parent.children
+                        .filter((child) => !(splitsByItem[parent.import_item_id] ?? [])
+                            .some((split) => !split.mappingReviewRequired
+                                && split.item_name === String(child.id)
+                                && (!split.childMembershipId || split.childMembershipId === child.child_membership_id)))
+                        .map((child): Split => ({
+                            ...emptySplit(),
+                            importItemId: parent.import_item_id,
+                            childMembershipId: child.child_membership_id,
+                            item_name: String(child.id),
+                            planning_item_name: child.name,
+                        })),
+                );
+                const firstStandalone = memberIds.find((memberId) =>
+                    !configuredItemGroups.some((parent) => parent.import_item_id === memberId),
+                );
+                const editableSplits = [...splits, ...missingChildren];
+                if (configuredItemGroups.length && firstStandalone !== undefined
+                    && !splits.some((split) => !configuredItemGroups.some((parent) =>
+                        parent.import_item_id === split.importItemId,
+                    ))) {
+                    editableSplits.push({ ...emptySplit(), importItemId: firstStandalone });
+                }
                 const group: Group = {
                     id: grp.group_id,
                     description: grp.description || `ID:${grp.group_id}`,
@@ -681,7 +801,11 @@ export default function PlanningEditor({
                     ),
                     balance_cif_fc: Number(grp.balance_cif_fc ?? 0),
                     itemNames: (grp.item_names ?? []).map(n => ({ id: n.id, name: n.name, hsCode: n.hs_code || undefined })),
-                    splits: splits.length ? splits : [emptySplit()],
+                    configuredItemGroups,
+                    normBoeExceptions: grp.norm_boe_exceptions,
+                    requiresScopedPlanSave: grp.requires_scoped_plan_save
+                        || splits.some((split) => !!split.childMembershipId),
+                    splits: editableSplits.length ? editableSplits : [emptySplit()],
                     operational_status: grp.operational_status,
                     presentation_status: grp.presentation_status,
                 };
@@ -729,7 +853,6 @@ export default function PlanningEditor({
 
             setGroups(built);
             setSavedGroups(cloneGroups(built));
-            setPoolBalance(Number(license?.balance_cif ?? balanceCif) || 0);
             const exportItems = Array.isArray(license?.export_license) ? license.export_license : [];
             const totalCif = exportItems.reduce(
                 (sum: number, item: { cif_fc?: string | number | null }) => sum + Number(item.cif_fc ?? 0),
@@ -742,6 +865,12 @@ export default function PlanningEditor({
     }, [licenseId, balanceCif, queryClient]);
 
     useEffect(() => { void load(); }, [load]);
+    useEffect(() => {
+        if (editingGroupId !== null) return;
+        const refresh = () => { markLicenceStale(); void load(); };
+        window.addEventListener("focus", refresh);
+        return () => window.removeEventListener("focus", refresh);
+    }, [editingGroupId, load, markLicenceStale]);
 
     // ── Edit / Cancel ─────────────────────────────────────────────────────────
 
@@ -778,10 +907,10 @@ export default function PlanningEditor({
                     const q = num(updated.planned_quantity);
                     const p = num(updated.unit_price);
                     const c = num(updated.planned_cif_fc);
-                    const otherQty   = g.splits.filter((s) => s.key !== key).reduce((s, s2) => s + num(s2.planned_quantity), 0);
-                    const maxForRow  = Math.max(0, g.available_quantity - otherQty);
+                    const maxForRow = availableForSplit(g, sp);
                     if (field === "planned_quantity" || field === "unit_price") {
                         if (q > 0 && p > 0) updated.planned_cif_fc = fmt2(q * p);
+                        else if (configuredParent(g, sp)) updated.planned_cif_fc = "";
                     } else if (field === "planned_cif_fc") {
                         if (p > 0 && c > 0) updated.planned_quantity = fmt3(Math.min(c / p, maxForRow));
                         else if (q > 0 && c > 0) updated.unit_price = fmt2(c / q);
@@ -793,7 +922,13 @@ export default function PlanningEditor({
     }, []);
 
     const addSplit = useCallback((gId: number) => {
-        setGroups((prev) => prev.map((g) => g.id === gId ? { ...g, splits: [...g.splits, emptySplit()] } : g));
+        setGroups((prev) => prev.map((g) => {
+            if (g.id !== gId) return g;
+            const importItemId = g.memberIds.find((id) =>
+                !g.configuredItemGroups?.some((parent) => parent.import_item_id === id),
+            );
+            return { ...g, splits: [...g.splits, { ...emptySplit(), importItemId }] };
+        }));
     }, []);
 
     const removeSplit = useCallback((gId: number, key: string) => {
@@ -806,6 +941,67 @@ export default function PlanningEditor({
 
     // ── Save (per-row) ────────────────────────────────────────────────────────
 
+    const buildPlanDraft = useCallback((group: Group) => {
+        const original = savedGroups.find((saved) => saved.id === group.id);
+        const splits = group.splits.filter((split) => {
+            const saved = original?.splits.find((row) => row.id !== null && row.id === split.id);
+            return saved
+                ? saved.item_name !== split.item_name || saved.note !== split.note
+                    || num(saved.planned_quantity) !== num(split.planned_quantity)
+                    || num(saved.unit_price) !== num(split.unit_price)
+                : num(split.planned_quantity) > 0;
+        });
+        const lines = splits.map((split) => {
+            const configuredChild = !split.mappingReviewRequired
+                ? configuredParent(group, split)?.children.find((child) => String(child.id) === split.item_name)
+                : undefined;
+            const membershipId = split.childMembershipId ?? configuredChild?.child_membership_id;
+            return {
+                ...(split.id !== null ? { id: split.id } : {}),
+                ...(membershipId ? { child_membership_id: membershipId } : {}),
+                import_item: split.importItemId ?? group.id,
+                item_name: split.item_name ? Number(split.item_name) : null,
+                planned_quantity: num(split.planned_quantity),
+                requested_unit_price: split.unit_price || "0",
+                note: split.note || "",
+            };
+        });
+        const removed = (original?.splits ?? []).filter((split) =>
+            split.id !== null && !group.splits.some((current) => current.id === split.id));
+        return {
+            keys: splits.map((split) => split.key),
+            lines: [...lines, ...removed.map((split) => ({
+                id: split.id, import_item: split.importItemId ?? group.id,
+                item_name: split.item_name ? Number(split.item_name) : null,
+                planned_quantity: 0, requested_unit_price: "0",
+            }))],
+        };
+    }, [savedGroups]);
+
+    const editingGroup = groups.find((group) => group.id === editingGroupId);
+    const draft = useMemo(() => editingGroup ? buildPlanDraft(editingGroup) : null, [editingGroup, buildPlanDraft]);
+    const [pricePreview, setPricePreview] = useState<{
+        draft: typeof draft; result?: PlanningPricePreview; error?: string;
+    } | null>(null);
+    useEffect(() => {
+        if (!draft?.lines.length || editingGroupId === null) return;
+        const controller = new AbortController();
+        const timer = setTimeout(() => {
+            void previewItemPlanPrices(licenseId, draft.lines, editingGroupId, controller.signal)
+                .then((result) => { if (!controller.signal.aborted) setPricePreview({ draft, result }); })
+                .catch((error: unknown) => {
+                    if (!controller.signal.aborted) setPricePreview({
+                        draft, error: apiErrorMessage(error, "Unable to calculate the planning price."),
+                    });
+                });
+        }, 300);
+        return () => { clearTimeout(timer); controller.abort(); };
+    }, [draft, editingGroupId, licenseId]);
+    const currentPreview = pricePreview?.draft === draft ? pricePreview : null;
+    const previewPrices = Object.fromEntries((currentPreview?.result?.lines ?? []).map(
+        (line) => [draft?.keys[line.request_index], line],
+    ));
+
     const saveGroup = useCallback(async (gId: number) => {
         const g = groups.find((gr) => gr.id === gId);
         if (!g) return;
@@ -815,23 +1011,11 @@ export default function PlanningEditor({
             toast.error(`Planned qty (${totalQty.toFixed(3)}) exceeds available (${g.available_quantity.toFixed(3)})`);
             return;
         }
-
-        const lines = groups.flatMap((grp) =>
-            grp.splits
-                .filter((sp) => num(sp.planned_quantity) > 0 || num(sp.planned_cif_fc) > 0)
-                .map((sp) => ({
-                    import_item:      grp.id,
-                    item_name:        sp.item_name ? Number(sp.item_name) : null,
-                    planned_quantity: num(sp.planned_quantity),
-                    unit_price:       num(sp.unit_price),
-                    planned_cif_fc:   num(sp.planned_cif_fc),
-                    note:             sp.note || "",
-                }))
-        );
+        const { lines } = buildPlanDraft(g);
 
         setSavingGroupId(gId);
         try {
-            await bulkUpsertItemPlans(licenseId, lines);
+            await bulkUpsertItemPlans(licenseId, lines, g.id);
             toast.success(`Saved — ${g.description}`);
             setSavedGroups((prev) => prev.map((sg) =>
                 sg.id === gId ? { ...sg, splits: cloneSplits(g.splits) } : sg,
@@ -841,12 +1025,12 @@ export default function PlanningEditor({
             await load();
             onSaved?.();
         } catch (err: unknown) {
-            const data = (err as { response?: { data?: { error?: string; errors?: unknown } } })?.response?.data;
-            toast.error(data?.error || (data?.errors ? JSON.stringify(data.errors) : null) || "Failed to save");
+            const data = (err as { response?: { data?: { error?: string; message?: string; errors?: unknown } } })?.response?.data;
+            toast.error(data?.message || data?.error || (data?.errors ? JSON.stringify(data.errors) : null) || "Failed to save");
         } finally {
             setSavingGroupId(null);
         }
-    }, [groups, licenseId, load, markLicenceStale, onSaved]);
+    }, [groups, licenseId, load, markLicenceStale, onSaved, buildPlanDraft]);
 
     // ── Delete (per-row) ──────────────────────────────────────────────────────
 
@@ -877,8 +1061,13 @@ export default function PlanningEditor({
 
     // ── Auto Plan ────────────────────────────────────────────────────────
 
+    const requiresManualNormPlanning = groups.some((group) =>
+        group.configuredItemGroups?.some((parent) => !!parent.norm_parent_id)
+        || group.splits.some((split) => !!split.childMembershipId),
+    );
+
     const handleAutoPlan = useCallback(async () => {
-        if (!licenseId || isPlanning) {
+        if (!licenseId || isPlanning || requiresManualNormPlanning) {
             return;
         }
         setIsPlanning(true);
@@ -896,7 +1085,7 @@ export default function PlanningEditor({
         } finally {
             setIsPlanning(false);
         }
-    }, [licenseId, isPlanning, load, markLicenceStale, onSaved]);
+    }, [licenseId, isPlanning, load, markLicenceStale, onSaved, requiresManualNormPlanning]);
 
     // ── Derived totals ─────────────────────────────────────────────────────────
 
@@ -914,10 +1103,12 @@ export default function PlanningEditor({
             );
             theoreticalPlanned += groupTheoreticalQty;
             theoreticalCif += groupTheoreticalCif;
-            // The table and KPI must use the persisted effective plan, never
-            // the reconciliation "remaining" audit field.
-            effectivePlanned += groupTheoreticalQty;
-            effectiveCif += groupTheoreticalCif;
+            effectivePlanned += g.splits.reduce((sum, split) =>
+                sum + num(split.manual_effective_quantity ?? split.theoretical_quantity
+                    ?? split.reconciled_planned_quantity ?? split.planned_quantity), 0);
+            effectiveCif += g.splits.reduce((sum, split) =>
+                sum + num(split.requested_unit_price != null ? split.effective_planned_cif
+                    : split.theoretical_cif ?? split.reconciled_planned_cif ?? split.planned_cif_fc), 0);
             usedQuantity += g.has_reconciliation ? (g.used_planned_quantity ?? 0) : 0;
             usedCif += g.has_reconciliation ? (g.used_planned_cif_fc ?? 0) : 0;
             g.splits.forEach((sp) => {
@@ -977,7 +1168,8 @@ export default function PlanningEditor({
                     <Button
                         type="button"
                         onClick={handleAutoPlan}
-                        disabled={isPlanning}
+                        disabled={isPlanning || requiresManualNormPlanning}
+                        title={requiresManualNormPlanning ? "Use Edit to plan norm-scoped sub-items." : undefined}
                         size="sm"
                         className="gap-2 bg-amber-50 text-amber-600 border border-amber-200 hover:bg-amber-100"
                     >
@@ -1000,7 +1192,9 @@ export default function PlanningEditor({
                 <SummaryCard label="Actual Balance CIF" value={fmtUsd(operational?.actual_balance_cif ?? 0)} variant="success" tooltip="Licence Total CIF minus actual BOE and allotment CIF. This is the CIF available before new planning." />
                 <SummaryCard label="New Planned CIF" value={fmtUsd(operational?.new_planned_cif ?? totals.effectiveCif)} variant="primary" />
                 <SummaryCard label="Total Accounted CIF" value={fmtUsd(operational?.total_accounted_cif ?? 0)} variant="primary" />
-                <SummaryCard label="Final Balance CIF" value={fmtUsd(operational?.final_balance_cif ?? operational?.balance_cif ?? 0)} variant="success" />
+                <SummaryCard label={operational?.remaining_planning_cif === undefined ? "Final Balance CIF" : "Remaining Planning CIF"}
+                    value={fmtUsd(operational?.remaining_planning_cif ?? operational?.final_balance_cif ?? operational?.balance_cif ?? 0)}
+                    variant="success" />
                 <SummaryCard label="Overdrawn CIF" value={fmtUsd(operational?.overdrawn_cif ?? 0)} variant={(operational?.overdrawn_cif ?? 0) > 0 ? "danger" : "muted"} />
             </div>
             {totals.cifRemaining < -1e-6 && (
@@ -1049,7 +1243,7 @@ export default function PlanningEditor({
                         <tbody>
                             {groups.map((g) => {
                                 const status     = groupStatus(g);
-                                const planned    = g.splits.reduce((s, sp) => s + num(sp.planned_quantity), 0);
+                                const planned    = g.splits.reduce((s, sp) => s + num(sp.manual_effective_quantity ?? sp.planned_quantity), 0);
                                 const plannedCif = g.splits.reduce((s, sp) => s + num(sp.effective_planned_cif), 0);
                                 const totalQty = g.total_qty ?? g.total_quantity;
                                 // Older utilization responses omit the group aggregate while
@@ -1065,6 +1259,10 @@ export default function PlanningEditor({
                                 const isSaving   = savingGroupId === g.id;
                                 const splitRows  = validSplitsOf(g);
                                 const hasSplitRows = splitRows.length > 0;
+                                const hasManualPrice = splitRows.some((split) => split.requested_unit_price != null);
+                                const effectivePrice = hasManualPrice
+                                    ? splitRows.length === 1 ? fmtUsd(num(splitRows[0].effective_unit_price)) : "Per line"
+                                    : planned > 0 && plannedCif > 0 ? fmtUsd(round2(plannedCif / planned)) : "—";
                                 const isExpanded   = hasSplitRows && (expandedIds[g.id] ?? true);
                                 const splitRowsId  = `plan-splits-${g.id}`;
 
@@ -1104,6 +1302,9 @@ export default function PlanningEditor({
                                                     )}
                                                     <div>
                                                         <div className="font-medium text-foreground">{g.description}</div>
+                                                        {g.normBoeExceptions?.map((row, index) => <div key={index} className="mt-1 text-xs text-destructive">
+                                                            {row.product || "BOE product"} · {fmtQty(num(row.quantity))} · {row.status}
+                                                        </div>)}
                                                         {hasSplitRows && (
                                                             <span className="sr-only">
                                                                 {splitRows.length} planning item{splitRows.length > 1 ? "s" : ""}
@@ -1127,9 +1328,7 @@ export default function PlanningEditor({
                                             </td>
                                             <td className="px-4 py-3 text-right tabular-nums">{fmtQty(balanceQty)}</td>
                                             <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
-                                                {planned > 0 && plannedCif > 0
-                                                    ? `$${round2(plannedCif / planned).toFixed(2)}`
-                                                    : <span>—</span>}
+                                                {effectivePrice}
                                             </td>
                                             <td className="px-4 py-3 text-right tabular-nums">
                                                 {plannedCif > 0 ? (
@@ -1180,41 +1379,73 @@ export default function PlanningEditor({
                                                         <span className="text-muted-foreground/50" aria-hidden="true">└</span>
                                                         <span className="text-muted-foreground">Planning Item:</span>
                                                         <span className="font-medium text-foreground">{splitLabel(sp, g, si)}</span>
-                                                        <span className="rounded-full bg-muted px-1.5 py-0.5 text-[9.5px] font-semibold text-muted-foreground">
-                                                            {(sp.reconciliation_status ?? "NOT_USED").replace(/_/g, " ")}
-                                                        </span>
+                                                        {sp.split_percentage == null && (
+                                                            <span className="rounded-full bg-muted px-1.5 py-0.5 text-[9.5px] font-semibold text-muted-foreground">
+                                                                {(sp.reconciliation_status ?? "NOT_USED").replace(/_/g, " ")}
+                                                            </span>
+                                                        )}
+                                                        {sp.percentage_utilization?.over_utilized && <span className="font-semibold text-destructive">Over-utilized</span>}
+                                                        {sp.percentage_utilization?.issue && (
+                                                            <span className="font-semibold text-amber-800">
+                                                                {utilizationIssueLabels[sp.percentage_utilization.issue] ?? "Utilization unavailable"}
+                                                            </span>
+                                                        )}
                                                         {sp.needs_rebuild && <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-amber-800">Needs Rebuild</span>}
                                                     </div>
-                                                    <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-5">
+                                                    {sp.percentage_utilization?.boe_diagnostics && (() => {
+                                                        const diagnostic = sp.percentage_utilization.boe_diagnostics;
+                                                        return <details className="mt-2 text-xs">
+                                                            <summary className="cursor-pointer">
+                                                                {diagnostic.count} unresolved BOE {diagnostic.count === 1 ? "debit row" : "debit rows"} · {fmtQty(num(diagnostic.quantity))} · {fmtUsd(num(diagnostic.cif))}
+                                                            </summary>
+                                                            <ul className="mt-1 space-y-1">
+                                                                {diagnostic.records.map((row) => <li key={row.row_id}>
+                                                                    BOE {row.boe_number} · {boeIssueLabels[row.reason] ?? row.reason.replace(/_/g, " ").toLowerCase()} ·{" "}
+                                                                    <a className="underline" href={`/bill-of-entries/${row.boe_id}${canMapBoe ? "/edit" : ""}`}>{canMapBoe ? "Review and map" : "Review BOE"}</a>
+                                                                </li>)}
+                                                            </ul>
+                                                        </details>;
+                                                    })()}
+                                                    <dl className="mt-2 grid max-w-[calc(100vw-6rem)] grid-cols-2 gap-x-4 gap-y-1 text-xs md:max-w-none md:grid-cols-4 xl:grid-cols-7">
                                                         {(() => {
-                                                            const isPercentageSplit = sp.split_percentage != null;
-                                                            const auditQty = (value: number) => value < 0 ? `(${fmtQty(Math.abs(value))})` : fmtQty(value);
-                                                            const auditCif = (value: number) => value < 0 ? `(${fmtUsd(Math.abs(value))})` : fmtUsd(value);
-                                                            const fields: [string, string][] = [];
-                                                            if (isPercentageSplit) {
-                                                                fields.push(
-                                                                    ["Percentage Target Qty", fmtQty(num(sp.percentage_theoretical_quantity ?? sp.theoretical_quantity ?? sp.planned_quantity))],
-                                                                    ["Percentage Target CIF", fmtUsd(num(sp.percentage_theoretical_cif ?? sp.theoretical_cif ?? sp.planned_cif_fc))],
-                                                                );
-                                                            }
-                                                            // Reconciliation audit values are informative only when
-                                                            // usage exists.  Rendering zero-valued rows for every split
-                                                            // makes the operational balance fields hard to scan and
-                                                            // falsely suggests a recorded BOE/allotment relationship.
-                                                            if (isPercentageSplit && (num(sp.boe_used_quantity) !== 0 || num(sp.boe_used_cif) !== 0)) fields.push(
-                                                                ["BOE Used Qty", fmtQty(num(sp.boe_used_quantity))],
-                                                                ["BOE Used CIF", fmtUsd(num(sp.boe_used_cif))],
-                                                            );
-                                                            if (isPercentageSplit && (num(sp.unlinked_allotment_quantity) !== 0 || num(sp.unlinked_allotment_cif) !== 0)) fields.push(
-                                                                ["Unlinked Allotment Qty", fmtQty(num(sp.unlinked_allotment_quantity))],
-                                                                ["Unlinked Allotment CIF", fmtUsd(num(sp.unlinked_allotment_cif))],
-                                                            );
-                                                            fields.push(
-                                                                ["Remaining Qty", sp.remaining_entitlement_qty == null ? "Calculation contract error" : auditQty(num(sp.remaining_entitlement_qty))],
-                                                                ["Unit Price", fmtUsd(num(sp.effective_unit_price ?? sp.unit_price))],
-                                                                ["Remaining CIF", sp.effective_planned_cif == null ? "Calculation contract error" : (isPercentageSplit && num(sp.remaining_entitlement_qty) < 0 ? auditCif(-num(sp.excess_other_item_cif)) : fmtUsd(num(sp.effective_planned_cif)))],
-                                                            );
-                                                            return fields.map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="font-medium tabular-nums">{value}</dd></div>);
+                                                            const utilization = sp.percentage_utilization;
+                                                            const unitPrice = fmtUsd(num(sp.effective_unit_price ?? sp.unit_price));
+                                                            const fields: [string, string | null | undefined, (value: number) => string, string?][] =
+                                                                sp.split_percentage != null ? [
+                                                                    ["Percentage Target Qty", utilization?.target_quantity, fmtQty],
+                                                                    ["Percentage Target CIF", utilization?.target_cif, fmtUsd],
+                                                                    ["Utilized Qty", utilization?.utilized_quantity, fmtQty, "text-emerald-800 dark:text-emerald-400"],
+                                                                    ["Utilized CIF", utilization?.utilized_cif, fmtUsd, "text-emerald-800 dark:text-emerald-400"],
+                                                                    ["Remaining Qty", utilization?.remaining_quantity, fmtQty],
+                                                                    ["Remaining CIF", utilization?.remaining_cif, fmtUsd],
+                                                                ] : [
+                                                                    ["Remaining Qty", sp.remaining_entitlement_qty, fmtQty],
+                                                                    ["Remaining CIF", sp.effective_planned_cif, fmtUsd],
+                                                                ];
+                                                            return <>
+                                                                {fields.map(([label, value, format, tone]) => {
+                                                                    const numeric = num(value);
+                                                                    const negative = numeric < 0;
+                                                                    const formatted = negative ? `(${format(Math.abs(numeric))})` : format(numeric);
+                                                                    const unavailable = sp.split_percentage != null ? (utilization?.issue ? "Attribution required" : "Unavailable") : "Calculation contract error";
+                                                                    return (
+                                                                        <div key={label}>
+                                                                            <dt className="text-muted-foreground">{label}</dt>
+                                                                            <dd className={cn("font-medium tabular-nums", tone, negative && "text-destructive")}>
+                                                                                {value == null ? unavailable : formatted}
+                                                                            </dd>
+                                                                        </div>
+                                                                    );
+                                                                })}
+                                                                <div><dt className="text-muted-foreground">Unit Price</dt><dd className="font-medium tabular-nums">{unitPrice}</dd></div>
+                                                                {sp.requested_unit_price != null && <>
+                                                                    <div><dt className="text-muted-foreground">Planned Qty</dt><dd>{fmtQty(num(sp.manual_effective_quantity))}</dd></div>
+                                                                    <div><dt className="text-muted-foreground">Planned CIF</dt><dd>{fmtUsd(num(sp.effective_planned_cif))}</dd></div>
+                                                                    {num(sp.effective_unit_price) < num(sp.requested_unit_price) && (
+                                                                        <div><dt className="text-muted-foreground">Requested Price</dt><dd>{fmtUsd(num(sp.requested_unit_price))} · Adjusted</dd></div>
+                                                                    )}
+                                                                </>}
+                                                            </>;
                                                         })()}
                                                     </dl>
                                                 </td>
@@ -1226,8 +1457,9 @@ export default function PlanningEditor({
                                                 <td colSpan={10} className="p-0">
                                                     <InlineEditor
                                                         group={g}
-                                                        poolBalance={poolBalance}
-                                                        allGroups={groups}
+                                                        previewPrices={previewPrices}
+                                                        remainingCif={currentPreview?.result?.remaining_cif}
+                                                        priceError={currentPreview?.error ?? ""}
                                                         saving={isSaving}
                                                         onChange={(key, field, value) => changeSplit(g.id, key, field, value)}
                                                         onAddSplit={() => addSplit(g.id)}

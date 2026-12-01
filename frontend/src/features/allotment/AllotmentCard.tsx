@@ -101,6 +101,8 @@ export const AllotmentCard = memo(function AllotmentCard({ item, expanded, onTog
 
     const licences = text(item.dfia_list).split(",").map((s) => s.trim()).filter(Boolean);
     const balanced = Number(item.balanced_quantity ?? 0);
+    const descriptions = [...new Set((item.allotment_details ?? [])
+        .map((detail) => text(detail.product_description)).filter(Boolean))].join(", ");
     const actions = buildAllotmentActions(item, ctx);
     // Edit opens the record's Edit tab inline (no edit page): list filters, page and scroll are kept.
     // Allocate opens the inline Allocate Licence tab (the same allocation workflow, no page change).
@@ -133,6 +135,12 @@ export const AllotmentCard = memo(function AllotmentCard({ item, expanded, onTog
                 </div>
 
                 <div className="order-3 flex min-w-0 basis-full flex-wrap items-center gap-x-3 gap-y-0.5 pl-9 text-xs text-muted-foreground lg:order-none lg:basis-auto lg:flex-1 lg:pl-0">
+                    {expanded && text(item.created_on) && <Meta icon={Calendar} label="Allotment date">{text(item.created_on).split(" ")[0]}</Meta>}
+                    {expanded && descriptions && descriptions !== text(item.item_name) && (
+                        <Meta icon={Package} label="Product description" className="max-w-[14rem]">
+                            <span className="truncate" title={descriptions}>{descriptions}</span>
+                        </Meta>
+                    )}
                     {text(item.estimated_arrival_date) && <Meta icon={Calendar} label="Estimated arrival">{text(item.estimated_arrival_date)}</Meta>}
                     {licences.length > 0 && (
                         <Meta icon={FileText} label="Licences" className="font-mono text-foreground/80">

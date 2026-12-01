@@ -93,7 +93,7 @@ describe("ItemPivotReport empty field columns", () => {
 
 describe("Item Summary rows from the notification matrix", () => {
     const group = {
-        item_groups: [{ key: "RUTILE:A3627", name: "RUTILE - A3627", sion: "A3627", product_category: "RUTILE" }],
+        item_groups: [{ key: "RUTILE:A3627", canonical_item_id: 7, name: "RUTILE - A3627", sion: "A3627", product_category: "RUTILE" }],
         totals: { items: { "RUTILE:A3627": { total_qty: "1000.00", allotted_qty: "0.00", allotted_cif: "0.00", debited_qty: "200.00", boe_used_cif: "300.00", balance_qty: "800.00", unit_price: "2.61", plan_qty: "100.00", planned_cif: "261.00" } } },
         licenses: [
             { items: { "RUTILE:A3627": { hsn_code: "32061190" } } },
@@ -122,17 +122,17 @@ describe("Item Summary rows from the notification matrix", () => {
 });
 
 describe("Item Summary names", () => {
-    it("names a row by its product category instead of a raw import description", () => {
+    it("keeps a row without a canonical ID unmapped", () => {
         const group = {
             item_groups: [{ key: "ALUMINIUM OXIDE:A3627", name: "(a) Aluminium Oxide 28182000 (b) Zinc Oxide 28170010", sion: "A3627", product_category: "ALUMINIUM OXIDE" }],
             totals: { items: {} },
             licenses: [],
         };
-        expect(itemSummaryRowsFromMatrix(group)[0].item_name).toBe("ALUMINIUM OXIDE");
+        expect(itemSummaryRowsFromMatrix(group)[0].item_name).toBe("Unmapped Item");
     });
 
-    it("falls back to the item name when there is no product category", () => {
-        expect(itemSummaryName({ product_category: "UNCLASSIFIED", item_name: "SOME ITEM" })).toBe("SOME ITEM");
-        expect(itemSummaryName({ product_category: null, item_name: "SOME ITEM" })).toBe("SOME ITEM");
+    it("preserves the canonical name and the explicit unattributed usage label", () => {
+        expect(itemSummaryName({ canonical_item_id: 7, item_name: "Some Item" })).toBe("Some Item");
+        expect(itemSummaryName({ canonical_item_id: null, item_name: "NOT ATTRIBUTED (TARGET MISSING)" })).toBe("NOT ATTRIBUTED (TARGET MISSING)");
     });
 });

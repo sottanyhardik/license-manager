@@ -42,6 +42,12 @@ vi.mock("../../api/licenseApi", () => ({
             effective_used_quantity: "256732.640", effective_used_cif: "1271429.14",
             reconciliation_status: "PARTIALLY_UTILIZED", split_percentage: "50.00",
             percentage_theoretical_quantity: "425810.130", percentage_theoretical_cif: "2210248.74",
+            percentage_utilization: {
+                target_quantity: "425810.130", target_cif: "2210248.74",
+                utilized_quantity: "256732.640", utilized_cif: "1271429.14",
+                remaining_quantity: "169077.490", remaining_cif: "938819.60",
+                over_utilized: false, issue: null,
+            },
             remaining_entitlement_qty: "169077.490", effective_planned_cif: "877628.98",
             effective_unit_price: "5.190690848",
         },
@@ -53,11 +59,18 @@ vi.mock("../../api/licenseApi", () => ({
             effective_used_quantity: "411771.000", effective_used_cif: "738141.62",
             reconciliation_status: "PARTIALLY_UTILIZED", split_percentage: "50.00",
             percentage_theoretical_quantity: "425810.130", percentage_theoretical_cif: "766458.23",
+            percentage_utilization: {
+                target_quantity: "425810.130", target_cif: "766458.23",
+                utilized_quantity: "211771.000", utilized_cif: "378141.62",
+                remaining_quantity: "214039.130", remaining_cif: "388316.61",
+                over_utilized: false, issue: null,
+            },
             remaining_entitlement_qty: "14039.130", effective_planned_cif: "25270.43",
             effective_unit_price: "1.799999715",
         },
     ]),
     bulkUpsertItemPlans: vi.fn(),
+    previewItemPlanPrices: vi.fn().mockResolvedValue({ lines: [], remaining_cif: "0" }),
     deleteItemPlan: vi.fn(),
 }));
 
@@ -77,19 +90,18 @@ describe("E126 Vegetable Oil entitlement children", () => {
         expect(screen.getByText("OLIVE OIL")).toBeInTheDocument();
         expect(screen.getAllByText("Percentage Target Qty")).toHaveLength(2);
         expect(screen.getAllByText("425,810.130")).toHaveLength(2);
-        expect(screen.getByText("14,039.130")).toBeInTheDocument();
+        expect(screen.getByText("214,039.130")).toBeInTheDocument();
         expect(screen.getByText("169,077.490")).toBeInTheDocument();
-        expect(screen.getByText("$25,270.43")).toBeInTheDocument();
-        expect(screen.getByText("$877,628.98")).toBeInTheDocument();
+        expect(screen.getByText("$388,316.61")).toBeInTheDocument();
+        expect(screen.getByText("$938,819.60")).toBeInTheDocument();
     });
 
-    it("shows BOE and outstanding allotment usage per child and never NOT USED", async () => {
+    it("shows actual BOE consumption per child", async () => {
         renderEditor();
         await screen.findByText("PALM KERNEL OIL");
         expect(screen.getByText("211,771.000")).toBeInTheDocument();
         expect(screen.getByText("256,732.640")).toBeInTheDocument();
-        expect(screen.getByText("200,000.000")).toBeInTheDocument();
-        expect(screen.getAllByText("PARTIALLY UTILIZED")).toHaveLength(2);
+        expect(screen.queryByText("200,000.000")).not.toBeInTheDocument();
         expect(screen.queryByText("NOT USED")).not.toBeInTheDocument();
     });
 });

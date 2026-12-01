@@ -118,14 +118,8 @@ def _item_summary_rows_from_matrix(group):
 
 
 def _item_summary_rows_from_projection(rows):
-    """Backend projection rows (every notification and the total), named as on screen, with the SION-rule priority prefix.
-    A canonical row (Item Name × SION) is named by its canonical Item Name, never by a category it shares with others."""
-    named = []
-    for row in rows:
-        name = row["item_name"] if row.get("canonical_item_id") is not None and row.get("item_name") else _item_summary_name(row.get("product_category"), row.get("item_name"))
-        priority = row.get("planning_priority")
-        named.append({**row, "item_name": f"{priority} · {name}" if priority is not None else name})
-    return named
+    """Export the exact Item Names and unmapped labels supplied by the report."""
+    return sorted(rows, key=lambda row: row.get("canonical_item_id") is None)
 
 
 def _item_summary_subtotal(rows):
@@ -163,7 +157,12 @@ def _write_item_summary_table(sheet, start_row, title, rows, subtotal, header_fo
         return float(value) if value not in (None, '') else None
 
     row_number = start_row + 1
+    unmapped_heading = False
     for row in rows:
+        if "canonical_item_id" in row and row["canonical_item_id"] is None and not unmapped_heading:
+            sheet.cell(row=row_number, column=1, value="Unmapped Items").font = header_font
+            row_number += 1
+            unmapped_heading = True
         sheet.cell(row=row_number, column=1, value=row["item_name"])
         sheet.cell(row=row_number, column=2, value=row["sion"])
         sheet.cell(row=row_number, column=3, value=", ".join(row["hsn_codes"]) or None)

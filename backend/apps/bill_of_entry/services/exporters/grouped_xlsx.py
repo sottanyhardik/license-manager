@@ -16,7 +16,7 @@ from apps.core.exporters.excel.cell_formats import (
 )
 
 from .common import OPENPYXL_AVAILABLE, _decimal_or_default, _text_response
-from .grouping import group_boe
+from .grouping import boes_by_date, group_boe
 
 if OPENPYXL_AVAILABLE:
     import openpyxl
@@ -135,157 +135,156 @@ def export_grouped_xlsx(queryset):
             sr_no = 1
             first_data_row = row
 
-            # Process each port within product
-            for port_code, boe_list in ports_dict.items():
-                for boe in boe_list:
-                    if boe['license_details']:
-                        first_detail = boe['license_details'][0]
-                        unit_price = boe['total_fc'] / boe['total_quantity'] if boe['total_quantity'] > 0 else 0
+            for boe in boes_by_date(ports_dict):
+                port_code = boe['port']
+                if boe['license_details']:
+                    first_detail = boe['license_details'][0]
+                    unit_price = boe['total_fc'] / boe['total_quantity'] if boe['total_quantity'] > 0 else 0
 
-                        # Main BOE row (18 columns - added Exporter)
+                    # Main BOE row (18 columns - added Exporter)
+                    data = [
+                        sr_no,
+                        boe['boe_number'],
+                        boe['boe_date'],
+                        port_code,
+                        boe['total_quantity'],  # raw Decimal so the SUM totals are exact
+                        round(unit_price, 2),
+                        round(boe['total_fc'], 2),
+                        round(boe['exchange_rate'], 2),  # Exchange Rate
+                        round(boe['total_inr'], 2),  # Total CIF INR
+                        product_name,
+                        boe['invoice_no'],
+                        first_detail['exporter_name'],  # Exporter
+                        first_detail['license_no'],     # License No.
+                        first_detail['license_date'],
+                        first_detail['license_port'],
+                        first_detail['item_sr_no'],
+                        int(first_detail['qty']),
+                        round(first_detail['cif_fc'], 2),
+                        round(first_detail['cif_inr'], 2)
+                    ]
+
+                    for col_idx, value in enumerate(data, 1):
+                        cell = ws.cell(row=row, column=col_idx, value=value)
+                        cell.border = border
+                        cell.font = Font(size=12)
+                        if col_idx in (3, 14):  # BOE Date / License Date: real dates
+                            write_date(cell, value)
+                        elif col_idx in (2, 11, 13):  # BOE no. / Invoice / License no.: identifiers
+                            write_text(cell, value)
+                        if col_idx in [5, 6, 7, 8, 9, 17, 18, 19]:  # Number columns
+                            cell.alignment = Alignment(horizontal='right', vertical='center', wrap_text=True)
+                            if col_idx in [6, 7, 18]:  # USD columns
+                                cell.number_format = '#,##0.00'
+                            elif col_idx == 5:  # Total quantity: real number, 3dp
+                                write_number(cell, value, QUANTITY_FORMAT)
+                            elif col_idx in [9, 19]:  # INR columns
+                                cell.number_format = '₹#,##0.00'
+                            elif col_idx == 8:  # Exchange Rate column
+                                cell.number_format = '#,##0.00'
+                        else:
+                            cell.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
+
+                    # Allow 2 lines by default; grow to 3 lines if the
+                    # longest cell content suggests more wrapping is needed.
+                    longest = max(
+                        (len(str(v)) for v in data if v not in (None, '')),
+                        default=0,
+                    )
+                    target_lines = 3 if longest > 30 else 2
+                    ws.row_dimensions[row].height = max(28, target_lines * 16)
+
+                    row += 1
+
+                    # Additional license detail rows
+                    for detail in boe['license_details'][1:]:
                         data = [
-                            sr_no,
-                            boe['boe_number'],
-                            boe['boe_date'],
-                            port_code,
-                            boe['total_quantity'],  # raw Decimal so the SUM totals are exact
-                            round(unit_price, 2),
-                            round(boe['total_fc'], 2),
-                            round(boe['exchange_rate'], 2),  # Exchange Rate
-                            round(boe['total_inr'], 2),  # Total CIF INR
-                            product_name,
-                            boe['invoice_no'],
-                            first_detail['exporter_name'],  # Exporter
-                            first_detail['license_no'],     # License No.
-                            first_detail['license_date'],
-                            first_detail['license_port'],
-                            first_detail['item_sr_no'],
-                            int(first_detail['qty']),
-                            round(first_detail['cif_fc'], 2),
-                            round(first_detail['cif_inr'], 2)
+                            '', '', '', '', '', '', '', '', '',  # Empty main BOE columns
+                            '', '',  # Item Name, Invoice
+                            detail['exporter_name'],  # Exporter
+                            detail['license_no'],     # License No.
+                            detail['license_date'],
+                            detail['license_port'],
+                            detail['item_sr_no'],
+                            int(detail['qty']),
+                            round(detail['cif_fc'], 2),
+                            round(detail['cif_inr'], 2)
                         ]
 
                         for col_idx, value in enumerate(data, 1):
                             cell = ws.cell(row=row, column=col_idx, value=value)
                             cell.border = border
                             cell.font = Font(size=12)
-                            if col_idx in (3, 14):  # BOE Date / License Date: real dates
+                            if col_idx == 14:  # License Date: real date
                                 write_date(cell, value)
-                            elif col_idx in (2, 11, 13):  # BOE no. / Invoice / License no.: identifiers
+                            elif col_idx == 13:  # License no.: identifier
                                 write_text(cell, value)
-                            if col_idx in [5, 6, 7, 8, 9, 17, 18, 19]:  # Number columns
+                            if col_idx in [17, 18, 19]:
                                 cell.alignment = Alignment(horizontal='right', vertical='center', wrap_text=True)
-                                if col_idx in [6, 7, 18]:  # USD columns
-                                    cell.number_format = '#,##0.00'
-                                elif col_idx == 5:  # Total quantity: real number, 3dp
-                                    write_number(cell, value, QUANTITY_FORMAT)
-                                elif col_idx in [9, 19]:  # INR columns
-                                    cell.number_format = '₹#,##0.00'
-                                elif col_idx == 8:  # Exchange Rate column
+                                if col_idx in [18, 19]:
                                     cell.number_format = '#,##0.00'
                             else:
                                 cell.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
 
-                        # Allow 2 lines by default; grow to 3 lines if the
-                        # longest cell content suggests more wrapping is needed.
-                        longest = max(
+                        longest_detail = max(
                             (len(str(v)) for v in data if v not in (None, '')),
                             default=0,
                         )
-                        target_lines = 3 if longest > 30 else 2
-                        ws.row_dimensions[row].height = max(28, target_lines * 16)
+                        target_lines_d = 3 if longest_detail > 30 else 2
+                        ws.row_dimensions[row].height = max(28, target_lines_d * 16)
 
                         row += 1
 
-                        # Additional license detail rows
-                        for detail in boe['license_details'][1:]:
-                            data = [
-                                '', '', '', '', '', '', '', '', '',  # Empty main BOE columns
-                                '', '',  # Item Name, Invoice
-                                detail['exporter_name'],  # Exporter
-                                detail['license_no'],     # License No.
-                                detail['license_date'],
-                                detail['license_port'],
-                                detail['item_sr_no'],
-                                int(detail['qty']),
-                                round(detail['cif_fc'], 2),
-                                round(detail['cif_inr'], 2)
-                            ]
+                    if len(boe['license_details']) > 1:
+                        total_dfia_qty = sum(
+                            (_decimal_or_default(detail['qty']) for detail in boe['license_details']),
+                            Decimal('0'),
+                        )
+                        total_dfia_value = sum(
+                            (_decimal_or_default(detail['cif_fc']) for detail in boe['license_details']),
+                            Decimal('0'),
+                        )
+                        # A merged label band keeps the subtotal
+                        # readable and leaves Qty / DFIA $ aligned
+                        # precisely beneath their table headers.
+                        label_start_col = 12
+                        label_end_col = 16
+                        qty_col = 17
+                        value_col = 18
+                        total_fill = PatternFill(start_color='D9EAF7', end_color='D9EAF7', fill_type='solid')
+                        value_fill = PatternFill(start_color='B8D8F0', end_color='B8D8F0', fill_type='solid')
+                        ws.merge_cells(
+                            start_row=row,
+                            start_column=label_start_col,
+                            end_row=row,
+                            end_column=label_end_col,
+                        )
 
-                            for col_idx, value in enumerate(data, 1):
-                                cell = ws.cell(row=row, column=col_idx, value=value)
-                                cell.border = border
-                                cell.font = Font(size=12)
-                                if col_idx == 14:  # License Date: real date
-                                    write_date(cell, value)
-                                elif col_idx == 13:  # License no.: identifier
-                                    write_text(cell, value)
-                                if col_idx in [17, 18, 19]:
-                                    cell.alignment = Alignment(horizontal='right', vertical='center', wrap_text=True)
-                                    if col_idx in [18, 19]:
-                                        cell.number_format = '#,##0.00'
-                                else:
-                                    cell.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
+                        label_cell = ws.cell(row=row, column=label_start_col, value='Total DFIA allocation')
+                        label_cell.border = border
+                        label_cell.fill = total_fill
+                        label_cell.font = Font(bold=True, size=12, color='17365D')
+                        label_cell.alignment = Alignment(horizontal='left', vertical='center')
 
-                            longest_detail = max(
-                                (len(str(v)) for v in data if v not in (None, '')),
-                                default=0,
-                            )
-                            target_lines_d = 3 if longest_detail > 30 else 2
-                            ws.row_dimensions[row].height = max(28, target_lines_d * 16)
+                        for col_idx, value, number_format in [
+                            (qty_col, total_dfia_qty, '#,##0'),
+                            (value_col, total_dfia_value, '#,##0.00'),
+                        ]:
+                            cell = ws.cell(row=row, column=col_idx, value=value)
+                            cell.border = border
+                            cell.fill = value_fill
+                            cell.font = Font(bold=True, size=12, color='17365D')
+                            cell.alignment = Alignment(horizontal='right', vertical='center')
+                            cell.number_format = number_format
+                        # BOE CIF is intentionally left empty on the
+                        # DFIA subtotal row, but retains the same band.
+                        trailing_cell = ws.cell(row=row, column=19, value='')
+                        trailing_cell.border = border
+                        trailing_cell.fill = total_fill
+                        ws.row_dimensions[row].height = 22
+                        row += 1
 
-                            row += 1
-
-                        if len(boe['license_details']) > 1:
-                            total_dfia_qty = sum(
-                                (_decimal_or_default(detail['qty']) for detail in boe['license_details']),
-                                Decimal('0'),
-                            )
-                            total_dfia_value = sum(
-                                (_decimal_or_default(detail['cif_fc']) for detail in boe['license_details']),
-                                Decimal('0'),
-                            )
-                            # A merged label band keeps the subtotal
-                            # readable and leaves Qty / DFIA $ aligned
-                            # precisely beneath their table headers.
-                            label_start_col = 12
-                            label_end_col = 16
-                            qty_col = 17
-                            value_col = 18
-                            total_fill = PatternFill(start_color='D9EAF7', end_color='D9EAF7', fill_type='solid')
-                            value_fill = PatternFill(start_color='B8D8F0', end_color='B8D8F0', fill_type='solid')
-                            ws.merge_cells(
-                                start_row=row,
-                                start_column=label_start_col,
-                                end_row=row,
-                                end_column=label_end_col,
-                            )
-
-                            label_cell = ws.cell(row=row, column=label_start_col, value='Total DFIA allocation')
-                            label_cell.border = border
-                            label_cell.fill = total_fill
-                            label_cell.font = Font(bold=True, size=12, color='17365D')
-                            label_cell.alignment = Alignment(horizontal='left', vertical='center')
-
-                            for col_idx, value, number_format in [
-                                (qty_col, total_dfia_qty, '#,##0'),
-                                (value_col, total_dfia_value, '#,##0.00'),
-                            ]:
-                                cell = ws.cell(row=row, column=col_idx, value=value)
-                                cell.border = border
-                                cell.fill = value_fill
-                                cell.font = Font(bold=True, size=12, color='17365D')
-                                cell.alignment = Alignment(horizontal='right', vertical='center')
-                                cell.number_format = number_format
-                            # BOE CIF is intentionally left empty on the
-                            # DFIA subtotal row, but retains the same band.
-                            trailing_cell = ws.cell(row=row, column=19, value='')
-                            trailing_cell.border = border
-                            trailing_cell.fill = total_fill
-                            ws.row_dimensions[row].height = 22
-                            row += 1
-
-                    sr_no += 1
+                sr_no += 1
 
             # Product totals: live SUM over this product's data rows only.
             last_data_row = row - 1

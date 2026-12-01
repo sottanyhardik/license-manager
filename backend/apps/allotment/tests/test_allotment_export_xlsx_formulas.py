@@ -81,3 +81,20 @@ class AllotmentXlsxFormulaTests(TestCase):
         self.assertEqual(ws.cell(row, 13).value, datetime(2024, 2, 29))  # DFIA date, leap day
         self.assertEqual(ws.cell(row, 12).value, "030000")  # leading zero kept
         self.assertEqual(Decimal(str(ws.cell(row, 6).value)), Decimal("1"))  # Value ($) numeric
+
+    def test_transfer_status_is_appended_to_dfia_columns(self):
+        created = datetime(2024, 1, 31, 20, tzinfo=dt_timezone.utc)
+        allotment = _allotment(Decimal("1"), Decimal("1"), 2, created)
+        licence = allotment.allotment_details.all()[0].item.license
+        licence.allotment_transfer_history = [
+            NS(transfer_initiation_date=created, transfer_date=None,
+               transfer_status="Approved", to_company=NS(name="Previous party")),
+            NS(transfer_initiation_date=datetime(2024, 2, 1, tzinfo=dt_timezone.utc),
+               transfer_date=date(2024, 2, 1), transfer_status="Pending Acceptance",
+               to_company=NS(name="Receiving company")),
+        ]
+        ws = self._export([allotment])
+        header = next(row for row in range(1, ws.max_row) if ws.cell(row, 18).value == "Transfer Status")
+        self.assertEqual(ws.cell(header, 17).value, "DFIA $.")
+        self.assertEqual(ws.cell(header + 1, 18).value, "Receiving company - 01-02-2024 - Pending")
+        self.assertEqual(ws.cell(header + 2, 18).value, "Status Unavailable")

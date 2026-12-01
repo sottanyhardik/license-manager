@@ -1,3 +1,5 @@
+import type { LicenceItemRow } from "./LicenceItemList";
+
 /** Response shapes of `GET reports/item-report/products/` and its `drilldown/` — Decimals are strings. */
 
 export const PRODUCT_METRICS = [
@@ -31,6 +33,7 @@ export type ProductReport = {
     report_date: string;
     scope: { norms: string[]; licence_count: number; filters: Record<string, unknown> };
     products: ProductRow[];
+    items?: (LicenceItemRow & { product_keys: string[] })[];
     totals: ProductMetrics;
     planning_counts: { all: number; planned: number; unplanned: number };
     reconciliation: ProductReconciliation;

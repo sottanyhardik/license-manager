@@ -20,9 +20,14 @@ Filter mapping (see ``docs/decisions/2026-11-20-item-pivot-attribution-owner-dec
 
 A licence that carries several selected norms is projected once (first norm, alphabetical) so it is never double counted.
 """
-from collections import OrderedDict
+from collections import OrderedDict, defaultdict
 from datetime import date
 from decimal import Decimal
+
+from django.core.exceptions import ValidationError
+from django.db.models import Exists, F, OuterRef
+
+from apps.license.services.item_report_matching import match_items, parse_rule
 
 from apps.license.services.item_pivot_item_summary import (
     NO_ITEM_NAME_CATEGORY,
@@ -84,12 +89,27 @@ def parse_filters(query):
         min_balance = int(query.get("min_balance") or 200)
     except ValueError:
         raise FilterError("min_balance", "Must be an integer.")
+    try:
+        min_avail_qty = Decimal(query.get("min_avail_qty") or "0")
+        if not min_avail_qty.is_finite():
+            raise ValueError
+    except (ArithmeticError, ValueError) as exc:
+        raise FilterError("min_avail_qty", "Must be a finite number.") from exc
     planning_status = (query.get("planning_status") or "all").strip().lower()
     if planning_status not in PLANNING_STATUSES:
         raise FilterError("planning_status", f"Must be one of: {', '.join(PLANNING_STATUSES)}.")
     _ids("company_ids", query.get("company_ids"))
     _ids("exclude_company_ids", query.get("exclude_company_ids"))
+    try:
+        rule = parse_rule(query.get("rule"))
+    except ValidationError as exc:
+        raise FilterError("rule", " ".join(exc.messages)) from exc
     return {
+        "min_avail_qty": min_avail_qty,
+        "is_restricted": query.get("is_restricted"),
+        "search": (query.get("search") or "").strip(),
+        "rule": query.get("rule") or "",
+        "_compiled_rule": rule,
         "license_status": query.get("license_status") or "active",
         "expiry_date_from": _iso("expiry_date_from", query.get("expiry_date_from")),
         "expiry_date_to": _iso("expiry_date_to", query.get("expiry_date_to")),
@@ -115,7 +135,10 @@ def _selected_norms(filters):
         return sorted(dict.fromkeys(filters["norms"]))
     from apps.license.models import LicenseExportItemModel
 
-    return sorted(set(LicenseExportItemModel.objects.filter(norm_class__isnull=False).values_list("norm_class__norm_class", flat=True)))
+    return sorted(
+        LicenseExportItemModel.objects.filter(norm_class__isnull=False)
+        .order_by().values_list("norm_class__norm_class", flat=True).distinct()
+    )
 
 
 def select_licence_rows(filters, trace_rows=False):
@@ -125,17 +148,54 @@ def select_licence_rows(filters, trace_rows=False):
     projected licences are exactly the pivot's licences, else a projection of the same kept rows — the comparator the
     reconciliation block checks the product totals against.
     """
-    from apps.license.views.item_pivot_report import ItemPivotReportView
+    from apps.license.models import LicenseExportItemModel, LicenseImportItemsModel, SionPlanningRule
+    from apps.license.services.balance_calculator import LicenseBalanceCalculator
+    from apps.license.services.item_pivot_selection import pivot_license_scope, select_pivot_licenses
+    from apps.license.services.item_pivot_service import ItemPivotService
 
     norms = _selected_norms(filters)
     notifications = set(filters["notification_numbers"])
     license_numbers = set(filters["license_numbers"])
     seen, kept, pivot_rows, pivot_licence_count, used_norms = set(), [], [], 0, []
+    licence_scope = pivot_license_scope(license_numbers=license_numbers, **{
+        field: filters[field] for field in (
+            "company_ids", "exclude_company_ids", "license_status",
+            "expiry_date_from", "expiry_date_to", "purchase_status",
+        )
+    })
+    if filters.get("search") or filters.get("is_restricted") in ("true", "false"):
+        import_scope = match_items(
+            LicenseImportItemsModel.objects.filter(license_id=OuterRef("pk")),
+            filters.get("search", ""), restricted=filters.get("is_restricted"),
+        )
+        licence_scope = licence_scope.filter(Exists(import_scope))
+    candidate_pairs = list(
+        LicenseExportItemModel.objects.filter(license__in=licence_scope, norm_class__norm_class__in=norms)
+        .order_by().values_list("norm_class__norm_class", "license_id").distinct()
+    )
+    balance_components = {}
+    financial_balances = LicenseBalanceCalculator.calculate_financial_balance_for_licenses(
+        {licence_id for _, licence_id in candidate_pairs}, components=balance_components,
+    )
+    qualified_by_norm = defaultdict(list)
+    minimum = Decimal(filters["min_balance"])
+    for norm, licence_id in candidate_pairs:
+        if financial_balances.get(licence_id, ZERO_CIF) >= minimum:
+            qualified_by_norm[norm].append(licence_id)
+    active_rules = SionPlanningRule.objects.filter(is_active=True).select_related("sion").prefetch_related(
+        "unit_value_rows", "percentage_rows",
+    )
     for norm in norms:
-        report = ItemPivotReportView().generate_report(
-            days=30, sion_norm=norm, company_ids=filters["company_ids"], exclude_company_ids=filters["exclude_company_ids"],
-            min_balance=filters["min_balance"], license_status=filters["license_status"], expiry_date_from=filters["expiry_date_from"],
-            expiry_date_to=filters["expiry_date_to"], purchase_status=filters["purchase_status"], trace_rows=trace_rows)
+        ids = qualified_by_norm.get(norm)
+        if not ids:
+            continue
+        licences = select_pivot_licenses(sion_norm=norm, include_norm_links=True, qualified_license_ids=ids)
+        if not licences:
+            continue
+        report = ItemPivotService.build(
+            licences, trace_rows=trace_rows, financial_balances=financial_balances,
+            product_projection=True, balance_components=balance_components, active_rules=active_rules,
+        )
         norm_rows = 0
         for group in report["notification_groups"]:
             for licence in group["licenses"]:
@@ -192,14 +252,112 @@ def _sum_metrics(rows, field_of):
     return totals
 
 
-def build_products(filters):
+def build_products(filters, *, include_items=False):
     """The JSON contract of ``GET reports/item-report/products/``."""
     norms, licence_rows, pivot_rows = select_licence_rows(filters)
-    return _assemble(filters, norms, licence_rows, pivot_rows)
+    if not include_items and not _has_import_filters(filters):
+        return _assemble(filters, norms, licence_rows, pivot_rows)
+    keys_by_item, candidates, quantities = _matching_import_rows(filters, licence_rows)
+    report = _assemble(filters, norms, licence_rows, pivot_rows, _matching_product_keys(filters, keys_by_item, candidates))
+    if include_items:
+        product_keys = {product["key"] for product in report["products"]}
+        report["items"] = _licence_list(licence_rows, keys_by_item, candidates, quantities, product_keys)
+    return report
 
 
-def _assemble(filters, norms, licence_rows, pivot_rows):
-    keep = _identity_filter(filters)
+def _matching_import_rows(filters, licence_rows):
+    """Scope original import IDs without changing the pivot's attribution."""
+    from apps.license.models import LicenseImportItemsModel
+    from apps.license.services.item_live_values import item_available_qty_map
+
+    keys_by_item = {}
+    for licence in licence_rows:
+        for cell in licence["items"].values():
+            for piece in _identity_pieces(cell):
+                key = identity_key_text(piece_identity_key(piece))
+                for source in _piece_import_items(piece, piece.get("sion") or ""):
+                    if source["import_item_id"] is not None:
+                        keys_by_item.setdefault(source["import_item_id"], set()).add(key)
+
+    candidates = LicenseImportItemsModel.objects.filter(pk__in=keys_by_item)
+    candidates = match_items(
+        candidates, filters.get("search", ""), filters.get("_compiled_rule"), restricted=filters.get("is_restricted"),
+    )
+    items = list(candidates.only("license_id", "quantity", "cif_inr", "cif_fc", "condition_type")) if keys_by_item else []
+    quantities = None
+    minimum = filters.get("min_avail_qty", 0)
+    if minimum:
+        quantities = item_available_qty_map(items)
+        items = [item for item in items if quantities.get(item.pk, 0) >= minimum]
+    return keys_by_item, items, quantities
+
+
+def _has_import_filters(filters):
+    return bool(filters.get("search") or filters.get("_compiled_rule") or filters.get("min_avail_qty")
+                or filters.get("is_restricted") in ("true", "false"))
+
+
+def _matching_product_keys(filters, keys_by_item, candidates):
+    if _has_import_filters(filters):
+        return {key for item in candidates for key in keys_by_item[item.pk]}
+    return None
+
+
+def _licence_list(licence_rows, keys_by_item, candidates, quantities, product_keys):
+    """Read display fields for the original import rows selected by the report."""
+    from django.db.models import Sum
+    from apps.license.models import LicenseImportItemsModel, LicenseItemPlan
+    from apps.license.services.item_report_financials import table_financials
+
+    financial_items = [item for item in candidates if keys_by_item[item.pk] & product_keys]
+    if not financial_items:
+        return []
+    candidate_ids = [item.pk for item in financial_items]
+    planned_cif = {
+        (license_id, item_id): value or 0
+        for license_id, item_id, value in LicenseItemPlan.objects.filter(
+            import_item_id__in=candidate_ids, is_active=True, is_deleted=False, is_cancelled=False,
+        ).order_by().values("license_id", "import_item_id").annotate(
+            total=Sum("planned_cif_fc"),
+        ).values_list("license_id", "import_item_id", "total")
+    }
+    balances = {row["license_id"]: Decimal(row["balance_cif"]) for row in licence_rows}
+    financials = table_financials(financial_items, balances, planned_cif, quantities=quantities)
+
+    mapping_names = defaultdict(list)
+    links = (LicenseImportItemsModel.items.through.objects.filter(licenseimportitemsmodel_id__in=candidate_ids)
+             .order_by("itemnamemodel__display_order", "itemnamemodel__group__name", "itemnamemodel__name")
+             .values_list("licenseimportitemsmodel_id", "itemnamemodel_id", "itemnamemodel__name"))
+    for import_id, name_id, name in links:
+        mapping_names[import_id].append({"id": name_id, "name": name})
+
+    items = (LicenseImportItemsModel.objects.filter(pk__in=candidate_ids)
+             .order_by("license__license_expiry_date", "license_id", "serial_number", "pk")
+             .values(
+                 "id", "license_id", "serial_number",
+                 license_number=F("license__license_number"), license_date=F("license__license_date"),
+                 license_expiry_date=F("license__license_expiry_date"), ledger_date=F("license__balance__ledger_date"),
+                 exporter_name=F("license__exporter__name"), archived_exporter_name=F("license__archived_exporter_name"),
+                 hs_code_label=F("hs_code__hs_code"), product_description=F("description"),
+             ))
+    result = []
+    for row in items:
+        archived_name = row.pop("archived_exporter_name")
+        if row["exporter_name"] is None:
+            row["exporter_name"] = archived_name
+        row["hs_code"] = row.pop("hs_code_label")
+        row["item_names"] = mapping_names[row["id"]]
+        row["product_keys"] = sorted(keys_by_item[row["id"]] & product_keys)
+        result.append({**row, **financials[row["id"]]})
+    return result
+
+
+def _assemble(filters, norms, licence_rows, pivot_rows, matching_keys=None):
+    identity_matches = _identity_filter(filters)
+
+    def keep(row):
+        return (matching_keys is None or row["identity_key"] in matching_keys) and identity_matches(row)
+
     projected = [row for row in project_item_summary(licence_rows)["item_summary"] if keep(row)]
     planned = sum(1 for row in projected if row["is_planned"])
     planning_counts = {"all": len(projected), "planned": planned, "unplanned": len(projected) - planned}
@@ -208,7 +366,8 @@ def _assemble(filters, norms, licence_rows, pivot_rows):
     products = [_product(row) for row in rows]
     totals = _sum_metrics(products, lambda product, name: product[name])
     comparator = [row for row in pivot_rows if keep(row) and (status == "all" or row["is_planned"] == (status == "planned"))]
-    pivot_totals = _sum_metrics(comparator, lambda row, name: row.get(dict((n, s) for n, s, _ in METRICS)[name]))
+    sources = {name: source for name, source, _ in METRICS}
+    pivot_totals = _sum_metrics(comparator, lambda row, name: row.get(sources[name]))
     metrics, reconciled = OrderedDict(), True
     for name in METRIC_FIELDS:
         report_value, pivot_value = totals[name], pivot_totals[name]
@@ -218,7 +377,7 @@ def _assemble(filters, norms, licence_rows, pivot_rows):
     return {
         "report_date": date.today().isoformat(),
         "scope": {"norms": norms, "licence_count": len(licence_rows), "filters": {
-            key: value for key, value in filters.items()}},
+            key: value for key, value in filters.items() if not key.startswith("_")}},
         "products": products, "totals": totals, "planning_counts": planning_counts,
         "reconciliation": {"reconciled": reconciled, "metrics": metrics},
     }
@@ -296,22 +455,42 @@ def build_trace(licence_rows):
     return entries
 
 
+def _trace_scope(filters, licence_rows):
+    if not _has_import_filters(filters):
+        return None, None
+    keys_by_item, candidates, _ = _matching_import_rows(filters, licence_rows)
+    return {item.pk for item in candidates}, _matching_product_keys(filters, keys_by_item, candidates)
+
+
+def _scoped_trace(licences, matching_ids):
+    if matching_ids is None:
+        return licences
+    result = []
+    for licence in licences:
+        items = [item for item in licence["import_items"] if item["import_item_id"] in matching_ids]
+        if items:
+            result.append({**licence, "import_items": items})
+    return result
+
+
 def build_drilldown(filters, key):
     """The JSON contract of ``GET reports/item-report/products/drilldown/?key=``; None when the product is not in scope."""
     norms, licence_rows, pivot_rows = select_licence_rows(filters, trace_rows=True)
-    report = _assemble(filters, norms, licence_rows, pivot_rows)
+    matching_ids, matching_keys = _trace_scope(filters, licence_rows)
+    report = _assemble(filters, norms, licence_rows, pivot_rows, matching_keys)
     product = next((p for p in report["products"] if p["key"] == key), None)
     if product is None:
         return None
-    return {"product": product, "licences": build_trace(licence_rows).get(key, [])}
+    return {"product": product, "licences": _scoped_trace(build_trace(licence_rows).get(key, []), matching_ids)}
 
 
 def build_products_with_detail(filters):
     """Products JSON plus the drill-down of every product (Excel export: one traced build, nothing recomputed)."""
     norms, licence_rows, pivot_rows = select_licence_rows(filters, trace_rows=True)
-    report = _assemble(filters, norms, licence_rows, pivot_rows)
+    matching_ids, matching_keys = _trace_scope(filters, licence_rows)
+    report = _assemble(filters, norms, licence_rows, pivot_rows, matching_keys)
     trace = build_trace(licence_rows)
-    detail = [{"product": product, "licences": trace.get(product["key"], [])} for product in report["products"]]
+    detail = [{"product": product, "licences": _scoped_trace(trace.get(product["key"], []), matching_ids)} for product in report["products"]]
     return report, detail
 
 
@@ -354,7 +533,7 @@ def build_excel(report, detail):
     from openpyxl.styles import Font
 
     from apps.core.exporters.excel.cell_formats import (
-        INTEGER_FORMAT, QUANTITY_FORMAT, finalize_workbook, write_date, write_number, write_sum, write_text,
+        INTEGER_FORMAT, finalize_workbook, indian_number_format, to_number, write_date, write_number, write_sum, write_text,
     )
 
     def safe(value):
@@ -371,7 +550,8 @@ def build_excel(report, detail):
         for col, (field, _label) in enumerate(PRODUCT_COLUMNS, start=1):
             cell, value = ws.cell(row=r, column=col), product[field]
             if field in kinds:
-                write_number(cell, value, QUANTITY_FORMAT if kinds[field] == "qty" else "#,##0.00")
+                number = to_number(value)
+                write_number(cell, number, indian_number_format(number or 0, 3 if kinds[field] == "qty" else 2))
             elif field in ("canonical_item_id", "license_count"):
                 write_number(cell, value, INTEGER_FORMAT)
             elif field in ("hsn_codes", "units"):
@@ -389,7 +569,8 @@ def build_excel(report, detail):
             if report["totals"][field] is None:
                 write_number(cell, None)  # missing, not 0
             else:
-                write_sum(cell, first, last, QUANTITY_FORMAT if kinds[field] == "qty" else "#,##0.00")
+                number = to_number(report["totals"][field])
+                write_sum(cell, first, last, indian_number_format(number, 3 if kinds[field] == "qty" else 2))
             cell.font = bold
     ws.freeze_panes = "A2"
 
@@ -399,10 +580,9 @@ def build_excel(report, detail):
     for r, values in enumerate(detail_rows(detail), start=2):
         for col, (label, value) in enumerate(zip(DETAIL_COLUMNS, values), start=1):
             cell = detail_ws.cell(row=r, column=col)
-            if label in ("Qty",):
-                write_number(cell, value, QUANTITY_FORMAT)
-            elif label == "CIF":
-                write_number(cell, value)
+            if label in ("Qty", "CIF"):
+                number = to_number(value)
+                write_number(cell, number, indian_number_format(number or 0, 3 if label == "Qty" else 2))
             elif label == "Row ID":
                 write_number(cell, value, INTEGER_FORMAT)
             elif label == "Share":

@@ -148,7 +148,7 @@ def get_snapshot_bulk(license_ids) -> Dict[int, Dict[str, Any]]:
 
     from apps.license.models import LicenseImportItemsModel
     from apps.license.services.balance_calculator import ItemBalanceCalculator, LicenseBalanceCalculator
-    from apps.license.services.condition_pool import available_value_bulk_map
+    from apps.license.services.item_live_values import item_available_qty_map, item_available_value_map
     from apps.license.services.plan_reporting import plan_map_for_import_items
 
     # License-level CIF — 3 queries total (calculate_balance_for_licenses
@@ -183,7 +183,8 @@ def get_snapshot_bulk(license_ids) -> Dict[int, Dict[str, Any]]:
     items = list(LicenseImportItemsModel.objects.filter(license_id__in=ids))
     item_ids = [item.id for item in items]
 
-    value_map = available_value_bulk_map(items)
+    value_map = item_available_value_map(items)  # D-A live value
+    qty_map = item_available_qty_map(items)  # D-F one formula (direct sale subtracted, 3 dp)
     plan_map = plan_map_for_import_items(item_ids)
     debited_qty_map = ItemBalanceCalculator.calculate_debited_quantity_for_items(item_ids)
     outstanding_map = LicenseBalanceCalculator.get_outstanding_allotment_totals_for_items(ids)
@@ -193,16 +194,7 @@ def get_snapshot_bulk(license_ids) -> Dict[int, Dict[str, Any]]:
         available_value = value_map.get(item.id, DEC_0)
         debited_quantity = debited_qty_map.get(item.id, DEC_0)
         outstanding_qty, _outstanding_cif = outstanding_map.get(item.id, (DEC_0, DEC_0))
-        # Same `quantity - debited - outstanding` formula as
-        # `ItemBalanceCalculator.calculate_available_quantity_for_items` —
-        # inlined here (reusing the `debited_qty_map`/`outstanding_map`
-        # already fetched above for `debited_quantity`/
-        # `outstanding_allotted_quantity`) rather than calling that helper,
-        # which would redundantly re-fetch both maps. Keep in lock-step with
-        # that method's docstring if this formula ever changes.
-        total_quantity = to_decimal(item.quantity, DEC_0)
-        available_quantity = total_quantity - debited_quantity - outstanding_qty
-        available_quantity = available_quantity if available_quantity >= DEC_0 else DEC_0
+        available_quantity = qty_map.get(item.id, DEC_0)
 
         plan = plan_map.get(item.id)
         if plan:

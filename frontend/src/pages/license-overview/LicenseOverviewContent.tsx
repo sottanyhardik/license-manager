@@ -1,3 +1,4 @@
+import NormMappingPanel from "./NormMappingPanel";
 import { useContext } from "react";
 
 import { AuthContext } from "@/context/AuthContext";
@@ -20,7 +21,10 @@ export default function LicenseOverviewContent({ licenseId, activeTab, mode, onS
     }
 
     if (activeTab === "items") {
-        return <ItemsTab licenseId={licenseId} isActive />;
+        return <>
+            <NormMappingPanel licenseId={licenseId} canWrite={hasRole(ROLES.LICENSE_MANAGER)} />
+            <ItemsTab licenseId={licenseId} isActive />
+        </>;
     }
 
     return <div className={mode === "embedded" ? "py-2" : ""}><OverviewTab licenseId={licenseId} isActive showHiddenBoe={false} onShowHiddenBoeChange={() => {}} /></div>;

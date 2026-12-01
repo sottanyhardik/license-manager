@@ -83,8 +83,8 @@ class ImportItemNameOverride(models.Model):
 
 class ImportItemMappingApproval(models.Model):
     """Global, approved Description + HSN -> Item Name decision (owner amendment 2026-11-20). Identity is
-    ``(description_key, hsn_code)``: the strict description key plus the trimmed HSN code ("" = no HSN, its own value).
-    ``USER_APPROVED`` links every matching import item (all licences) to ``item``; ``USER_APPROVED_CLEAR`` deliberately
+    the exact original description plus the trimmed HSN code ("" = no HSN, its own value).
+    ``USER_APPROVED`` links every eligible matching import item (all licences) to ``item``; ``USER_APPROVED_CLEAR`` deliberately
     leaves them without an Item Name. Revoke = ``is_active=False`` (history kept). Precedence: row override > this >
     ``ImportDescriptionMapping`` > automatic writers. Classification only: never quantity / CIF / debits / balances."""
     USER_APPROVED, USER_APPROVED_CLEAR = "USER_APPROVED", "USER_APPROVED_CLEAR"
@@ -97,6 +97,16 @@ class ImportItemMappingApproval(models.Model):
     hsn_code = models.CharField(max_length=20, blank=True, default="", help_text="Trimmed HSN code; '' = no HSN")
     description = models.TextField(help_text="An original wording with this key (display; sources are never changed)")
     item = models.ForeignKey("core.ItemNameModel", on_delete=models.PROTECT, null=True, blank=True, related_name="+")
+    additional_items = models.ManyToManyField(
+        "core.ItemNameModel", through="ImportItemMappingApprovalItem", related_name="+", blank=True,
+    )
+
+    @property
+    def approved_item_ids(self):
+        if not self.item_id:
+            return []
+        return sorted({self.item_id, *(item.pk for item in self.additional_items.all())})
+
     status = models.CharField(max_length=20, choices=STATUSES)
     source = models.CharField(max_length=20, choices=SOURCES, default=LICENCE_DETAIL)
     is_active = models.BooleanField(default=True, db_index=True)
@@ -112,6 +122,17 @@ class ImportItemMappingApproval(models.Model):
 
     def __str__(self):
         return f"{self.description_key[:50]} / {self.hsn_code or '-'} v{self.version}"
+
+
+class ImportItemMappingApprovalItem(models.Model):
+    """Additional selected names. The existing protected FK stores the first name."""
+    approval = models.ForeignKey(ImportItemMappingApproval, on_delete=models.CASCADE)
+    item = models.ForeignKey("core.ItemNameModel", on_delete=models.PROTECT)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["approval", "item"], name="uniq_import_item_approval_additional"),
+        ]
 
 
 class ImportItemMappingApprovalVersion(models.Model):

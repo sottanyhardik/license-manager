@@ -1,4 +1,4 @@
-"""Grouped (Company > Item > Port) BOE PDF exporter (moved verbatim from api/views_export.py)."""
+"""Grouped BOE PDF exporter with port totals per product."""
 from collections import defaultdict
 from datetime import datetime
 from decimal import Decimal
@@ -10,7 +10,7 @@ from apps.core.models import ExchangeRateModel
 from apps.core.utils.pdf_utils import create_pdf_exporter
 
 from .common import REPORTLAB_AVAILABLE, _decimal_or_default, _text_response
-from .grouping import group_boe
+from .grouping import boes_by_date, group_boe
 
 if REPORTLAB_AVAILABLE:
     from reportlab.lib import colors
@@ -22,7 +22,7 @@ if REPORTLAB_AVAILABLE:
 
 
 def export_grouped_pdf(queryset):
-    """Export grouped bill of entries to PDF grouped by Company → Item → Port"""
+    """Export grouped bill of entries to PDF grouped by Company → Item"""
     if not REPORTLAB_AVAILABLE:
         return _text_response("PDF export not available", 503)
 
@@ -192,79 +192,77 @@ def export_grouped_pdf(queryset):
             sr_no = 1
             dfia_subtotal_rows = []
 
-            for port_code in sorted(ports_dict.keys()):
-                port_total_qty = 0
-                port_total_value = 0
-                port_total_inr = 0
+            for boe in boes_by_date(ports_dict):
+                port_code = boe['port']
+                if boe['license_details']:
+                    first_detail = boe['license_details'][0]
+                    unit_price = (
+                        boe['total_fc'] / boe['total_quantity']
+                        if boe['total_quantity'] > 0 else 0
+                    )
 
-                for boe in ports_dict[port_code]:
-                    if boe['license_details']:
-                        first_detail = boe['license_details'][0]
-                        unit_price = (
-                            boe['total_fc'] / boe['total_quantity']
-                            if boe['total_quantity'] > 0 else 0
-                        )
+                    # Main BOE row (first licence detail) — 18 columns
+                    table_data.append([
+                        str(sr_no),
+                        boe['boe_number'],
+                        boe['boe_date'],
+                        port_code,
+                        pdf_exporter.format_number(boe['total_quantity'], decimals=0),
+                        pdf_exporter.format_number(unit_price),
+                        pdf_exporter.format_number(boe['total_fc']),
+                        pdf_exporter.format_number(boe['exchange_rate']),
+                        boe['product_name'],
+                        boe['invoice_no'],
+                        shorten_exporter(first_detail['exporter_name']),
+                        first_detail['license_no'],
+                        first_detail['license_date'],
+                        first_detail['license_port'],
+                        first_detail['item_sr_no'],
+                        pdf_exporter.format_number(first_detail['qty'], decimals=0),
+                        pdf_exporter.format_number(first_detail['cif_fc']),
+                        pdf_exporter.format_number(first_detail['cif_inr'])
+                    ])
 
-                        # Main BOE row (first licence detail) — 18 columns
+                    # Additional licence detail rows — 18 columns (10 empty leading)
+                    for detail in boe['license_details'][1:]:
                         table_data.append([
-                            str(sr_no),
-                            boe['boe_number'],
-                            boe['boe_date'],
-                            port_code,
-                            pdf_exporter.format_number(boe['total_quantity'], decimals=0),
-                            pdf_exporter.format_number(unit_price),
-                            pdf_exporter.format_number(boe['total_fc']),
-                            pdf_exporter.format_number(boe['exchange_rate']),
-                            boe['product_name'],
-                            boe['invoice_no'],
-                            shorten_exporter(first_detail['exporter_name']),
-                            first_detail['license_no'],
-                            first_detail['license_date'],
-                            first_detail['license_port'],
-                            first_detail['item_sr_no'],
-                            pdf_exporter.format_number(first_detail['qty'], decimals=0),
-                            pdf_exporter.format_number(first_detail['cif_fc']),
-                            pdf_exporter.format_number(first_detail['cif_inr'])
+                            '', '', '', '', '', '', '', '', '', '',
+                            shorten_exporter(detail['exporter_name']),
+                            detail['license_no'],
+                            detail['license_date'],
+                            detail['license_port'],
+                            detail['item_sr_no'],
+                            pdf_exporter.format_number(detail['qty'], decimals=0),
+                            pdf_exporter.format_number(detail['cif_fc']),
+                            pdf_exporter.format_number(detail['cif_inr'])
                         ])
 
-                        # Additional licence detail rows — 18 columns (10 empty leading)
-                        for detail in boe['license_details'][1:]:
-                            table_data.append([
-                                '', '', '', '', '', '', '', '', '', '',
-                                shorten_exporter(detail['exporter_name']),
-                                detail['license_no'],
-                                detail['license_date'],
-                                detail['license_port'],
-                                detail['item_sr_no'],
-                                pdf_exporter.format_number(detail['qty'], decimals=0),
-                                pdf_exporter.format_number(detail['cif_fc']),
-                                pdf_exporter.format_number(detail['cif_inr'])
-                            ])
+                    # Preserve every BOE item line and add a clear
+                    # DFIA subtotal only for a multi-line allocation.
+                    if len(boe['license_details']) > 1:
+                        total_dfia_qty = sum(
+                            (_decimal_or_default(detail['qty']) for detail in boe['license_details']),
+                            Decimal('0'),
+                        )
+                        total_dfia_value = sum(
+                            (_decimal_or_default(detail['cif_fc']) for detail in boe['license_details']),
+                            Decimal('0'),
+                        )
+                        dfia_subtotal_rows.append(len(table_data))
+                        table_data.append([
+                            '', '', '', '', '', '', '', '', '', '',
+                            'Total DFIA allocation', '', '', '', '',
+                            pdf_exporter.format_number(total_dfia_qty, decimals=0),
+                            pdf_exporter.format_number(total_dfia_value),
+                            '',
+                        ])
 
-                        # Preserve every BOE item line and add a clear
-                        # DFIA subtotal only for a multi-line allocation.
-                        if len(boe['license_details']) > 1:
-                            total_dfia_qty = sum(
-                                (_decimal_or_default(detail['qty']) for detail in boe['license_details']),
-                                Decimal('0'),
-                            )
-                            total_dfia_value = sum(
-                                (_decimal_or_default(detail['cif_fc']) for detail in boe['license_details']),
-                                Decimal('0'),
-                            )
-                            dfia_subtotal_rows.append(len(table_data))
-                            table_data.append([
-                                '', '', '', '', '', '', '', '', '', '',
-                                'Total DFIA allocation', '', '', '', '',
-                                pdf_exporter.format_number(total_dfia_qty, decimals=0),
-                                pdf_exporter.format_number(total_dfia_value),
-                                '',
-                            ])
+                sr_no += 1
 
-                    sr_no += 1
-                    port_total_qty += boe['total_quantity']
-                    port_total_value += boe['total_fc']
-                    port_total_inr += boe['total_inr']
+            for port_code, boes in sorted(ports_dict.items()):
+                port_total_qty = sum(boe['total_quantity'] for boe in boes)
+                port_total_value = sum(boe['total_fc'] for boe in boes)
+                port_total_inr = sum(boe['total_inr'] for boe in boes)
 
                 # Port total row — 18 cols; totals in Qty, Value$, and BOE CIF cols
                 table_data.append([

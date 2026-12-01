@@ -1,6 +1,7 @@
-import {useState, useEffect, useCallback, useMemo} from "react";
+import {useState, useEffect, useCallback, useMemo, useRef} from "react";
 import AsyncSelect from "react-select/async";
 import api from "../api/axios";
+import { queryClient } from "../api/queryClient";
 import { useDebouncedCallback } from "../hooks/useDebounce";
 import { _fkDetailCache, _fkInFlight } from "./fkDetailCache";
 
@@ -51,7 +52,11 @@ export default function DebouncedAsyncSelect({
     debounceDelay = 300,
     ariaLabel = undefined,
     autoFocus = false,
-    portalMenu = false
+    portalMenu = false,
+    searchCacheScope = undefined,
+    searchParam = "search",
+    paginateSearch = false,
+    closeMenuOnSelect = true
 }) {
     // Strip /api/ prefix if it exists to avoid double /api/api/
     let cleanEndpoint = endpoint?.startsWith('/api/') ? endpoint.substring(5) : endpoint;
@@ -61,7 +66,10 @@ export default function DebouncedAsyncSelect({
     const existingParams = useMemo(() => new URLSearchParams(queryString), [queryString]);
 
     const [selectedOption, setSelectedOption] = useState(null);
+    const [searchInput, setSearchInput] = useState("");
     const [isSearching, setIsSearching] = useState(false);
+    const [failedSearch, setFailedSearch] = useState(null);
+    const latestSearch = useRef(0);
 
     const formatOption = useCallback((item) => {
         let label;
@@ -158,33 +166,47 @@ export default function DebouncedAsyncSelect({
 
     // Debounced API call function
     const fetchOptionsFromAPI = useCallback(async (inputValue) => {
-        try {
-            const params = new URLSearchParams(existingParams);
-            params.set('search', inputValue);
-            params.set('page_size', '50');
-
-            const {data} = await api.get(`${baseEndpoint}?${params.toString()}`);
-
-            const results = data.results || data || [];
-            return results.map(item => formatOption(item));
-        } catch (err) {
-            return [];
-        } finally {
-            setIsSearching(false);
+        const params = new URLSearchParams(existingParams);
+        params.set(searchParam, inputValue.trim());
+        params.set("page_size", paginateSearch ? "200" : "50");
+        const options = [];
+        let page = 1;
+        while (true) {
+            if (page > 1) params.set("page", String(page));
+            const url = `${baseEndpoint}?${params.toString()}`;
+            const { data } = searchCacheScope === undefined
+                ? await api.get(url)
+                : await queryClient.fetchQuery({
+                    queryKey: ["master-option-search", searchCacheScope, url],
+                    queryFn: ({ signal }) => api.get(url, { signal }),
+                    staleTime: 30_000,
+                    retry: false,
+                });
+            const results = Array.isArray(data) ? data : data?.results;
+            if (!Array.isArray(results)) throw new Error("Invalid master search response");
+            options.push(...results.map(formatOption));
+            if (!paginateSearch || !data.next || !results.length) return options;
+            page += 1;
         }
-    }, [baseEndpoint, existingParams, formatOption]);
+    }, [baseEndpoint, existingParams, formatOption, paginateSearch, searchCacheScope, searchParam]);
 
     // Create debounced version
     const debouncedFetch = useDebouncedCallback(fetchOptionsFromAPI, debounceDelay);
 
     // Wrapper that returns a promise for react-select
     const loadOptions = (inputValue, callback) => {
+        const request = ++latestSearch.current;
         setIsSearching(true);
-
-        // Call the debounced function and handle the result
+        setFailedSearch(null);
         debouncedFetch(inputValue)
-            .then(options => { if (callback) callback(options); })
-            .catch(() => { if (callback) callback([]); });
+            .then(options => callback(options))
+            .catch(() => {
+                if (request === latestSearch.current) setFailedSearch(inputValue);
+                callback([]);
+            })
+            .finally(() => {
+                if (request === latestSearch.current) setIsSearching(false);
+            });
     };
 
     const handleChange = (selected) => {
@@ -199,7 +221,7 @@ export default function DebouncedAsyncSelect({
 
         if (isMulti) {
             const values = selected ? selected.map(opt => opt.value) : [];
-            onChange(values);
+            onChange(values, selected ?? []);
         } else {
             // 2nd arg (full option) is additive; existing callers ignore it.
             onChange(selected ? selected.value : null, selected ?? null);
@@ -209,12 +231,24 @@ export default function DebouncedAsyncSelect({
     return (
         <div className="position-relative">
             <AsyncSelect
-                cacheOptions
+                cacheOptions={!paginateSearch}
+                noOptionsMessage={({ inputValue }) => {
+                    if (failedSearch === inputValue) return "Could not load options. Change the search to try again.";
+                    return !inputValue && !loadOnMount ? "Type to search" : "No matching options";
+                }}
                 defaultOptions={loadOnMount}
                 loadOptions={loadOptions}
                 value={selectedOption}
                 onChange={handleChange}
                 isMulti={isMulti}
+                closeMenuOnSelect={closeMenuOnSelect}
+                blurInputOnSelect={closeMenuOnSelect ? undefined : false}
+                inputValue={closeMenuOnSelect ? undefined : searchInput}
+                onInputChange={closeMenuOnSelect ? undefined : (input, { action, prevInputValue }) => {
+                    const next = action === "set-value" ? prevInputValue : input;
+                    setSearchInput(next);
+                    return next;
+                }}
                 isClearable={isClearable}
                 isDisabled={isDisabled}
                 aria-label={ariaLabel}

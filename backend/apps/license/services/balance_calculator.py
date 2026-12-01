@@ -1665,7 +1665,7 @@ class LicenseBalanceCalculator:
         return balance
 
     @classmethod
-    def calculate_financial_balance_for_licenses(cls, license_ids) -> dict:
+    def calculate_financial_balance_for_licenses(cls, license_ids, *, components=None) -> dict:
         """
         Batched sibling of `calculate_financial_balance` — Financial
         Available Balance for MANY licenses in a fixed, small number of
@@ -1700,6 +1700,9 @@ class LicenseBalanceCalculator:
         boe_debit_map = cls.calculate_debit_for_licenses(ids)
         allotment_map = cls.calculate_allotment_for_licenses(ids)
 
+        if components is not None:
+            for name, values in (("trade", sale_debit_map), ("debit", boe_debit_map), ("allotment", allotment_map)):
+                components.setdefault(name, {}).update(values)
         result = {}
         for lid in ids:
             balance = (
@@ -2076,7 +2079,7 @@ class ItemBalanceCalculator:
         return {row["sr_number_id"]: to_decimal(row["total"], DEC_0) for row in rows}
 
     @staticmethod
-    def calculate_available_quantity_for_items(items) -> dict:
+    def calculate_available_quantity_for_items(items, *, debited_quantities=None) -> dict:
         """
         Batched sibling of `calculate_available_quantity` — same formula
         (`quantity - BOE debited - outstanding AT-type allotted - unpaired
@@ -2105,14 +2108,16 @@ class ItemBalanceCalculator:
             (always floored at 0), matching what a per-item
             `calculate_available_quantity(item)` call would return.
         """
-        unfloored = ItemBalanceCalculator.calculate_unfloored_available_quantity_for_items(items)
+        unfloored = ItemBalanceCalculator.calculate_unfloored_available_quantity_for_items(
+            items, debited_quantities=debited_quantities,
+        )
         return {
             item_id: available if available >= DEC_0 else DEC_0
             for item_id, available in unfloored.items()
         }
 
     @staticmethod
-    def calculate_unfloored_available_quantity_for_items(items) -> dict:
+    def calculate_unfloored_available_quantity_for_items(items, *, debited_quantities=None) -> dict:
         """
         The exact expression behind `calculate_available_quantity_for_items`
         (`quantity - BOE debited (hidden excluded) - outstanding AT-type
@@ -2133,7 +2138,8 @@ class ItemBalanceCalculator:
         item_ids = [item.id for item in items]
         license_ids = list({item.license_id for item in items if item.license_id})
 
-        debited_map = ItemBalanceCalculator.calculate_debited_quantity_for_items(item_ids)
+        debited_map = (ItemBalanceCalculator.calculate_debited_quantity_for_items(item_ids)
+                       if debited_quantities is None else debited_quantities)
         direct_sale_map = ItemBalanceCalculator.calculate_direct_sale_quantity_for_items(item_ids)
         outstanding_map = (
             LicenseBalanceCalculator.get_outstanding_allotment_totals_for_items(license_ids)

@@ -5,7 +5,7 @@ does not participate in theoretical plan generation.
 """
 from __future__ import annotations
 
-from collections import defaultdict
+from collections import Counter, defaultdict
 from decimal import Decimal, ROUND_DOWN
 
 from apps.allotment.models import AllotmentItems
@@ -78,7 +78,7 @@ def reconcile_split_allocation(source_qty, theoretical_rows, utilization_by_item
     }
 
 
-def aggregate_license_usage(license_id: int) -> dict:
+def aggregate_license_usage(license_id: int, *, include_boe_diagnostics=False) -> dict:
     """Return usage keyed by persisted source and canonical target identity.
 
     Product-name/family inference is deliberately forbidden.  Ambiguous
@@ -86,8 +86,11 @@ def aggregate_license_usage(license_id: int) -> dict:
     a split target.
     """
     mapped = defaultdict(_usage_bucket)
+    legacy_mapped = defaultdict(_usage_bucket)
+    scoped_mapped = defaultdict(_usage_bucket)
     unmapped_by_source = defaultdict(_usage_bucket)
     unmapped = []
+    boe_diagnostics = []
 
     # This is the licence-import-item boundary. Planning target mapping below
     # determines only child reconciliation; it cannot exclude a genuine BOE
@@ -95,28 +98,10 @@ def aggregate_license_usage(license_id: int) -> dict:
     from apps.license.models import LicenseDetailsModel
     from apps.license.services.item_usage import eligible_boe_debits_for_license
     license_obj = LicenseDetailsModel.objects.only("pk").get(pk=license_id)
-    boe_rows = eligible_boe_debits_for_license(license_obj).select_related(
+    boe_rows = list(eligible_boe_debits_for_license(license_obj).select_related(
         "bill_of_entry__planning_target_item"
-    )
-    for row in boe_rows:
-        boe = row.bill_of_entry
-        if not boe or not boe.planning_target_item_id or boe.planning_mapping_status in {"INVALID_PERSISTED_TARGET", "UNMAPPED_AMBIGUOUS", "UNMAPPED_NO_TARGET"}:
-            bucket = unmapped_by_source[row.sr_number_id]
-            bucket["boe_used_quantity"] += row.qty or ZERO
-            bucket["boe_used_cif"] += row.cif_fc or ZERO
-            unmapped.append({
-                "source": "BOE", "record_id": row.id,
-                "record_number": row.bill_of_entry.bill_of_entry_number if row.bill_of_entry else None,
-                "source_item_id": row.sr_number_id, "planning_target_item_id": None,
-                "quantity": row.qty or ZERO, "cif_fc": row.cif_fc or ZERO,
-                "mapping_status": boe.planning_mapping_status if boe else "UNMAPPED_AMBIGUOUS",
-            })
-            continue
-        bucket = mapped[(row.sr_number_id, boe.planning_target_item_id)]
-        bucket["boe_used_quantity"] += row.qty or ZERO
-        bucket["boe_used_cif"] += row.cif_fc or ZERO
-
-    allotment_rows = (
+    ))
+    allotment_rows = list(
         AllotmentItems.objects.filter(
             item__license_id=license_id,
             allotment__bill_of_entry__isnull=True,
@@ -126,9 +111,63 @@ def aggregate_license_usage(license_id: int) -> dict:
         .select_related("allotment", "item", "allotment__planning_target_item")
         .distinct()
     )
+    scoped_boes = [row for row in boe_rows if row.child_membership_id or row.sr_number.confirmed_norm_parent_id]
+    scoped_allotments = [
+        row for row in allotment_rows if row.child_membership_id or row.item.confirmed_norm_parent_id
+    ]
+    scoped_attribution = {}
+    if scoped_boes or scoped_allotments:
+        from apps.license.services.norm_transaction_attribution import load_norm_attributions
+
+        scoped_attribution = load_norm_attributions(scoped_boes, scoped_allotments)
+
+    invalid_statuses = {"INVALID_PERSISTED_TARGET", "UNMAPPED_AMBIGUOUS", "UNMAPPED_NO_TARGET"}
+    for row in boe_rows:
+        boe = row.bill_of_entry
+        attribution = scoped_attribution.get(("BOE", row.pk))
+        error = attribution.exception if attribution else None
+        target = attribution.child_id if attribution else None
+        member_id = attribution.child_membership_id if attribution else None
+        if not target and not error and boe and boe.planning_mapping_status not in invalid_statuses:
+            target = boe.planning_target_item_id
+        if include_boe_diagnostics:
+            boe_diagnostics.append({
+                "row_id": row.pk, "boe_id": boe.pk, "boe_number": boe.bill_of_entry_number,
+                "source_item_id": row.sr_number_id, "target_item_id": target,
+                "child_membership_id": member_id, "quantity": row.qty or ZERO, "cif": row.cif_fc or ZERO,
+                "reason": None if target else error or (
+                    boe.planning_mapping_status if boe.planning_mapping_status in invalid_statuses else "MISSING_PLANNING_TARGET"
+                ),
+            })
+        if not target:
+            bucket = unmapped_by_source[row.sr_number_id]
+            bucket["boe_used_quantity"] += row.qty or ZERO
+            bucket["boe_used_cif"] += row.cif_fc or ZERO
+            unmapped.append({
+                "source": "BOE", "record_id": row.id,
+                "record_number": row.bill_of_entry.bill_of_entry_number if row.bill_of_entry else None,
+                "source_item_id": row.sr_number_id, "planning_target_item_id": None,
+                "quantity": row.qty or ZERO, "cif_fc": row.cif_fc or ZERO,
+                "mapping_status": error or (boe.planning_mapping_status if boe else "UNMAPPED_AMBIGUOUS"),
+            })
+            continue
+        buckets = (
+            mapped[row.sr_number_id, target],
+            scoped_mapped[row.sr_number_id, member_id] if member_id else legacy_mapped[row.sr_number_id, target],
+        )
+        for bucket in buckets:
+            bucket["boe_used_quantity"] += row.qty or ZERO
+            bucket["boe_used_cif"] += row.cif_fc or ZERO
+
     for row in allotment_rows:
         allotment = row.allotment
-        if not allotment or not allotment.planning_target_item_id or allotment.planning_mapping_status in {"INVALID_PERSISTED_TARGET", "UNMAPPED_AMBIGUOUS", "UNMAPPED_NO_TARGET"}:
+        attribution = scoped_attribution.get(("ALLOTMENT", row.pk))
+        error = attribution.exception if attribution else None
+        target = attribution.child_id if attribution else None
+        member_id = attribution.child_membership_id if attribution else None
+        if not target and not error and allotment and allotment.planning_mapping_status not in invalid_statuses:
+            target = allotment.planning_target_item_id
+        if not target:
             bucket = unmapped_by_source[row.item_id]
             bucket["unlinked_allotment_quantity"] += row.qty or ZERO
             bucket["unlinked_allotment_cif"] += row.cif_fc or ZERO
@@ -137,14 +176,25 @@ def aggregate_license_usage(license_id: int) -> dict:
                 "record_number": row.allotment.invoice if row.allotment else None,
                 "source_item_id": row.item_id, "planning_target_item_id": None,
                 "quantity": row.qty or ZERO, "cif_fc": row.cif_fc or ZERO,
-                "mapping_status": allotment.planning_mapping_status if allotment else "UNMAPPED_AMBIGUOUS",
+                "mapping_status": error or (allotment.planning_mapping_status if allotment else "UNMAPPED_AMBIGUOUS"),
             })
             continue
-        bucket = mapped[(row.item_id, allotment.planning_target_item_id)]
-        bucket["unlinked_allotment_quantity"] += row.qty or ZERO
-        bucket["unlinked_allotment_cif"] += row.cif_fc or ZERO
+        buckets = (
+            mapped[row.item_id, target],
+            scoped_mapped[row.item_id, member_id] if member_id else legacy_mapped[row.item_id, target],
+        )
+        for bucket in buckets:
+            bucket["unlinked_allotment_quantity"] += row.qty or ZERO
+            bucket["unlinked_allotment_cif"] += row.cif_fc or ZERO
 
-    return {"mapped": dict(mapped), "unmapped_by_source": dict(unmapped_by_source), "unmapped_usage": unmapped}
+    return {
+        "mapped": dict(mapped),
+        "legacy_mapped": dict(legacy_mapped),
+        "scoped_mapped": dict(scoped_mapped),
+        "unmapped_by_source": dict(unmapped_by_source),
+        "unmapped_usage": unmapped,
+        "boe_diagnostics": boe_diagnostics,
+    }
 
 
 def apply_operational_cif_ceiling(rows, balance_cif):
@@ -246,9 +296,9 @@ def _theoretical_cif(plan):
     return planned + actual[1] if actual else planned
 
 
-def reconcile_license_plans(license_id: int) -> dict:
+def reconcile_license_plans(license_id: int, *, include_actual_utilization=False, exclude_plan_ids=()) -> dict:
     """Allocate family usage once across matching theoretical plan lines."""
-    usage = aggregate_license_usage(license_id)
+    usage = aggregate_license_usage(license_id, include_boe_diagnostics=include_actual_utilization)
     plans = list(
         LicenseItemPlan.objects.filter(
             license_id=license_id,
@@ -256,43 +306,87 @@ def reconcile_license_plans(license_id: int) -> dict:
             is_deleted=False,
             is_cancelled=False,
         )
-        .select_related("item_name", "import_item", "planning_rule")
+        .select_related("item_name", "import_item__hs_code", "planning_rule")
         .order_by("id")
+    )
+    from apps.license.services.planning_item_groups import current_norm_child_ids_for_plans
+
+    scoped_plan_ids = current_norm_child_ids_for_plans(plans)
+    scoped_plan_ids.update({plan.pk: plan.child_membership_id for plan in plans if plan.child_membership_id})
+    scoped_plan_counts = Counter(
+        (plan.import_item_id, scoped_plan_ids[plan.pk]) for plan in plans if plan.pk in scoped_plan_ids
+    )
+    manual_target_counts = Counter(
+        (plan.import_item_id, plan.item_name_id) for plan in plans if plan.pk not in scoped_plan_ids
     )
     by_plan_id = {}
     groups = defaultdict(list)
     for plan in plans:
         groups[plan.import_item_id].append(plan)
     group_results = {}
+    actual_keys_by_plan = {}
     for import_item_id, group_plans in groups.items():
         row_usage = {}
         usage_details = {}
         theoretical_rows = []
+        fixed_group = any(plan.pk in scoped_plan_ids for plan in group_plans)
         for plan in group_plans:
+            membership_id = scoped_plan_ids.get(plan.pk)
             # A generated line may represent several source rows.  New
             # canonical plans retain that immutable source list in provenance;
             # legacy rows conservatively use their persisted anchor.
-            source_ids = (plan.allocation_provenance or {}).get("source_item_ids") or [plan.import_item_id]
+            source_ids = (
+                [plan.import_item_id] if membership_id
+                else (plan.allocation_provenance or {}).get("source_item_ids") or [plan.import_item_id]
+            )
+            usage_map = usage["scoped_mapped"] if membership_id else usage["legacy_mapped"]
+            target_id = membership_id or plan.item_name_id
+            if include_actual_utilization:
+                actual_keys_by_plan[plan.pk] = {
+                    (bool(membership_id), int(source_id), target_id) for source_id in source_ids
+                }
+            ambiguous = scoped_plan_counts[plan.import_item_id, membership_id] > 1 or (
+                not membership_id
+                and "manual_requested_unit_price" in (plan.allocation_provenance or {})
+                and manual_target_counts[plan.import_item_id, plan.item_name_id] > 1
+            )
             available = _usage_bucket()
-            for source_id in source_ids:
-                values = usage["mapped"].get((int(source_id), plan.item_name_id), _usage_bucket())
+            for source_id in (source_ids if not ambiguous else ()):
+                values = usage_map.get((int(source_id), target_id), _usage_bucket())
                 for key in available:
                     available[key] += values[key]
             committed = available["boe_used_quantity"] + available["unlinked_allotment_quantity"]
             row_usage[plan.id] = committed
-            usage_details[plan.id] = (source_ids, available)
-            theoretical_rows.append({"key": plan.id, "theoretical_qty": _theoretical_quantity(plan)})
+            usage_details[plan.id] = (source_ids, available, ambiguous)
+            planned_qty = (plan.planned_quantity or ZERO) if membership_id else _theoretical_quantity(plan)
+            theoretical_rows.append({"key": plan.id, "theoretical_qty": planned_qty})
 
         # A split may be anchored to one representative import item while its
         # planner basis is the matched import *group* quantity. For a complete
         # percentage split, the persisted theoretical total is that canonical
         # source ceiling (and is what Auto Plan's 100% invariant guarantees).
-        source_quantity = sum((row["theoretical_qty"] for row in theoretical_rows), ZERO)
-        allocation = reconcile_split_allocation(source_quantity, theoretical_rows, row_usage)
+        total_planned = sum((row["theoretical_qty"] for row in theoretical_rows), ZERO)
+        if fixed_group:
+            source_quantity = group_plans[0].import_item.quantity or ZERO
+            committed_total = sum(row_usage.values(), ZERO)
+            allocation = {
+                "rows": [
+                    {**row, "committed_qty": row_usage[row["key"]], "reconciled_qty": row["theoretical_qty"]}
+                    for row in theoretical_rows
+                ],
+                "source_quantity": source_quantity,
+                "theoretical_total": total_planned,
+                "committed_total": committed_total,
+                "reconciled_total": total_planned,
+                "group_excess_quantity": max(committed_total - source_quantity, ZERO),
+                "manual_review_required": committed_total > source_quantity,
+            }
+        else:
+            allocation = reconcile_split_allocation(total_planned, theoretical_rows, row_usage)
         group_results[import_item_id] = allocation
         allocated_by_id = {row["key"]: row for row in allocation["rows"]}
         for plan in group_plans:
-            source_ids, available = usage_details[plan.id]
+            source_ids, available, ambiguous = usage_details[plan.id]
             committed_qty = row_usage[plan.id]
             committed_cif = available["boe_used_cif"] + available["unlinked_allotment_cif"]
             reconciled_qty = allocated_by_id[plan.id]["reconciled_qty"]
@@ -308,7 +402,9 @@ def reconcile_license_plans(license_id: int) -> dict:
             # With no utilization-driven reallocation, retain a persisted CIF
             # that may come from STANDARD/manual semantics rather than price.
             # (A split child's theoretical share includes its actual-at-plan.)
-            if committed_qty == ZERO and reconciled_qty == _theoretical_quantity(plan):
+            if plan.pk in scoped_plan_ids:
+                reconciled_cif = plan.planned_cif_fc or ZERO
+            elif committed_qty == ZERO and reconciled_qty == _theoretical_quantity(plan):
                 reconciled_cif = _theoretical_cif(plan)
             raw_remaining_qty = residual_qty
             raw_remaining_cif = max(reconciled_cif - committed_cif, ZERO)
@@ -317,7 +413,7 @@ def reconcile_license_plans(license_id: int) -> dict:
             )
             excess_qty = max(committed_qty - reconciled_qty, ZERO)
             excess_cif = max(committed_cif - reconciled_cif, ZERO)
-            if allocation["manual_review_required"] or excess_qty > ZERO or excess_cif > ZERO:
+            if ambiguous or allocation["manual_review_required"] or excess_qty > ZERO or excess_cif > ZERO:
                 status = "MANUAL_PLANNING_REQUIRED"
             elif remaining_qty == ZERO:
                 status = "FULLY_UTILIZED"
@@ -329,7 +425,10 @@ def reconcile_license_plans(license_id: int) -> dict:
                 **available,
                 "planning_family": None,
                 "planning_target_item_id": plan.item_name_id,
-                "mapping_status": "MAPPED_EXPLICIT" if committed_qty else "NO_ACTUAL_USAGE",
+                "mapping_status": (
+                    "AMBIGUOUS_SCOPE_PLAN" if ambiguous
+                    else "MAPPED_EXPLICIT" if committed_qty else "NO_ACTUAL_USAGE"
+                ),
                 "unmapped_actual_quantity": sum((
                     usage["unmapped_by_source"].get(int(source_id), _usage_bucket())["boe_used_quantity"]
                     + usage["unmapped_by_source"].get(int(source_id), _usage_bucket())["unlinked_allotment_quantity"]
@@ -342,8 +441,8 @@ def reconcile_license_plans(license_id: int) -> dict:
                 ), ZERO),
                 "effective_used_quantity": committed_qty,
                 "effective_used_cif": committed_cif,
-                "percentage_theoretical_quantity": _theoretical_quantity(plan),
-                "percentage_theoretical_cif": _theoretical_cif(plan),
+                "percentage_theoretical_quantity": allocated_by_id[plan.id]["theoretical_qty"],
+                "percentage_theoretical_cif": reconciled_cif if plan.pk in scoped_plan_ids else _theoretical_cif(plan),
                 "theoretical_quantity": reconciled_qty,
                 "theoretical_cif": reconciled_cif,
                 "reconciled_planned_quantity": reconciled_qty,
@@ -399,23 +498,38 @@ def reconcile_license_plans(license_id: int) -> dict:
         Decimal(str(plan.allocation_provenance["opening_operational_cif"]))
         for plan in operational_snapshot_rows
     }
-    effective_balance_cif = apply_operational_cif_ceiling(
-        [(plan, by_plan_id[plan.id]) for plan in plans], max(license_obj.get_balance_cif, Decimal("0")),  # CAP clamp
-    )
-    # Presentation and persistence share the same gross-CIF cap.  Apply a
-    # plan-specific CIF adjustment to percentage children only; quantities and
-    # configured rule prices remain immutable.  This prevents a stale
-    # "remaining CIF" from showing a theoretical Olive value after Food/PKO
-    # have consumed the actual balance.
+    raw_balance = license_obj.get_balance_cif
+    live_balance = max(raw_balance, ZERO)
     from apps.license.models import LicenseExportItemModel
     from apps.license.services.percentage_group_solver import reduce_high_rate_first
+
     gross_cif = sum((Decimal(str(value or 0)) for value in LicenseExportItemModel.objects.filter(
         license_id=license_id
     ).values_list("cif_fc", flat=True)), ZERO)
     actual_cif = sum((bucket["boe_used_cif"] + bucket["unlinked_allotment_cif"] for bucket in usage["mapped"].values()), ZERO)
     actual_cif += sum((row["cif_fc"] for row in usage["unmapped_usage"]), ZERO)
     actual_balance_cif = max(gross_cif - actual_cif, ZERO)
-    percentage_plans = [plan for plan in plans if (plan.allocation_provenance or {}).get("strategy") == "SPLIT_BY_PERCENT"]
+    manual_opening_cif = min(live_balance, actual_balance_cif).quantize(CIF_QUANTUM, rounding=ROUND_DOWN)
+    retained = [(plan, by_plan_id[plan.pk]) for plan in plans if plan.pk not in exclude_plan_ids]
+    manual = [(plan, row) for plan, row in retained if "manual_requested_unit_price" in (plan.allocation_provenance or {})]
+    legacy = [(plan, row) for plan, row in retained if "manual_requested_unit_price" not in (plan.allocation_provenance or {})]
+    # Older plans lack the per-target baseline needed to credit transactions
+    # against a reservation safely. Keep their saved CIF as the commitment.
+    for plan, row in legacy:
+        row["planning_cif_reservation"] = plan.planned_cif_fc or ZERO
+    effective_balance_cif = apply_operational_cif_ceiling(legacy, live_balance)
+    if manual:
+        from apps.license.services.manual_plan_edit import reprice_manual_plans
+
+        reprice_manual_plans(manual, max(manual_opening_cif - sum(
+            (row["planning_cif_reservation"] for _, row in legacy), ZERO,
+        ), ZERO))
+
+    percentage_plans = [
+        plan for plan in plans if plan.pk not in scoped_plan_ids
+        and (plan.allocation_provenance or {}).get("strategy") == "SPLIT_BY_PERCENT"
+        and "manual_requested_unit_price" not in (plan.allocation_provenance or {})
+    ]
     other_plan_cif = sum((Decimal(str(plan.planned_cif_fc or 0)) for plan in plans if plan not in percentage_plans), ZERO)
     if percentage_plans:
         adjustment = reduce_high_rate_first(
@@ -436,11 +550,19 @@ def reconcile_license_plans(license_id: int) -> dict:
                 "cif_cap_adjustment": member["cif_cap_reduction_cif"],
                 "adjustment_reason": member["adjustment_reason"],
             })
+    if include_actual_utilization and any(
+        (plan.allocation_provenance or {}).get("percentage") is not None for plan in plans
+    ):
+        from apps.license.services.plan_actual_utilization import attach_actual_utilization
+
+        attach_actual_utilization(license_obj, by_plan_id, actual_keys_by_plan, usage)
+
     return {
         "plans": by_plan_id,
         "groups": group_results,
         "unmapped_usage": usage["unmapped_usage"],
-        "raw_balance_cif": license_obj.get_balance_cif,
+        "raw_balance_cif": raw_balance,
+        "manual_opening_cif": manual_opening_cif,
         "effective_balance_cif": effective_balance_cif,
         "operational_snapshot_inconsistent": len(operational_snapshots) > 1,
     }

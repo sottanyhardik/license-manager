@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from "react";
+import { ruleRequestError } from "./ruleRequestError";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import api from "@/api/axios";
 import { openAuthedFile } from "@/utils/documentDownload";
@@ -33,6 +34,10 @@ interface UseItemReportDataOptions {
  */
 export function useItemReportData({ buildPath, availableItemsPath, debouncedFilters, exportFilename, requireQuery = true, enabled = true }: UseItemReportDataOptions) {
     const [reportData, setReportData] = useState<Record<string, any> | null>(null);
+    const [requestedAt, setRequestedAt] = useState(0);
+    const loadedKey = useRef<string | null>(null);
+    const [error, setError] = useState(false);
+    const [ruleError, setRuleError] = useState("");
     const [loading, setLoading] = useState(false);
     const [downloading, setDownloading] = useState(false);
     const [itemNameOptions, setItemNameOptions] = useState<SelectOption[]>([]);
@@ -49,7 +54,7 @@ export function useItemReportData({ buildPath, availableItemsPath, debouncedFilt
                 const response = await api.get(availableItemsPath);
                 const items = response.data || [];
                 if (isMounted) {
-                    setItemNameOptions(items.map((item: any) => ({value: item.id, label: item.name})));
+                    setItemNameOptions(items.map((item: any) => ({value: String(item.id), label: item.name})));
                 }
             } catch {
                 if (isMounted) {
@@ -65,28 +70,46 @@ export function useItemReportData({ buildPath, availableItemsPath, debouncedFilt
         };
     }, [availableItemsPath]);
 
-    const loadReport = useCallback(async () => {
-        setLoading(true);
-        try {
-            const response = await api.get(buildPath({format: "json", ...debouncedFilters}));
-            setReportData(response.data);
-        } catch {
-            toast.error('Failed to load report. Please try again.');
-            setReportData(null);
-        } finally {
-            setLoading(false);
-        }
-    }, [buildPath, debouncedFilters]);
-
+    const path = buildPath({format: "json", ...debouncedFilters});
+    const canLoad = !requireQuery || Boolean(debouncedFilters.selectedItemNames?.length
+        || debouncedFilters.productDescSearch || debouncedFilters.hsnCodeSearch);
     useEffect(() => {
-        // Item Report shows every item by default (`requireQuery: false`); the Planned Report keeps its query gate.
         if (!enabled) return;
-        if (!requireQuery || (debouncedFilters.selectedItemNames?.length ?? 0) > 0 || debouncedFilters.productDescSearch || debouncedFilters.hsnCodeSearch) {
-            loadReport();
-        } else {
+        if (!canLoad) {
+            loadedKey.current = null;
             setReportData(null);
+            setLoading(false);
+            setError(false);
+            return;
         }
-    }, [debouncedFilters, loadReport, requireQuery, enabled]);
+        const key = path;
+        if (loadedKey.current === key) {
+            setLoading(false);
+            return;
+        }
+        const request = new AbortController();
+        const startedAt = performance.now();
+        setLoading(true);
+        setError(false);
+        setRuleError("");
+        api.get(path, { signal: request.signal })
+            .then((response) => {
+                if (request.signal.aborted) return;
+                loadedKey.current = key;
+                setRequestedAt(startedAt);
+                setReportData(response.data);
+            })
+            .catch((failure: unknown) => {
+                if (request.signal.aborted) return;
+                setRuleError(ruleRequestError(failure));
+                loadedKey.current = null;
+                setError(true);
+                setReportData(null);
+                toast.error("Failed to load report. Please try again.");
+            })
+            .finally(() => { if (!request.signal.aborted) setLoading(false); });
+        return () => request.abort();
+    }, [enabled, canLoad, path]);
 
     const handleExport = useCallback(async (currentFilters: ReportFilterValues) => {
         setDownloading(true);
@@ -149,12 +172,14 @@ export function useItemReportData({ buildPath, availableItemsPath, debouncedFilt
     }, [editingCell, editValue]);
 
     return {
-        reportData,
+        reportData: loadedKey.current === path ? reportData : null,
+        requestedAt,
         setReportData,
         loading,
+        error,
+        ruleError,
         downloading,
         itemNameOptions,
-        loadReport,
         handleExport,
         editingCell,
         editValue,

@@ -278,7 +278,7 @@ class Command(BaseCommand):
         created = updated = skipped = 0
         groups = {g.name: g for g in ItemGroup.objects.all()}
         norms = {n.norm_class: n for n in SIONNormClass.objects.all()}
-        for r in records:
+        for r in sorted(records, key=lambda record: bool(record["data"].get("parent__name"))):
             d = r["data"]
             gk = d.get("group__name")
             group = groups.get(gk) if gk else None
@@ -289,16 +289,22 @@ class Command(BaseCommand):
             if nk and norm is None:
                 self._warn_skip("ItemName", d.get("name"),
                                 f"sion_norm_class '{nk}' not found; setting NULL")
-            _, was_created = ItemName.objects.update_or_create(
-                name=d["name"],
-                defaults={
-                    "is_active": d.get("is_active", True),
-                    "restriction_percentage": d.get("restriction_percentage", 0),
-                    "display_order": d.get("display_order", 1),
-                    "group": group,
-                    "sion_norm_class": norm,
-                },
-            )
+            defaults = {
+                "is_active": d.get("is_active", True),
+                "restriction_percentage": d.get("restriction_percentage", 0),
+                "display_order": d.get("display_order", 1),
+                "group": group,
+                "sion_norm_class": norm,
+            }
+            if "parent__name" in d:
+                parent_name = d["parent__name"]
+                parent = ItemName.objects.filter(name=parent_name).first() if parent_name else None
+                if parent_name and (parent is None or parent.parent_id or parent.name == d["name"]):
+                    self._warn_skip("ItemName", d["name"], f"invalid top-level parent '{parent_name}'")
+                    skipped += 1
+                    continue
+                defaults["parent"] = parent
+            _, was_created = ItemName.objects.update_or_create(name=d["name"], defaults=defaults)
             created += was_created
             updated += not was_created
         return created, updated, skipped

@@ -1,3 +1,4 @@
+from django.db import transaction
 from rest_framework import serializers
 
 from apps.accounts.permissions import CompanyPermission
@@ -287,8 +288,17 @@ class ItemHeadSerializer(AuditSerializerMixin):
 
 
 # ---- Item Name ----
+class ItemNameChildSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ItemNameModel
+        fields = ["id", "name"]
+
+
 class ItemNameSerializer(AuditSerializerMixin):
     group_name = serializers.CharField(source='group.name', read_only=True, required=False)
+    parent_name = serializers.CharField(source="parent.name", read_only=True, default=None)
+    sub_items = serializers.SerializerMethodField()
+    sub_item_names = serializers.SerializerMethodField()
     sion_norm_class_label = serializers.SerializerMethodField()
     norms = serializers.PrimaryKeyRelatedField(many=True, queryset=SionNormClassModel.objects.all(), required=False)
     norm_details = serializers.SerializerMethodField()
@@ -296,6 +306,92 @@ class ItemNameSerializer(AuditSerializerMixin):
     class Meta(AuditSerializerMixin.Meta):
         model = ItemNameModel
         fields = "__all__"
+        read_only_fields = (*AuditSerializerMixin.Meta.read_only_fields, "is_tombstone")
+
+    def validate(self, attrs):
+        self._validate_parent(self.instance, attrs)
+        return super().validate(attrs)
+
+    @staticmethod
+    def _validate_parent(item, attrs):
+        parent = attrs.get("parent", item.parent if item and item.parent_id else None)
+        if item and item.parent_id and (parent is None or parent.pk != item.parent_id):
+            raise serializers.ValidationError({"parent": "An existing sub-item must keep its parent."})
+        if parent:
+            if item and (parent.pk == item.pk or item.sub_items.exists()):
+                raise serializers.ValidationError({"parent": "A parent Item Name cannot be made a sub-item."})
+            if parent.parent_id:
+                raise serializers.ValidationError({"parent": "Select a top-level Item Name."})
+            if (not parent.is_active or parent.is_tombstone) and (item is None or item.parent_id != parent.pk):
+                raise serializers.ValidationError({"parent": "Select an active Item Name."})
+            name = attrs.get("name", item.name if item else "")
+            matches = parent.sub_items.filter(normalized_name=ItemNameModel.normalize_name(name))
+            if item:
+                matches = matches.exclude(pk=item.pk)
+            if matches.exists():
+                raise serializers.ValidationError({"name": "This parent already has a sub-item with this name."})
+
+    @transaction.atomic
+    def create(self, validated_data):
+        parent = validated_data.get("parent")
+        if parent:
+            validated_data["parent"] = self._lock_items([parent.pk])[parent.pk]
+            self._validate_parent(None, validated_data)
+        instance = super().create(validated_data)
+        if parent:
+            self._record_hierarchy_change(instance, None, validated_data.get("created_by"))
+        return instance
+
+    @transaction.atomic
+    def update(self, instance, validated_data):
+        parent = validated_data.get("parent")
+        item_ids = [instance.pk]
+        if parent:
+            item_ids.append(parent.pk)
+        if instance.parent_id:
+            item_ids.append(instance.parent_id)
+        locked = self._lock_items(item_ids)
+        instance = locked[instance.pk]
+        if parent:
+            validated_data["parent"] = locked[parent.pk]
+        self._validate_parent(instance, validated_data)
+        old_parent_id = instance.parent_id
+        instance = super().update(instance, validated_data)
+        if instance.parent_id != old_parent_id:
+            self._record_hierarchy_change(instance, old_parent_id, validated_data.get("modified_by"))
+        return instance
+
+    @staticmethod
+    def _record_hierarchy_change(instance, old_parent_id, user):
+        from apps.license.models import ProductIntelAuditEvent
+
+        ProductIntelAuditEvent.objects.create(
+            action="item_name_hierarchy_changed", user=user,
+            detail={"item_id": instance.pk, "old_parent_id": old_parent_id, "parent_id": instance.parent_id},
+        )
+
+    @staticmethod
+    def _lock_items(item_ids):
+        items = {
+            obj.pk: obj
+            for obj in ItemNameModel.objects.select_for_update().filter(pk__in=item_ids).order_by("pk")
+        }
+        if len(items) != len(set(item_ids)):
+            raise serializers.ValidationError({"parent": "The selected Item Name no longer exists."})
+        return items
+
+    @staticmethod
+    def _active_sub_items(obj):
+        prefetched = getattr(obj, "_active_sub_items", None)
+        if prefetched is None:
+            prefetched = obj._active_sub_items = list(obj.sub_items.filter(is_active=True, is_tombstone=False))
+        return prefetched
+
+    def get_sub_items(self, obj):
+        return ItemNameChildSerializer(self._active_sub_items(obj), many=True).data
+
+    def get_sub_item_names(self, obj):
+        return ", ".join(child.name for child in self._active_sub_items(obj))
 
     def get_sion_norm_class_label(self, obj):
         """Return formatted label for SION norm class"""

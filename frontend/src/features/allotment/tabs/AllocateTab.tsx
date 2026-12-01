@@ -23,7 +23,7 @@ export function AllocateTab({ id }: { id: number }) {
     return (
         <div className="h-[min(860px,calc(100dvh-12rem))] min-h-[520px] overflow-hidden rounded-lg border border-border/70">
             <Suspense fallback={<LoadingState variant="spinner" label="Loading allocation workspace" />}>
-                <AllotmentAction allotmentId={id} isModal onClose={undefined} />
+                <AllotmentAction allotmentId={id} isModal hideDgftFetch onClose={undefined} />
             </Suspense>
         </div>
     );

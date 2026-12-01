@@ -653,7 +653,7 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                                                                                 <td>{boe.date ? formatDate(boe.date) : '-'}</td>
                                                                                                 <td>{boe.port || '-'}</td>
                                                                                                 <td>{boe.company || '-'}</td>
-                                                                                                <td>{formatFiniteDecimal(boe.quantity)}</td>
+                                                                                                <td>{formatFiniteDecimal(boe.quantity, 3)}</td>
                                                                                                 <td>{formatFiniteDecimal(boe.cif_fc)}</td>
                                                                                                 <td>{formatFiniteDecimal(boe.cif_inr)}</td>
                                                                                             </tr>
@@ -682,7 +682,7 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                                                                         {usageData.allotments.map((allotment) => (
                                                                                             <tr key={allotment.id}>
                                                                                                 <td>{allotment.company || '-'}</td>
-                                                                                                <td>{formatFiniteDecimal(allotment.quantity)}</td>
+                                                                                                <td>{formatFiniteDecimal(allotment.quantity, 3)}</td>
                                                                                                 <td>{formatFiniteDecimal(allotment.cif_fc)}</td>
                                                                                                 <td>{formatFiniteDecimal(allotment.cif_inr)}</td>
                                                                                             </tr>
@@ -891,16 +891,16 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                                                     )}
                                                                 </td>
                                                                 <td className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
-                                                                    {formatFiniteDecimal(item.quantity)}
+                                                                    {formatFiniteDecimal(item.quantity, 3)}
                                                                 </td>
                                                                 <td className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
-                                                                    {formatFiniteDecimal(item.allotted_quantity)}
+                                                                    {formatFiniteDecimal(item.allotted_quantity, 3)}
                                                                 </td>
                                                                 <td className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
-                                                                    {formatFiniteDecimal(item.debited_quantity)}
+                                                                    {formatFiniteDecimal(item.debited_quantity, 3)}
                                                                 </td>
                                                                 <td className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
-                                                                    {formatFiniteDecimal(item.available_quantity)}
+                                                                    {formatFiniteDecimal(item.available_quantity, 3)}
                                                                 </td>
                                                                 <td
                                                                     onClick={(e) => e.stopPropagation()}
@@ -976,7 +976,7 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                                                                                     <td>{boe.date ? formatDate(boe.date) : '-'}</td>
                                                                                                     <td>{boe.port || '-'}</td>
                                                                                                     <td>{boe.company || '-'}</td>
-                                                                                                    <td>{formatFiniteDecimal(boe.quantity)}</td>
+                                                                                                    <td>{formatFiniteDecimal(boe.quantity, 3)}</td>
                                                                                                     <td>{formatFiniteDecimal(boe.cif_fc)}</td>
                                                                                                     <td>{formatFiniteDecimal(boe.cif_inr)}</td>
                                                                                                 </tr>
@@ -1005,7 +1005,7 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                                                                             {usageData.allotments.map((allotment) => (
                                                                                                 <tr key={allotment.id}>
                                                                                                     <td>{allotment.company || '-'}</td>
-                                                                                                    <td>{formatFiniteDecimal(allotment.quantity)}</td>
+                                                                                                    <td>{formatFiniteDecimal(allotment.quantity, 3)}</td>
                                                                                                     <td>{formatFiniteDecimal(allotment.cif_fc)}</td>
                                                                                                     <td>{formatFiniteDecimal(allotment.cif_inr)}</td>
                                                                                                 </tr>

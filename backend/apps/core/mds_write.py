@@ -34,6 +34,7 @@ from __future__ import annotations
 import logging
 
 from django.conf import settings
+from django.core.exceptions import ImproperlyConfigured
 from django.db import transaction
 from rest_framework import status
 from rest_framework.exceptions import APIException, ValidationError as DRFValidationError
@@ -80,6 +81,31 @@ def _client_mods():
     from mds_client.client import MDSUnavailable, MDSHTTPError
     from mds_client.sync import write_master, delete_master, refresh_local
     return MDSUnavailable, MDSHTTPError, write_master, delete_master, refresh_local
+
+
+def _create_client_mods():
+    from mds_client.client import MDSClient, MDSError, MDSHTTPError
+
+    return MDSClient, MDSError, MDSHTTPError
+
+
+def register_generated_item_name(child):
+    """Create a locally staged child in central MDS without replacing a name."""
+    if not mds_active_for(type(child)):
+        return
+    MDSClient, MDSError, MDSHTTPError = _create_client_mods()
+    model_label = _model_label(type(child))
+    try:
+        with MDSClient() as client:
+            client.create_master(model_label, {
+                "name": child.name, "parent": child.parent.name if child.parent_id else None,
+            })
+    except MDSHTTPError as exc:
+        if 400 <= exc.status_code < 500:
+            raise DRFValidationError(_mds_rejection_detail(exc.body)) from exc
+        raise MasterServiceUnavailable() from exc
+    except (MDSError, ImproperlyConfigured, ValueError) as exc:
+        raise MasterServiceUnavailable() from exc
 
 
 def _mds_rejection_detail(body):

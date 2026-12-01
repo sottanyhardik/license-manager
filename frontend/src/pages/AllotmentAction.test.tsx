@@ -200,6 +200,22 @@ describe("AllotmentAction canonical paired Max", () => {
         expect(lastParams).not.toHaveProperty("planning_target_item_id");
     });
 
+    it("preserves filter controls when collapsed and clears active chips", async () => {
+        renderScreen();
+        await screen.findByPlaceholderText("Qty");
+        const toggle = screen.getByRole("button", { name: "Filters" });
+        fireEvent.click(screen.getByRole("button", { name: "Set item description" }));
+        expect(screen.getByRole("button", { name: "Remove Item Description filter" })).toBeInTheDocument();
+        fireEvent.click(toggle);
+        expect(toggle).toHaveAttribute("aria-expanded", "false");
+        expect(screen.getByTestId("item-description")).not.toBeVisible();
+        expect(screen.getByRole("region", { name: "Active filters" })).toBeVisible();
+        fireEvent.click(toggle);
+        expect(screen.getByTestId("item-description")).toHaveTextContent("Independent description");
+        fireEvent.click(screen.getByRole("button", { name: "Clear All" }));
+        expect(screen.queryByRole("region", { name: "Active filters" })).not.toBeInTheDocument();
+    });
+
     it("sends an independently entered description after the normal debounce", async () => {
         renderScreen();
         await screen.findByPlaceholderText("Qty");

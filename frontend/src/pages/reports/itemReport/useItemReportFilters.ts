@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import api from "@/api/axios";
+import { fetchAllPages } from "@/hooks/fetchAllPages";
 import { useDebouncedFilters } from "@/hooks/useDebounce";
 import { usePurchaseStatusOptions, useSionNormOptions } from "@/hooks/useMasterOptions";
-import type { ReportFilterValues } from "./reportQueryString";
+import { normalizeReportNumber, type ReportFilterValues } from "./reportQueryString";
 
 export type SelectOption = { value: string; label: string };
 
@@ -15,7 +15,7 @@ function isDefaultSelection(selected: string[], options: SelectOption[]): boolea
 
 /**
  * Encapsulates every filter used by the Item Report and Planned Report
- * pages: state, change handlers, "clear filters", and the shared 500ms
+ * pages: state, change handlers, "clear filters", and the shared
  * debounce wiring that drives when the report actually reloads.
  *
  * Both reports use the exact same filter set (item names, companies,
@@ -25,47 +25,50 @@ function isDefaultSelection(selected: string[], options: SelectOption[]): boolea
 /** Item Report Planning Status filter (server-side `planning_status`). */
 export type PlanningStatus = "all" | "planned" | "unplanned";
 
-export function useItemReportFilters() {
-    const [selectedItemNames, setSelectedItemNames] = useState<unknown[]>([]);
-    const [minBalance, setMinBalance] = useState(200);
-    const [minAvailQty, setMinAvailQty] = useState(0);
-    const [licenseStatus, setLicenseStatus] = useState('active');
-    const [selectedCompanies, setSelectedCompanies] = useState<unknown[]>([]);
-    const [excludeCompanies, setExcludeCompanies] = useState<unknown[]>([]);
-    const [isRestricted, setIsRestricted] = useState('all'); // 'all', 'true', 'false'
+export function useItemReportFilters(delay = 500, initial?: URLSearchParams) {
+    const values = (name: string) => initial?.get(name)?.split(",").filter(Boolean) ?? [];
+    const [selectedItemNames, setSelectedItemNames] = useState<unknown[]>(() => values("item_names"));
+    const [minBalance, setMinBalance] = useState(() => normalizeReportNumber(initial?.get("min_balance"), 200));
+    const [minAvailQty, setMinAvailQty] = useState(() => normalizeReportNumber(initial?.get("min_avail_qty")));
+    const [licenseStatus, setLicenseStatus] = useState(() => initial?.get("license_status") || "active");
+    const [selectedCompanies, setSelectedCompanies] = useState<unknown[]>(() => values("company_ids"));
+    const [excludeCompanies, setExcludeCompanies] = useState<unknown[]>(() => values("exclude_company_ids"));
+    const [isRestricted, setIsRestricted] = useState(() => initial?.get("is_restricted") || "all"); // 'all', 'true', 'false'
     // Purchase Status options + default selection both come from the
     // Purchase Status master (never hardcoded) — see useMasterOptions.ts.
     // Default = every status the master currently marks active, applied
     // once as soon as the master data loads (see effect below).
-    const { options: purchaseStatusOptions, loading: purchaseStatusLoading } = usePurchaseStatusOptions();
+    const { options: purchaseStatusOptions, loading: purchaseStatusLoading } = usePurchaseStatusOptions({ includeUnassigned: true });
     const { options: normOptions } = useSionNormOptions();
-    const [purchaseStatus, setPurchaseStatus] = useState<string[]>([]);
-    const purchaseStatusDefaultApplied = useRef(false);
+    const [purchaseStatus, setPurchaseStatus] = useState(() => values("purchase_status"));
+    const purchaseStatusDefaultApplied = useRef(initial?.has("purchase_status") ?? false);
     useEffect(() => {
         if (!purchaseStatusDefaultApplied.current && purchaseStatusOptions.length > 0) {
             purchaseStatusDefaultApplied.current = true;
             setPurchaseStatus(purchaseStatusOptions.map((o) => o.value));
         }
     }, [purchaseStatusOptions]);
-    const [productDescSearch, setProductDescSearch] = useState('');
+    const [productDescSearch, setProductDescSearch] = useState("");
     const [hsnCodeSearch, setHsnCodeSearch] = useState('');
-    const [selectedNorms, setSelectedNorms] = useState<string[]>([]);
-    const [selectedNotifications, setSelectedNotifications] = useState<string[]>([]);
+    const [selectedNorms, setSelectedNorms] = useState(() => values("norms"));
+    const [selectedNotifications, setSelectedNotifications] = useState(() => values("notification_numbers"));
     const [notificationOptions, setNotificationOptions] = useState<SelectOption[]>([]);
-    const [expiryDateFrom, setExpiryDateFrom] = useState('');
-    const [expiryDateTo, setExpiryDateTo] = useState('');
-    const [planningStatus, setPlanningStatus] = useState<PlanningStatus>('all');
-    const [licenseNumbers, setLicenseNumbers] = useState('');
+    const [expiryDateFrom, setExpiryDateFrom] = useState(() => initial?.get("expiry_date_from") ?? "");
+    const [expiryDateTo, setExpiryDateTo] = useState(() => initial?.get("expiry_date_to") ?? "");
+    const [planningStatus, setPlanningStatus] = useState<PlanningStatus>(() => {
+        const status = initial?.get("planning_status");
+        return status === "planned" || status === "unplanned" ? status : "all";
+    });
+    const [licenseNumbers, setLicenseNumbers] = useState(() => initial?.get("license_numbers") ?? "");
 
     useEffect(() => {
         let isMounted = true;
 
         const fetchNotificationOptions = async () => {
             try {
-                const response = await api.get('masters/notification-numbers/', {
-                    params: {page_size: 200, ordering: 'code'},
-                });
-                const results = response.data?.results ?? response.data ?? [];
+                const results = await fetchAllPages<{ code: string; label?: string }>(
+                    'masters/notification-numbers/', { ordering: 'code' },
+                );
                 if (isMounted) {
                     setNotificationOptions(
                         results.map(({code, label}: {code: string; label?: string}) => ({
@@ -88,8 +91,8 @@ export function useItemReportFilters() {
         };
     }, []);
 
-    // Debounce all filters together - wait 500ms after last change
-    const filters: Required<ReportFilterValues> = useMemo(() => ({
+    // Coalesce changes to the standard controls.
+    const filters: ReportFilterValues = useMemo(() => ({
         selectedItemNames,
         minBalance,
         minAvailQty,
@@ -108,7 +111,7 @@ export function useItemReportFilters() {
         licenseNumbers,
     }), [selectedItemNames, minBalance, minAvailQty, licenseStatus, selectedCompanies, excludeCompanies, isRestricted, purchaseStatus, productDescSearch, hsnCodeSearch, selectedNorms, selectedNotifications, expiryDateFrom, expiryDateTo, planningStatus, licenseNumbers]);
 
-    const { debouncedFilters, isPending } = useDebouncedFilters(filters, 500);
+    const { debouncedFilters, isPending } = useDebouncedFilters(filters, delay);
 
     const handleItemNameChange = (values: unknown[] | null) => {
         setSelectedItemNames(values || []);

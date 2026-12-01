@@ -67,6 +67,7 @@ export default function ImportItemNameCell({
     const shownName = shownItems.map((i) => i.name).join(", ");
     const status = dirty ? (shownItems.length ? "MAPPED" : "CLEARED") : row.status;
     const label = row.description ?? `import item ${row.import_item_id}`;
+    const approvedNames = !dirty && row.approval?.status === "USER_APPROVED" && !row.overridden;
 
     if (editing) {
         return (
@@ -86,7 +87,7 @@ export default function ImportItemNameCell({
     }
 
     const tooltip =
-        status === "MULTIPLE" ? `Multiple (ambiguous): ${shownName}`
+        status === "MULTIPLE" && !approvedNames ? `Multiple (ambiguous): ${shownName}`
         : status === "CONFLICT" ? `Conflict: ${row.note}`
         : status === "CLEARED" ? "Cleared (deliberately no Item Name)"
         : shownName || "Not Mapped";
@@ -97,7 +98,9 @@ export default function ImportItemNameCell({
     } else if (status === "CLEARED") {
         content = <Badge variant="secondary" title="Deliberately cleared — distinct from Not Mapped">Cleared</Badge>;
     } else if (status === "MULTIPLE") {
-        content = <Badge variant="warning" title={shownName}>Multiple (ambiguous)</Badge>;
+        content = approvedNames
+            ? <span className="flex flex-wrap gap-1">{shownItems.map((item) => <Badge key={item.id} variant="secondary">{item.name}</Badge>)}</span>
+            : <Badge variant="warning" title={shownName}>Multiple (ambiguous)</Badge>;
     } else if (status === "CONFLICT") {
         content = <Badge variant="destructive" title={row.note}>Conflict{row.note ? `: ${row.note}` : ""}</Badge>;
     } else {

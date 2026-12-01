@@ -88,14 +88,14 @@ def _chapters(item_ids, exclude_import_ids) -> dict[int, set[str]]:
     return out
 
 
-def _conflict(record, items, legit, chapters, sions) -> tuple[str, str]:
+def _conflict(record, items, legit, chapters, sions, *, check_sion=True, check_hsn_chapter=True) -> tuple[str, str]:
     """→ (conflict, note). A conflict blocks the record (left unchanged, flagged): an Item Name not legitimate for the
     licence's SION, or one whose known HSN chapters exclude the record's chapter (every Item Name is checked). A note
     is informational — the context could not be verified (no HSN / no SION / no reference data) — and is shown."""
     licence_sions = sions.get(record.license_id, set())
     notes = []
     if licence_sions:
-        wrong = [i.name for i in items if legit[i.pk] is not None and not (legit[i.pk] & licence_sions)]
+        wrong = [i.name for i in items if check_sion and legit[i.pk] is not None and not (legit[i.pk] & licence_sions)]
         if wrong:
             return f"{', '.join(wrong)} not legitimate for licence SION {', '.join(sorted(licence_sions))}", ""
         unrestricted = [i.name for i in items if legit[i.pk] is None]
@@ -107,7 +107,7 @@ def _conflict(record, items, legit, chapters, sions) -> tuple[str, str]:
     if not hsn:
         notes.append("record has no HSN")
     else:
-        wrong = [f"{i.name} ({', '.join(sorted(chapters[i.pk]))})" for i in items if chapters.get(i.pk) and hsn[:2] not in chapters[i.pk]]
+        wrong = [f"{i.name} ({', '.join(sorted(chapters[i.pk]))})" for i in items if check_hsn_chapter and chapters.get(i.pk) and hsn[:2] not in chapters[i.pk]]
         if wrong:
             return f"HSN {hsn} is outside the chapters used by {', '.join(wrong)}", ""
         unknown = [i.name for i in items if not chapters.get(i.pk)]
@@ -125,7 +125,10 @@ def _records_for(key: str, *, lock: bool = False, raw_descriptions=None) -> list
     raw_hits = [d for d in raw_descriptions if description_key(d) == key]
     qs = LicenseImportItemsModel.objects.filter(description__in=raw_hits)
     if lock:
-        list(qs.select_for_update(of=("self",)).order_by("pk").values_list("pk", flat=True))
+        from apps.license.services.product_intelligence.import_item_approval import lock_licences
+
+        lock_licences(list(qs.order_by().values_list("license_id", flat=True).distinct()))
+        qs = qs.select_for_update(no_key=True, of=("self",))
     return list(qs.select_related("hs_code", "license").prefetch_related("items").order_by("pk"))
 
 
@@ -146,7 +149,9 @@ def _apply(mapping: ImportDescriptionMapping, records: list, *, user, status: st
     # An active Description + HSN approval outranks this description-only mapping (owner amendment 2026-11-20).
     from apps.license.services.product_intelligence import import_item_approval as ia
 
-    approved_ids = set(ia.coverage(records)) if records else set()
+    from apps.license.services.norm_import_mapping import configured_source_ids
+
+    approved_ids = set(ia.coverage(records)) | configured_source_ids(records) | {r.pk for r in records if r.mapping_reapproval_required}
     approved = len(approved_ids)
     if approved_ids:
         records = [r for r in records if r.pk not in approved_ids]
@@ -284,20 +289,25 @@ def auto_apply(import_item_id: int) -> str | None:
     with transaction.atomic():
         from apps.license.services.product_intelligence import import_item_approval as ia
 
-        probe = LicenseImportItemsModel.objects.filter(pk=import_item_id).only("description").first()
-        if probe is not None and description_key(probe.description):
-            ia.lock_approvals([key_hash(description_key(probe.description))])  # approval row before the record (approve() order)
+        probe = LicenseImportItemsModel.objects.filter(pk=import_item_id).only("description", "license_id").first()
+        probe_key = description_key(probe.description) if probe else None
+        if not probe_key:
+            return None
+        ia.lock_approvals(ia.identity_hashes(probe.description))
+        mapping = (ImportDescriptionMapping.objects.select_for_update(no_key=True)
+                   .filter(key_hash=key_hash(probe_key), is_active=True).first())
+        ia.lock_licences([probe.license_id])
         record = (LicenseImportItemsModel.objects.select_for_update(of=("self",)).filter(pk=import_item_id)
                   .select_related("hs_code", "license").prefetch_related("items").first())
         if record is None or not (record.description or "").strip():
+            return None
+        if record.mapping_reapproval_required:
             return None
         if ia.apply_for_records([record])["covered"]:
             return "APPROVED"  # Description + HSN approval (or clear) decides; the description mapping never applies
         if ImportItemNameOverride.objects.filter(import_item_id=record.pk).exists():
             return None
-        mapping = (ImportDescriptionMapping.objects.select_for_update(no_key=True)
-                   .filter(key_hash=key_hash(description_key(record.description)), is_active=True).first())
-        if mapping is None:
+        if mapping is None or description_key(record.description) != probe_key:
             return None
         # A new / re-described record: versioned and its licence re-planned, without a per-record plan archive (bulk imports).
         result = _apply(mapping, [record], user=None, status=ImportItemDescriptionMapping.AUTO,
@@ -307,6 +317,24 @@ def auto_apply(import_item_id: int) -> str | None:
     return ImportItemDescriptionMapping.CONFLICT if result["conflicts"] else ImportItemDescriptionMapping.AUTO
 
 
+def schedule_bulk_mapping(ids, *, using):
+    """Bulk inserts omit post_save; apply the same registry after commit."""
+    def apply():
+        from apps.license.services.product_intelligence import import_item_approval as ia
+
+        with transaction.atomic(using=using):
+            sources = LicenseImportItemsModel.objects.filter(pk__in=ids).order_by()
+            ia.lock_approvals({
+                key for description in sources.values_list("description", flat=True).distinct()
+                for key in ia.identity_hashes(description)
+            })
+            ia.lock_licences(list(sources.values_list("license_id", flat=True).distinct()))
+            records = list(sources.select_for_update(no_key=True, of=("self",)).select_related("hs_code").order_by("pk"))
+            ia.apply_for_records(records)
+
+    transaction.on_commit(apply, using=using, robust=True)
+
+
 def apply_for_licence(license_id: int) -> int:
     """Bulk saves (incl. ``bulk_create``, which sends no post_save): apply every exact saved description mapping to this
     licence's import items that do not carry its current version yet. Returns the number of records mapped (AUTO)."""
@@ -314,8 +342,13 @@ def apply_for_licence(license_id: int) -> int:
     with transaction.atomic():
         from apps.license.services.product_intelligence import import_item_approval as ia
 
-        ia.lock_approvals({key_hash(k) for k in (description_key(d) for d in LicenseImportItemsModel.objects.filter(license_id=license_id)
-                                                 .exclude(description__isnull=True).exclude(description="").values_list("description", flat=True).distinct()) if k})
+        descriptions = list(LicenseImportItemsModel.objects.filter(license_id=license_id).order_by()
+                            .values_list("description", flat=True).distinct())
+        ia.lock_approvals({key for description in descriptions for key in ia.identity_hashes(description)})
+        hashes = {key_hash(key) for description in descriptions if (key := description_key(description))}
+        mappings = list(ImportDescriptionMapping.objects.select_for_update(no_key=True)
+                        .filter(key_hash__in=hashes, is_active=True).order_by("pk"))
+        ia.lock_licences([license_id])
         records = list(LicenseImportItemsModel.objects.select_for_update(of=("self",)).filter(license_id=license_id)
                        .exclude(description__isnull=True).exclude(description="").select_related("hs_code", "license").prefetch_related("items").order_by("pk"))
         ia.apply_for_records(records)  # approvals first; their records are skipped by ``_apply`` below
@@ -324,8 +357,9 @@ def apply_for_licence(license_id: int) -> int:
             k = description_key(r.description)
             if k:
                 by_hash[key_hash(k)].append(r)
-        for mapping in (ImportDescriptionMapping.objects.select_for_update(no_key=True)
-                        .filter(key_hash__in=list(by_hash), is_active=True).order_by("pk")):
+        for mapping in mappings:
+            if mapping.key_hash not in by_hash:
+                continue
             result = _apply(mapping, by_hash[mapping.key_hash], user=None, status=ImportItemDescriptionMapping.AUTO,
                             change_detail={"action": "AUTO", "license": license_id}, plan_impact=False)
             mapped += result["applied"]
@@ -366,10 +400,11 @@ def description_index() -> dict[str, dict]:
         if not k:
             continue
         g = groups.setdefault(k, {"key": k, "counts": defaultdict(int), "record_ids": [], "hsn": set(), "sion": set(), "licences": set(),
-                                  "numbers": set(), "refs": {}, "combos": defaultdict(list)})
+                                  "numbers": set(), "refs": {}, "combos": defaultdict(list), "exact_combos": defaultdict(list)})
         g["counts"][desc] += 1
         g["record_ids"].append(pk)
         g["combos"][norm_hsn(hsn)].append(pk)
+        g["exact_combos"][desc, norm_hsn(hsn)].append(pk)
         g["licences"].add(lic)
         g["numbers"].add(number)
         g["refs"][lic] = number  # distinct licences: id → licence number (a licence with two matching records appears once)
@@ -410,7 +445,7 @@ def description_rows(*, q: str = "", status: str = "", sion: str = "", filters=N
     applied_by_item: dict[int, dict] = {a["import_item_id"]: a for a in ImportItemDescriptionMapping.objects.values(
         "import_item_id", "mapping_id", "applied_version", "status", "detail")}
     overridden_ids = set(ImportItemNameOverride.objects.values_list("import_item_id", flat=True))
-    approvals = {(a.key_hash, a.hsn_code): a for a in ImportItemMappingApproval.objects.filter(is_active=True)}
+    approvals = {(a.description, a.hsn_code): a for a in ImportItemMappingApproval.objects.filter(is_active=True)}
     links: dict[int, set[int]] = defaultdict(set)  # actual links of records that carry a mapping (manual drift → PARTIAL)
     through = LicenseImportItemsModel.items.through
     for item_id, name_id in through.objects.filter(licenseimportitemsmodel_id__in=list(applied_by_item)).values_list("licenseimportitemsmodel_id", "itemnamemodel_id"):
@@ -430,15 +465,15 @@ def description_rows(*, q: str = "", status: str = "", sion: str = "", filters=N
         reasons = []
         covered_ids = set()
         approved_c = cleared_c = 0
-        for h, pks in g["combos"].items():
-            ap = approvals.get((kh, h))
+        for identity, pks in g["exact_combos"].items():
+            ap = approvals.get(identity)
             if ap:
                 covered_ids.update(pks)
                 if ap.item_id:
                     approved_c += 1
                 else:
                     cleared_c += 1
-        all_covered = bool(g["combos"]) and approved_c + cleared_c == len(g["combos"])
+        all_covered = bool(g["exact_combos"]) and approved_c + cleared_c == len(g["exact_combos"])
         if m and not all_covered:
             wanted = {i.pk for i in m.items.all()}
             for rid in g["record_ids"]:
@@ -464,7 +499,7 @@ def description_rows(*, q: str = "", status: str = "", sion: str = "", filters=N
             "hsn_codes": sorted(g["hsn"]), "sion": sorted(g["sion"]), "status": row_status, "counts": counts,
             "conflicts": list(dict.fromkeys(reasons))[:3],
             "overridden": sum(1 for rid in g["record_ids"] if rid in overridden_ids),
-            "combinations": len(g["combos"]), "approved_combinations": approved_c, "cleared_combinations": cleared_c,
+            "combinations": len(g["exact_combos"]), "approved_combinations": approved_c, "cleared_combinations": cleared_c,
             "mapping": {"id": m.pk, "version": m.version, "items": [{"item_id": i.pk, "name": i.name} for i in sorted(m.items.all(), key=lambda x: x.name)]} if m else None,
         })
     summary = defaultdict(int)

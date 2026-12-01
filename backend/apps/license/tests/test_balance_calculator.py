@@ -1065,9 +1065,9 @@ class TestAvailableQuantityUsesCurrentQuantityNotOldQuantity(DjangoTestCase):
 
         available = calculate_available_quantity(item)
 
-        # `round_decimal_down(..., 0)` floors to a whole number — pre-existing,
-        # unrelated rounding behaviour, unchanged by this fix.
-        assert available == Decimal("2052.00"), (
+        # D-F (owner 2026-11-20): the whole-unit floor is removed; 3 dp kept
+        # (was 2052.00).
+        assert available == Decimal("2052.261"), (
             "Available Quantity must use the CURRENT quantity (2909.261), "
             "never the frozen old_quantity (857) — even under notification "
             "019/2015 with a restricted item"
@@ -1103,7 +1103,8 @@ class TestAvailableQuantityUsesCurrentQuantityNotOldQuantity(DjangoTestCase):
         # BalanceCalculator`'s version keeps full precision — both must
         # agree to within that expected floor/precision difference, never
         # diverge because one still used old_quantity and the other didn't.
-        assert core_script_result == Decimal("8458.00")
+        # D-F (owner 2026-11-20): was 8458.00 (whole-unit floor); now 3 dp.
+        assert core_script_result == Decimal("8458.304")
         assert item_calculator_result == Decimal("8458.304")
         assert abs(core_script_result - item_calculator_result) < Decimal("1.00")
 

@@ -1,3 +1,5 @@
+import type { LicenseRecordTabId } from "./LicenseRecordWorkspace";
+
 /**
  * Hand-off for "open this licence in the Licence List" links (e.g. licence chips in the Mapping workspace).
  *
@@ -5,7 +7,7 @@
  * handed over through sessionStorage because the list rebuilds its own URL from its filter state (router state and
  * unknown query params would be dropped or sent to the API as filters). The list takes the target once.
  */
-export type LicenceTarget = { id: number; license_number: string };
+export type LicenceTarget = { id: number; license_number: string; tab?: LicenseRecordTabId; bypassFilters?: boolean };
 
 /** The Licence List with its standard working filters (owner spec 2026-11-19). */
 export const LICENCE_LIST_URL = "/licenses?flags__is_null=False&is_expired=False&page=1&purchase_status=11%2C10%2C1%2C2%2C4%2C5%2C7";

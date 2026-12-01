@@ -583,3 +583,209 @@ Detail: `docs/erp-architecture/boe-modernization-progress.md`, `docs/boe-moderni
 
 - `/mapping` now shows a four-column Product Mapping workspace grouped by the existing Description + HSN approval identity. It uses the existing approval endpoint for inline multi-name saves, updates the affected cached row, and preserves search, pagination, and scroll. Existing BOE, allotment, and audit tools remain at `/mapping/tools`. The read-only local benchmark over 26,818 import items measured 123–150 ms and five SQL queries for the new listing, compared with 542–653 ms and eight queries for the prior description-only listing. The two projections return different group populations. Verified with 1,087 frontend tests and the frontend gate, 62 backend mapping tests plus two focused workspace reruns, and the mobile Chromium route and save test.
 - Product Mapping saves with `item_ids` now extend missing SION master associations for otherwise eligible rows, matching Item Report. A rolled-back local dry run for DFIA `0511040285`, HSN `15132110`, added E132 to SUNFLOWER OIL and applied the two-name set to one row with zero conflicts.
+
+<!-- CHECKPOINT:import-item-approval-api-audit:BEGIN -->
+- Product Mapping sends Licence Import Item confirmations to the existing approval POST. Item Report keeps its licence-scoped correction path, which calls the same approval service with an expected row-link set and supports clears. Product Mapping updates the cached confirmed keys and reconciles its active page. Item Report patches returned import-item IDs in place.
+- Local PostgreSQL endpoint tests verified exact Description + HSN propagation across licences, future-row inheritance after commit, source revision checks, correction history, and rollback of links and history on late failure. BOE and Allotment resolve approved names from their linked Licence Import Item. With three matching records on two licences, the fixture workspace create took 50.5 ms and 78 SQL statements. The duplicate took 19.6 ms and 36 statements.
+- The frontend gate passed with 1,089 tests. The backend gate found an unrelated cross-app private import and four unused imports. The broad app run was stopped after those gate failures.
+<!-- CHECKPOINT:import-item-approval-api-audit:END -->
+
+<!-- CHECKPOINT:import-item-approval-workspace-schema:BEGIN -->
+- Reproduced HTTP 500 on all three workspace GETs against local PostgreSQL. The Import query and the joined BOE and Allotment source queries referenced `legacy_mapping_version_id`. The database was at `license.0070`, and the existing `license.0071_preserve_legacy_approval_applicability` migration supplies the column and its legacy-link backfill.
+- The workspace GET validates tab, search length, offset, and limit before querying. The migrated PostgreSQL test database passed 57 workspace and approval tests. The frontend gate passed 1,092 tests, including loading, error, retry and empty responses in each tab. The Chromium Product Mapping smoke test passed.
+- Applied migration `0071` to the local development database with approval. All three exact GETs returned HTTP 200 with 25 rows. The Import, BOE, and Allotment queues reported 4,795, 22,075, and 11,610 pending entries, respectively. SQL counts were 18, 17, and 17 with either 1 or 25 rows per page. The retest also verified adjacent pages, empty search results, and HTTP 400 for an invalid limit.
+- The full backend gate found the existing cross-app private import and four unused imports. Django checks, migration checks, and Flake8 passed.
+<!-- CHECKPOINT:import-item-approval-workspace-schema:END -->
+
+- Follow-up regression after the Exact HSN filter was added. The workspace view passed `hsn` to BOE and Allotment and raised `TypeError: pending_rows() got an unexpected keyword argument 'hsn'`. The operational queues now filter on the linked source's normalized HSN and retain global tab counts. All three local GETs returned HTTP 200 with exact filters, empty searches, and adjacent pages verified. The query counts remained 18, 17, and 17 at page sizes 1 and 25. The focused PostgreSQL suites passed 59 tests.
+
+<!-- CHECKPOINT:central-item-mapping-approval:BEGIN -->
+**Central Item Mapping Approval on `feature/v5`**
+
+- The three pending queues share the existing approval registry. Exact original description plus HSN controls propagation. The source revision protects grouped confirmations and sends edited sources back for explicit review. Migrations preserve existing legacy applicability and add independent BOE and allotment confirmation history.
+- Live Chromium against an isolated local PostgreSQL fixture exercised two-licence propagation, separate BOE and allotment confirmations, source-edit invalidation, and durable state after reload. Confirming product identification did not navigate the browser.
+- On 8,510 synthetic import items, three-run medians were 95 ms for a 25-row queue page and 83 ms for its unfiltered count. Direct atomic propagation took 44 ms for 10 rows across two licences, 107 ms for 500 rows across two licences, and 117 ms for 500 rows across 100 licences, each with 49 SQL statements.
+- The active `/mapping` route loads the dedicated three-tab workspace. The parallel combined planning workspace remains in the worktree separately.
+- The focused backend run passed 151 tests. The current-schema smoke run passed 22 tests, including migration round-trip and operational confirmation. The frontend gate passed 1,097 tests, lint, TypeScript and build. The final Chromium route check passed after isolating the server port.
+<!-- CHECKPOINT:central-item-mapping-approval:END -->
+
+<!-- CHECKPOINT:unified-operational-planning-mapping:BEGIN -->
+- The combined operational queue selects a stable page of source-qualified IDs in PostgreSQL and loads related fields for that page in batches. Exact canonical Item Name or exact original description plus HSN defines a confirmation group. A single atomic POST appends line-level Planning Item Name decisions and returns affected IDs by source. Protected selections require an explicit correction for the reviewed line.
+- PostgreSQL regression suite passed 72 approval and workspace tests. The final narrow queue projection passed all 10 unified integration tests, including simultaneous retries, rollback, exact matching, and unchanged financial fields. On 33,685 synthetic lines, three-run medians were 55.2 ms for 25 unfiltered rows, 186.9 ms for filtered search, 32.5 ms for 500-row review, and 46.5 ms for 500-row confirmation.
+- The frontend shows Licence Import Item and BOE & Allotment as separate tabs. Pending and confirmed operational rows share one table. One POST updates the affected cached rows without a listing refresh. The frontend gate passed 1,095 tests and both Chromium mapping tests passed.
+- The backend gate passed Django and migration checks and Flake8. It reported the existing cross-app private import and four unused imports. The app-wide run was stopped after those failures.
+<!-- CHECKPOINT:unified-operational-planning-mapping:END -->
+
+<!-- CHECKPOINT:unified-operational-mapping-route:BEGIN -->
+- Activated the unified workspace on `/mapping` and updated the route test to exercise the new import. The previous workspace implementation is preserved in the working tree.
+- Verified 81 focused PostgreSQL regressions plus the benchmark, 1,097 frontend tests and the frontend quality gate, and the Chromium route workflow with one confirmation POST and no queue reload.
+- On 33,685 synthetic lines, three-run PostgreSQL medians were 79.7 ms for a 25-row page (8 SQL statements), 578.9 ms for filtered search (10), 50.7 ms for a 500-row review (7), and 81.1 ms for a 500-row confirmation (11). The broader backend gate ran concurrently.
+- The backend gate passed Django checks, migration checks and Flake8. It reported a cross-app private import and four unused imports in pre-existing work. The app-wide run was stopped after those gate failures.
+<!-- CHECKPOINT:unified-operational-mapping-route:END -->
+
+<!-- CHECKPOINT:import-approval-pending-reconciliation:BEGIN -->
+- The workspace approval response checks the same applicability rules as the pending list after the transaction's writes. It reports link writes, unchanged links, changed decisions, pending records, and completed group keys. Completed keys are removed from cached parent and child rows without a listing request. Partial approvals reconcile the active page.
+- Similar descriptions are ranked among pending identities. Mixed groups retain total approved occurrences as a separate count and expose only pending records for action.
+- PostgreSQL fixtures verified six link writes, six existing links approved with zero rewrites, and two successful updates with one protected override pending. The focused regression run passed 64 tests, the final workspace retest passed 11, and the added protected-override test passed. The frontend gate passed 1,099 tests, and both Chromium mapping tests passed.
+- Read-only local endpoint verification returned HTTP 200 for both tabs after detecting that migration 0072 was already applied. The first 25 Import rows included 123 pending related groups and zero completed children.
+- The broader backend gate passed Django, migration and Flake8 checks. The existing private import and four unused imports failed the gate. The app-wide run was stopped after those failures.
+<!-- CHECKPOINT:import-approval-pending-reconciliation:END -->
+
+<!-- CHECKPOINT:rule-bulk-import-mapping:BEGIN -->
+- Added `/mapping/bulk`, SQL rule filtering, user-scoped review snapshots with 50-row pages, and explicit selection of existing Item Names. A selected record seeds its exact Description + HSN approval across licences. Explicit deselection vetoes that group. Missing HSN and stale membership remain excluded.
+- Confirmation reuses the authoritative approval service and saves approval history with an idempotent receipt. Jobs above 75 distinct identities use the default Celery queue. Per-identity savepoints allow partial completion. The frontend patches affected rows and retains rules, selection, page and scroll.
+- The combined PostgreSQL run passed 80 tests, the final API retest passed 14, the frontend gate passed 1,103 tests, and Chromium verified one confirmation POST with status polling and no listing request after approval. The backend gate passed Django, migration and Flake8 checks. Existing private-import and unused-import failures stopped the broader app run.
+- On 2,500 synthetic records, search took 37.0 ms (8 SQL statements), the next page 10.2 ms (7), and one exact-group confirmation 461.8 ms (75). The queued worker processed 76 distinct identities in 3.53 s. Read-only local search over 3,095 matching records took a five-run median of 79.6 ms.
+<!-- CHECKPOINT:rule-bulk-import-mapping:END -->
+
+<!-- CHECKPOINT:bulk-import-item-name-master-search:BEGIN -->
+- The Bulk Product Mapping selector queries the existing master by Name and reads every results page for the term. It distinguishes request failures from empty results. The single selected master ID still goes to the existing bulk approval operation.
+- The local Item Name master returned active OLIVE OIL (153), PP, and SODA ASH. No active local name matched MILK. The PostgreSQL regression used a MILK fixture, verified master pagination, then persisted the OLIVE OIL ID across three eligible rows.
+- All 17 focused PostgreSQL tests and the 1,103-test frontend gate passed. Chromium exercised loading two pages, an API error, an empty search, keyboard selection, and one confirmation with no listing reload.
+<!-- CHECKPOINT:bulk-import-item-name-master-search:END -->
+
+- Bulk Product Mapping accepts multiple existing Item Names in one approval, including OLIVE OIL and PALM KERNEL OIL. The API retains single-ID compatibility. Chromium verified both chips through one request. All 16 focused PostgreSQL tests and the frontend gate passed.
+- Bulk Product Mapping now hides approved rows from the initial search and removes newly approved rows in place. Conflicts and pending rows remain visible. Stable pagination is retained for the reviewed snapshot. PostgreSQL passed 16 focused tests, and Chromium verified removal without a listing reload.
+- Bulk Product Mapping now offers an active SION Norm selector. Multiple norms use OR and combine with other rules using AND. Norm filtering narrows the review, while the approval service still checks exact Description + HSN siblings across licences and revalidates the selected norm at confirmation. The local E132 search returned 727 visible records. The frontend gate, Chromium, and focused PostgreSQL retest passed.
+- Bulk Product Mapping commits at most 10 exact Description + HSN groups per transaction. A single confirmation queues larger jobs and reports completed batches. The receipt preserves progress across worker redelivery. PostgreSQL passed 19 tests, including rollback of the second batch after the first 10 groups committed. Chromium verified visible progress, and the frontend gate passed 1,104 tests.
+- The bulk HSN filter now supports Does not start with. A record is excluded if its HSN starts with any entered prefix. PostgreSQL and Chromium verified combined HSN prefix and description exclusions. The frontend gate passed.
+- Every Bulk Product Mapping confirmation now publishes to Celery after the receipt commits and returns HTTP 202 while the worker applies batches of ten exact groups. Status polling can recover a receipt interrupted before publication. The local solo worker was started and registered the task. All 21 focused PostgreSQL tests passed. An isolated Redis and Celery smoke test returned HTTP 202 in 5.2 ms and verified both exact members were approved in PostgreSQL.
+- The unified BOE & Allotment workspace now uses stored BOE Product Name and Allotment Item Name as its exact grouping identity. It confirms Planning Item Names without a licence import item and keeps licence and HSN fields for reference. Existing allocation targets remain protected. All 31 focused PostgreSQL tests, the frontend gate and Chromium passed. The local read-only queue returned 33,631 pending lines and its native-name preview matched both sources.
+- The BOE and Allotment pending queue now lists one row per document. Each confirmation stores one Planning Item Name per document, and selected documents can be reviewed and applied in bulk. An eligible BOE carries the same choice to directly linked allotments and current active allocation links, with conflicting choices protected. Both `/mapping` tabs show pending work only. The local queue returned 14,375 BOEs and 6,526 allotments before this change was used to make live approvals.
+- PostgreSQL passed 55 focused tests. Both Chromium cases verified linked allotments disappearing after a single document or bulk confirmation without a listing reload. The frontend gate passed. In an isolated 200-document fixture, review took 89.4 ms and confirmation took 18.3 ms.
+- Fixed bulk Select All treating previously approved hidden rows as explicit exclusions. The frontend now sends only user deselections, and the worker disregards a legacy exclusion when the record already has the same valid approval. The reported local receipt had 21 such IDs and 10 false group exclusions. Two genuine HSN compatibility exclusions remain governed by the existing validation. PostgreSQL passed 22 tests, and the frontend gate and Chromium passed. The local worker was restarted with the fix.
+- BOE & Allotment now selects matching pending documents across pages, capped at 1,000 unique source-qualified documents per confirmation. It uses the current search and excludes blank names. The PostgreSQL regression confirmed all 1,000 selected documents with 51 further matches left pending. Frontend gate and both Chromium mapping cases passed.
+- Item Pivot Item Summary and Excel now group by canonical Item Name ID across the filtered licence scope, with separate HSN/SION metadata and an Unmapped Items section. Current valid mappings replace stale plan labels in the summary. C969 keeps its category entitlement separately. The existing matrix financial calculations and allocations supply the same amounts. Committed mapping updates invalidate cached summaries.
+- Read-only local E1 comparison covered 80 licences and 22 canonical IDs. All listed Item Names matched the active master, the financial totals matched the earlier report exactly, and reconciliation passed. The 161-test pivot/product suite, 79-test final cache/mapping suite, the frontend gate and Chromium passed. The broader backend gate surfaced the existing private import and four unused imports. Its newly detected reconciliation import edge was corrected and verified by the architecture retest.
+
+<!-- CHECKPOINT:canonical-parent-split-attribution:BEGIN -->
+**Canonical parent identity and split attribution on `feature/v5`**
+
+- Started with 81 modified, one deleted and 46 untracked paths. Existing work includes the exact Description + HSN approval registry, BOE and Allotment document confirmations, and a canonical Item Pivot projection over the planning matrix.
+- Owner decision: keep historical multi-name approvals unresolved for parent reporting, require one parent for new approvals, and retain existing split labels. Approval writes and mapping selectors now enforce one choice. Automatic application skips legacy multi-name decisions. Item Pivot parent labels come from the linked import source rather than document targets or split labels.
+- Read-only local baseline: 26,818 import items, with 5,383 zero-link, 20,462 one-link and 973 multi-link rows. These are stored link counts, not approval verification counts. There are 41 approval records with additional names. There are 2,520 plan lines, of which 2,518 have a name.
+- Raw document debit baseline: 22,075 BOE rows, quantity 706,998,704.439, CIF 1,738,161,573.610. The same ledger table has 146,554 credit rows without BOE documents. Raw allotment baseline: 11,610 rows, quantity 378,729,002.000, CIF 872,226,527.65. Every allotment line has an import parent, 86 have a line target and none has a live `plan_line` FK.
+- Local canonical financial engine baseline across 2,185 licences: debit 1,733,748,635.750, outstanding allotment 32,258,401.18, trade 0, utilisation 1,766,007,036.930 and financial available CIF 623,117,353.49.
+- Historical split review found 31 parents with multiple projected percentage targets. Of their 100 document debit rows, 80 had a target that uniquely matched an existing plan, and 20 had no saved target. The unresolved rows include descriptions incompatible with the two existing split labels. Asked the owner how to handle those rows. No historical rows were changed.
+- Initial focused backend run returned 83 passing and 2 failing assertions for old behavior. Initial focused frontend run returned 32 passing and 3 failing assertions for old multi-select behavior. Updated the affected assertions and started reruns.
+<!-- CHECKPOINT:canonical-parent-split-attribution:END -->
+<!-- CHECKPOINT:item-name-group-planning:BEGIN -->
+**Item Name groups and parent entitlement on `feature/v5`**
+
+- Item Names Master accepts an optional parent. Existing master IDs and mappings are retained. Planning expands all active children for a verified parent and keeps blank children available without reserving quantities. Existing exact-source split lines are reused and group totals are bounded by one import item's entitlement and the existing capacity checks.
+- BOE attribution uses the debit's actual import item and records verified child links. Unknown products on a verified group can register a child without creating a plan. The scoped historical command previews existing BOEs by ID. Allotments retain exact-source child targets and plan links.
+- Item Pivot and its workbook show parent entitlement once alongside child plans, BOE debits, outstanding allotments and transaction details. Canonical balance services supply remaining item availability. Grouped legacy plans without a verified child stay visible in the parent allocation total.
+- The frontend gate passed 1,111 tests. MDS and MDS client gates passed 26 and 34 tests. The final integrated PostgreSQL run passed 174 tests, and the CIF audit approved the grouped Pivot projection. The backend gate reproduced the prior architecture, lint and app-suite failures. Its newly detected read-only Planning Norms regression was corrected, and all 27 tests in the focused Planning and Allotment retest passed. No existing database was migrated or backfilled.
+<!-- CHECKPOINT:item-name-group-planning:END -->
+
+<!-- CHECKPOINT:reviewed-item-name-child-deletion:BEGIN -->
+- Parent edits now record hierarchy membership only. Licence Import Item mappings and prior Planning or transaction references stay in place.
+- Child deletion requires a fresh dependency preview and confirmation. Reassignment requires verified parent usage; independent or ambiguous mappings block it. Unmapping clears active child links and routes newly unmapped sources to Product Mapping. The child remains archived for posted transactions and merge audit history.
+- Focused PostgreSQL verification passed 173 tests, including entitlement, reviewed deletion, Planning, allocation and balance regressions. The MDS gate passed. No existing data was remapped or deleted during verification.
+<!-- CHECKPOINT:reviewed-item-name-child-deletion:END -->
+
+<!-- CHECKPOINT:reviewed-item-name-deletion-verification:BEGIN -->
+- Added the two-licence PP regression. Option A reports one independent mapping and one verified Packing Material source, refuses the deletion, and preserves both maps, the plan, and the active Item Name. Added ambiguous Planning and both-choice cross-module cases. The isolated focused run passed 177 tests and compared the same canonical financial balance before and after each successful fixture retirement.
+- Read-only local PostgreSQL inspection initially found 930 direct PP links across 829 licences. Of 149 open PP target plans, 122 used verified PP sources, 17 had another verified Item Name, and 10 had ambiguous source mappings. Direct PP sources were linked to 306 BOE and 150 allotment documents. These source links are not child attribution.
+- The first snapshot had PP - E1 and PP - E5 under PP, with no current import, Planning, BOE, or allotment references to either child and one preserved merge-source reference each. Preview counts matched independent queries. A later read-only snapshot had no configured children and no corresponding merge-source rows. There was no Packing Material master in the inspected data, so the mixed and transaction-bearing scenarios were verified in isolated fixtures.
+- Completed the full backend gate on the isolated PostgreSQL test database. It reported 4,586 passing tests, 19 previously observed failures and one expected failure. The four existing Ruff unused imports remain. No new test failures were identified relative to the prior full run. The branch stayed at `feature/v5` / `c13ca3c0` with no commit or push.
+<!-- CHECKPOINT:reviewed-item-name-deletion-verification:END -->
+
+<!-- CHECKPOINT:norm-driven-item-mapping:BEGIN -->
+- Phase 0 audited current models and recorded a read-only E126/E132 financial baseline on the local database. The development database has no new norm-membership schema.
+- Phases 1 and 6 added reusable product memberships, the master UI/API and reviewed scoped retirement. Focused PostgreSQL and browser-component regressions passed. Membership history and global product references are preserved.
+- Phase 2 added SION review, row-level and exact-rule confirmation, source-change audit and history. Unconfirmed historical links remain readable and no historical relationship is inferred.
+- Phase 3 expanded verified child membership drafts and protected saved scoped allocations from licence-wide rule replacement. Scoped reconciliation retains saved quantities and records excess usage.
+- Phase 4 added durable norm-child BOE and allotment attribution. Exact linked source, active norm and canonical parent are verified. Unknown verified products can add membership without a plan quantity.
+- Phase 5 added norm-specific Item Pivot and Excel details, filters and drill-down. Integration tests cover E126/E132 using the same reusable PKO identity and compare canonical balances.
+- Phase 7 passed 185 integrated backend tests, 55 focused mapping and Excel tests, both feature Chromium workflows, and the frontend, MDS and MDS client gates. The broader backend run had 19 known failures plus four integration findings. Fresh CI-style Planning tests passed and the updated reversible schema round-trip regression passed. Both local read-only norm balances matched the initial baseline on a second read. Live end-to-end validation awaits approved migrations and configured memberships.
+<!-- CHECKPOINT:norm-driven-item-mapping:END -->
+
+<!-- CHECKPOINT:allotment-dgft-visibility:BEGIN -->
+- The existing DGFT ownership request requires a known scrip number, issue date, IEC, application ID and authorized session. The ERP ownership batch loops over known licences. No authorized enumeration, pagination or item-level USD entitlement contract was found. A full synchronization and DGFT dataset exports require that source contract.
+- Allotments now projects stored transfer history in one batch and displays the latest transferee and acceptance status for each linked licence. Missing or ambiguous initiation times yield Status Unavailable. An empty history cannot establish No Transfer. This feature adds no migration or transaction writes.
+<!-- CHECKPOINT:allotment-dgft-visibility:END -->
+
+<!-- CHECKPOINT:allotment-transfer-status-column:BEGIN -->
+- The Allotments register and grouped Excel export now share a single formatted Transfer Status per linked DFIA, derived from stored DGFT transfer records. Use the latest unique initiation timestamp and the recorded transfer date, falling back to the local initiation date. No live request runs during display or export.
+- The existing ownership cache does not preserve affirmative no-transfer evidence separately from absent or incomplete history. Empty history and unresolved transfer information display Status Unavailable.
+- Ten focused backend cases and ten Allotments frontend cases passed, along with TypeScript checking. The feature required no schema or financial changes.
+<!-- CHECKPOINT:allotment-transfer-status-column:END -->
+
+<!-- CHECKPOINT:allotment-dgft-refresh:BEGIN -->
+- Removed the transfer display from Allotments rows and kept Transfer Status in the existing Excel export.
+- Added Fetch from DGFT for allotment managers. A Celery job resolves each distinct licence linked to an allotment independently of list filters and pagination. It reuses the configured DGFT lookup in transfer-only mode, reports progress and failures, and serializes active runs with a Redis lock.
+- Verified queueing, scope, idempotent transfer storage, and unchanged expiry using controlled responses. A live refresh requires the running worker and an authorized DGFT session.
+<!-- CHECKPOINT:allotment-dgft-refresh:END -->
+
+<!-- CHECKPOINT:filtered-allotment-dgft-refresh:BEGIN -->
+- Fetch from DGFT snapshots distinct licence IDs from the canonical filtered Allotments queryset before pagination. The worker receives the verified IDs and reports matching allotments, duplicate links, and lookup outcomes.
+- Restored one Transfer Status field in the existing rows. Excel uses the same formatted value and the same normalized search and filters as the list.
+- Licence ownership migration 0075 records explicit empty-history and unavailable lookup outcomes without modifying historical transactions or financial data. Validation used isolated PostgreSQL and controlled DGFT responses.
+<!-- CHECKPOINT:filtered-allotment-dgft-refresh:END -->
+
+<!-- CHECKPOINT:allotment-dgft-transfer-tab:BEGIN -->
+- Added the DGFT Transfer workspace tab. It reuses the detail response, shared status formatting, and existing Celery progress endpoint. The detail POST resolves its scope from the URL allotment and deduplicates linked licences server-side.
+- The table shows ERP-recorded import item entitlement figures and latest transfer status, with summaries counted per licence. The inline Allocate Licence tab no longer exposes its legacy DGFT fetch action. The list status and filtered fetch are available, and Excel keeps its single status column.
+- Fifteen focused PostgreSQL tests and twenty-eight frontend tests passed. TypeScript passed. No additional schema or financial changes were required. Live DGFT verification remains dependent on the configured worker and authorized session.
+<!-- CHECKPOINT:allotment-dgft-transfer-tab:END -->
+
+<!-- CHECKPOINT:allotment-workspace-tabs:BEGIN -->
+- Kept seven workspace tabs, moved linked BOEs into an on-demand Overview section, and retained the existing BOE permissions and Allotted Licences shortcut. Added persistent header metadata, Overview allocation completion, and requested Allotted Licences fields and server-supplied totals.
+- The existing allocation workbench retains its four sections, filter logic, release flow and transfer-letter generation. DGFT Transfer remains the transfer display inside the accordion; the Excel column is preserved.
+- Verified 28 frontend cases, TypeScript, focused lint and 11 isolated backend cases for DGFT scopes, list behaviour and Excel. No financial or schema changes.
+<!-- CHECKPOINT:allotment-workspace-tabs:END -->
+
+<!-- CHECKPOINT:allocation-workbench-presentation:BEGIN -->
+- Reorganized the available-item filters into compact collapsible groups. Active chips and the header share the same count, and both clear controls restore the route's allocation defaults. Candidate queries and allocation calculations remain in the existing workflow.
+- Updated the transfer-letter form with labelled recipient fields, saved-company address autofill, custom entries, template and duplicate validation, a compact licence selection table, and a selected CIF total. Kept PDF and both ZIP options and preserved selection at licence level when linked item rows refresh.
+- Verified focused frontend and backend cases, TypeScript, focused lint, and Chromium layouts at 390, 820 and 1440 pixels. PDF download integration was verified with a mocked document response.
+<!-- CHECKPOINT:allocation-workbench-presentation:END -->
+
+<!-- CHECKPOINT:licence-overview-register-redirect:BEGIN -->
+- Legacy licence detail, overview and balance links open the matching licence card in the Licenses register. Supported legacy tab parameters select the equivalent card tab. Direct links can find expired licences through the exact licence-number lookup.
+- The routing and register hand-off suites passed all 14 tests.
+<!-- CHECKPOINT:licence-overview-register-redirect:END -->
+
+<!-- CHECKPOINT:percentage-plan-actual-utilization:BEGIN -->
+**Licence Plan Utilization — percentage entitlement reconciliation**
+- The expanded planning row previously showed operational remaining quantity and CIF. The plan serializer now exposes a read-only `percentage_utilization` object with percentage target, utilized and signed remaining quantities and CIF, an over-utilization flag, and an attribution issue when applicable.
+- Reuses existing BOE eligibility and plan attribution. Direct invoice residuals, ambiguous BOEs, mixed units, and shared targets without a per-line basis require review. Outstanding allotment reservations remain outside the actual-utilization figures.
+- Backend feature and canonical-balance regressions passed (56 tests), including the batched query-count guard.
+- Frontend gate passed (1,119 unit tests, lint, type checking, build). Playwright passed ten Plan Utilization and planning workspace tests, including the Olive Oil fixture at 1440, 1024, and 390 pixels. The legacy standalone overview accessibility spec still expects the previous route.
+- Repository-wide backend gate remains red. The app suite reported 4,385 passed, 18 failed, and one xfailed. The final architecture rerun has one remaining private-import failure from allotment, and repository-wide Ruff reports unused imports outside this change.
+<!-- CHECKPOINT:percentage-plan-actual-utilization:END -->
+
+<!-- CHECKPOINT:rule-bulk-mapping-multiple-item-names:BEGIN -->
+- The Item Name picker on `/mapping/bulk` accepts multiple names. Bulk confirmation saves the selected set to each selected exact Description + HSN group. The bulk entry point explicitly enables the existing multi-name approval representation, which is unresolved for canonical-parent reporting.
+- Focused coverage passed for 22 backend tests and six frontend tests, including sending and applying both selected names. Frontend type checking and changed-file lint passed.
+<!-- CHECKPOINT:rule-bulk-mapping-multiple-item-names:END -->
+
+<!-- CHECKPOINT:item-report-item-name-autosave:BEGIN -->
+- Item Report's licence item rows use the shared searchable multi-select. Chip changes save in order, show their save status, and roll back to confirmed selections when a request fails.
+- The existing Item Name SAVE endpoint accepts an explicit multi-name opt-in and reuses the classification approval path used by Bulk Mapping. Expected Item Name IDs still guard against stale writes.
+- The frontend gate and the focused Item Name approval tests passed, including rapid edits, rollback, multi-name persistence, and stale-write rejection.
+- All 131 targeted balance and ledger tests passed. The full backend gate failed on a cross-app private import, unused imports, and CIF attribution tests outside this change. The app-wide run was stopped after those failures.
+<!-- CHECKPOINT:item-report-item-name-autosave:END -->
+
+<!-- CHECKPOINT:item-report-filter-engine:BEGIN -->
+- Item Report shares the Planning expression evaluator and recursive editor, with SQL search across descriptions and HSN prefixes, report URL hydration, live rule preview and named browser presets.
+- Both report views apply the new predicates to original import IDs. Filtered Excel output and pagination were exercised without changes to the balance calculators or pivot attribution formulas.
+- Focused backend verification passed 58 tests. The frontend gate passed lint, typecheck, build and 1,126 unit tests. A local 200,000-row SQL search probe and the acceptance gaps are recorded in [the Item Report audit](audit/item-report-filter-engine.md).
+<!-- CHECKPOINT:item-report-filter-engine:END -->
+
+<!-- CHECKPOINT:item-report-filter-engine-acceptance:BEGIN -->
+- The final focused backend run passed 58 Item Report tests. The frontend gate passed lint, TypeScript, 1,126 unit tests and build.
+- Final acceptance remains open. The broader backend tests reported one repository-test failure and 17 app-test failures. Workspace-wide Ruff reported four unrelated unused imports. The audit records the SQL and pagination limits.
+<!-- CHECKPOINT:item-report-filter-engine-acceptance:END -->
+
+<!-- CHECKPOINT:dfia-manual-effective-price:BEGIN -->
+- Manual DFIA Plan Utilization previews and saves the effective rate with the same locked Decimal waterfall. Requested rates and usage-at-save baselines are stored in plan provenance. The live projection reuses canonical BOE and allotment attribution to recalculate outstanding planning values.
+- The final focused backend run passed 38 tests. Another 131 balance calculator, ledger and balance Excel regressions passed. The final frontend gate passed lint, TypeScript, 1,127 unit tests and build.
+- The backend gate remains red on the baseline architecture test, 17 app regressions, and repository-wide Ruff findings. No migration is required. See [the pricing decision](decisions/2026-11-28-dfia-manual-effective-price.md).
+<!-- CHECKPOINT:dfia-manual-effective-price:END -->
+
+<!-- CHECKPOINT:boe-report-date-order:BEGIN -->
+- Grouped Bill of Entry PDF and Excel exports sort BOE rows by date ascending across ports within each company and product. PDF port totals follow the product's BOE rows.
+- Updated the two affected export snapshots. All 33 focused BOE export and API tests passed with an isolated local test database.
+<!-- CHECKPOINT:boe-report-date-order:END -->

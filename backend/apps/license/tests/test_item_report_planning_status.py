@@ -119,3 +119,41 @@ def test_invalid_status_is_a_400_and_excel_honours_the_filter(report_viewer_clie
     # unplanned rows only: serial 4 and 5 of ITEM-PLAN-001 and the other licence's item; planned serials 2 and 3 are absent
     assert "Import item 4" in text and "Import item 5" in text and "ITEM-PLAN-002" in text
     assert "Import item 2" not in text and "Import item 3" not in text
+
+
+@pytest.mark.django_db
+def test_wpc_totals_and_excel_use_the_filtered_item_rows_and_full_licence_plan(report_viewer_client, planning_data):
+    import io
+
+    import openpyxl
+
+    params = {"layout": "wpc", "license_numbers": "ITEM-PLAN-001", "planning_status": "planned"}
+    report = _get(report_viewer_client, **params)
+    assert len(report["items"]) == 3
+    assert {row["license_number"] for row in report["items"]} == {"ITEM-PLAN-001"}
+    assert {Decimal(row["license_planned_cif"]) for row in report["items"]} == {Decimal("130")}
+    assert Decimal(report["wpc_totals"]["license_planned_cif"]) == 130
+    assert Decimal(report["wpc_totals"]["balance_cif"]) == Decimal(str(report["items"][0]["balance_cif"]))
+    assert Decimal(report["wpc_totals"]["planned_cif"]) == 130
+    assert Decimal(report["wpc_totals"]["planned_quantity"]) == 26
+
+    filtered = _get(report_viewer_client, **params, product_description="Import item 2")
+    assert len(filtered["items"]) == 1
+    assert Decimal(filtered["wpc_totals"]["license_planned_cif"]) == 130
+    assert Decimal(filtered["wpc_totals"]["planned_cif"]) == 80
+    assert Decimal(filtered["items"][0]["planned_unit_price"]) == 5
+
+    response = report_viewer_client.get(REPORT_URL, {"min_balance": 0, "_format": "excel", **params})
+    assert response.status_code == 200
+    sheet = openpyxl.load_workbook(io.BytesIO(response.content)).active
+    assert "A1:K1" in sheet.merged_cells
+    assert sheet["A1"].value == "WPC"
+    assert [cell.value for cell in sheet[2]] == [
+        "SR NO", "DFIA NO", "EXPIRY DT", "PLANNED CIF", "BALANCE CIF", "HSN CODE",
+        "DESCRIPTION", "BALANCE QTY", "PLANNED QTY", "UNIT PRICE", "PLANNED CIF",
+    ]
+    assert sheet.freeze_panes == "A3"
+    assert sheet["J3"].value == 5
+    assert sheet["J5"].value == "—"
+    assert [cell.value for cell in sheet[6]][:5] == [None, None, None, 130, 0]
+    assert [cell.value for cell in sheet[6]][8:] == [26, None, 130]

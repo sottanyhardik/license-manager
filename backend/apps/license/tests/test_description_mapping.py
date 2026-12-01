@@ -176,7 +176,7 @@ class DescriptionMappingTests(pivot_fixture.IntelligenceFixture):
         rows = [p for p in self.report()["products"] if p["item_name_id"] == self.pko.pk]
         assert rows and {r["import_item_id"] for p in rows for r in p["source_records"]} >= {self.a1.pk, self.b1.pk}
 
-    def test_hook_runs_only_for_new_or_redescribed_records_and_never_reverts_manual_links(self):
+    def test_unrelated_saves_preserve_links_and_source_edits_require_manual_approval(self):
         save_mapping(description="PALM KERNEL OIL", item_ids=[self.pko.pk], user=self.user)
         self.a1.items.set([self.olive])  # manual re-link after the mapping was applied
         a1 = LicenseImportItemsModel.objects.get(pk=self.a1.pk)
@@ -188,10 +188,11 @@ class DescriptionMappingTests(pivot_fixture.IntelligenceFixture):
         assert row["status"] == "PARTIAL"  # drift is visible; Retry re-applies
         crude = LicenseImportItemsModel.objects.get(pk=self.crude.pk)
         with self.captureOnCommitCallbacks(execute=True):
-            crude.description = "palm kernel oil"  # re-described → now the exact mapped description
+            crude.description = "palm kernel oil"
             crude.save()
-        assert self.links(self.crude) == [[self.pko.pk]]
-        assert ImportItemDescriptionMapping.objects.get(import_item=self.crude).status == ImportItemDescriptionMapping.AUTO
+        assert crude.mapping_reapproval_required
+        assert self.links(self.crude) == [[]]
+        assert not ImportItemDescriptionMapping.objects.filter(import_item=crude).exists()
 
     def test_hook_failure_is_logged_not_raised(self):
         from unittest import mock

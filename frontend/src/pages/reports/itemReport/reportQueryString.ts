@@ -10,6 +10,8 @@
 
 /** Raw filter values as tracked by `useItemReportFilters`. */
 export type ReportFilterValues = {
+    search?: string;
+    rule?: string;
     selectedItemNames?: unknown[];
     selectedCompanies?: unknown[];
     excludeCompanies?: unknown[];
@@ -61,6 +63,8 @@ export function parseLicenseNumbers(value: unknown): string[] {
  */
 export function reportQueryString({
     format,
+    search,
+    rule,
     selectedItemNames = [],
     selectedCompanies = [],
     excludeCompanies = [],
@@ -93,6 +97,8 @@ export function reportQueryString({
     const expiryFrom = String(expiryDateFrom ?? "").trim();
     const expiryTo = String(expiryDateTo ?? "").trim();
 
+    if (search?.trim()) params.set("search", search.trim());
+    if (rule) params.set("rule", rule);
     if (itemNames.length > 0) params.set("item_names", itemNames.join(","));
     if (companyIds.length > 0) params.set("company_ids", companyIds.join(","));
     if (excludedCompanyIds.length > 0) params.set("exclude_company_ids", excludedCompanyIds.join(","));

@@ -147,6 +147,7 @@ export default function ItemPivotFilters({
                                 <option key={option.value} value={option.value}>{option.label}</option>
                             ))}
                         </select>
+                        <p className="mt-1 text-[11px] text-muted-foreground">Filters on the live licence balance.</p>
                     </div>
 
                     <div>

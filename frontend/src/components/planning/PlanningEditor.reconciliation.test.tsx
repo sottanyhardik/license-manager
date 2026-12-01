@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
+import { fetchItemPlans } from "../../api/licenseApi";
 import PlanningEditor from "./PlanningEditor";
 import { autoPlanLicense, type AutoPlanResponse } from "../../api/planningRuleApi";
 
@@ -55,6 +56,12 @@ vi.mock("../../api/licenseApi", () => ({
         excess_cif: "0.00",
         reconciliation_status: "NOT_USED",
         split_percentage: "40.00",
+        percentage_utilization: {
+            target_quantity: "256911.188", target_cif: "462440.14",
+            utilized_quantity: "0.000", utilized_cif: "0.00",
+            remaining_quantity: "256911.188", remaining_cif: "462440.14",
+            over_utilized: false, issue: null,
+        },
         percentage_theoretical_quantity: "256911.188",
         percentage_theoretical_cif: "462440.14",
         remaining_entitlement_qty: "256911.188",
@@ -82,6 +89,12 @@ vi.mock("../../api/licenseApi", () => ({
         excess_cif: "0.00",
         reconciliation_status: "PARTIALLY_UTILIZED",
         split_percentage: "60.00",
+        percentage_utilization: {
+            target_quantity: "425810.130", target_cif: "2341955.72",
+            utilized_quantity: "74107.620", utilized_cif: "407591.91",
+            remaining_quantity: "351702.510", remaining_cif: "1934363.81",
+            over_utilized: false, issue: null,
+        },
         percentage_theoretical_quantity: "385366.782",
         percentage_theoretical_cif: "1610678.05",
         remaining_entitlement_qty: "307368.942",
@@ -89,6 +102,7 @@ vi.mock("../../api/licenseApi", () => ({
         effective_unit_price: "4.179597527",
     }]),
     bulkUpsertItemPlans: vi.fn(),
+    previewItemPlanPrices: vi.fn().mockResolvedValue({ lines: [], remaining_cif: "0" }),
     deleteItemPlan: vi.fn(),
 }));
 
@@ -101,25 +115,48 @@ const renderEditor = (ui: React.ReactElement) =>
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 
 describe("PlanningEditor reconciliation", () => {
+    it("shows unresolved BOE totals, the reason, and a link to the record", async () => {
+        vi.mocked(fetchItemPlans).mockResolvedValueOnce([{
+            id: 123, import_item: 10, item_name: 153, planning_item_name: "Olive diagnostic",
+            planned_quantity: "100", unit_price: "4.50", split_percentage: "50",
+            percentage_utilization: {
+                target_quantity: "100", target_cif: "450", utilized_quantity: null,
+                utilized_cif: null, remaining_quantity: null, remaining_cif: null,
+                over_utilized: null, issue: "BOE_ATTRIBUTION_REQUIRED",
+                boe_diagnostics: {
+                    count: 1, quantity: "10", cif: "50",
+                    records: [{ row_id: 899, boe_id: 87, boe_number: "DIAG-BOE", reason: "UNMAPPED_AMBIGUOUS" }],
+                },
+            },
+        }]);
+        renderEditor(<PlanningEditor licenseId={1} licenseNumber="LEVEL2" canWrite />);
+        expect(await screen.findByText("BOE attribution required")).toBeInTheDocument();
+        expect(screen.getByText(/1 unresolved BOE debit row/)).toHaveTextContent("$50.00");
+        fireEvent.click(screen.getByText(/1 unresolved BOE debit row/));
+        expect(screen.getByText(/BOE DIAG-BOE/)).toHaveTextContent("No confirmed target among possible matches");
+        expect(screen.getByRole("link", { name: "Review BOE" })).toHaveAttribute("href", "/bill-of-entries/87");
+        expect(screen.getAllByText("Attribution required")).toHaveLength(4);
+    });
+
     it("shows only approved percentage-split business fields", async () => {
         renderEditor(<PlanningEditor licenseId={1} licenseNumber="LEVEL2" canWrite />);
 
         expect(await screen.findByText("PALM KERNEL OIL - E126")).toBeInTheDocument();
         expect(screen.getByText("OLIVE OIL - E126")).toBeInTheDocument();
-        expect(screen.getByText("PARTIALLY UTILIZED")).toBeInTheDocument();
         expect(screen.getAllByText("Percentage Target Qty")).toHaveLength(2);
         expect(screen.getAllByText("Percentage Target CIF")).toHaveLength(2);
-        expect(screen.getAllByText("BOE Used Qty")).toHaveLength(1);
-        expect(screen.getAllByText("BOE Used CIF")).toHaveLength(1);
-        expect(screen.getAllByText("Unlinked Allotment Qty")).toHaveLength(1);
-        expect(screen.getAllByText("Unlinked Allotment CIF")).toHaveLength(1);
+        expect(screen.getAllByText("Utilized Qty")).toHaveLength(2);
+        expect(screen.getAllByText("Utilized CIF")).toHaveLength(2);
+        expect(screen.queryByText("Unlinked Allotment Qty")).not.toBeInTheDocument();
         expect(screen.getAllByText("Remaining Qty")).toHaveLength(2);
         expect(screen.getAllByText("Unit Price")).toHaveLength(3); // plus table header
         expect(screen.getAllByText("Remaining CIF")).toHaveLength(2);
-        expect(screen.getByText("385,366.782")).toBeInTheDocument();
-        expect(screen.getByText("$1,610,678.05")).toBeInTheDocument();
-        expect(screen.getByText("307,368.942")).toBeInTheDocument();
-        expect(screen.getByText("$1,284,678.47")).toBeInTheDocument();
+        expect(screen.getByText("425,810.130")).toBeInTheDocument();
+        expect(screen.getByText("$2,341,955.72")).toBeInTheDocument();
+        expect(screen.getByText("351,702.510")).toBeInTheDocument();
+        expect(screen.getByText("$1,934,363.81")).toBeInTheDocument();
+        expect(screen.getByText("74,107.620")).toBeInTheDocument();
+        expect(screen.getByText("$407,591.91")).toBeInTheDocument();
         for (const hidden of [
             "Candidate Planned CIF", "CIF Cap Adjustment", "Effective Planned CIF",
             "Unfilled Target Qty", "Unfilled Target CIF", "Excess Qty", "Excess CIF",
@@ -138,6 +175,37 @@ describe("PlanningEditor reconciliation", () => {
         expect(parent.queryByText("Over Planned")).not.toBeInTheDocument();
         expect(parent.getByText("Planned")).toBeInTheDocument();
 
+    });
+
+    it("refreshes and highlights signed balances after underlying values change", async () => {
+        renderEditor(<PlanningEditor licenseId={1} licenseNumber="LEVEL2" canWrite />);
+        expect(await screen.findByText("351,702.510")).toBeInTheDocument();
+        const rows = await fetchItemPlans<Record<string, unknown>[]>(1);
+        vi.mocked(fetchItemPlans).mockResolvedValueOnce([
+            rows[0],
+            {
+                ...rows[1],
+                percentage_utilization: {
+                    target_quantity: "425810.130", target_cif: "2341955.72",
+                    utilized_quantity: "425811.130", utilized_cif: "2341957.72",
+                    remaining_quantity: "-1.000", remaining_cif: "-2.00",
+                    over_utilized: true, issue: null,
+                },
+            },
+        ]);
+        vi.mocked(autoPlanLicense).mockResolvedValueOnce({
+            license_id: 1,
+            license_number: "LEVEL2",
+            planning_state: "CURRENT",
+            message: "Planning complete.",
+            result: {},
+        });
+        fireEvent.click(screen.getByRole("button", { name: "Auto Plan" }));
+        expect(await screen.findByText("Over-utilized")).toBeInTheDocument();
+        expect(screen.getByText("(1.000)")).toHaveClass("text-destructive");
+        expect(screen.getByText("($2.00)")).toHaveClass("text-destructive");
+        expect(screen.queryByText("351,702.510")).not.toBeInTheDocument();
+        vi.mocked(autoPlanLicense).mockClear();
     });
 
     it("keeps Auto Plan disabled until the synchronous forced request completes", async () => {

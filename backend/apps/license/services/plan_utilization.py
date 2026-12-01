@@ -25,6 +25,7 @@ Callers:
 """
 from __future__ import annotations
 
+from collections import defaultdict
 from decimal import Decimal
 from typing import Any, Dict, List, Optional
 
@@ -45,6 +46,52 @@ def _dec(value, default: Decimal = DEC_000) -> Decimal:
     if value is None:
         return default
     return value if isinstance(value, Decimal) else Decimal(str(value))
+
+
+
+def _norm_boe_exceptions(items, children_by_item):
+    """Show new scoped BOE products before a planner assigns quantities."""
+    from apps.bill_of_entry.models import RowDetails, annotate_and_exclude_hidden
+    from apps.core.constants import DEBIT
+    from apps.license.models import LicenseItemPlan
+
+    scoped = {item.pk: item.confirmed_norm_parent_id for item in items if item.confirmed_norm_parent_id}
+    if not scoped:
+        return {}
+    from django.db.models import Q, Sum
+
+    products = {
+        (source, child["id"]): child["child_membership_id"]
+        for source in scoped for child in children_by_item.get(source, ()) if child.get("child_membership_id")
+    }
+    planned = set()
+    for source, member, product in LicenseItemPlan.objects.filter(
+        import_item_id__in=scoped, is_active=True, is_deleted=False, is_cancelled=False, planned_quantity__gt=0,
+    ).exclude(allocation_provenance__has_key="item_name_review").values_list(
+        "import_item_id", "child_membership_id", "item_name_id",
+    ):
+        planned.add((source, member or products.get((source, product))))
+    boes = annotate_and_exclude_hidden(RowDetails.objects.filter(
+        Q(child_membership__isnull=False) | ~Q(sub_item_attribution_exception=""),
+        sr_number_id__in=scoped, transaction_type=DEBIT, bill_of_entry__isnull=False,
+    ), boe_field="bill_of_entry").values(
+        "sr_number_id", "child_membership_id", "child_membership__norm_parent_id",
+        "child_membership__product__name", "bill_of_entry__product_name", "sub_item_attribution_exception",
+    ).annotate(total=Sum("qty")).order_by()
+    out = defaultdict(list)
+    for row in boes:
+        source, member = row["sr_number_id"], row["child_membership_id"]
+        if member and row["child_membership__norm_parent_id"] == scoped[source]:
+            if (source, member) in planned:
+                continue
+            status = "unplanned debit"
+        else:
+            status = "attribution review"
+        out[source].append({
+            "product": row["child_membership__product__name"] or row["bill_of_entry__product_name"],
+            "quantity": str(row["total"]), "status": status,
+        })
+    return out
 
 
 def plan_utilization_rows(
@@ -131,6 +178,10 @@ def plan_utilization_rows(
     if plan_map is None:
         plan_map = plan_map_for_license(license_obj.id)
 
+    from apps.license.services.planning_item_groups import configured_planning_children
+
+    children_by_item = configured_planning_children(items) if items else {}
+    boe_exceptions = _norm_boe_exceptions(items, children_by_item)
     groups: Dict[str, Dict[str, Any]] = {}
     order: List[str] = []
 
@@ -156,6 +207,24 @@ def plan_utilization_rows(
             groups[key] = group
             order.append(key)
 
+        if item.confirmed_norm_parent_id:
+            group["requires_scoped_plan_save"] = True
+        if item.pk in boe_exceptions:
+            group.setdefault("norm_boe_exceptions", []).extend(boe_exceptions[item.pk])
+        if item.id in children_by_item:
+            children = children_by_item[item.id]
+            root = children[0]
+            group.setdefault("configured_item_groups", []).append({
+                "import_item_id": item.id,
+                "serial_number": item.serial_number,
+                "parent_item_name_id": root["parent_id"],
+                "parent_item_name": root.get("parent_name"),
+                "norm_parent_id": root.get("norm_parent_id"),
+                "norm_code": root.get("norm_code"),
+                "entitlement_quantity": str(_dec(item.quantity)),
+                "entitlement_cif": str(_dec(item.cif_fc, DEC_0)),
+                "children": children,
+            })
         group["serials"].append(item.serial_number)
         group["member_ids"].append(item.id)
         group["_units"].add((item.unit or "KG").strip().upper())

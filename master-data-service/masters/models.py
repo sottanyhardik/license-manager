@@ -140,6 +140,7 @@ class ItemName(MasterModel):
     NATURAL_KEY_FIELD = "name"
 
     group = models.ForeignKey("ItemGroup", on_delete=models.CASCADE, related_name="items", null=True, blank=True)
+    parent = models.ForeignKey("self", on_delete=models.PROTECT, related_name="sub_items", null=True, blank=True)
     name = models.CharField(max_length=255, unique=True)
     is_active = models.BooleanField(default=True)
     sion_norm_class = models.ForeignKey(
@@ -152,6 +153,12 @@ class ItemName(MasterModel):
 
     class Meta:
         ordering = ["display_order", "group__name", "name"]
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(pk=models.F("parent_id")),
+                name="item_name_cannot_parent_itself",
+            ),
+        ]
 
     def __str__(self):
         return self.name

@@ -4,12 +4,13 @@ short-circuit, change-feed delete application, and write_master degradation."""
 from __future__ import annotations
 
 import requests
+from django.conf import settings
 from django.test import TestCase
 
 from mds_client.client import MDSClient, MDSUnavailable
 from mds_client.models import MDSSyncState
 from mds_client.sync import delete_master, sync_all, sync_model, write_master
-from tests.mirror_app.models import CompanyMirror, PortMirror
+from tests.mirror_app.models import CompanyMirror, ItemNameMirror, PortMirror
 from tests.support import FakeSession, make_response
 
 BASE = "https://masters.test.local/api/v1/"
@@ -41,6 +42,32 @@ class ScriptedHandler:
 
 
 class MirrorUpsertTests(TestCase):
+    def test_item_name_delta_resolves_parent_even_when_child_is_first(self):
+        item_label = "mirror_app.ItemNameMirror"
+        models = {
+            **settings.MDS_MODELS,
+            item_label: {
+                "endpoint": "item-names",
+                "natural_key": "name",
+                "mirror_model": item_label,
+                "mds_model_label": "masters.ItemName",
+            },
+        }
+        pages = [
+            make_response(json_body={
+                "results": [
+                    {"name": "Olive oil", "parent": "Vegetable oils"},
+                    {"name": "Vegetable oils", "parent": None},
+                ],
+                "next": None,
+            }),
+        ]
+        with self.settings(MDS_MODELS=models):
+            result = sync_model(item_label, client=client_with(ScriptedHandler(delta_pages=pages)))
+
+        self.assertEqual(result.created, 2)
+        self.assertEqual(ItemNameMirror.objects.get(name="Olive oil").parent.name, "Vegetable oils")
+
     def test_delta_pull_upserts_by_natural_key(self):
         pages = [
             make_response(

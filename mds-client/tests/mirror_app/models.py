@@ -45,3 +45,9 @@ class SionExportMirror(models.Model):
 
     class Meta:
         app_label = "mirror_app"
+
+
+class ItemNameMirror(models.Model):
+    name = models.CharField(max_length=255, unique=True)
+    parent = models.ForeignKey("self", on_delete=models.PROTECT, null=True)
+    modified_on = models.DateTimeField(null=True, blank=True)

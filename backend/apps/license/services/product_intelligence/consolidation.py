@@ -77,6 +77,8 @@ def approval_gate(status: str, reason: str, approval, links: list, target: ItemN
     cleared combination, or an approval pointing at anything else, is excluded."""
     if approval is None or status not in {ELIGIBLE}:
         return status, reason
+    if len(approval.approved_item_ids) > 1:
+        return EXCLUDED, "Edit the multi-name Description + HSN approval in Item Report before consolidating."
     if not approval.item_id:
         return EXCLUDED, "Approved Description + HSN mapping with no Item Name (cleared) — consolidation never links it"
     if approval.item_id == target.pk:
@@ -110,10 +112,11 @@ def _lock_records(ids, *, extra_combinations=()) -> None:
 
     ids = set(ids)
     probe = list(LicenseImportItemsModel.objects.filter(pk__in=ids).select_related("hs_code"))
-    combos = {(a.key_hash, a.hsn_code) for a in ia.coverage(probe).values()} | set(extra_combinations)
-    ia.lock_approvals({kh for kh, _ in combos})
-    for kh, hsn in sorted(combos):
-        ids |= {r.pk for r in ia.records_for(kh, hsn)}
+    combos = {(a.description, a.hsn_code) for a in ia.coverage(probe).values()} | set(extra_combinations)
+    ia.lock_approvals({key for description, _ in combos for key in ia.identity_hashes(description)})
+    ia.lock_matching_licences(combos)
+    for description, hsn in sorted(combos):
+        ids |= {r.pk for r in ia.records_for(description, hsn)}
     if ids:
         list(LicenseImportItemsModel.objects.select_for_update(of=("self",)).filter(pk__in=ids).order_by("pk").values_list("pk", flat=True))
 
@@ -291,7 +294,7 @@ def revert(*, batch: str, user) -> dict:
         repointed_rows = {a.pk: a for a in ia.A.objects.filter(pk__in=[r["approval_id"] for r in repointed])}
         # Lock order approval -> records: every approval covering a batch record (and the re-pointed ones), then all the records once.
         all_ids = {i for d in decisions for i in d.import_item_ids}
-        _lock_records(all_ids, extra_combinations={(a.key_hash, a.hsn_code) for a in repointed_rows.values()})
+        _lock_records(all_ids, extra_combinations={(a.description, a.hsn_code) for a in repointed_rows.values()})
         list(ia.A.objects.select_for_update(no_key=True).filter(pk__in=[r["approval_id"] for r in repointed]).order_by("pk").values_list("pk", flat=True))
         # Re-pointed approvals that are still exactly what this batch made them (item + version); anything else is a later decision.
         batch_approvals = {r["approval_id"] for r in repointed

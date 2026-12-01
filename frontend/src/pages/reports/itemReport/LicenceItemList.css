@@ -1,0 +1,75 @@
+.licence-item-table-container {
+    container-type: inline-size;
+}
+
+.licence-item-scroll {
+    --sr-width: 72px;
+    --dfia-width: 160px;
+    --expiry-width: 120px;
+    --total-width: 135px;
+    --balance-width: 135px;
+    --item-name-width: 280px;
+    scroll-padding-inline-start: calc(var(--sr-width) + var(--dfia-width) + var(--expiry-width) + var(--total-width) + var(--balance-width));
+}
+
+.app-data-table > .licence-item-table {
+    min-width: 0;
+    width: calc(var(--sr-width) + var(--dfia-width) + var(--expiry-width) + var(--total-width) + var(--balance-width) + var(--item-name-width) + 1186px);
+}
+
+.licence-item-table [data-frozen] {
+    position: sticky;
+    z-index: 12;
+}
+
+.licence-item-table > tbody > tr > [data-frozen] {
+    background-color: var(--tb-card-bg);
+}
+
+.licence-item-table > tbody > tr:nth-child(even) > [data-frozen] {
+    background-color: color-mix(in srgb, var(--tb-card-bg), var(--tb-table-header) 40%);
+}
+
+.app-data-table .licence-item-table > tbody > tr:is(:hover, :focus-within) > [data-frozen] {
+    background-color: color-mix(in srgb, var(--tb-card-bg) 92%, var(--tb-brand));
+}
+
+.licence-item-table > thead > tr > [data-frozen] {
+    z-index: 3;
+}
+
+.licence-item-table > tfoot > tr > * {
+    background-color: var(--tb-table-header);
+}
+
+.licence-item-table [data-frozen="0"] { left: 0; }
+.licence-item-table [data-frozen="1"] { left: var(--sr-width); }
+.licence-item-table [data-frozen="2"] { left: calc(var(--sr-width) + var(--dfia-width)); }
+.licence-item-table [data-frozen="3"] { left: calc(var(--sr-width) + var(--dfia-width) + var(--expiry-width)); }
+.licence-item-table [data-frozen="4"] {
+    left: calc(var(--sr-width) + var(--dfia-width) + var(--expiry-width) + var(--total-width));
+    border-right: 2px solid var(--tb-border);
+}
+
+@container (max-width: 800px) {
+    .licence-item-scroll {
+        --sr-width: min(72px, 10cqw);
+        --dfia-width: min(160px, 19cqw);
+        --expiry-width: min(120px, 13cqw);
+        --total-width: min(135px, 15cqw);
+        --balance-width: min(135px, 16cqw);
+        --item-name-width: min(280px, 26cqw);
+    }
+    .licence-item-table > tbody > tr > [data-item-name] {
+        padding-inline: 4px;
+    }
+    .licence-item-table > tbody > tr > [data-item-name] > div > .flex {
+        flex-wrap: wrap;
+    }
+    .licence-item-table > :is(thead, tbody, tfoot) > tr > [data-frozen] {
+        padding-inline: 4px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        font-size: 11px;
+    }
+}

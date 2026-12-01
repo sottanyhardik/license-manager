@@ -1,5 +1,8 @@
-from django.db import models as dj_models
+from django.db import models as dj_models, transaction
 from django.db.models import Prefetch
+from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
+from rest_framework.response import Response
 
 from apps.accounts.permissions import CompanyPermission
 
@@ -434,13 +437,57 @@ ItemHeadViewSet = MasterViewSet.create_viewset(
     ),
 )
 
-ItemNameViewSet = MasterViewSet.create_viewset(
+class ItemNameMasterViewSet(MasterViewSet):
+    def get_queryset(self):
+        queryset = super().get_queryset().filter(is_tombstone=False)
+        if self.action == "list" and self.request.query_params.get("top_level") == "true":
+            queryset = queryset.filter(parent__isnull=True)
+        return queryset
+
+    @action(detail=True, methods=["get"], url_path="deletion-preview")
+    def deletion_preview(self, request, **kwargs):
+        from apps.license.services.item_name_retirement import preview_retirement
+
+        item = self.get_object()
+        if not item.parent_id:
+            raise ValidationError({"detail": "Select a child Item Name."})
+        return Response(preview_retirement(item))
+
+    @transaction.atomic
+    def perform_destroy(self, instance):
+        if instance.norm_memberships.exists() or instance.child_memberships.exists():
+            raise ValidationError({"detail": "This Item Name belongs to norm memberships. Review those memberships first."})
+        if instance.sub_items.exists():
+            raise ValidationError({"detail": "This Item Name has sub-items."})
+        if not instance.parent_id:
+            return super().perform_destroy(instance)
+
+        from apps.license.services.item_name_retirement import retire_child
+
+        choice = self.request.data.get("choice")
+        if choice not in ("map_to_parent", "unmap"):
+            raise ValidationError({"detail": "Review the child deletion preview and confirm a mapping option."})
+        locked = {
+            row.pk: row for row in ItemNameModel.objects.select_for_update()
+            .filter(pk__in=[instance.pk, instance.parent_id]).order_by("pk")
+        }
+        item = locked[instance.pk]
+        if item.is_tombstone or item.parent_id != instance.parent_id:
+            raise ValidationError({"detail": "This Item Name changed. Review the deletion preview again."})
+        retire_child(item, choice=choice, preview_token=self.request.data.get("preview_token"), user=self.request.user)
+        serializer = self.get_serializer(item, data={"is_active": False, "is_tombstone": True}, partial=True)
+        serializer.is_valid(raise_exception=True)
+        serializer.validated_data["is_tombstone"] = True
+        self.perform_update(serializer)
+
+
+ItemNameViewSet = ItemNameMasterViewSet.create_viewset(
     ItemNameModel,
     ItemNameSerializer,
     config=enhance_config_with_fk(
         ItemNameModel,
         {
-            "search": ["name", "group__name", "norms__norm_class"],
+            "search": ["name", "parent__name", "group__name", "norms__norm_class"],
             "filter": {
                 "group": {"type": "fk", "fk_endpoint": "/masters/groups/", "label_field": "name"},
                 "is_active": {"type": "exact"},
@@ -453,13 +500,23 @@ ItemNameViewSet = MasterViewSet.create_viewset(
                 },
                 "norm_class": {"type": "related_exact", "lookup": "norms__norm_class"},
             },
-            "list_display": ["group__name", "name", "norm_details", 'display_order', "restriction_percentage"],
-            "form_fields": ["group", "name", "is_active", "norms", 'display_order', "restriction_percentage"],
+            "list_display": [
+                "group__name", "name", "parent_name", "sub_item_names", "norm_details",
+                "display_order", "restriction_percentage",
+            ],
+            "form_fields": ["name", "parent", "is_active", "norms", "display_order", "restriction_percentage"],
             "fk_endpoint_overrides": {
                 "group": "/masters/groups/",
                 "norms": "/masters/sion-classes/?is_active=true"
             },
             "field_meta": {
+                "parent": {
+                    "type": "fk",
+                    "fk_endpoint": "/masters/item-names/?top_level=true&is_active=true",
+                    "label_field": "name",
+                    "label": "Parent Item Name",
+                    "help_text": "Select a parent to create a sub-item. Leave blank for a top-level Item Name.",
+                },
                 "norms": {
                     "type": "fk_multi",
                     "fk_endpoint": "/masters/sion-classes/?is_active=true",
@@ -491,9 +548,14 @@ SionNormClassViewSet.queryset = (
 )
 ItemNameViewSet.queryset = (
     ItemNameModel.objects
-    .select_related("group", "sion_norm_class")
+    .select_related("group", "sion_norm_class", "parent")
     .prefetch_related(
         "norms",
+        Prefetch(
+            "sub_items",
+            queryset=ItemNameModel.objects.filter(is_active=True, is_tombstone=False),
+            to_attr="_active_sub_items",
+        ),
         # DB-ordered (collation-identical) list for ``norm_details``.
         Prefetch(
             "norms",

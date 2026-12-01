@@ -6,7 +6,7 @@ exactly the same filtered, prefetched licence population.
 import re
 from decimal import Decimal
 
-from django.db.models import Q, Prefetch
+from django.db.models import Exists, OuterRef, Q, Prefetch
 
 from apps.core.constants import CO, GE, MI
 from apps.core.models import ItemNameModel
@@ -58,12 +58,12 @@ def license_number_filter_summary(requested: list[str], selected_licenses: list)
     }
 
 
-def select_pivot_licenses(days: int = 30, sion_norm: str = None,
-                          company_ids: str = None, exclude_company_ids: str = None,
-                          min_balance: int = 200, license_status: str = 'active',
-                          expiry_date_from: str = None, expiry_date_to: str = None,
-                          purchase_status: str = None, include_norm_links: bool = False,
-                          license_numbers: list[str] | None = None) -> list:
+UNASSIGNED_STATUS = 'UNASSIGNED'
+
+
+def pivot_license_scope(*, company_ids=None, exclude_company_ids=None, license_status="active",
+                        expiry_date_from=None, expiry_date_to=None, purchase_status=None, license_numbers=None):
+    """Shared licence predicates, before SION and live financial balance selection."""
     from datetime import date, timedelta
     today = date.today()
 
@@ -71,15 +71,20 @@ def select_pivot_licenses(days: int = 30, sion_norm: str = None,
     # The frontend sends the chosen codes as a comma-separated string;
     # when omitted, fall back to GE / MI / CO (Global Exim, MITC,
     # Conversion) which is the historical default for this report.
+    # D-E (owner 2026-11-20): licences with a NULL purchase status are included by default in an "Unassigned" group,
+    # and the status filter accepts the sentinel UNASSIGNED (-> purchase_status IS NULL).
     if purchase_status:
         ps_codes = [c.strip() for c in purchase_status.split(',') if c.strip()]
     else:
         # MITC's purchase-status code is "MI"; the legacy ``MI`` constant is "NP", which matched no MITC licence, so the
         # default silently dropped every MITC licence (E1 025/2023 MITC, 2026-11-20). Both codes are accepted.
-        ps_codes = [GE, MI, MITC_CODE, CO]
-    licenses = LicenseDetailsModel.objects.filter(
-        purchase_status__code__in=ps_codes
-    )
+        ps_codes = [GE, MI, MITC_CODE, CO, UNASSIGNED_STATUS]
+    include_unassigned = any(c.upper() == UNASSIGNED_STATUS for c in ps_codes)
+    real_codes = [c for c in ps_codes if c.upper() != UNASSIGNED_STATUS]
+    status_q = Q(purchase_status__code__in=real_codes)
+    if include_unassigned:
+        status_q |= Q(purchase_status__isnull=True)
+    licenses = LicenseDetailsModel.objects.filter(status_q)
 
     # License Numbers filter (AND-ed with every other filter; one ``IN`` query, applied before the live-balance
     # batch so only the requested licences are balanced). None/empty keeps the historical behaviour.
@@ -113,10 +118,6 @@ def select_pivot_licenses(days: int = 30, sion_norm: str = None,
         from datetime import datetime as _dt
         licenses = licenses.filter(license_expiry_date__lte=_dt.strptime(expiry_date_to, '%Y-%m-%d').date())
 
-    # Filter by SION norm if specified (optional)
-    if sion_norm:
-        licenses = licenses.filter(export_license__norm_class__norm_class=sion_norm).distinct()
-
     # Filter by company IDs if specified
     if company_ids:
         company_id_list = [int(cid.strip()) for cid in company_ids.split(',') if cid.strip()]
@@ -127,21 +128,45 @@ def select_pivot_licenses(days: int = 30, sion_norm: str = None,
         exclude_id_list = [int(cid.strip()) for cid in exclude_company_ids.split(',') if cid.strip()]
         licenses = licenses.exclude(exporter_id__in=exclude_id_list)
 
-    # Filter by min_balance against the LIVE, batched-computed balance
-    # instead of the cached `balance__balance_cif` column (BL-LEDGER-02:
-    # the cache has no signal on reconciliation-allocation changes and
-    # can go stale) -- same fix already applied to the License List /
-    # Item Report / other report views. Still a fixed number of
-    # queries regardless of how many candidate licenses there are.
-    from apps.license.services.balance_calculator import LicenseBalanceCalculator
-    candidate_ids = list(licenses.values_list('id', flat=True))
-    live_balance_by_license = LicenseBalanceCalculator.calculate_financial_balance_for_licenses(candidate_ids)
-    min_balance_dec = Decimal(str(min_balance))
-    matching_ids = [
-        i for i in candidate_ids
-        if live_balance_by_license.get(i, Decimal('0')) >= min_balance_dec
-    ]
-    licenses = licenses.filter(id__in=matching_ids)
+    return licenses
+
+
+def select_pivot_licenses(days: int = 30, sion_norm: str = None,
+                          company_ids: str = None, exclude_company_ids: str = None,
+                          min_balance: int = 200, license_status: str = 'active',
+                          expiry_date_from: str = None, expiry_date_to: str = None,
+                          purchase_status: str = None, include_norm_links: bool = False,
+                          license_numbers: list[str] | None = None,
+                          financial_balances: dict | None = None,
+                          qualified_license_ids: list[int] | None = None) -> list:
+    if qualified_license_ids is None:
+        licenses = pivot_license_scope(
+            company_ids=company_ids, exclude_company_ids=exclude_company_ids, license_status=license_status,
+            expiry_date_from=expiry_date_from, expiry_date_to=expiry_date_to, purchase_status=purchase_status,
+            license_numbers=license_numbers,
+        )
+        if sion_norm:
+            licenses = licenses.filter(
+                Q(export_license__norm_class__norm_class=sion_norm)
+                | Q(import_license__confirmed_norm_parent__norm__norm_class=sion_norm,
+                    import_license__confirmed_norm_parent__is_active=True)
+            ).distinct()
+
+        # The persisted balance is unsuitable for filtering live transactions.
+        from apps.license.services.balance_calculator import LicenseBalanceCalculator
+
+        candidate_ids = list(licenses.values_list('id', flat=True))
+        balances = financial_balances if financial_balances is not None else {}
+        missing = set(candidate_ids).difference(balances)
+        if missing:
+            balances.update(LicenseBalanceCalculator.calculate_financial_balance_for_licenses(missing))
+        minimum = Decimal(str(min_balance))
+        qualified_license_ids = [pk for pk in candidate_ids if balances.get(pk, Decimal("0")) >= minimum]
+        licenses = licenses.filter(id__in=qualified_license_ids)
+        product_projection = False
+    else:
+        licenses = LicenseDetailsModel.objects.filter(pk__in=qualified_license_ids)
+        product_projection = True
 
     # Build filtered prefetch querysets based on sion_norm
     import_items_qs = LicenseImportItemsModel.objects.select_related('hs_code')
@@ -159,23 +184,37 @@ def select_pivot_licenses(days: int = 30, sion_norm: str = None,
             # Intelligence views: a master is legitimate for the norm through its ``norms`` M2M (the authoritative,
             # multi-norm field) as well as the legacy single-norm FK — e.g. canonical "PP" (FK A3627, norms E1/E5/…).
             # The classic pivot keeps the legacy FK filter unchanged.
-            item_names_qs = item_names_qs.filter(Q(sion_norm_class__norm_class=sion_norm) | Q(norms__norm_class=sion_norm)).distinct()
+            norm_links = ItemNameModel.norms.through.objects.filter(
+                itemnamemodel_id=OuterRef("pk"), sionnormclassmodel__norm_class=sion_norm,
+            )
+            item_names_qs = item_names_qs.filter(Q(sion_norm_class__norm_class=sion_norm) | Exists(norm_links))
         else:
             item_names_qs = item_names_qs.filter(sion_norm_class__norm_class=sion_norm)
         export_items_qs = export_items_qs.filter(norm_class__norm_class=sion_norm)
     if include_norm_links:
         item_names_qs = item_names_qs.prefetch_related("norms")
 
+    if product_projection:
+        # The matrix needs purchase status and notification for its group
+        # identity. Transfer, document and note presentation is pivot-only.
+        display_relations = ()
+        display_prefetches = ()
+    else:
+        display_relations = ('exporter', 'port', 'balance', 'notes', 'ownership__current_owner')
+        display_prefetches = (
+            'license_documents',
+            Prefetch('transfers',
+                     queryset=LicenseTransferModel.objects.select_related('from_company', 'to_company')
+                     .order_by('-transfer_date', '-id')[:1],
+                     to_attr='transfers_ordered'),
+        )
+
     # Optimize with select_related and prefetch_related to reduce queries.
     # balance_cif / balance_report_notes / condition_sheet / current_owner now
     # live on OneToOne sub-tables (LicenseBalance / LicenseNotes / LicenseOwnership);
     # they're accessed via @property shims, so pull the sub-rows in one shot.
     licenses = licenses.select_related(
-        'exporter',
-        'port',
-        'balance',
-        'notes',
-        'ownership__current_owner',
+        *display_relations,
         'purchase_status',
         'notification_number',   # Fix #6: was lazy-loaded per licence (~2×N extra queries)
     ).prefetch_related(
@@ -184,15 +223,17 @@ def select_pivot_licenses(days: int = 30, sion_norm: str = None,
                      Prefetch('items', queryset=item_names_qs)
                  ).only('id', 'license_id', 'hs_code_id', 'quantity', 'allotted_quantity',
                         'debited_quantity', 'available_quantity', 'debited_value', 'cif_fc', 'description',
-                        'condition_type', 'serial_number', 'unit')),
+                        'condition_type', 'serial_number', 'unit',
+                        'mapping_reapproval_required', 'legacy_mapping_version_id', 'confirmed_norm_parent_id')),
         Prefetch('export_license',
                  queryset=export_items_qs.only('id', 'license_id', 'norm_class_id', 'cif_fc')),
-        'license_documents',
-        # Fix #5: ordered Prefetch avoids re-querying with ORDER BY inside _build_license_row
-        Prefetch('transfers',
-                 queryset=LicenseTransferModel.objects.order_by('-transfer_date', '-id'),
-                 to_attr='transfers_ordered'),
+        *display_prefetches,
     ).order_by('license_expiry_date', 'license_date')
+
+    if product_projection:
+        licenses = licenses.only(
+            "license_number", "license_expiry_date", "notification_number__code", "purchase_status__label",
+        )
 
     valid_licenses = list(licenses)  # Licenses already filtered by LIVE balance above
     return valid_licenses

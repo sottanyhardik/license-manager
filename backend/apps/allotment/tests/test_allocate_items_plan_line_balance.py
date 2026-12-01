@@ -151,6 +151,55 @@ class TestPlanLineLedgerResidual:
         assert residual["remaining_quantity"] == Decimal("0.000")
         assert residual["remaining_cif_fc"] == Decimal("7223.76")
 
+    def test_plan_allocation_preserves_norm_child_identity_on_the_actual_source(
+        self, allotment_client, allotment_obj, veg_oil_split,
+    ):
+        from apps.core.models import (
+            HeadSIONNormsModel, ItemNameChildMembership, ItemNameNormMembership, SionNormClassModel,
+        )
+
+        source = veg_oil_split["import_item"]
+        line = veg_oil_split["pko_line"]
+        parent = ItemNameModel.objects.create(name="Scoped vegetable oils")
+        head = HeadSIONNormsModel.objects.create(name="Vegetable oil grouping")
+        norm = SionNormClassModel.objects.create(head_norm=head, norm_class="SCPLAN", is_active=True)
+        norm_parent = ItemNameNormMembership.objects.create(norm=norm, parent=parent)
+        child = ItemNameChildMembership.objects.create(norm_parent=norm_parent, product=line.item_name)
+        source.items.add(parent)
+        LicenseImportItemsModel.objects.filter(pk=source.pk).update(confirmed_norm_parent=norm_parent)
+        source.refresh_from_db()
+        line.norm_parent = norm_parent
+        line.child_membership = child
+        line.save(update_fields=["norm_parent", "child_membership"])
+        sibling = LicenseImportItemsModel.objects.create(
+            license=source.license, serial_number=2, description=source.description,
+            quantity=Decimal("30"), available_quantity=Decimal("30"),
+        )
+
+        wrong_source = _allocate(
+            allotment_client, allotment_obj, sibling.pk, "10", "18", plan_line_id=line.pk,
+        )
+        assert wrong_source.status_code == 400, wrong_source.data
+
+        response = _allocate(
+            allotment_client, allotment_obj, source.pk, "10", "18", plan_line_id=line.pk,
+        )
+        assert response.status_code == 201, response.data
+        allocation = AllotmentItems.objects.get(id=response.data["created_items"][0]["id"])
+        assert allocation.item_id == source.pk
+        assert allocation.child_membership_id == child.pk
+        assert allocation.planning_sion_key == norm.norm_class
+        assert plan_line_status_for(line)["remaining_quantity"] == Decimal("30")
+
+        child.is_active = False
+        child.save(update_fields=["is_active"])
+        retired = _allocate(
+            allotment_client, allotment_obj, source.pk, "10", "18", plan_line_id=line.pk,
+        )
+        assert retired.status_code == 400, retired.data
+        allocation.refresh_from_db()
+        assert allocation.child_membership_id == child.pk
+
     def test_plan_line_allocation_can_follow_legacy_unmapped_plan_debit(
         self, allotment_client, allotment_obj, veg_oil_split,
     ):

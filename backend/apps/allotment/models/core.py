@@ -223,6 +223,10 @@ class AllotmentModel(AuditModel):
 
 
 class AllotmentItems(AuditModel):
+    child_membership = models.ForeignKey(
+        "core.ItemNameChildMembership", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="allotment_rows",
+    )
     item = models.ForeignKey(
         "license.LicenseImportItemsModel",
         on_delete=models.CASCADE,

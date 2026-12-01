@@ -20,6 +20,7 @@ import {saveFilterState, restoreFilterState, shouldRestoreFilters} from "../../u
 import {openPdfPreview} from "../../utils/pdfPreview";
 import LinkTradeModal from "./LinkTradeModal";
 import BoeMergeModal from "./BoeMergeModal";
+import { FetchDgftButton } from "@/features/allotment/FetchDgftButton";
 import AllotmentsTable from "./tables/AllotmentsTable";
 import GenericMasterCards, { type MasterBulkAction, type MasterBulkResult } from "./tables/GenericMasterCards";
 import LicensesTable from "./tables/LicensesTable";
@@ -35,6 +36,7 @@ import PageHeader from "@/components/PageHeader";
 import { WorkspaceTitle } from "@/components/workspace/WorkspaceToolbar";
 import { clearLicenceTarget, peekLicenceTarget, type LicenceTarget } from "@/features/licenses/openLicenceTarget";
 import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ActionMenu } from "@/components/shared";
 import { cn } from "@/lib/utils";
 import { BookCheck, Building2, Calendar, CalendarX, CloudDownload, Eye, FileSpreadsheet, FileText, Fingerprint, Layers, Loader2, MapPin, Network, Plus, RefreshCw, Target, Trash2, X } from "lucide-react";
@@ -513,6 +515,13 @@ export default function MasterList() {
         return params;
     }, [currentPage, pageSize, filterParams, entityName]);
 
+    const allotmentScope = useMemo(() => {
+        const scope = { ...queryParams };
+        delete scope.page;
+        delete scope.page_size;
+        return scope;
+    }, [queryParams]);
+
     /** Convert API-format filterParams (license_date__gte) to UI format (license_date_from)
      *  for correct display in AdvancedFilter inputs. */
     const uiFilterParams = useMemo<Record<string, string>>(() => {
@@ -563,11 +572,11 @@ export default function MasterList() {
     // Deep link from elsewhere (e.g. Mapping licence chips): open that licence's workspace once the list is ready —
     // on the loaded page, else via the existing exact licence-number lookup (filters kept), else explain why not.
     const [licenceTarget, setLicenceTarget] = useState<(LicenceTarget & { searched: boolean }) | null>(() => {
-        const t = entityName === 'licenses' ? peekLicenceTarget() : null;
+        const t = entityName === 'licenses' ? ((location.state as { licenceTarget?: LicenceTarget } | null)?.licenceTarget ?? peekLicenceTarget()) : null;
         return t ? { ...t, searched: false } : null;
     });
     useEffect(() => { if (entityName === 'licenses') clearLicenceTarget(); }, [entityName]); // taken once (after mount)
-    const [licenceOpenRequest, setLicenceOpenRequest] = useState<{ id: number; n: number } | null>(null);
+    const [licenceOpenRequest, setLicenceOpenRequest] = useState<{ id: number; n: number; tab?: LicenceTarget["tab"] } | null>(null);
     const [licenceTargetNotice, setLicenceTargetNotice] = useState<LicenceTarget | null>(null);
     const totalRecords = listResponse?.count ?? data.length;
     const totalPages = listResponse?.total_pages ?? 1;
@@ -679,7 +688,7 @@ export default function MasterList() {
             return;
         }
         if (data.some((row: { id?: number }) => row.id === licenceTarget.id)) {
-            setLicenceOpenRequest({ id: licenceTarget.id, n: Date.now() });
+            setLicenceOpenRequest({ id: licenceTarget.id, n: Date.now(), tab: licenceTarget.tab });
             setLicenceTargetNotice(null);
             setLicenceTarget(null);
             return;
@@ -687,7 +696,7 @@ export default function MasterList() {
         if (!licenceTarget.searched) {
             // Not on this page: look it up by its licence number (exact identity filter), keeping the active filters.
             setLicenceTarget({ ...licenceTarget, searched: true });
-            applyLicenceLookup({ ...filterParams, search: licenceTarget.license_number });
+            applyLicenceLookup({ ...(!licenceTarget.bypassFilters && filterParams), search: licenceTarget.license_number });
             return;
         }
         setLicenceTargetNotice({ id: licenceTarget.id, license_number: licenceTarget.license_number });
@@ -730,7 +739,54 @@ export default function MasterList() {
         setCurrentPage(1);
     };
 
+    const [childDeletion, setChildDeletion] = useState<{
+        item_id: number;
+        item_name: string;
+        parent_name: string;
+        verified_parent_mappings: number;
+        independent_mappings: number;
+        open_planning_rows: number;
+        posted_boe_references: number;
+        posted_allotment_references: number;
+        other_dependent_references: number;
+        blocking_references: Record<string, number>;
+        can_map_to_parent: boolean;
+        can_unmap: boolean;
+        preview_token: string;
+    } | null>(null);
+    const [deletingChild, setDeletingChild] = useState(false);
+
+    const confirmChildDeletion = async (choice: "map_to_parent" | "unmap") => {
+        if (!childDeletion || deletingChild) return;
+        setDeletingChild(true);
+        try {
+            await api.delete(`masters/item-names/${childDeletion.item_id}/`, {
+                data: {choice, preview_token: childDeletion.preview_token},
+            });
+            toast.success("Child Item Name removed");
+            setChildDeletion(null);
+            invalidateList();
+            if (hasInlineRecords && String(openRecord) === String(childDeletion.item_id)) {
+                navigate({pathname: recordBasePath, search: location.search});
+            }
+        } catch (err) {
+            toast.error(apiErrorMessage(err, "Failed to remove child Item Name"));
+            setChildDeletion(null);
+        } finally {
+            setDeletingChild(false);
+        }
+    };
+
     const handleDelete = async (item) => {
+        if (entityName === 'item-names' && item.parent) {
+            try {
+                const {data} = await api.get(`masters/item-names/${item.id}/deletion-preview/`);
+                setChildDeletion(data);
+            } catch (err) {
+                toast.error(apiErrorMessage(err, "Failed to load deletion preview"));
+            }
+            return;
+        }
         // A paired trade cannot be deleted directly (the server refuses it).
         // Delete it through the unpair endpoint, which keeps the counterpart
         // as a standalone trade.
@@ -906,7 +962,7 @@ export default function MasterList() {
                 window.URL.revokeObjectURL(url);
             } else {
                 const params = {
-                    ...filterParams,
+                    ...(entityName === "allotments" && format === "xlsx" ? allotmentScope : filterParams),
                     _export: format
                 };
 
@@ -1032,6 +1088,7 @@ export default function MasterList() {
 
     const headerActions = (
                     <>
+                        {entityName === "allotments" && canWrite && <FetchDgftButton scope={allotmentScope} onFinished={invalidateList} />}
                         <Button variant="outline" size="sm" onClick={() => handleExport('xlsx')} title="Export to Excel" aria-label="Export to Excel">
                             <FileSpreadsheet className="size-3.5" aria-hidden="true" />
                             <span className="hidden sm:inline">Excel</span>
@@ -1691,6 +1748,44 @@ export default function MasterList() {
 
             {/* Confirmation Dialog */}
             {confirmDialog}
+            {childDeletion && <Dialog open onOpenChange={open => {
+                if (!open && !deletingChild) setChildDeletion(null);
+            }}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Delete child Item Name {childDeletion.item_name}</DialogTitle>
+                        <DialogDescription>
+                            Choose how to handle active mappings for {childDeletion.parent_name}.
+                            Posted transactions and historical references will be retained.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <dl className="grid grid-cols-[1fr_auto] gap-2 text-sm">
+                        {[
+                            ["Verified parent mappings", childDeletion.verified_parent_mappings],
+                            ["Independent mappings", childDeletion.independent_mappings],
+                            ["Open Planning rows", childDeletion.open_planning_rows],
+                            ["Posted BOE references", childDeletion.posted_boe_references],
+                            ["Posted allotment references", childDeletion.posted_allotment_references],
+                            ["Other dependent references", childDeletion.other_dependent_references],
+                        ].map(([label, count]) => <div className="contents" key={label}>
+                            <dt>{label}</dt><dd className="tabular-nums">{count}</dd>
+                        </div>)}
+                    </dl>
+                    {Object.entries(childDeletion.blocking_references).map(([label, count]) =>
+                        <p key={label} className="text-sm text-destructive">{label} · {count} to resolve</p>
+                    )}
+                    {!childDeletion.can_map_to_parent && <p className="text-sm text-muted-foreground">
+                        Mapping to the parent requires an active parent and no independent or blocking dependencies.
+                    </p>}
+                    <DialogFooter>
+                        <Button variant="outline" disabled={deletingChild} onClick={() => setChildDeletion(null)}>Cancel</Button>
+                        <Button variant="outline" disabled={deletingChild || !childDeletion.can_map_to_parent}
+                            onClick={() => void confirmChildDeletion("map_to_parent")}>Map verified usage to parent</Button>
+                        <Button variant="destructive" disabled={deletingChild || !childDeletion.can_unmap}
+                            onClick={() => void confirmChildDeletion("unmap")}>Unmap active references</Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>}
 
             {/* Link Trade Modal */}
             {linkModalTrade && (

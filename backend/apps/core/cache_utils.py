@@ -305,6 +305,13 @@ def invalidate_cache(pattern: str) -> int:
         return 1
 
 
+def invalidate_item_pivot_on_commit(*, using=None):
+    """Invalidate the committed report after its source transaction writes."""
+    from django.db import transaction
+
+    transaction.on_commit(lambda: invalidate_cache("view:item_pivot*"), using=using, robust=True)
+
+
 def invalidate_model_caches(model_name: str, instance_id: int | None = None):
     """
     Invalidate all caches related to a model.

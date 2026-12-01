@@ -126,7 +126,7 @@ class ItemPivotReportView(ItemPivotGenerateMixin, ItemPivotRowMixin, ItemPivotEx
         cache_parts = tuple(sorted((key, tuple(request.GET.getlist(key))) for key in request.GET))
         # The classification registry version is part of the key: a changed rule or label
         # misses the cache at once instead of serving a pivot built by the old rules.
-        cache_key = f"view:item_pivot:{registry_version()}:{hashlib.sha256(repr(cache_parts).encode()).hexdigest()}"
+        cache_key = f"view:item_pivot:canonical-summary-v5:{registry_version()}:{hashlib.sha256(repr(cache_parts).encode()).hexdigest()}"
         cached_report = cache.get(cache_key)
         if cached_report is not None:
             return JsonResponse(cached_report, safe=False)

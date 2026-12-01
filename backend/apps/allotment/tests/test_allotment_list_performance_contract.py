@@ -117,6 +117,7 @@ def test_exact_target_list_contract_and_query_trace(authenticated_client, test_a
         "modified_by": None,
         "required_value": "1184.00",
         "dfia_list": "",
+        "dfia_transfers": [],
         "balanced_quantity": "1000.00",
         "alloted_quantity": "0.00",
         "allotted_value": "0.00",
@@ -147,9 +148,15 @@ def test_target_list_query_count_is_bounded_for_nine_rows(
     assert response.status_code == 200, response.data
     assert response.data["count"] == 9
     assert len(response.data["results"]) == 9
-    # Six cold-request queries: authentication, metadata, count, list page,
-    # one joined detail batch, and the sole plan-line collection batch.
-    assert len(queries) <= 6
+    for row in response.data["results"]:
+        assert row["dfia_transfers"] == [{
+            "dfia_number": test_license.license_number,
+            "latest_party": None,
+            "transfer_status": "Status Unavailable",
+            "acceptance_status": "Status Unavailable",
+        }]
+    # A single additional batch loads transfer history for linked licences.
+    assert len(queries) <= 7
 
     with CaptureQueriesContext(connection) as one_row_queries:
         one_row_response = authenticated_client.get(
@@ -157,7 +164,7 @@ def test_target_list_query_count_is_bounded_for_nine_rows(
         )
     assert one_row_response.status_code == 200, one_row_response.data
     assert len(one_row_response.data["results"]) == 1
-    assert len(one_row_queries) <= 6
+    assert len(one_row_queries) <= 7
     # The class-level field metadata performs one cold exchange-rate lookup;
     # it is a fixed request setup cost, never a row/serializer query.
     assert abs(len(queries) - len(one_row_queries)) <= 1

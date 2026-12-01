@@ -134,7 +134,7 @@ function AllottedLicencesTable({ record, canWrite, canViewBoes, onAllocate, onVi
                     <thead className="bg-muted/50">
                         <tr>
                             <th className={TH}>Licence</th><th className={TH}>Type</th><th className={TH}>Exporter</th><th className={TH}>SION</th>
-                            <th className={TH}>Item (Sl#)</th><th className={`${TH} text-right`}>Allocated Qty</th><th className={`${TH} text-right`}>Allocated CIF (FC)</th>
+                            <th className={TH}>Serial</th><th className={TH}>Description</th><th className={TH}>HSN Code</th><th className={TH}>Licence Date</th><th className={TH}>Expiry Date</th><th className={`${TH} text-right`}>Allocated Qty</th><th className={`${TH} text-right`}>Allocated CIF (FC)</th>
                             <th className={`${TH} text-right`}>Outstanding (FC)</th><th className={`${TH} text-right`}>Available CIF</th><th className={TH}>Status</th>
                             {canWrite && <th className={TH}><span className="sr-only">Actions</span></th>}
                         </tr>
@@ -151,7 +151,20 @@ function AllottedLicencesTable({ record, canWrite, canViewBoes, onAllocate, onVi
                                         <td className={TD} rowSpan={group.rows.length}>{displayValue(row.exporter)}</td>
                                         <td className={TD} rowSpan={group.rows.length}><Pending q={summary}>{() => summary.data?.get_norm_class || "—"}</Pending></td>
                                     </>}
-                                    <td className={TD}><span className="block max-w-[16rem] truncate" title={String(row.product_description ?? "")}>{displayValue(row.product_description)}</span><span className="text-xs text-muted-foreground">Sl# {displayValue(row.serial_number)}</span></td>
+                                    <td className={TD}>{displayValue(row.serial_number)}</td>
+                                    <td className={TD}>
+                                        {row.approved_item_names?.length === 1 ? (
+                                            <span className="block font-medium">{row.approved_item_names[0].name}</span>
+                                        ) : row.approved_item_names && (
+                                            <span className="text-xs text-amber-700">
+                                                {row.approved_item_names.length ? "Conflicting Item Names" : "Canonical Item Name unresolved"}
+                                            </span>
+                                        )}
+                                        <span className="block max-w-[16rem] truncate" title={String(row.product_description ?? "")}>{displayValue(row.product_description)}</span>
+                                    </td>
+                                    <td className={TD}>{displayValue(row.hs_code)}</td>
+                                    <td className={`${TD} whitespace-nowrap`}>{displayValue(row.license_date)}</td>
+                                    <td className={`${TD} whitespace-nowrap`}>{displayValue(row.license_expiry)}</td>
                                     <td className={`${TD} text-right tabular-nums`}>{qty(row.qty)}</td>
                                     <td className={`${TD} text-right tabular-nums`}>{formatCifUsd(row.cif_fc)}</td>
                                     {index === 0 && <>
@@ -170,6 +183,14 @@ function AllottedLicencesTable({ record, canWrite, canViewBoes, onAllocate, onVi
                             ))}
                         </tbody>
                     ))}
+                    <tfoot className="border-t border-border bg-muted/50 font-semibold">
+                        <tr>
+                            <th scope="row" colSpan={9} className={`${TD} text-right`}>Total DFIA allocation</th>
+                            <td className={`${TD} text-right tabular-nums`}>{qty(record.alloted_quantity)}</td>
+                            <td className={`${TD} text-right tabular-nums`}>{formatCifUsd(record.allotted_value)}</td>
+                            <td colSpan={canWrite ? 4 : 3} />
+                        </tr>
+                    </tfoot>
                 </table>
             </div>
             <ConfirmDialog

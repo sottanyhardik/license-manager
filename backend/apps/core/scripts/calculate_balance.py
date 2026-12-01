@@ -1,8 +1,10 @@
+from decimal import Decimal, ROUND_HALF_UP
+
 from django.apps import apps
 from django.db.models import Sum, Q
 
 from apps.core.constants import DEBIT, DEC_0
-from apps.core.utils.decimal_utils import round_decimal_down as round_down, to_decimal, to_float
+from apps.core.utils.decimal_utils import to_decimal, to_float
 
 
 def _get_aggregated_values(instance):
@@ -94,8 +96,8 @@ def calculate_available_quantity(instance, agg_values=None):
     """
     Available Quantity = current stored licence item quantity − Debited
     (hidden BOEs excluded, as the Balance Engine) − Outstanding (unlinked)
-    Allotted, and direct SALE quantity (a SALE with no BOE), floored to a
-    whole number and at 0 (existing stored-field rounding, unchanged). A
+    Allotted, and direct SALE quantity (a SALE with no BOE), floored at 0 and
+    quantized to 3 dp (D-F, owner 2026-11-20 — the whole-unit floor is removed). A
     BOE-linked sale is excluded because its BOE is already the physical
     debit. Decimal arithmetic throughout.
 
@@ -117,8 +119,9 @@ def calculate_available_quantity(instance, agg_values=None):
     debited = agg_values['debited_qty'] + agg_values['aro_qty']
     allotted = agg_values['allotted_qty']
     direct_sale_qty = agg_values['direct_sale_qty']
-    value = round_down(credit - debited - allotted - direct_sale_qty, 0)
-    return max(round(value, 2), 0)
+    # D-F (owner 2026-11-20): no whole-unit floor; Decimal, 3 dp, floored at 0.
+    value = credit - debited - allotted - direct_sale_qty
+    return max(value, DEC_0).quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
 
 
 def calculate_debited_quantity(instance, agg_values=None):
@@ -148,41 +151,15 @@ def calculate_allotted_value(instance, agg_values=None):
 
 def calculate_available_value(instance):
     """
-    Single source of truth: `LicenseImportItemsModel.available_value_calculated`
-    (condition_type `%`-pool + 0.01-CIF-marker aware) — the same property
-    `apps.license.signals._update_all_import_items_available_value` writes
-    from the item-save signal. Previously this re-derived its own formula
-    (a bare `LicenseBalanceCalculator.calculate_balance()` call, blind to
-    both the pool and marker rules), which could disagree with that other
-    writer for restricted/marker items. The one carve-out that ISN'T part
-    of the pooled property: if every OTHER item on the licence has zero
-    CIF, serial_number 1 takes the licence's full balance directly.
-
-    BL-LEDGER-02: that "full balance" now reads the LIVE
-    `LicenseBalanceCalculator.calculate_financial_balance()` figure rather
-    than `instance.license.balance_cif` (the denormalized `LicenseBalance`
-    cache) — the cache has no signal on reconciliation-allocation changes
-    and can go stale, while this rule's business semantics ("serial 1
-    absorbs the licence's full balance when nothing else carries CIF")
-    are unchanged; only the source of "full balance" is now guaranteed
-    live instead of potentially stale.
+    D-A / D-D (owner 2026-11-20): delegates to the single live formula in
+    `apps.license.services.item_live_values` (also used by the signal writer).
+    The former serial-1 "licence full balance" carve-out is superseded by D-A
+    (override off -> licence balance for every row; override on -> item value,
+    both capped at max(licence balance, 0)).
     """
-    LicenseImportItemsModel = apps.get_model("license", "LicenseImportItemsModel")
-    from apps.license.services.balance_calculator import LicenseBalanceCalculator
+    from apps.license.services.item_live_values import compute_stored_available
 
-    if instance.license:
-        all_import_items = LicenseImportItemsModel.objects.filter(license=instance.license)
-        other_items = [item for item in all_import_items if item.serial_number != 1]
-        all_others_zero_cif = all(
-            to_float(item.cif_fc) == 0 and to_float(item.cif_inr) == 0
-            for item in other_items
-        ) if other_items else False
-
-        if all_others_zero_cif and instance.serial_number == 1:
-            live_balance = LicenseBalanceCalculator.calculate_financial_balance(instance.license)
-            return round(to_float(live_balance), 2)
-
-    return round(to_float(instance.available_value_calculated), 2)
+    return compute_stored_available([instance])[instance.pk][0]
 
 
 def update_balance_values(item):
@@ -192,13 +169,14 @@ def update_balance_values(item):
     agg_values = _get_aggregated_values(item)
 
     values = {
-        'available_quantity': calculate_available_quantity(item, agg_values),
         'debited_quantity': calculate_debited_quantity(item, agg_values),
         'allotted_quantity': calculate_allotted_quantity(item, agg_values),
         'allotted_value': calculate_allotted_value(item, agg_values),
         'debited_value': calculate_debited_value(item, agg_values),
-        'available_value': calculate_available_value(item),
     }
+    # D-D: the stored available_value/available_quantity come from ONE function.
+    from apps.license.services.item_live_values import compute_stored_available
+    values['available_value'], values['available_quantity'] = compute_stored_available([item])[item.pk]
 
     # Flags if a value has changed
     is_changed = False
@@ -209,13 +187,6 @@ def update_balance_values(item):
         if float(getattr(item, attr)) != float(value):
             setattr(item, attr, value)
             is_changed = True
-
-    # CRITICAL: Ensure available_value never exceeds balance_cif_fc
-    balance_cif_fc = Decimal(str(item.balance_cif_fc or 0))
-    current_available = Decimal(str(item.available_value or 0))
-    if current_available > balance_cif_fc:
-        item.available_value = balance_cif_fc
-        is_changed = True
 
     # If any values have been changed, save the item
     # Use update_fields to only save changed fields and avoid triggering full model validation

@@ -25,7 +25,7 @@ class LicenseItemPlanListQueryCountTests(TestCase):
         LicenseExportItemModel.objects.create(license=cls.license, cif_fc=Decimal("1000.00"))
         cls.name = ItemNameModel.objects.create(name="Plan QC Item")
 
-    def _add_lines(self, n):
+    def _add_lines(self, n, *, provenance=None):
         start = LicenseImportItemsModel.objects.filter(license=self.license).count()
         for i in range(n):
             item = LicenseImportItemsModel.objects.create(
@@ -35,6 +35,7 @@ class LicenseItemPlanListQueryCountTests(TestCase):
             LicenseItemPlan.objects.create(
                 license=self.license, import_item=item, item_name=self.name,
                 planned_quantity=Decimal("10"), planned_cif_fc=Decimal("50"), modified_by=self.user,
+                allocation_provenance=provenance or {},
             )
 
     def _get(self):
@@ -52,6 +53,16 @@ class LicenseItemPlanListQueryCountTests(TestCase):
         rows_large, large = self._get()
         self.assertEqual((len(rows_small), len(rows_large)), (2, 10))
         self.assertLessEqual(large, small + 2, f"N+1 regression: {small} -> {large}")
+
+    def test_percentage_utilization_query_count_constant_in_rows(self):
+        provenance = {"percentage": "50", "theoretical_quantity": "50", "theoretical_cif": "99"}
+        self._add_lines(2, provenance=provenance)
+        rows_small, small = self._get()
+        self._add_lines(8, provenance=provenance)
+        rows_large, large = self._get()
+        self.assertEqual((len(rows_small), len(rows_large)), (2, 10))
+        self.assertLessEqual(large, small + 2, f"N+1 regression: {small} -> {large}")
+        self.assertEqual(rows_large[0]["percentage_utilization"]["remaining_cif"], "99.00")
 
     def test_balance_uses_canonical_batch_value(self):
         self._add_lines(2)

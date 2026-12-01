@@ -7,6 +7,7 @@ from io import BytesIO
 from django.http import HttpResponse
 from rest_framework.decorators import action
 
+from apps.allotment.services.transfer_status import format_transfer_status, latest_transfer
 from apps.core.exporters.excel.cell_formats import (
     AMOUNT_FORMAT,
     QUANTITY_FORMAT,
@@ -427,7 +428,7 @@ def add_grouped_export_action(viewset_class):
             return _text_response("Excel export not available", 503)
 
         # Group data
-        grouped_data = self._group_allotments(queryset)
+        grouped_data = self._group_allotments(queryset, include_transfer_status=True)
 
         # Get active exchange rate
         active_rate = ExchangeRateModel.get_active_rate()
@@ -512,7 +513,7 @@ def add_grouped_export_action(viewset_class):
                                     'Unit Price ($)', 'Value ($)', 'Total CIF INR', 'Item Name', 'Invoice', 'ETA', 'Approved']
                     # 'DFIA CIF' column removed (matches the PDF export and the
                     # detail dict, which no longer carries dfia_cif).
-                    license_headers = ['DFIA No.', 'DFIA Date', 'DFIA Port', 'Item Sr. NO.', 'DFIA Qty.', 'DFIA $.']
+                    license_headers = ['DFIA No.', 'DFIA Date', 'DFIA Port', 'Item Sr. NO.', 'DFIA Qty.', 'DFIA $.', 'Transfer Status']
 
                     # Write main headers
                     for col_idx, header in enumerate(main_headers, 1):
@@ -599,6 +600,7 @@ def add_grouped_export_action(viewset_class):
                                 detail['item_sr_no'],
                                 int(detail['dfia_qty']),
                                 detail['dfia_value'],
+                                detail['transfer_status'],
                             ]
 
                             for col_idx, value in enumerate(license_data, len(main_headers) + 1):
@@ -607,6 +609,8 @@ def add_grouped_export_action(viewset_class):
                                 cell.font = Font(size=12)
                                 cell.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
                                 if col_idx == len(main_headers) + 1:  # DFIA No. is an identifier
+                                    write_text(cell, value)
+                                elif col_idx == end_col:
                                     write_text(cell, value)
                                 elif col_idx == len(main_headers) + 2:  # DFIA Date: real date
                                     write_date(cell, value)
@@ -745,7 +749,7 @@ def add_grouped_export_action(viewset_class):
 
         return response
 
-    def _group_allotments(self, queryset):
+    def _group_allotments(self, queryset, include_transfer_status=False):
         """Group allotments by company → item name → port code (case-insensitive for item name)"""
         grouped_data = defaultdict(lambda: defaultdict(lambda: defaultdict(list)))
 
@@ -784,6 +788,13 @@ def add_grouped_export_action(viewset_class):
                     'dfia_qty': _decimal_or_default(detail.qty),
                     'dfia_value': _decimal_or_default(detail.cif_fc),
                 })
+                if include_transfer_status:
+                    history = getattr(license_obj, 'allotment_transfer_history', ())
+                    ownership = getattr(license_obj, 'ownership', None)
+                    allot_data['details'][-1]['transfer_status'] = format_transfer_status(
+                        latest_transfer(history), lookup_state=getattr(ownership, 'dgft_transfer_lookup', ''),
+                        has_history=bool(history),
+                    )
 
             # Store original item_name for display
             allot_data['item_name'] = item_name

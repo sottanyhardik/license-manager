@@ -53,8 +53,8 @@ beforeEach(() => {
 describe("Item Report — Planning Status", () => {
     it("loads ALL items by default without an item-name or search query, with backend counts", async () => {
         render(<MemoryRouter><ItemReport /></MemoryRouter>);
-        await userEvent.click(screen.getByRole("button", { name: "By import item" })); // legacy view; product view is the default
-        await waitFor(() => expect(reportCalls().length).toBeGreaterThan(0), { timeout: 3000 });
+        await userEvent.click(screen.getByRole("tab", { name: "By import item" }));
+        await waitFor(() => expect(lastCall()).toContain("format=json"));
         expect(lastCall()).not.toContain("planning_status");
         expect(await screen.findByText("Item 1")).toBeInTheDocument();
         expect(screen.getByText("Item 2")).toBeInTheDocument();
@@ -68,13 +68,13 @@ describe("Item Report — Planning Status", () => {
     it("reloads server-side on change, keeps the selection, and shows a status-specific empty state", async () => {
         const user = userEvent.setup();
         render(<MemoryRouter><ItemReport /></MemoryRouter>);
-        await userEvent.click(screen.getByRole("button", { name: "By import item" })); // legacy view; product view is the default
+        await user.click(screen.getByRole("tab", { name: "By import item" }));
         await screen.findByText("Item 1");
         const select = screen.getByRole("combobox", { name: "Planning Status" });
         await user.selectOptions(select, "planned");
         await waitFor(() => expect(lastCall()).toContain("planning_status=planned"), { timeout: 3000 });
-        await waitFor(() => expect(screen.queryByText("Item 2")).not.toBeInTheDocument());
-        expect(screen.getByText("Item 1")).toBeInTheDocument();
+        expect(await screen.findByText("Item 1")).toBeInTheDocument();
+        expect(screen.queryByText("Item 2")).not.toBeInTheDocument();
         expect(select).toHaveValue("planned");
         await user.selectOptions(select, "unplanned");
         expect(await screen.findByText("No unplanned items match the current filters", {}, { timeout: 3000 })).toBeInTheDocument();

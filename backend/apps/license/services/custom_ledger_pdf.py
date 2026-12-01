@@ -14,7 +14,7 @@ from xml.sax.saxutils import escape
 from django.db.models import Prefetch
 
 from apps.bill_of_entry.models import RowDetails, annotate_and_exclude_hidden
-from apps.core.constants import DEBIT, DEC_0
+from apps.core.constants import DEBIT, DEC_0, KG
 from apps.license.models import LicenseDetailsModel, LicenseImportItemsModel
 
 
@@ -27,6 +27,22 @@ def _decimal(value) -> Decimal:
 
 def _number(value) -> str:
     return f"{_decimal(value):,.2f}"
+
+
+def _qty(value) -> str:
+    # D-F (owner 2026-11-20): quantities are shown to 3 dp.
+    return f"{_decimal(value):,.3f}"
+
+
+_KG_ALIASES = {"kg", "kgs", "kilogram", "kilograms", "kilo", "kilos"}
+
+
+def _normalise_unit(unit) -> str:
+    # N4: unit labels are normalised to ``kg`` so one unit never splits into several totals rows.
+    text = str(unit or "").strip()
+    if not text:
+        return "—"
+    return KG if text.lower().rstrip(".") in _KG_ALIASES else text
 
 
 def _date(value) -> str:
@@ -47,6 +63,12 @@ def get_custom_ledger_data(licence, user=None, *, canonical_dataset=None) -> dic
         Prefetch("import_license", queryset=LicenseImportItemsModel.objects.select_related("hs_code").prefetch_related("items__sion_norm_class").order_by("serial_number"))
     ).get(pk=licence.pk)
     item_ids = [item.id for item in licence.import_license.all()]
+    from apps.license.services.balance_calculator import ItemBalanceCalculator, LicenseBalanceCalculator
+    from apps.license.services.item_live_values import item_available_qty_map, item_available_value_map
+    import_items = list(licence.import_license.all())
+    live_qty = item_available_qty_map(import_items)          # D-F
+    live_value = item_available_value_map(import_items)      # D-A
+    visible_debited_cif = ItemBalanceCalculator.calculate_debited_cif_for_items(item_ids)  # N4: canonical non-hidden
     boes = annotate_and_exclude_hidden(
         RowDetails.objects.filter(sr_number_id__in=item_ids, transaction_type=DEBIT),
         boe_field="bill_of_entry",
@@ -72,13 +94,13 @@ def get_custom_ledger_data(licence, user=None, *, canonical_dataset=None) -> dic
         # adjustment rather than mislabelling allotments/direct sales as BOEs.
         # Use the same live item balance helpers as the ledger rather than a
         # potentially stale denormalized field after an import transaction.
-        from apps.core.scripts.calculate_balance import calculate_debited_quantity, calculate_debited_value
+        from apps.core.scripts.calculate_balance import calculate_debited_quantity
         canonical_debited_qty = _decimal(calculate_debited_quantity(item))
-        canonical_debited_cif = _decimal(calculate_debited_value(item))
+        canonical_debited_cif = _decimal(visible_debited_cif.get(item.id, DEC_0))
         adjustment_qty = canonical_debited_qty - boe_qty
         adjustment_cif = canonical_debited_cif - boe_cif
-        original, debited, available = _decimal(item.quantity), canonical_debited_qty, _decimal(item.balance_quantity)
-        unit = item.unit or "—"
+        original, debited, available = _decimal(item.quantity), canonical_debited_qty, _decimal(live_qty.get(item.id, DEC_0))
+        unit = _normalise_unit(item.unit)
         unit_totals[unit]["original"] += original
         unit_totals[unit]["debited"] += debited
         unit_totals[unit]["available"] += available
@@ -87,14 +109,19 @@ def get_custom_ledger_data(licence, user=None, *, canonical_dataset=None) -> dic
                       "description": item.description or "—", "hsn": getattr(item.hs_code, "hs_code", "—") or "—",
                       "unit": unit, "original": original, "debited": debited, "available": available,
                       "cif": _decimal(item.cif_fc), "debited_cif": canonical_debited_cif,
-                      "balance_cif": _decimal(item.balance_cif_fc), "boes": debit_rows,
+                      "balance_cif": _decimal(live_value.get(item.id, DEC_0)), "boes": debit_rows,
                       "adjustment_qty": adjustment_qty, "adjustment_cif": adjustment_cif})
     summary = (canonical_dataset or {}).get("summary", {})
-    total_cif = _decimal(getattr(licence, "opening_balance", DEC_0))
+    # RC14/N2: Total CIF is the licence credit (export CIF, ``calculate_credit``); the check compares it with the REAL
+    # components (non-hidden BOE debit + outstanding allotment) and the live Balance CIF, so it can genuinely fail.
+    total_cif = _decimal(LicenseBalanceCalculator.calculate_credit(licence))
+    boe_debit = _decimal(LicenseBalanceCalculator.calculate_boe_debit_total(licence))
+    allotment = _decimal(LicenseBalanceCalculator.calculate_allotment(licence))
     balance_cif = _decimal(getattr(licence, "get_balance_cif", DEC_0))
-    actual_debited_cif = total_cif - balance_cif
+    actual_debited_cif = boe_debit + allotment
     return {"licence": licence, "license_number": licence.license_number, "summary": summary, "items": items,
             "unit_totals": dict(unit_totals), "total_cif": total_cif,
+            "boe_debit_cif": boe_debit, "allotment_cif": allotment,
             "actual_debited_cif": actual_debited_cif, "actual_balance_cif": balance_cif,
             "reconciled": abs(total_cif - actual_debited_cif - balance_cif) <= Decimal("0.01")}
 
@@ -148,7 +175,7 @@ def render_custom_ledger_pdf(data: dict) -> bytes:
     widths = [8*mm, 34*mm, 16*mm, 11*mm, 17*mm, 19*mm, 18*mm, 20*mm, 20*mm, 20*mm]
     item_rows = [[p(x, header) for x in item_headers]]
     for item in data['items']:
-        item_rows.append([p(x, small) for x in [item['serial'], item['product'], item['hsn'], item['unit'], _number(item['original']), _number(item['debited']), _number(item['available']), _number(item['cif']), _number(item['debited_cif']), _number(item['balance_cif'])]])
+        item_rows.append([p(x, small) for x in [item['serial'], item['product'], item['hsn'], item['unit'], _qty(item['original']), _qty(item['debited']), _qty(item['available']), _number(item['cif']), _number(item['debited_cif']), _number(item['balance_cif'])]])
     item_table = Table(item_rows, colWidths=widths, repeatRows=1, hAlign="LEFT")
     item_table.setStyle(TableStyle([("BACKGROUND",(0,0),(-1,0),colors.HexColor("#1F4E78")),("GRID",(0,0),(-1,-1),.25,colors.HexColor("#94A3B8")),("VALIGN",(0,0),(-1,-1),"TOP"),("ALIGN",(4,1),(-1,-1),"RIGHT"),("TOPPADDING",(0,0),(-1,-1),3),("BOTTOMPADDING",(0,0),(-1,-1),3)]))
     story += [item_table, Spacer(1, 8)]
@@ -157,9 +184,9 @@ def render_custom_ledger_pdf(data: dict) -> bytes:
         group = [Paragraph(f"SR {item['serial']} — {escape(item['product'])} ({escape(item['description'])})", ParagraphStyle("item-label", parent=body, fontName=bold))]
         boe_rows = [[p(x, header) for x in ["BOE no.", "BOE date", "Port", "Importer / company", "BOE item", "Qty", "CIF"]]]
         for row in item['boes']:
-            boe_rows.append([p(x, small) for x in [row['number'], row['date'], row['port'], row['company'], row['description'], _number(row['qty']), _number(row['cif'])]])
+            boe_rows.append([p(x, small) for x in [row['number'], row['date'], row['port'], row['company'], row['description'], _qty(row['qty']), _number(row['cif'])]])
         if item['adjustment_qty'] or item['adjustment_cif']:
-            boe_rows.append([p(x, small) for x in ["Adjustment", "—", "—", "Non-BOE adjustment", "Not a BOE debit", _number(item['adjustment_qty']), _number(item['adjustment_cif'])]])
+            boe_rows.append([p(x, small) for x in ["Adjustment", "—", "—", "Non-BOE adjustment", "Not a BOE debit", _qty(item['adjustment_qty']), _number(item['adjustment_cif'])]])
         # Do not manufacture an empty debit-history row for an import item.
         # It is neither a posted BOE debit nor useful PDF content, and many
         # empty placeholders create artificial page breaks in large licences.
@@ -175,7 +202,7 @@ def render_custom_ledger_pdf(data: dict) -> bytes:
         story += [Paragraph("Posted BOE Debit History", section), Spacer(1, 3), *debit_groups]
     totals_rows = [[p("Unit", header), p("Original quantity", header), p("Debited quantity", header), p("Available quantity", header)]]
     for unit, values in data["unit_totals"].items():
-        totals_rows.append([p(unit, small), p(_number(values.get("original")), small), p(_number(values.get("debited")), small), p(_number(values.get("available")), small)])
+        totals_rows.append([p(unit, small), p(_qty(values.get("original")), small), p(_qty(values.get("debited")), small), p(_qty(values.get("available")), small)])
     totals = Table(totals_rows, colWidths=[35*mm, 48*mm, 48*mm, 48*mm], repeatRows=1)
     totals.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1F4E78")), ("GRID", (0, 0), (-1, -1), .25, colors.HexColor("#94A3B8")), ("ALIGN", (1, 1), (-1, -1), "RIGHT"), ("TOPPADDING", (0, 0), (-1, -1), 3), ("BOTTOMPADDING", (0, 0), (-1, -1), 3)]))
     story.append(KeepTogether([Paragraph("Final Quantity and CIF Totals", section), Spacer(1, 3), totals, Spacer(1, 3), Paragraph(f"CIF totals — Total: {_number(data['total_cif'])}; Net actual debited: {_number(data['actual_debited_cif'])}; Actual balance: {_number(data['actual_balance_cif'])}.", small)]))

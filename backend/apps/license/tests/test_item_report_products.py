@@ -303,9 +303,37 @@ class ProductReportTests(TestCase):
         assert any(isinstance(r[6], date) for r in detail if r[4] == "BOE")  # real date cells, not text
 
     # -- performance ---------------------------------------------------------------------------------------------------
+    def test_licence_list_uses_product_attribution_and_returns_each_import_item_once(self):
+        report = self.get(include_items="1")
+        baseline = self.get()
+        assert {key: value for key, value in report.items() if key != "items"} == baseline
+        by_id = {row["id"]: row for row in report["items"]}
+        assert len(by_id) == len(report["items"])
+        assert set(by_id) == {self.pko_src.pk, self.pko_src2.pk, self.palm_src.pk, self.whey_src.pk, self.noname_src.pk}
+        pko = by_id[self.pko_src.pk]
+        assert pko["license_number"] == "PRODREP-001"
+        assert pko["license_date"] == self.l1.license_date.isoformat()
+        assert pko["license_expiry_date"] == self.l1.license_expiry_date.isoformat()
+        assert pko["exporter_name"] == self.company.name
+        assert pko["hs_code"] == self.hsn_oil.hs_code
+        assert pko["item_names"] == [{"id": self.pko.pk, "name": self.pko.name}]
+        assert pko["total_cif"] == 10000
+        assert pko["quantity"] == 100
+        assert pko["debited_quantity"] == 11
+        assert pko["debited_cif"] == 55
+        assert pko["available_quantity"] == 84
+        assert pko["unit_price"] == 5
+        assert pko["planned_cif"] == 300
+        pko_key = self.product(report, self.pko.name)["key"]
+        assert {row["id"] for row in report["items"] if pko_key in row["product_keys"]} == {self.pko_src.pk, self.pko_src2.pk}
+
+        filtered = self.get(include_items="1", license_numbers="PRODREP-001", item_names=str(self.pko.pk))
+        assert [row["id"] for row in filtered["items"]] == [self.pko_src.pk]
+        assert filtered["items"][0]["product_keys"] == [pko_key]
+
     def test_query_count_does_not_grow_with_the_number_of_licences(self):
         with CaptureQueriesContext(connection) as small:
-            self.get()
+            self.get(include_items="1")
         import re, collections
         shape = lambda ctx: collections.Counter(re.sub(r"\d+", "N", q["sql"])[:120] for q in ctx.captured_queries)
         for n in range(4):
@@ -314,10 +342,36 @@ class ProductReportTests(TestCase):
             self.debit(src, "1", "5", number=f"PRODBOE-Q{n}")
             self.sale_line(src, "1", "5", f"INV-Q{n}")
         with CaptureQueriesContext(connection) as large:
-            self.get()
+            self.get(include_items="1")
         grown = shape(large) - shape(small)
-        # The only per-licence query is the pivot engine's pre-existing ``latest_transfer`` lookup (1 per licence, not introduced
-        # here); the product report itself adds no per-licence / per-product / per-row query.
-        assert all("licensetransfermodel" in sql for sql in grown), list(grown.items())
-        assert len(large) <= len(small) + 4, (len(small), len(large), list(grown.items()))
+        assert len(large) == len(small), (len(small), len(large), list(grown.items()))
         assert len(large) < 120
+
+    def test_search_rule_and_item_filters_scope_products_and_import_rows(self):
+        import json
+
+        LicenseImportItemsModel.objects.filter(pk=self.pko_src.pk).update(is_restricted=True)
+        rule = {"operator": "AND", "conditions": [
+            {"field": "norm", "comparator": "EQUALS", "value": "E1"},
+            {"field": "PRODUCT_DESCRIPTION", "comparator": "STARTS_WITH", "value": "Palm"},
+        ]}
+        filters = {"search": "1513", "rule": json.dumps(rule), "min_avail_qty": 50,
+                   "is_restricted": "true", "purchase_status": GE, "include_items": "1"}
+        report = self.get(**filters)
+        assert [row["id"] for row in report["items"]] == [self.pko_src.pk]
+        assert self.palm.pk not in {row["canonical_item_id"] for row in report["products"]}
+        key = self.product(report, self.pko.name)["key"]
+        filtered_report = self.get(**filters, page=2, page_size=1)
+        assert filtered_report["count"] == 1
+        assert filtered_report["items"] == []
+        detail = self.client.get(f"{URL}drilldown/", {**BASE, **filters, "key": key})
+        assert detail.status_code == 200
+        assert [licence["license_id"] for licence in detail.json()["licences"]] == [self.l1.pk]
+
+        excel = self.client.get(URL, {**BASE, **filters, "_format": "excel", "page": 2, "page_size": 1})
+        assert excel.status_code == 200
+        workbook = openpyxl.load_workbook(io.BytesIO(excel.content))
+        summary_names = {row[2] for row in workbook["Products"].iter_rows(min_row=2, values_only=True)}
+        assert summary_names - {None} == {row["item_name"] for row in report["products"]}
+        references = list(workbook["Licence detail"].iter_rows(min_row=2, values_only=True))
+        assert {row[3] for row in references} == {self.l1.license_number}

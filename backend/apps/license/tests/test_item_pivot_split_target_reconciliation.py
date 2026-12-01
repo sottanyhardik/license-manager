@@ -114,6 +114,25 @@ class SplitTargetReconciliationTests(TestCase):
         assert f"{UNATTRIBUTED_CATEGORY}:E126" not in row["items"]
         assert group["reconciliation"]["reconciled"]
 
+    def test_canonical_parent_keeps_both_existing_splits_and_counts_entitlement_once(self):
+        parent = ItemNameModel.objects.create(name="RELEVANT FATS AND OILS", is_active=True)
+        self.source.items.set([parent])
+        self.debit("120", "600", target=self.pko)
+        self.allot("80", "400", target=self.olive)
+
+        group, _ = self.report()
+
+        row = next(item for item in group["item_summary"] if item["canonical_item_id"] == parent.pk)
+        assert Decimal(row["total_qty"]) == Decimal("1000")
+        assert len(row["import_items"]) == 1
+        splits = {split["item_name_id"]: split for split in row["planning_splits"]}
+        assert set(splits) == {self.olive.pk, self.pko.pk}
+        assert Decimal(splits[self.pko.pk]["boe_quantity"]) == Decimal("120")
+        assert Decimal(splits[self.olive.pk]["allotment_quantity"]) == Decimal("80")
+        assert Decimal(splits[self.olive.pk]["boe_quantity"]) == 0
+        assert Decimal(splits[self.pko.pk]["allotment_quantity"]) == 0
+        assert splits[self.pko.pk]["boe_descriptions"] == ["PKO"]
+
     def test_every_planned_item_becomes_a_column_and_planned_cif_reconciles(self):
         code, _ = HSCodeModel.objects.get_or_create(hs_code="21021090")
         flavour, _ = ItemNameModel.objects.get_or_create(name="FOOD FLAVOUR")

@@ -1498,13 +1498,14 @@ class SionPlanningExecutionService:
                         } for row in split_lines],
                     }
                 children.append(child)
+            skipped = raw.get("status") in {"SKIPPED_ALREADY_PLANNED", "SKIPPED_MANUAL_NORM_PLANNING"}
             has_shortage = (
-                bool(matched) and not proposed and raw.get("status") != "SKIPPED_ALREADY_PLANNED"
+                bool(matched) and not proposed and not skipped
             ) or bool(raw.get("has_shortage")) or raw.get("status") == "SHORTAGE" or any(
                 cls._decimal(row.get("shortage_quantity", row.get("shortage_qty"))) > 0
                 for row in proposed
             )
-            if raw.get("status") == "SKIPPED_ALREADY_PLANNED":
+            if skipped:
                 change_status = "SKIPPED"
             elif has_shortage:
                 change_status = "SHORTAGE"
@@ -1550,6 +1551,9 @@ class SionPlanningExecutionService:
         """
         from django.db import transaction
         from apps.license.services.canonical_planning_service import CanonicalPlanningService
+        from apps.license.services.planning_item_groups import (
+            MANUAL_NORM_PLANNING_MESSAGE, manual_norm_planning_license_ids,
+        )
 
         mode = normalize_plan_mode(mode)
         results = []
@@ -1584,10 +1588,30 @@ class SionPlanningExecutionService:
                     individual_item_cif_by_license[item.license_id][item.pk] = max(
                         Decimal(str(ItemBalanceCalculator.calculate_item_balance(item))), Decimal("0"),
                     )
+            manual_licenses = manual_norm_planning_license_ids(row.pk for row in licenses)
             for license_obj in licenses:
                 from apps.license.services.planning_tolerances import effective_planning_balance_cif
                 raw_balance_cif = cls._decimal(live_balances[license_obj.pk])
                 effective_balance_cif = effective_planning_balance_cif(raw_balance_cif)
+                if license_obj.pk in manual_licenses:
+                    skipped = {
+                        "license_id": license_obj.pk,
+                        "license_number": license_obj.license_number,
+                        "status": "SKIPPED_MANUAL_NORM_PLANNING",
+                        "reason": MANUAL_NORM_PLANNING_MESSAGE,
+                        "raw_balance_cif": raw_balance_cif,
+                        "effective_balance_cif": effective_balance_cif,
+                        "remaining_balance_cif": effective_balance_cif,
+                        "lines": [],
+                    }
+                    if persist:
+                        skipped["write_result"] = {
+                            "license_id": license_obj.pk,
+                            "status": skipped["status"],
+                            "reason": skipped["reason"],
+                        }
+                    results.append(skipped)
+                    continue
                 # The export/history reconciliation identifies the maximum
                 # entitlement remaining under this SION.  The actual live
                 # license balance is an independent absolute cap, so use the

@@ -136,8 +136,18 @@ class AllotmentActionViewSet(ViewSet):
         candidate_plans = list(LicenseItemPlan.objects.filter(
             item_name_id=allotment.planning_target_item_id,
             is_active=True, is_deleted=False, is_cancelled=False,
-        ).select_related('license', 'import_item'))
+        ).select_related(
+            'license', 'import_item__hs_code', 'norm_parent__norm', 'import_item__confirmed_norm_parent__norm',
+        ))
         from apps.license.services.plan_lifecycle import resolve_plan_sion
+        from apps.license.services.planning_item_groups import current_norm_child_ids_for_plans
+
+        current_norm_children = current_norm_child_ids_for_plans(candidate_plans)
+        candidate_plans = [
+            plan for plan in candidate_plans
+            if (not plan.child_membership_id or plan.pk in current_norm_children)
+            and not (plan.allocation_provenance or {}).get("item_name_review")
+        ]
         resolutions = [resolve_plan_sion(plan) for plan in candidate_plans]
         if any(resolution.status == 'AMBIGUOUS' for resolution in resolutions):
             return 'AMBIGUOUS_ACTIVE_PLAN', None, None
@@ -145,7 +155,9 @@ class AllotmentActionViewSet(ViewSet):
         if len(sions) != 1:
             return 'NO_ACTIVE_PLAN', None, None
         sion = next(iter(sions))
-        plans = LicenseItemPlan.objects.filter(id__in=[p.id for p, r in zip(candidate_plans, resolutions) if r.sion_code == sion])
+        plans = LicenseItemPlan.objects.filter(
+            id__in=[plan.pk for plan, resolution in zip(candidate_plans, resolutions) if resolution.sion_code == sion],
+        ).select_related('import_item__hs_code', 'item_name')
         # Multiple active rows for one complete allocation identity are not
         # "pick latest" candidates.  Route initialization must fail closed so
         # a repair can establish one current plan deliberately.
@@ -722,7 +734,7 @@ class AllotmentActionViewSet(ViewSet):
             is_active=True,
             is_deleted=False,
             is_cancelled=False,
-        ).select_related(
+        ).exclude(allocation_provenance__has_key='item_name_review').select_related(
             'import_item',
             'import_item__license',
             'import_item__license__exporter',
@@ -833,8 +845,13 @@ class AllotmentActionViewSet(ViewSet):
 
         if requested_sion:
             queryset = queryset.filter(
-                import_item__license__export_license__norm_class__norm_class=requested_sion
-            )
+                Q(norm_parent__norm__norm_class=requested_sion)
+                | Q(norm_parent__isnull=True, import_item__confirmed_norm_parent__norm__norm_class=requested_sion)
+                | Q(
+                    norm_parent__isnull=True, import_item__confirmed_norm_parent__isnull=True,
+                    import_item__license__export_license__norm_class__norm_class=requested_sion,
+                )
+            ).distinct()
 
         # Planned Item Name filter — the new filter this Plan-mode branch
         # exists for: narrows to plan lines tagged with one of the selected
@@ -852,8 +869,21 @@ class AllotmentActionViewSet(ViewSet):
         # and the view then issued a second filtered slice query plus a count
         # query.  Reusing the same immutable read removes those redundant
         # round trips without changing the candidate set or its order.
+        from apps.license.services.planning_item_groups import current_norm_child_ids_for_plans
+
         filtered_plans = list(queryset)
-        plan_statuses = plan_line_status_for_many(filtered_plans)
+        current_norm_children = current_norm_child_ids_for_plans(filtered_plans)
+        filtered_plans = [
+            plan for plan in filtered_plans
+            if (not plan.child_membership_id or plan.pk in current_norm_children)
+            and not (plan.allocation_provenance or {}).get("item_name_review")
+        ]
+        child_target_ids = {
+            plan.item_name_id for plan in filtered_plans if plan.item_name_id and plan.item_name.parent_id
+        }
+        plan_statuses = plan_line_status_for_many(
+            filtered_plans, child_target_ids=child_target_ids, current_norm_child_ids=current_norm_children,
+        )
         def _decimal_filter(value):
             try:
                 return Decimal(value) if value else None
@@ -904,6 +934,8 @@ class AllotmentActionViewSet(ViewSet):
         candidate_pairs = []
         for plan in eligible_plans:
             for source in source_groups.get((plan.import_item.license_id, plan_group_key(plan.import_item)), []):
+                if (plan.pk in current_norm_children or plan.item_name_id in child_target_ids) and source.id != plan.import_item_id:
+                    continue
                 if source.id == plan.import_item_id:
                     source = plan.import_item
                 candidate_pairs.append((plan, source))
@@ -933,6 +965,8 @@ class AllotmentActionViewSet(ViewSet):
             context={
                 'request': request,
                 'available_value_map': available_value_map,
+                # Plan mode replaces this field with the plan residual below.
+                'available_quantity_map': {item.pk: item.available_quantity for item in import_items},
                 'plan_map': {},  # Row 2.5's aggregate plan-status banner doesn't
                                  # apply to an already-per-plan-line row — see
                                  # the frontend, which only renders it in Actual mode.
@@ -968,6 +1002,8 @@ class AllotmentActionViewSet(ViewSet):
             row['id'] = f'{source.id}:{plan.item_name_id or "unmapped"}:{plan.unit_price}'
             row['import_item_id'] = source.id
             row['planning_target_item_id'] = plan.item_name_id
+            if plan.pk in current_norm_children:
+                row['child_membership_id'] = current_norm_children[plan.pk]
             row['planned_item_name'] = plan.item_name.name if plan.item_name_id else None
             row['planned_quantity'] = str(plan.planned_quantity)     # fixed original target
             row['planned_cif_fc'] = str(plan.planned_cif_fc)
@@ -1204,6 +1240,8 @@ class AllotmentActionViewSet(ViewSet):
                 # raw availability is informational and can never revive a
                 # fully consumed (or absent) planned balance.
                 locked_plan_line = None
+                selected_child_id = None
+                selected_norm_code = ''
                 selected_target_id = allocation.get('planning_target_item_id') or request.data.get('planning_target_item_id')
                 if allocation_basis == DebitBasis.PLAN and not selected_target_id:
                     errors.append({
@@ -1218,17 +1256,34 @@ class AllotmentActionViewSet(ViewSet):
                         # Resolve the freshly rebuilt canonical projection from
                         # stable business dimensions only.  A submitted legacy
                         # plan_line_id is intentionally not consulted.
-                        candidates = LicenseItemPlan.objects.select_for_update().filter(
+                        candidates = LicenseItemPlan.objects.select_for_update(of=("self",)).select_related(
+                            "item_name", "import_item__hs_code", "import_item__confirmed_norm_parent__norm",
+                        ).filter(
                             license_id=license_item.license_id,
                             item_name_id=selected_target_id,
                             is_active=True, is_deleted=False, is_cancelled=False,
-                        ).order_by('id')
+                        ).exclude(allocation_provenance__has_key='item_name_review').order_by('id')
                         from apps.license.services.plan_grouping import group_ids_of
+                        from apps.license.services.planning_item_groups import current_norm_child_ids_for_plans
+
                         group_ids = set(group_ids_of(license_item))
-                        candidates = [line for line in candidates if line.import_item_id in group_ids]
+                        candidates = list(candidates.filter(import_item_id__in=group_ids))
+                        scoped_children = current_norm_child_ids_for_plans(candidates)
+                        candidates = [
+                            line for line in candidates
+                            if (not line.child_membership_id or line.pk in scoped_children)
+                            and not (line.allocation_provenance or {}).get("item_name_review")
+                            and (
+                                line.import_item_id == license_item.id
+                                or (not line.item_name.parent_id and line.pk not in scoped_children)
+                            )
+                        ]
                         if len(candidates) != 1:
                             raise LicenseItemPlan.DoesNotExist
                         locked_plan_line = candidates[0]
+                        selected_child_id = scoped_children.get(locked_plan_line.pk)
+                        if selected_child_id:
+                            selected_norm_code = locked_plan_line.import_item.confirmed_norm_parent.norm.norm_class
                     except LicenseItemPlan.DoesNotExist:
                         errors.append({'item_id': item_id, 'code': 'NO_PLANNED_BALANCE',
                                        'error': 'No active plan is available for the selected item.',
@@ -1376,6 +1431,33 @@ class AllotmentActionViewSet(ViewSet):
                     })
                     continue
 
+                # D-C (owner 2026-11-20): items in a %-condition pool are also
+                # capped by the remaining pool value and the (non-negative)
+                # licence balance, in both override-on and override-off modes.
+                from apps.license.services.condition_pool import _parse_pct, remaining_for_condition
+                pool_condition = (license_item.condition_type or '').strip()
+                pool_pct = _parse_pct(pool_condition)
+                if pool_pct is not None and pool_pct > 0:
+                    pool_remaining = remaining_for_condition(license_item.license, pool_condition)
+                    if pool_remaining is not None and cif_fc > pool_remaining:
+                        errors.append({
+                            'item_id': item_id,
+                            'code': 'ALLOTMENT_POOL_EXCEEDED',
+                            'error': (
+                                f'Allocation exceeds the remaining %-condition pool value for '
+                                f'{pool_condition}: requested {cif_fc}, remaining {pool_remaining:.2f}.'
+                            ),
+                        })
+                        continue
+                    licence_cap = max(Decimal(str(license_item.license.get_balance_cif or 0)), Decimal('0'))
+                    if cif_fc > licence_cap:
+                        errors.append({
+                            'item_id': item_id,
+                            'code': 'INSUFFICIENT_AVAILABLE_CIF',
+                            'error': f'Insufficient available CIF FC. Available: {licence_cap:.2f}, Requested: {cif_fc}'
+                        })
+                        continue
+
                 # Check if allocation would exceed balance quantity
                 from decimal import Decimal as D
                 current_allotted = allotment.alloted_quantity
@@ -1422,8 +1504,19 @@ class AllotmentActionViewSet(ViewSet):
                         planning_target_item_id=locked_plan_line.item_name_id,
                     )
                 else:
-                    existing_query = existing_query.filter(plan_line__isnull=True)
+                    existing_query = existing_query.filter(plan_line__isnull=True, child_membership__isnull=True)
                 existing = existing_query.first()
+
+                if existing and allocation_basis == DebitBasis.PLAN and (
+                    (existing.child_membership_id and existing.child_membership_id != selected_child_id)
+                    or (selected_child_id and existing.planning_sion_key and existing.planning_sion_key != selected_norm_code)
+                ):
+                    errors.append({
+                        'item_id': item_id,
+                        'code': 'PLANNING_TARGET_MISMATCH',
+                        'error': 'The existing allocation belongs to a different planning membership.',
+                    })
+                    continue
 
                 if existing:
                     # Item already exists - amend by adding to existing quantities
@@ -1433,6 +1526,9 @@ class AllotmentActionViewSet(ViewSet):
                     existing.allocation_basis = allocation_basis
                     existing.search_mode = search_mode
                     existing.planning_target_item_id = locked_plan_line.item_name_id if allocation_basis == DebitBasis.PLAN else None
+                    if selected_child_id:
+                        existing.child_membership_id = selected_child_id
+                        existing.planning_sion_key = selected_norm_code
                     # Do not write the legacy plan FK.  It is nullable solely
                     # so historic data survives the staged schema migration.
                     existing.plan_line = None
@@ -1458,7 +1554,8 @@ class AllotmentActionViewSet(ViewSet):
                             allocation_basis=allocation_basis,
                             search_mode=search_mode,
                             planning_target_item_id=locked_plan_line.item_name_id if allocation_basis == DebitBasis.PLAN else None,
-                            planning_sion_key='',
+                            child_membership_id=selected_child_id,
+                            planning_sion_key=selected_norm_code,
                             effective_unit_price=unit_price,
                         )
                         allotment_item._inline_allocation_replan = True

@@ -26,9 +26,9 @@ const meta = (results: unknown[]) => ({ count: results.length, results, list_dis
 
 let lastSearch = "";
 function LocationProbe() { lastSearch = useLocation().search; return null; }
-function renderAt(path: string) {
+function renderAt(path: string, state?: unknown) {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    return render(<QueryClientProvider client={qc}><AuthContext.Provider value={authValue as never}><MemoryRouter initialEntries={[path]}>
+    return render(<QueryClientProvider client={qc}><AuthContext.Provider value={authValue as never}><MemoryRouter initialEntries={[{ pathname: path.split("?")[0], search: path.includes("?") ? "?" + path.split("?")[1] : "", state }]}>
         <LocationProbe /><Routes><Route path="/licenses" element={<MasterList />} /></Routes></MemoryRouter></AuthContext.Provider></QueryClientProvider>);
 }
 const listParams = () => getMock.mock.calls.filter(([url]) => url === "licenses/").map(([, cfg]) => cfg?.params ?? {});
@@ -66,6 +66,16 @@ describe("Licence List opens a licence handed over by a Mapping licence chip", (
         expect(last.license_number).toBe("0210118391");
         expect([last.is_expired, last.flags__is_null, last.purchase_status]).toEqual(["False", "False", "11,10,1,2,4,5,7"]);
         // the card's existing workspace (with its Overview tab) is what opens; its contents are covered by the Licence List suites
+    });
+
+    it("opens an expired licence from a legacy bookmark directly on its Import Items tab", async () => {
+        renderAt(LICENCE_LIST_URL, {
+            licenceTarget: { id: 99, license_number: "0999999999", tab: "import-item", bypassFilters: true },
+        });
+        const expanded = await expandedButton("0999999999");
+        expect(expanded).toHaveAttribute("aria-expanded", "true");
+        expect(await screen.findByRole("tab", { name: "Import Items", selected: true })).toBeVisible();
+        expect(listParams().slice(-1)[0]?.is_expired).toBeUndefined();
     });
 
     it("explains when the filters exclude the licence and can show it without filters", async () => {

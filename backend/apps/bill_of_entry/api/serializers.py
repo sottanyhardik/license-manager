@@ -21,6 +21,9 @@ from apps.bill_of_entry.services.boe_service import (  # noqa: F401
     check_individual_item_cif_ceiling,
 )
 from apps.core.constants import DEBIT
+from apps.license.api.serializers.operational_products import (
+    OperationalProductDocumentMixin, OperationalProductListSerializer, OperationalProductRowMixin,
+)
 from apps.license.services.effective_cif_mode import (
     INDIVIDUAL_ITEM,
     effective_source_row_cif_available,
@@ -31,10 +34,11 @@ logger = logging.getLogger(__name__)
 
 
 
-class RowDetailsSerializer(serializers.ModelSerializer):
+class RowDetailsSerializer(OperationalProductRowMixin, serializers.ModelSerializer):
     """Serializer for BOE row details (nested items) with decimal precision enforcement."""
     # Make id writable so it can be passed during updates
     id = serializers.IntegerField(required=False)
+    approved_item_names = serializers.SerializerMethodField()
 
     # Enforce CIF INR to 2 decimal places
     cif_inr = serializers.DecimalField(
@@ -66,6 +70,9 @@ class RowDetailsSerializer(serializers.ModelSerializer):
     purchase_status = serializers.SerializerMethodField()
     source_row_id = serializers.IntegerField(source='sr_number_id', read_only=True)
     authoritative_available_cif = serializers.SerializerMethodField()
+
+    def get_approved_item_names(self, obj):
+        return self.context.get("approved_products_by_source", {}).get(obj.sr_number_id, [])
 
     def get_authoritative_available_cif(self, obj):
         item = obj.sr_number
@@ -139,6 +146,7 @@ class RowDetailsSerializer(serializers.ModelSerializer):
     class Meta:
         model = RowDetails
         fields = [
+            'approved_item_names',
             'id',
             'sr_number',
             'cif_inr',
@@ -159,8 +167,12 @@ class RowDetailsSerializer(serializers.ModelSerializer):
         read_only_fields = ['is_frozen', 'is_dispute']
 
 
-class BillOfEntrySerializer(serializers.ModelSerializer):
+class BillOfEntrySerializer(OperationalProductDocumentMixin, serializers.ModelSerializer):
     """Serializer for Bill of Entry with nested items"""
+    product_lines = "item_details"
+    product_source = "sr_number"
+    include_approved_products_on_list = False
+
     item_details = RowDetailsSerializer(many=True, read_only=False, required=False)
 
     # Read-only computed fields
@@ -199,6 +211,7 @@ class BillOfEntrySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = BillOfEntryModel
+        list_serializer_class = OperationalProductListSerializer
         fields = [
             'id',
             'company',

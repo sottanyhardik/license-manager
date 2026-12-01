@@ -5,6 +5,7 @@ All figures come from the canonical Item Pivot engine via ``services.item_report
 import logging
 from datetime import date
 
+from django.core.exceptions import ValidationError
 from django.http import HttpResponse, JsonResponse
 from rest_framework.renderers import JSONRenderer
 from rest_framework.views import APIView
@@ -12,6 +13,7 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import ReportPermission
 from apps.license.api.views.item_report import _ExcelPassthroughRenderer
 from apps.license.services import item_report_products as service
+from apps.license.services.item_report_matching import apply_report_page, report_page
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +45,12 @@ class ItemReportProductsView(_Base):
                 response = HttpResponse(service.build_excel(report, detail), content_type=XLSX)
                 response["Content-Disposition"] = f'attachment; filename="item_report_products_{date.today().isoformat()}.xlsx"'
                 return response
-            return JsonResponse(service.build_products(filters), safe=False)
+            pagination = report_page(request.GET)
+            include_items = request.GET.get("include_items") == "1"
+            report = service.build_products(filters, include_items=include_items)
+            return JsonResponse(apply_report_page(report, "items" if include_items else "products", pagination))
+        except ValidationError as exc:
+            return JsonResponse({"page": exc.messages}, status=400)
         except Exception as exc:  # same contract as the Item Report view
             logger.exception("Error generating product-wise item report")
             return JsonResponse({"error": str(exc)}, status=500)

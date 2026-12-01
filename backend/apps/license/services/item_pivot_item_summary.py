@@ -117,36 +117,112 @@ def _identity_pieces(cell):
     return pieces
 
 
-def project_item_summary(licenses):
-    """Aggregate canonical matrix cells by canonical item identity plus SION.
+def _report_identity(piece, identities):
+    ids = {source["import_item_id"] for source in piece.get("identity_sources", ()) if source.get("import_item_id")}
+    candidates = [identities.sources.get(pk) for pk in ids]
+    canonical_id = None
+    if candidates and all(candidate and candidate.unique for candidate in candidates):
+        name_ids = {next(iter(candidate.ids)) for candidate in candidates}
+        if len(name_ids) == 1:
+            canonical_id = name_ids.pop()
+    reason = ("mixed_source_mappings" if len(candidates) > 1
+              else next((candidate.reason for candidate in candidates if candidate and candidate.reason), None))
+    return {
+        **piece, "canonical_item_id": canonical_id,
+        "item_name": identities.names[canonical_id] if canonical_id is not None else piece.get("item_name"),
+        "identity_reason": reason or piece.get("identity_reason") or "no_item_name",
+    }
+
+
+_USAGE_FIELDS = {
+    "BOE": ("debited_qty", "boe_used_cif"),
+    "ALLOTMENT": ("allotted_qty", "allotted_cif"),
+    "BILLED": ("billed_qty", "billed_cif"),
+}
+
+
+def _report_pieces(cell, identities):
+    if identities is None:
+        return _identity_pieces(cell)
+    if not cell.get("unattributed"):
+        return [_report_identity(piece, identities) for piece in _identity_pieces(cell)]
+
+    by_parent = {}
+    for record in cell.get("unattributed_records", ()):
+        identity = identities.sources.get(record.get("import_item_id"))
+        parent = next(iter(identity.ids)) if identity and identity.unique else None
+        by_parent.setdefault(parent, []).append(record)
+    unresolved = {**cell, "canonical_item_id": None}
+    if not any(parent is not None for parent in by_parent):
+        return [unresolved]
+
+    fields = tuple(field for pair in _USAGE_FIELDS.values() for field in pair)
+    pieces = []
+    for parent, records in by_parent.items():
+        amounts = dict.fromkeys(fields, ZERO_CIF)
+        for record in records:
+            quantity, cif = _USAGE_FIELDS[record["kind"]]
+            amounts[quantity] += _d(record["qty"])
+            amounts[cif] += _d(record["cif_fc"])
+        pieces.append({
+            **unresolved, **amounts, "canonical_item_id": parent,
+            "item_name": identities.names[parent] if parent is not None else cell["item_name"],
+            "hsn_codes": sorted({record["hsn_code"] for record in records if record.get("hsn_code")}),
+            "identity_sources": records, "unattributed_records": records,
+        })
+    # Signed offsets must retain the matrix's net totals.
+    if any(sum(max(piece[field], ZERO_CIF) for piece in pieces) != max(_d(cell.get(field)), ZERO_CIF)
+           for field in fields):
+        return [unresolved]
+    return pieces
+
+
+def project_item_summary(licenses, *, reporting_identities=None):
+    """Aggregate matrix contributions by Item Name, or by Item Name and SION for legacy callers.
 
     ``licenses`` is intentionally a list of already filtered matrix licences;
     no query, plan calculation, or name-based matching happens here.
     """
     buckets = {}
     for license_row in licenses:
-        pieces = ((item_key, piece) for item_key, whole_cell in (license_row.get("items") or {}).items() for piece in _identity_pieces(whole_cell))
+        pieces = ((item_key, piece) for item_key, whole_cell in (license_row.get("items") or {}).items() for piece in _report_pieces(whole_cell, reporting_identities))
         for item_key, cell in pieces:
             canonical_id = cell.get("canonical_item_id")
             sion = cell.get("sion") or ""
             # Identity = canonical Item Name × SION. NOT ATTRIBUTED usage, and sources with no single Item Name, are their
             # own rows — never merged into an item, and the no-Item-Name sources are never merged with each other by name.
             no_item_name = not cell.get("unattributed") and canonical_id is None
-            key = piece_identity_key(cell)
+            key = (canonical_id, "") if reporting_identities is not None and canonical_id is not None else piece_identity_key(cell)
             bucket = buckets.setdefault(key, {
                 "canonical_item_id": canonical_id, "identity": key,
                 "item_name": NO_ITEM_NAME_CATEGORY if no_item_name else cell.get("item_name") or item_key,
                 "product_category": NO_ITEM_NAME_CATEGORY if no_item_name else cell.get("product_category"),
-                "sion": sion, "hsn_codes": set(), "license_ids": set(), "affected_license_ids": set(),
+                "sion": sion, "sions": set(), "hsn_codes": set(), "license_ids": set(), "affected_license_ids": set(),
                 **{field: ZERO_QTY for field in QTY_FIELDS}, **{field: ZERO_CIF for field in CIF_FIELDS},
                 "exception_count": 0, "has_item_cif_cap": False,
                 "billed_qty": ZERO_QTY, "billed_cif": ZERO_CIF, "item_total_cif": None, "capacity_balance_cif": None, "is_planned": False,
                 "priority_candidates": [], "unit_balance_cif": ZERO_CIF, "unit_balance_qty": ZERO_QTY,
                 "source_records": [] if no_item_name or cell.get("unattributed") else None, "units": set(),
+                "import_items": {}, "planning_splits": {},
             })
+            if sion:
+                bucket["sions"].add(sion)
             # Quantity units of the identity's own source rows: quantities are only added when they share a unit; a
             # mixed row is flagged (no conversion factor is applied or assumed).
             bucket["units"].update(src.get("unit") for src in (cell.get("identity_sources") or cell.get("source_items") or []) if src.get("unit"))
+            if reporting_identities is not None and not cell.get("unattributed"):
+                for source in cell.get("identity_sources") or ():
+                    if source_id := source.get("import_item_id"):
+                        bucket["import_items"].setdefault(source_id, {
+                            **source, "license_id": license_row.get("license_id"),
+                            "license_number": license_row.get("license_number"),
+                        })
+            if reporting_identities is not None and (split := cell.get("planning_split")):
+                bucket["planning_splits"].setdefault(split["id"], {
+                    **split, "license_id": license_row.get("license_id"),
+                    "license_number": license_row.get("license_number"),
+                    "hsn_codes": cell.get("hsn_codes") or [],
+                })
             if no_item_name:
                 bucket["source_records"].extend(
                     {"license_id": license_row.get("license_id"), "license_number": license_row.get("license_number"),
@@ -155,6 +231,8 @@ def project_item_summary(licenses):
             elif cell.get("unattributed"):
                 # TARGET MISSING usage keeps its per-transaction records (BOE / allotment / billed) with licence provenance,
                 # so the summary row is traceable exactly like the licence cell it aggregates. Display only.
+                if bucket["source_records"] is None:
+                    bucket["source_records"] = []
                 bucket["source_records"].extend(
                     {"license_id": license_row.get("license_id"), "license_number": license_row.get("license_number"), **record}
                     for record in cell.get("unattributed_records") or [])
@@ -228,7 +306,9 @@ def project_item_summary(licenses):
         row = {
             "canonical_item_id": bucket["canonical_item_id"], "item_name": bucket["item_name"],
             "product_category": bucket["product_category"],
-            "sion": bucket["sion"], "hsn_codes": sorted(bucket["hsn_codes"]),
+            "sion": ", ".join(sorted(bucket["sions"])) if reporting_identities is not None else bucket["sion"],
+            **({"sions": sorted(bucket["sions"])} if reporting_identities is not None else {}),
+            "hsn_codes": sorted(bucket["hsn_codes"]),
             "license_count": len(bucket["license_ids"] - {None}),
             **{field: _out(bucket[field], Decimal("0.000")) for field in QTY_FIELDS},
             **{field: _out(bucket[field], Decimal("0.00")) for field in CIF_FIELDS},
@@ -237,6 +317,8 @@ def project_item_summary(licenses):
             "exception_count": bucket["exception_count"],
             "affected_license_ids": sorted(value for value in bucket["affected_license_ids"] if value is not None),
             **({"source_records": bucket["source_records"]} if bucket["source_records"] is not None else {}),
+            **({"import_items": list(bucket["import_items"].values())} if bucket["import_items"] else {}),
+            **({"planning_splits": list(bucket["planning_splits"].values())} if bucket["planning_splits"] else {}),
             "units": sorted(bucket["units"]), "mixed_units": len(bucket["units"]) > 1,
             "identity_key": identity_key_text(bucket["identity"]),
             "billed_qty": _out(bucket["billed_qty"], Decimal("0.000")), "billed_cif": _out(bucket["billed_cif"], Decimal("0.00")),

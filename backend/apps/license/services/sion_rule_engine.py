@@ -95,7 +95,7 @@ def normalize_expression(expression: Any) -> dict:
     return walk(expression, root=True)
 
 
-def validate_expression(expression: Any) -> None:
+def validate_expression(expression: Any, *, extra_fields=()) -> None:
     expression = normalize_expression(expression)
     count = 0
     leaves = set()
@@ -130,7 +130,7 @@ def validate_expression(expression: Any) -> None:
         if op not in CMP_OPS:
             raise ValidationError(f"Unsupported rule operator: {op or '<empty>'}.")
         field = FIELD_ALIASES.get(node.get("field"), node.get("field"))
-        if field not in FIELDS:
+        if field not in FIELDS and field not in extra_fields:
             raise ValidationError(f"Unsupported rule field: {field!r}.")
         if "value" not in node:
             raise ValidationError(f"{op.upper()} requires a value.")
@@ -159,8 +159,12 @@ def _normalized_text(field, value):
 
 
 def evaluate_expression(expression: dict, context: dict) -> bool:
+    return compile_expression(expression)(context)
+
+
+def compile_expression(expression: dict, *, extra_fields=()):
     expression = normalize_expression(expression)
-    validate_expression(expression)
+    validate_expression(expression, extra_fields=extra_fields)
 
     # An empty root is explicitly match-none.  Do not let Python's
     # mathematically-correct ``all([]) is True`` turn a cleared rule into a
@@ -168,18 +172,18 @@ def evaluate_expression(expression: dict, context: dict) -> bool:
     if _op(expression) in {"and", "or"} and not expression.get(
         "args", expression.get("conditions")
     ):
-        return False
+        return lambda context: False
 
-    def evaluate(node):
+    def evaluate(node, context):
         op = _op(node)
         if op in {"and", "or"}:
-            values = [evaluate(child) for child in node.get("args", node.get("conditions"))]
+            values = [evaluate(child, context) for child in node.get("args", node.get("conditions"))]
             return all(values) if op == "and" else any(values)
         if op == "not":
             child = node.get("arg", node.get("condition"))
             if child is None:
                 child = node["conditions"][0]
-            return not evaluate(child)
+            return not evaluate(child, context)
         field = FIELD_ALIASES.get(node.get("field"), node.get("field"))
         left, right = context.get(field), node["value"]
         if op in {"gt", "gte", "lt", "lte"}:
@@ -212,14 +216,15 @@ def evaluate_expression(expression: dict, context: dict) -> bool:
         )
         return equal if op == "eq" else not equal
 
-    return evaluate(expression)
+    return lambda context: evaluate(expression, context)
 
 
-def _item_context(item, license_balance):
+def _item_context(item, license_balance, available_value=None):
     return {
         "available_qty": item.available_quantity,
         "total_qty": item.quantity,
-        "available_value": item.available_value,
+        # D-A (owner 2026-11-20): live item value, already capped at the licence cap.
+        "available_value": item.available_value if available_value is None else available_value,
         "cif_fc": item.cif_fc,
         "license_balance_cif": license_balance,
         "hs_code": getattr(item.hs_code, "hs_code", "") if item.hs_code_id else "",
@@ -338,6 +343,10 @@ class SionRulePlanningService:
                 [license_obj.pk for license_obj in licenses],
             ).items()
         }
+        from apps.license.services.item_live_values import item_available_value_map
+        live_values = item_available_value_map(
+            [item for license_obj in licenses for item in license_obj.import_license.all()]
+        )  # D-A: one bulk map across all licences
         results, conflicts = [], []
         for license_obj in licenses:
             license_balance = balances.get(license_obj.pk, Decimal("0"))
@@ -345,7 +354,7 @@ class SionRulePlanningService:
             for item in license_obj.import_license.all():
                 if str(item.unit).casefold() != str(rule.unit).casefold():
                     continue
-                context = _item_context(item, license_balance)
+                context = _item_context(item, license_balance, live_values.get(item.id, Decimal("0")))
                 if not evaluate_expression(rule.expression, context):
                     continue
                 competing = [other for other in competitors if evaluate_expression(other.expression, context)]

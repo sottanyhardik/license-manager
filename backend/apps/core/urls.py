@@ -5,6 +5,7 @@ from rest_framework.routers import DefaultRouter
 app_name = "masters"
 
 from .views.activity_log import ActivityLogViewSet
+from .views.item_name_memberships import ItemNameChildMembershipViewSet, ItemNameNormMembershipViewSet
 from .views.views import (CompanyViewSet, PortViewSet, HSCodeViewSet, HeadSIONNormsViewSet, SionNormClassViewSet,
                           ProductDescriptionViewSet, UnitPriceViewSet, ItemNameViewSet, GroupViewSet,
                           TransferLetterViewSet, ExchangeRateViewSet, PurchaseStatusViewSet,
@@ -27,6 +28,8 @@ router.register("product-descriptions", ProductDescriptionViewSet)
 router.register("unit-prices", UnitPriceViewSet)
 router.register("groups", GroupViewSet)
 router.register("item-names", ItemNameViewSet)
+router.register("item-name-norm-memberships", ItemNameNormMembershipViewSet)
+router.register("item-name-child-memberships", ItemNameChildMembershipViewSet)
 router.register("exchange-rates", ExchangeRateViewSet)
 router.register("transfer-letters", TransferLetterViewSet)
 router.register("purchase-statuses", PurchaseStatusViewSet)

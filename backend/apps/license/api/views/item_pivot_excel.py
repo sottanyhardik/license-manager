@@ -39,6 +39,71 @@ def _xlsx_item_value(key, value):
     return value if key in _XLSX_TEXT_ITEM_FIELDS else _xlsx_number(value)
 
 
+def _write_item_name_groups(workbook, groups):
+    licences = [
+        licence for group in groups for licence in group["licenses"]
+        if licence.get("item_name_groups") or licence.get("item_group_parent_exceptions")
+    ]
+    if not licences:
+        return
+    sheet = workbook.create_sheet(title="Item Name Groups")
+    sheet.append([
+        "Licence", "Import item", "Parent", "Child", "Unit", "Entitlement quantity", "Entitlement CIF",
+        "Planned quantity", "Planned CIF", "Legacy planned quantity", "Allotted quantity", "BOE quantity",
+        "BOE CIF", "Remaining quantity", "Unallocated quantity", "Allotted CIF", "Available item CIF", "Status", "SION", "HSN", "Mapping", "Reconciliation",
+    ])
+    transactions = workbook.create_sheet(title="Item Group Transactions")
+    transactions.append([
+        "Licence", "Import item", "Parent", "Child", "Type", "Row ID", "Reference", "Original description",
+        "Quantity", "CIF", "Outstanding quantity", "Outstanding CIF", "Exception", "SION",
+    ])
+
+    def append_text_safe(target, values):
+        values = _xlsx_safe_row(values)
+        target.append(values)
+        for cell in target[target.max_row]:
+            if isinstance(cell.value, str):
+                cell.data_type = "s"
+
+    for licence in licences:
+        for row in licence.get("item_group_parent_exceptions", ()):
+            append_text_safe(transactions, [
+                licence["license_number"], row["serial_number"], None, None, row["kind"], row["row_id"],
+                row["reference"], row["transaction_description"], _xlsx_number(row["qty"]), _xlsx_number(row["cif"]),
+                None, None, row["exception"],
+            ])
+        for item in licence.get("item_name_groups", ()):
+            identity = [licence["license_number"], item["serial_number"], item["parent_name"]]
+            scope = [item.get("norm"), item.get("hsn"), item.get("mapping_status"), item.get("reconciliation_status")]
+            append_text_safe(sheet, [*identity, None, item["unit"], *map(_xlsx_number, (
+                item["entitlement_qty"], item["entitlement_cif"], item["child_planned_qty"],
+                item["child_planned_cif"], item["legacy_planned_qty"], item["allotted_qty"],
+                item["boe_qty"], item["boe_cif"], item["remaining_qty"], item["unallocated_qty"],
+                item["allotted_cif"], item["available_item_cif"],
+            )), None, *scope])
+            child_transactions = [(None, item["unattributed_transactions"])]
+            for child in item["children"]:
+                append_text_safe(sheet, [*identity, child["name"], item["unit"], None, None,
+                    *map(_xlsx_number, (child["planned_qty"], child["planned_cif"])), None,
+                    *map(_xlsx_number, (child["allotted_qty"], child["boe_qty"], child["boe_cif"],
+                                        child["remaining_planned_qty"])), None, _xlsx_number(child.get("allotted_cif")), None,
+                    "Planning review" if child.get("planning_review") else "Unplanned debit" if child["unplanned_debit"] else None,
+                    *scope,
+                ])
+                child_transactions.append((child["name"], child["transactions"]))
+            for name, rows in child_transactions:
+                for row in rows:
+                    append_text_safe(transactions, [
+                        *identity, name, row["kind"], row["row_id"], row["reference"],
+                        row["transaction_description"], _xlsx_number(row["qty"]), _xlsx_number(row["cif"]),
+                        _xlsx_number(row.get("outstanding_qty")), _xlsx_number(row.get("outstanding_cif")), row.get("exception"), item.get("norm"),
+                    ])
+    for target in (sheet, transactions):
+        target.freeze_panes = "A2"
+        target.auto_filter.ref = target.dimensions
+        _fit_sheet_columns(target)
+
+
 class ItemPivotExcelMixin:
     """Mixin holding methods moved verbatim from ItemPivotReportView."""
 
@@ -198,10 +263,10 @@ class ItemPivotExcelMixin:
                     summaryStartRow = totalRow + 2
                     # Same heading and table as the on-screen "Item Summary — Notification … · …" card.
                     summaryTitle = f"Item Summary — Notification {group['notification_number']} · {group['purchase_status']['name']}"
-                    # The same canonical projection as the screen and the TOTAL_Summary sheet (Item Name × SION), so the
-                    # total is the exact sum of the notification summaries.
+                    # Use the same canonical projection as the screen and TOTAL_Summary.
                     notification_rows = _item_summary_rows_from_projection(group.get("item_summary", []))
-                    _write_item_summary_table(sheet, summaryStartRow, summaryTitle, notification_rows, _item_summary_subtotal(notification_rows), headerFont, headerFill)
+                    subtotal = {**_item_summary_subtotal(notification_rows), **group.get("item_summary_totals", {})}
+                    _write_item_summary_table(sheet, summaryStartRow, summaryTitle, notification_rows, subtotal, headerFont, headerFill)
 
                 if sheet is not None:
                     _fit_sheet_columns(sheet)
@@ -210,9 +275,12 @@ class ItemPivotExcelMixin:
                 # existing per-notification matrix sheets for consumers that
                 # discover those sheets by name.
                 summary_sheet = workbook.create_sheet(title="TOTAL_Summary")
-                summary_rows = _item_summary_rows_from_projection(report_data.get("grand_total", {}).get("item_summary", []))
-                _write_item_summary_table(summary_sheet, 1, TOTAL_SUMMARY_TITLE, summary_rows, _item_summary_subtotal(summary_rows), headerFont, headerFill)
+                summary = report_data.get("grand_total", {})
+                summary_rows = _item_summary_rows_from_projection(summary.get("item_summary", []))
+                subtotal = {**_item_summary_subtotal(summary_rows), **summary.get("item_summary_totals", {})}
+                _write_item_summary_table(summary_sheet, 1, TOTAL_SUMMARY_TITLE, summary_rows, subtotal, headerFont, headerFill)
                 _fit_sheet_columns(summary_sheet)
+                _write_item_name_groups(workbook, report_data["groups"])
                 workbook.save(temp_file.name)
                 def canonical_stream():
                     with open(temp_file.name, 'rb') as generated:

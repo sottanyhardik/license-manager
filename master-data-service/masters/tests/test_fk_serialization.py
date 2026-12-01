@@ -6,7 +6,7 @@ duplicate. These tests lock that contract in on read AND write."""
 import pytest
 from rest_framework.test import APIClient
 
-from masters.models import HeadSIONNorm, SIONExport, SIONNormClass
+from masters.models import HeadSIONNorm, ItemName, SIONExport, SIONNormClass
 
 WRITE = "t-write"
 
@@ -27,6 +27,21 @@ def api():
 def norm(db):
     head = HeadSIONNorm.objects.create(name="Textiles")
     return SIONNormClass.objects.create(head_norm=head, norm_class="E1", is_active=True)
+
+
+@pytest.mark.django_db
+def test_item_name_hierarchy_natural_key_round_trip(api):
+    parent = ItemName.objects.create(name="Vegetable oils")
+    url = "/api/v1/item-names/"
+    response = api.post(f"{url}bulk_upsert/", [{"name": "Olive oil", "parent": parent.name}], format="json")
+    assert response.status_code == 200, response.data
+    child = ItemName.objects.get(name="Olive oil")
+    assert child.parent_id == parent.pk
+    assert api.get(f"{url}{child.pk}/").data["parent"] == parent.name
+    assert api.post(url, {"name": " OLIVE   OIL", "parent": parent.name}, format="json").status_code == 400
+    assert api.post(url, {"name": "Nested product", "parent": child.name}, format="json").status_code == 400
+    assert api.patch(f"{url}{child.pk}/", {"parent": None}, format="json").status_code == 400
+    assert api.post(f"{url}delete_by_key/", {"name": parent.name}, format="json").status_code == 400
 
 
 @pytest.mark.django_db

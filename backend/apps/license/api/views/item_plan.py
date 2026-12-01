@@ -176,7 +176,7 @@ class LicenseItemPlanViewSet(viewsets.ModelViewSet):
         instance = self.get_object()
         from apps.allotment.models import AllotmentItems
 
-        if AllotmentItems.objects.filter(plan_line=instance).exists():
+        if instance.child_membership_id or AllotmentItems.objects.filter(plan_line=instance).exists():
             from apps.license.services.plan_lifecycle import PlanLifecycleService
 
             PlanLifecycleService.transition(instance, "supersede")
@@ -184,9 +184,16 @@ class LicenseItemPlanViewSet(viewsets.ModelViewSet):
 
         return super().destroy(request, *args, **kwargs)
 
+    @action(detail=False, methods=["post"], url_path="price-preview")
+    def price_preview(self, request):
+        return self._manual_plan(request, preview=True)
+
     @action(detail=False, methods=["post"], url_path="bulk-upsert")
     def bulk_upsert(self, request):
-        """Replace one license's manual plan through the canonical writer."""
+        """Save manual plan changes through the canonical writer."""
+        return self._manual_plan(request)
+
+    def _manual_plan(self, request, *, preview=False):
         from apps.license.services.canonical_planning_service import (
             CanonicalPlanningService,
             PlanningError,
@@ -196,14 +203,17 @@ class LicenseItemPlanViewSet(viewsets.ModelViewSet):
         lines = request.data.get("lines", [])
         if not license_id:
             return Response({"error": "license is required"}, status=status.HTTP_400_BAD_REQUEST)
-        if not isinstance(lines, list):
+        if not isinstance(lines, list) or any(not isinstance(line, dict) for line in lines):
             return Response({"error": "lines must be a list"}, status=status.HTTP_400_BAD_REQUEST)
 
+        automatic_price = preview or any("requested_unit_price" in line for line in lines)
         items_input = [{
             "import_item_id": line.get("import_item"),
+            "existing_plan_id": line.get("id"),
+            "child_membership_id": line.get("child_membership_id"),
             "item_name_id": line.get("item_name"),
             "requested_quantity": line.get("planned_quantity", 0) or 0,
-            "unit_price": line.get("unit_price", 0) or 0,
+            "unit_price": line.get("requested_unit_price", line.get("unit_price", 0)) or 0,
             "note": line.get("note", ""),
         } for line in lines]
         try:
@@ -212,6 +222,10 @@ class LicenseItemPlanViewSet(viewsets.ModelViewSet):
                 items=items_input,
                 force_replan=True,
                 company_id=None,
+                manual_group_id=request.data.get("planning_group"),
+                manual_bulk_upsert=True,
+                automatic_price=automatic_price,
+                preview=preview,
             )
         except PlanningError as exc:
             error = exc.as_dict()
@@ -226,8 +240,13 @@ class LicenseItemPlanViewSet(viewsets.ModelViewSet):
         response_lines = [{
             "import_item": row["import_item_id"],
             "item_name": row.get("item_name_id"),
+            "norm_parent_id": row.get("norm_parent_id"),
+            "child_membership_id": row.get("child_membership_id"),
             "planned_quantity": row["allocated_quantity"],
             "unit_price": row["unit_price"],
+            "requested_unit_price": row["requested_unit_price"],
+            "existing_plan_id": row.get("existing_plan_id"),
+            "request_index": row.get("request_index"),
             "planned_cif_fc": row["planned_cif_fc"],
             "requested_planned_qty": row.get("requested_planned_qty", row["requested_quantity"]),
             "effective_planned_qty": row.get("effective_planned_qty", row["allocated_quantity"]),
@@ -237,7 +256,8 @@ class LicenseItemPlanViewSet(viewsets.ModelViewSet):
             "note": row.get("note", ""),
         } for row in result["allocated_items"] if row.get("allocated_quantity", 0) > 0]
         return Response(
-            {"saved": len(response_lines), "lines": response_lines},
+            {"saved": 0 if preview else len(response_lines), "lines": response_lines,
+             "remaining_cif": result["available_planning_cif"]},
             status=status.HTTP_200_OK,
         )
 

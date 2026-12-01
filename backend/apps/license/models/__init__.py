@@ -12,7 +12,10 @@ from .invoice import Invoice, InvoiceItem  # noqa: F401
 from .product_matching import ProductMatchDecision, ProductMatchingJob, ProductMatchSuggestion, ProductTextEmbedding  # noqa: F401,E402
 from .product_intelligence import ProductAlias, ProductIntelAuditEvent, ProductIntelDataset, ProductIntelModel, ProductMatchSelection, MappingChange  # noqa: F401,E402
 from .description_mapping import (  # noqa: F401,E402
-    ImportDescriptionMapping, ImportDescriptionMappingVersion, ImportItemDescriptionMapping, ImportItemMappingApproval, ImportItemMappingApprovalVersion, ImportItemNameOverride,
+    ImportDescriptionMapping, ImportDescriptionMappingVersion, ImportItemDescriptionMapping, ImportItemMappingApproval, ImportItemMappingApprovalItem, ImportItemMappingApprovalVersion, ImportItemNameOverride,
     SourceNameMapping, SourceNameMappingRecord,
     SourceNameMappingVersion,
 )
+from .operational_confirmation import ProductIdentificationConfirmation  # noqa: F401,E402
+
+from .norm_mapping import NormImportApproval  # noqa: F401,E402

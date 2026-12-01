@@ -237,16 +237,7 @@ class Command(BaseCommand):
                     balance_cif=calculated_balance
                 )
 
-            # Update import item balances
-            for import_item in license.import_license.all():
-                # Recalculate available_value
-                new_available_value = import_item.available_value_calculated
-                if import_item.available_value != new_available_value:
-                    import_item.available_value = new_available_value
-                    import_item.save(update_fields=['available_value'])
-
-                # Recalculate available_quantity
-                new_available_qty = import_item.balance_quantity
-                if import_item.available_quantity != new_available_qty:
-                    import_item.available_quantity = new_available_qty
-                    import_item.save(update_fields=['available_quantity'])
+            # Update import item balances — D-D (owner 2026-11-20): the one
+            # shared writer of stored available_value / available_quantity.
+            from apps.license.services.item_live_values import write_stored_available
+            write_stored_available(list(license.import_license.all()))

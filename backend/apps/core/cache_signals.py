@@ -20,7 +20,7 @@ import logging
 from django.db.models.signals import m2m_changed, post_delete, post_save
 from django.dispatch import receiver
 
-from apps.core.cache_utils import invalidate_cache
+from apps.core.cache_utils import invalidate_cache, invalidate_item_pivot_on_commit
 
 logger = logging.getLogger(__name__)
 
@@ -142,6 +142,7 @@ def invalidate_boe_caches(sender, instance, **kwargs):
     - Related license balances
     """
     logger.debug("Invalidating caches for BOE: %s", instance.bill_of_entry_number)
+    invalidate_item_pivot_on_commit(using=kwargs.get("using"))
 
     patterns = [
         'view:boe*',
@@ -165,6 +166,7 @@ def invalidate_row_details_caches(sender, instance, **kwargs):
     CRITICAL: This affects balance calculations!
     """
     logger.debug("Invalidating caches for RowDetails: %s", instance.id)
+    invalidate_item_pivot_on_commit(using=kwargs.get("using"))
 
     # Invalidate license balance if linked to a license item
     if instance.sr_number and hasattr(instance.sr_number, 'license'):
@@ -195,6 +197,7 @@ def invalidate_row_details_caches(sender, instance, **kwargs):
 def invalidate_allotment_caches(sender, instance, **kwargs):
     """Invalidate caches when allotment is modified."""
     logger.debug("Invalidating caches for Allotment: %s", instance.id)
+    invalidate_item_pivot_on_commit(using=kwargs.get("using"))
 
     patterns = [
         'view:allotment*',
@@ -217,6 +220,7 @@ def invalidate_allotment_items_caches(sender, instance, **kwargs):
     CRITICAL: This affects license balance calculations!
     """
     logger.debug("Invalidating caches for AllotmentItems: %s", instance.id)
+    invalidate_item_pivot_on_commit(using=kwargs.get("using"))
 
     # Invalidate license balance if linked
     if instance.item and hasattr(instance.item, 'license'):
@@ -232,6 +236,19 @@ def invalidate_allotment_items_caches(sender, instance, **kwargs):
 
     for pattern in patterns:
         invalidate_cache(pattern)
+
+
+@receiver([post_save, post_delete], sender="license.LicenseItemPlan", dispatch_uid="invalidate_pivot_on_plan")
+@receiver([post_save, post_delete], sender="reconciliation.BOEAllotmentAllocation", dispatch_uid="invalidate_pivot_on_boe_allotment")
+@receiver([post_save, post_delete], sender="reconciliation.InvoiceBOEAllocation", dispatch_uid="invalidate_pivot_on_invoice_boe")
+def invalidate_pivot_on_source_change(sender, using=None, raw=False, **kwargs):
+    if not raw:
+        invalidate_item_pivot_on_commit(using=using)
+
+
+def invalidate_pivot_on_boe_allotment_link(sender, action, using=None, **kwargs):
+    if action in {"post_add", "post_remove", "post_clear"}:
+        invalidate_item_pivot_on_commit(using=using)
 
 
 # ============================================================================
@@ -271,6 +288,7 @@ def invalidate_company_caches(sender, instance, **kwargs):
 def invalidate_item_name_caches(sender, instance, **kwargs):
     """Invalidate caches when item names are modified."""
     logger.debug("Invalidating caches for ItemName: %s", instance.name)
+    invalidate_item_pivot_on_commit(using=kwargs.get("using"))
 
     patterns = [
         'view:item*',
@@ -374,6 +392,9 @@ CACHE_INVALIDATION_RECEIVERS = (
     (invalidate_row_details_caches, 'bill_of_entry.RowDetails', 'invalidate_row_details_caches'),
     (invalidate_allotment_caches, 'allotment.AllotmentModel', 'invalidate_allotment_caches'),
     (invalidate_allotment_items_caches, 'allotment.AllotmentItems', 'invalidate_allotment_items_caches'),
+    (invalidate_pivot_on_source_change, 'license.LicenseItemPlan', 'invalidate_pivot_on_plan'),
+    (invalidate_pivot_on_source_change, 'reconciliation.BOEAllotmentAllocation', 'invalidate_pivot_on_boe_allotment'),
+    (invalidate_pivot_on_source_change, 'reconciliation.InvoiceBOEAllocation', 'invalidate_pivot_on_invoice_boe'),
     (invalidate_company_caches, 'core.CompanyModel', 'invalidate_company_caches'),
     (invalidate_item_name_caches, 'core.ItemNameModel', 'invalidate_item_name_caches'),
     (invalidate_hscode_caches, 'core.HSCodeModel', 'invalidate_hscode_caches'),
@@ -422,12 +443,18 @@ def connect_m2m_signals():
     """
     try:
         LicenseImportItemsModel = apps.get_model("license", "LicenseImportItemsModel")
+        BillOfEntryModel = apps.get_model("bill_of_entry", "BillOfEntryModel")
 
         # Connect the M2M signal for import items <-> item names
         m2m_changed.connect(
             invalidate_import_item_m2m_caches,
             sender=LicenseImportItemsModel.items.through,
             dispatch_uid='invalidate_import_item_m2m_caches',
+        )
+        m2m_changed.connect(
+            invalidate_pivot_on_boe_allotment_link,
+            sender=BillOfEntryModel.allotment.through,
+            dispatch_uid="invalidate_pivot_on_boe_allotment_link",
         )
         logger.info("Connected M2M cache invalidation signals")
     except Exception:

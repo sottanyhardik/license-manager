@@ -18,6 +18,7 @@ import type { LicenceOwnershipData, LicenseListItem } from "./types";
 export interface LicenceCardProps extends LicenceRowActionContext {
     item: LicenseListItem;
     expanded: boolean;
+    requestedTab?: LicenseRecordTabId;
     /** Stable callback (receives the id) so memoised cards only re-render when their own props change. */
     onToggle: (id: number) => void;
     canWrite: boolean;
@@ -60,6 +61,7 @@ const INTERACTIVE = "button, a, input, [role=menuitem]";
 export const LicenceCard = memo(function LicenceCard({
     item,
     expanded,
+    requestedTab,
     onToggle,
     canWrite,
     onDelete,
@@ -73,7 +75,7 @@ export const LicenceCard = memo(function LicenceCard({
     navigate,
 }: LicenceCardProps) {
     const prevFetchingDGFT = useRef(isFetchingDGFT);
-    const [activeTab, setActiveTab] = useState<LicenseRecordTabId>("overview");
+    const [activeTab, setActiveTab] = useState<LicenseRecordTabId>(requestedTab ?? "overview");
     const [ownershipData, setOwnershipData] = useState<LicenceOwnershipData | null>(null);
     const [ownershipLoading, setOwnershipLoading] = useState(false);
 
@@ -101,6 +103,10 @@ export const LicenceCard = memo(function LicenceCard({
                 .finally(() => setOwnershipLoading(false));
         }
     }, [item.id, ownershipData, ownershipLoading]);
+
+    useEffect(() => {
+        if (requestedTab) setActiveTab(requestedTab);
+    }, [requestedTab]);
 
     // Clear ownership cache when a DGFT fetch completes so History reflects new data (unchanged).
     useEffect(() => {

@@ -9,6 +9,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState } from "@/components/shared";
+import type { LicenseRecordTabId } from "@/features/licenses/LicenseRecordWorkspace";
 import { LicenceCard } from "@/features/licenses/LicenceCard";
 import type { LicenseListItem } from "@/features/licenses/types";
 
@@ -29,7 +30,7 @@ export interface LicensesTableProps {
     invalidateList: () => void;
     onDGFTComplete?: (licenseId: number) => void;
     /** Open this licence's workspace (deep link). ``n`` changes per request; an already-open card stays open. */
-    openRequest?: { id: number; n: number } | null;
+    openRequest?: { id: number; n: number; tab?: LicenseRecordTabId } | null;
 }
 
 function LicenseSkeleton() {
@@ -88,6 +89,7 @@ export default function LicensesTable({
                     <LicenceCard
                         item={item}
                         expanded={expandedId === item.id}
+                        requestedTab={openRequest?.id === item.id ? openRequest.tab : undefined}
                         onToggle={handleToggle}
                         canWrite={canWrite}
                         entityName={entityName}

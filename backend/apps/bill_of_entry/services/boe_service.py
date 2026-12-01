@@ -1306,10 +1306,16 @@ def save_boe_with_rows(*, instance=None, validated_data, item_rows=None, allotme
             if user_pk is not None:
                 validated_data.setdefault('created_by', user)
                 validated_data.setdefault('modified_by', user)
-            return _create_boe(validated_data, item_rows or [], allotments or [])
-        if user_pk is not None:
-            validated_data.setdefault('modified_by', user)
-        return _update_boe(instance, validated_data, item_rows, allotments)
+            boe = _create_boe(validated_data, item_rows or [], allotments or [])
+        else:
+            if user_pk is not None:
+                validated_data.setdefault('modified_by', user)
+            boe = _update_boe(instance, validated_data, item_rows, allotments)
+
+        from apps.license.services.item_group_attribution import attribute_boe_documents
+
+        attribute_boe_documents([boe.pk], apply=True)
+        return boe
 
 
 def _create_boe(validated_data, item_rows, allotments):
@@ -1341,6 +1347,18 @@ def _create_boe(validated_data, item_rows, allotments):
 
 def _update_boe(instance, validated_data, item_rows, allotments):
     planning_target_item = validated_data.pop('planning_target_item', _UNSET)
+    locked = BillOfEntryModel.objects.select_for_update().only(
+        "invoice_no", "product_name", "planning_target_item_id",
+        "planning_mapping_status", "planning_mapping_source",
+    ).get(pk=instance.pk)
+    product_changed = (
+        'product_name' in validated_data
+        and validated_data['product_name'] != locked.product_name
+    )
+    target_changed = (
+        planning_target_item is not _UNSET
+        and getattr(planning_target_item, "pk", None) != locked.planning_target_item_id
+    )
 
     # D7 on update: an effectively undated BOE must not share its number with
     # another BOE (excluding itself).
@@ -1352,16 +1370,19 @@ def _update_boe(instance, validated_data, item_rows, allotments):
             exclude_pk=instance.pk,
         )
 
-    if 'invoice_no' in validated_data and validated_data['invoice_no'] != instance.invoice_no:
+    if 'invoice_no' in validated_data and validated_data['invoice_no'] != locked.invoice_no:
         # D1 re-check under the BOE row lock: the hidden state may have changed
         # between validation and save.
-        locked = BillOfEntryModel.objects.select_for_update().only('pk', 'invoice_no').get(pk=instance.pk)
         if invoice_no_change_blocked(locked, validated_data['invoice_no']):
             raise ValidationError({'invoice_no': HIDDEN_INVOICE_NO_MESSAGE})
 
     if item_rows:
         check_individual_item_cif_ceiling(instance, item_rows, lock=True)
 
+    instance.product_name = locked.product_name
+    instance.planning_target_item_id = locked.planning_target_item_id
+    instance.planning_mapping_status = locked.planning_mapping_status
+    instance.planning_mapping_source = locked.planning_mapping_source
     for attr, value in validated_data.items():
         setattr(instance, attr, value)
     instance.save()
@@ -1388,6 +1409,12 @@ def _update_boe(instance, validated_data, item_rows, allotments):
             delattr(instance, 'item_details_cached')
         if hasattr(instance, 'get_licenses'):
             delattr(instance, 'get_licenses')
+    if product_changed or target_changed:
+        # These edits invalidate the attribution snapshot without changing
+        # the debit or frozen ledger fields.
+        RowDetails.objects.filter(bill_of_entry=instance).update(
+            attributed_sub_item=None, sub_item_attribution_exception="", child_membership=None,
+        )
     return instance
 
 
@@ -1440,6 +1467,10 @@ def _upsert_rows(instance, item_rows) -> list[int]:
             if not row.is_frozen:
                 for key, value in clean.items():
                     setattr(row, key, value)
+                if row.sr_number_id != sr_number_id:
+                    row.attributed_sub_item_id = None
+                    row.sub_item_attribution_exception = ""
+                    row.child_membership_id = None
                 row.sr_number_id = sr_number_id
                 row.save()
             kept_ids.append(item_id)

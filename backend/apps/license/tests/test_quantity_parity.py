@@ -180,7 +180,8 @@ class CanonicalQuantityParityTests(QuantityFixtureMixin, TestCase):
     def test_stored_available_integer_floor_fractional_qty(self):
         item = self.make_item(self.lic, "66859.780")
         self.assert_canonical(item, "66859.780", "0.000", False)
-        self.assertEqual(self.stored(item).available_quantity, D("66859"))
+        # D-F (owner 2026-11-20): was 66859 (whole-unit floor); now 3 dp
+        self.assertEqual(self.stored(item).available_quantity, D("66859.780"))
 
     def test_over_utilised_floor_and_over_use_value(self):
         item = self.make_item(self.lic, "321000.000")
@@ -229,7 +230,8 @@ class CanonicalQuantityParityTests(QuantityFixtureMixin, TestCase):
         item = self.make_item(self.lic, "1253.620")
         self.debit(self.make_boe(self.company), item, "1014.000")
         self.assert_canonical(item, "239.620", "0.000", False)
-        self.assertEqual(self.stored(item).available_quantity, D("239"))
+        # D-F (owner 2026-11-20): was 239 (whole-unit floor); now 3 dp
+        self.assertEqual(self.stored(item).available_quantity, D("239.620"))
 
     def test_multiple_boes_against_one_allotment(self):
         item = self.make_item(self.lic, "1000.000")
@@ -303,7 +305,8 @@ class CanonicalQuantityParityTests(QuantityFixtureMixin, TestCase):
         data = self.payload(stored)
         for name in NEW_FIELDS:
             self.assertIn(name, data)
-        self.assertEqual(data["available_quantity"], 239.0)
+        # D-D/D-F (owner 2026-11-20): live qty 3 dp (was stored 239.0)
+        self.assertEqual(data["available_quantity"], 239.62)
         self.assertEqual(data["debited_quantity"], 1014.0)
         self.assertEqual(data["boe_debited_quantity"], 1014.0)
         self.assertEqual(data["quantity"], "1253.620")

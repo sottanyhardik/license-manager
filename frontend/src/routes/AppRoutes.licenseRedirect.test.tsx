@@ -7,10 +7,16 @@ import type { AuthContextValue } from "../types";
 import AppRoutes from "./AppRoutes";
 
 vi.mock("../layout/AdminLayout", () => ({ default: ({ children }: { children: React.ReactNode }) => <>{children}</> }));
-vi.mock("../pages/license-overview/LicenseOverviewPage", () => ({ default: () => <div>OVERVIEW PAGE</div> }));
+vi.mock("../pages/license-overview/useLicenseOverviewSummary", () => ({
+    useLicenseOverviewSummary: () => ({ data: { license_number: "0310000005" }, isPending: false }),
+}));
+vi.mock("../pages/masters/MasterList", () => ({ default: function MockMasterList() {
+    const target = useLocation().state?.licenceTarget;
+    return <div>{target ? `LICENCES ${target.id} ${target.tab}` : "LICENCES"}</div>;
+} }));
 vi.mock("../pages/masters/MasterForm", () => ({ default: () => <div>MASTER FORM</div> }));
 vi.mock("../pages/Forbidden", () => ({ default: () => <div>FORBIDDEN</div> }));
-vi.mock("../pages/mapping/MappingWorkspace", () => ({ default: () => <div>MAPPING WORKSPACE</div> }));
+vi.mock("../pages/mapping/ProductMappingWorkspace", () => ({ default: () => <div>MAPPING WORKSPACE</div> }));
 
 function Where() {
     const l = useLocation();
@@ -40,10 +46,10 @@ function renderAt(url: string, allowed = true) {
 }
 
 describe("/licenses/:id redirect", () => {
-    it("redirects to overview preserving query and hash", async () => {
+    it("opens the licence Planning tab in the list and preserves the hash", async () => {
         renderAt("/licenses/5?tab=planning#x");
-        expect(await screen.findByText("OVERVIEW PAGE")).toBeTruthy();
-        expect(screen.getByTestId("where").textContent).toBe("/licenses/5/overview?tab=planning#x");
+        expect(await screen.findByText("LICENCES 5 plan")).toBeTruthy();
+        expect(screen.getByTestId("where").textContent).toBe("/licenses#x");
     });
 
     it("does not shadow /licenses/create or /licenses/:id/edit", async () => {
@@ -68,17 +74,23 @@ describe("/licenses/:id redirect", () => {
 
     it("SionNormReport link target (/licenses/:id/overview) resolves", async () => {
         renderAt("/licenses/9/overview");
-        expect(await screen.findByText("OVERVIEW PAGE")).toBeTruthy();
+        expect(await screen.findByText("LICENCES 9 overview")).toBeTruthy();
     });
 
-    it("keeps the individual licence Overview route after the Mapping / Item Pivot changes (/licenses/312/overview)", async () => {
+    it("opens the Invoices tab from an old transactions bookmark", async () => {
         renderAt("/licenses/312/overview?tab=transactions");
-        expect(await screen.findByText("OVERVIEW PAGE")).toBeTruthy();
-        expect(screen.getByTestId("where").textContent).toBe("/licenses/312/overview?tab=transactions"); // no redirect / rename
+        expect(await screen.findByText("LICENCES 312 invoices")).toBeTruthy();
+        expect(screen.getByTestId("where").textContent).toBe("/licenses");
     });
 
     it("routes /mapping to the Mapping workspace for report roles only", async () => {
         renderAt("/mapping");
         expect(await screen.findByText("MAPPING WORKSPACE")).toBeTruthy();
+    });
+
+    it("redirects the old tools bookmark to the single mapping workspace", async () => {
+        renderAt("/mapping/tools");
+        expect(await screen.findByText("MAPPING WORKSPACE")).toBeTruthy();
+        expect(screen.getByTestId("where").textContent).toBe("/mapping");
     });
 });

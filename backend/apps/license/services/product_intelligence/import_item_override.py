@@ -14,6 +14,7 @@ from collections import defaultdict
 
 from django.db import transaction
 
+from apps.core.cache_utils import invalidate_cache
 from apps.core.models import ItemNameModel
 from apps.license.models import (
     ImportItemDescriptionMapping, ImportItemNameOverride, LicenseImportItemsModel, MappingChange, ProductIntelAuditEvent,
@@ -52,12 +53,10 @@ def rows_for_licence(license_id: int) -> list[dict]:
     sions = dm._licence_sions([license_id]).get(license_id, set())
     all_items = {i.pk: i for r in records for i in r.items.all()}
     # Global Description + HSN approvals of this licence's combinations: one query (+ bulk stats), never per row.
-    combos = {r.pk: ia.combination(r) for r in records}
-    found = {(a.key_hash, a.hsn_code): a for a in ia.A.objects.filter(
-        key_hash__in={c[1] for c in combos.values() if c}, is_active=True).select_related("updated_by")} if any(combos.values()) else {}
-    approval_of = {pk: found.get((c[1], c[2])) for pk, c in combos.items() if c}
+    approval_of = ia.coverage(r for r in records if not r.mapping_reapproval_required)
+    found = {approval.pk: approval for approval in approval_of.values()}
     approval_stats = ia.stats_for(found.values())
-    for i in ItemNameModel.objects.filter(pk__in={a.item_id for a in found.values() if a.item_id}).prefetch_related("norms").select_related("sion_norm_class"):
+    for i in ItemNameModel.objects.filter(pk__in={item_id for a in found.values() for item_id in a.approved_item_ids}).prefetch_related("norms").select_related("sion_norm_class"):
         all_items.setdefault(i.pk, i)
     legit = dm._legit_sions(all_items.values())
     chapters = dm._chapters(all_items, [r.pk for r in records]) if all_items else {}
@@ -79,9 +78,9 @@ def rows_for_licence(license_id: int) -> list[dict]:
                 reason, soft = dm._conflict(r, links, legit, chapters, {license_id: sions})
                 note = reason or soft
         approval = approval_of.get(r.pk)
-        if approval is not None and not ov and approval.item_id and link_ids != [approval.item_id]:
+        if approval is not None and not ov and approval.item_id and link_ids != approval.approved_item_ids:
             # The approval could not be applied to this record: show why (blocking SION / HSN reason), never hide the mismatch.
-            reason, soft = dm._conflict(r, [all_items[approval.item_id]], legit, chapters, {license_id: sions})
+            reason, soft = dm._conflict(r, [all_items[i] for i in approval.approved_item_ids], legit, chapters, {license_id: sions})
             conflict, note = (True, reason) if reason else (conflict, note or soft)
         elif app and approval is None and not ov and app.status == ImportItemDescriptionMapping.CONFLICT:
             conflict, note = True, app.detail or note
@@ -104,6 +103,7 @@ def rows_for_licence(license_id: int) -> list[dict]:
             "overridden": ov is not None,
             "approval": {"id": approval.pk, "status": approval.status, "version": approval.version,
                          "item": {"id": approval.item_id, "name": all_items[approval.item_id].name} if approval.item_id else None,
+                         "items": [{"id": i, "name": all_items[i].name} for i in approval.approved_item_ids],
                          "records": approval_stats[approval.pk]["records"], "licences": approval_stats[approval.pk]["licences"],
                          "updated_by": getattr(approval.updated_by, "username", None),
                          "updated_on": approval.updated_on.isoformat()} if approval is not None else None,
@@ -167,10 +167,14 @@ def _clean_changes(changes) -> list[dict]:
         scope = c.get("scope", GLOBAL)
         if scope not in (GLOBAL, RECORD):
             raise MatchValidationError("scope must be 'global' or 'record'")
+        item_ids = c.get("item_ids")
+        if "item_ids" in c and (scope != GLOBAL or "item_id" in c or not isinstance(item_ids, list)
+                                or len(item_ids) > MAX_EXPECTED or not all(_int(i) for i in item_ids)):
+            raise MatchValidationError("Global item_ids must be a list of up to 50 Item Name ids.")
         ev = c.get("expected_approval_version")
         if ev is not None and not _int(ev):
             raise MatchValidationError("expected_approval_version must be a positive integer")
-        out.append({"import_item_id": c["import_item_id"], "item_id": item_id, "expected": sorted(set(expected)), "scope": scope,
+        out.append({"import_item_id": c["import_item_id"], "item_id": item_id, "expected": sorted(set(expected)), "scope": scope, "item_ids": item_ids,
                     "expected_approval_version": ev})
     return out
 
@@ -195,7 +199,10 @@ def save_overrides(*, license_id: int, changes, user, reason: str = "") -> dict:
     changes = _clean_changes(changes)
     reason = (reason or "").strip()[:1000]
     with transaction.atomic():
+        ia.lock_licences([license_id])
         records = _lock(license_id, [c["import_item_id"] for c in changes])
+        if any(row.confirmed_norm_parent_id for row in records.values()):
+            raise MatchValidationError("Edit a confirmed SION mapping in the licence SION and product mapping panel.")
         overrides = {o.import_item_id: o for o in ImportItemNameOverride.objects.select_for_update().filter(import_item_id__in=list(records))}
         # Stale rows first: a user whose rows changed must learn that before any other validation message.
         stale = [c["import_item_id"] for c in changes if c["expected"] != _links(records[c["import_item_id"]])]
@@ -250,6 +257,7 @@ def save_overrides(*, license_id: int, changes, user, reason: str = "") -> dict:
             "license_id": license_id, "records": audit, "reason": reason, "mapping_version": change.pk})
         mark_license_replan_source_changed(license_id=license_id, reason="item_master_link_changed", source_model="license.MappingChange",
                                            source_pk=change.pk, dispatch=True)
+        transaction.on_commit(lambda: invalidate_cache("view:item_pivot*"), robust=True)
     return {"saved": len(work), "unchanged": unchanged, "mapping_change": change.pk, "import_item_ids": ids}
 
 
@@ -262,11 +270,13 @@ def revert_overrides(*, license_id: int, import_item_ids, user) -> dict:
     ids = sorted(set(raw))
     with transaction.atomic():
         # Lock order = approval -> description mapping -> records (approve() / revoke() / consolidation order).
-        descriptions = LicenseImportItemsModel.objects.filter(pk__in=ids, license_id=license_id).values_list("description", flat=True)
+        descriptions = list(LicenseImportItemsModel.objects.filter(pk__in=ids, license_id=license_id)
+                            .order_by().values_list("description", flat=True).distinct())
         hashes = sorted({dm.key_hash(k) for k in (dm.description_key(d) for d in descriptions) if k})
-        ia.lock_approvals(hashes)
+        ia.lock_approvals({key for description in descriptions for key in ia.identity_hashes(description)})
         list(dm.ImportDescriptionMapping.objects.select_for_update(no_key=True).filter(key_hash__in=hashes, is_active=True)
              .order_by("pk").values_list("pk", flat=True))
+        ia.lock_licences([license_id])
         records = _lock(license_id, ids)
         overrides = {o.import_item_id: o for o in ImportItemNameOverride.objects.select_for_update().filter(import_item_id__in=ids)}
         reverted = sorted(overrides)
@@ -293,6 +303,7 @@ def revert_overrides(*, license_id: int, import_item_ids, user) -> dict:
         ProductIntelAuditEvent.objects.create(action="import_item_name_override_reverted", user=user, detail={
             "license_id": license_id, "mapping_version": versions[0] if len(versions) == 1 else (versions or None), "records": [
                 {"import_item_id": i, "previous_item_ids": before[i], "new_item_ids": after[i], "note": "", "source": SOURCE} for i in reverted]})
+        transaction.on_commit(lambda: invalidate_cache("view:item_pivot*"), robust=True)
     return {"reverted": len(reverted), "import_item_ids": reverted, "reapplied": reapplied}
 
 
@@ -313,7 +324,7 @@ def _combination_or_400(record) -> tuple[str, str, str]:
     return combo
 
 
-def save_changes(*, license_id: int, changes, user, reason: str = "") -> dict:
+def save_changes(*, license_id: int, changes, user, reason: str = "", extend_sion=False, allow_multiple=False) -> dict:
     """Licence Detail save. ``scope`` per change: ``global`` (default) = approve the row's Description + HSN for every matching
     record in every licence; ``record`` = the one-record override. One transaction for the whole request (all-or-nothing).
     Order: global approvals (approval row then records, sorted by combination), then record overrides — so a request can never
@@ -322,6 +333,8 @@ def save_changes(*, license_id: int, changes, user, reason: str = "") -> dict:
     raw_by_id = {c["import_item_id"]: c for c in changes}
     with transaction.atomic():
         records = _licence_records(license_id, [c["import_item_id"] for c in cleaned])
+        if any(row.confirmed_norm_parent_id for row in records.values()):
+            raise MatchValidationError("Edit a confirmed SION mapping in the licence SION and product mapping panel.")
         global_changes = [c for c in cleaned if c["scope"] == GLOBAL]
         record_changes = [c for c in cleaned if c["scope"] == RECORD]
         combos = {c["import_item_id"]: _combination_or_400(records[c["import_item_id"]]) for c in global_changes}
@@ -337,14 +350,17 @@ def save_changes(*, license_id: int, changes, user, reason: str = "") -> dict:
         # Pre-lock every existing approval row (active or not) of the request's combinations in pk order — approve() then finds them
         # already held, so the (key_hash, hsn) processing order below can never invert the pk lock order of a concurrent writer.
         if combos:
-            list(ia.A.objects.select_for_update(no_key=True).filter(key_hash__in={v[1] for v in combos.values()}).order_by("pk")
-                 .values_list("pk", flat=True))
+            ia.lock_identities((key_hash, hsn) for _, key_hash, hsn in combos.values())
+            ia.lock_approvals({key for pk in combos for key in ia.identity_hashes(records[pk].description)}, include_inactive=True)
+        if combos:
+            ia.lock_matching_licences((records[pk].description, combo[2]) for pk, combo in combos.items())
         propagation, saved, unchanged, changes_made, ids = [], 0, 0, [], []
         for c in sorted(global_changes, key=lambda c: (combos[c["import_item_id"]][1], combos[c["import_item_id"]][2])):
             r = records[c["import_item_id"]]
             _key, kh, hsn = combos[r.pk]
-            res = ia.approve(description=r.description, hsn=hsn, item_id=c["item_id"], user=user, source=ia.A.LICENCE_DETAIL,
-                             expected_version=c["expected_approval_version"], expected_links={r.pk: c["expected"]})
+            res = ia.approve(description=r.description, hsn=hsn, item_id=c["item_id"], item_ids=c["item_ids"], user=user, source=ia.A.LICENCE_DETAIL,
+                             expected_version=c["expected_approval_version"], expected_links={r.pk: c["expected"]},
+                             extend_sion=extend_sion, lock_licence_rows=False, allow_multiple=allow_multiple)
             if res["action"] == "UNCHANGED" and not res["applied"]:
                 unchanged += 1
             else:
@@ -355,6 +371,7 @@ def save_changes(*, license_id: int, changes, user, reason: str = "") -> dict:
             propagation.append({
                 "import_item_id": r.pk, "combination": {"description": r.description or "", "hsn_code": hsn}, "action": res["action"],
                 "approval": res["approval"], "records": res["records"], "licences": res["licences"], "applied": res["applied"],
+                "applied_ids": res["applied_ids"], "added_sions": res["added_sions"],
                 "unchanged": res["unchanged"], "overridden": res["overridden"], "conflicts": res["conflicts"],
                 "conflict_details": res["conflict_details"], "conflict_licences": res["conflict_licences"], "mapping_change": res["mapping_change"]})
         if record_changes:

@@ -541,18 +541,18 @@ def _counts() -> dict:
     from apps.license.models import ImportItemMappingApproval
 
     mapped = set(ImportDescriptionMapping.objects.filter(is_active=True).values_list("key_hash", flat=True))
-    approved = set(ImportItemMappingApproval.objects.filter(is_active=True).values_list("key_hash", "hsn_code"))
+    approved = set(ImportItemMappingApproval.objects.filter(is_active=True).values_list("description", "hsn_code"))
     keys: dict[str, str] = {}
     pending_keys: set[str] = set()
     records = 0
-    for desc, hsn in (LicenseImportItemsModel.objects.exclude(description__isnull=True).exclude(description="")
-                      .values_list("description", "hs_code__hs_code")):
+    for desc, hsn, reapproval in (LicenseImportItemsModel.objects.exclude(description__isnull=True).exclude(description="")
+                                 .values_list("description", "hs_code__hs_code", "mapping_reapproval_required")):
         if desc not in keys:
             keys[desc] = description_key(desc)
         if not keys[desc]:
             continue
         kh = key_hash(keys[desc])
-        if kh not in mapped and (kh, norm_hsn(hsn)) not in approved:
+        if reapproval or (kh not in mapped and (desc, norm_hsn(hsn)) not in approved):
             records += 1
             pending_keys.add(keys[desc])
     out["import"] = {"records": records, "descriptions": len(pending_keys)}

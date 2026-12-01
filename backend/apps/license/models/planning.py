@@ -123,6 +123,20 @@ class LicenseItemPlan(AuditModel):
         null=True,
         blank=True,
     )
+    norm_parent = models.ForeignKey(
+        "core.ItemNameNormMembership",
+        on_delete=models.PROTECT,
+        related_name="planning_lines",
+        null=True,
+        blank=True,
+    )
+    child_membership = models.ForeignKey(
+        "core.ItemNameChildMembership",
+        on_delete=models.PROTECT,
+        related_name="planning_lines",
+        null=True,
+        blank=True,
+    )
     # Denormalized for fast per-license querying and shared-pool validation.
     license = models.ForeignKey(
         "license.LicenseDetailsModel",
@@ -202,6 +216,13 @@ class LicenseItemPlan(AuditModel):
             raise ValidationError({
                 "is_active": "A deleted or cancelled plan line cannot be active.",
             })
+        if self.child_membership_id and (
+            self.child_membership.norm_parent_id != self.norm_parent_id
+            or self.child_membership.product_id != self.item_name_id
+        ):
+            raise ValidationError({
+                "child_membership": "The child membership must match the saved norm parent and product.",
+            })
 
     class Meta:
         indexes = [models.Index(fields=["license"]), models.Index(fields=["import_item"])]
@@ -209,6 +230,11 @@ class LicenseItemPlan(AuditModel):
             models.CheckConstraint(
                 condition=~(Q(is_active=True) & (Q(is_deleted=True) | Q(is_cancelled=True))),
                 name="license_item_plan_active_not_deleted_or_cancelled",
+            ),
+            models.CheckConstraint(
+                condition=Q(norm_parent__isnull=True, child_membership__isnull=True)
+                | Q(norm_parent__isnull=False, child_membership__isnull=False),
+                name="license_plan_norm_memberships_paired",
             ),
         ]
 

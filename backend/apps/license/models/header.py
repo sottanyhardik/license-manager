@@ -782,9 +782,12 @@ class LicenseDetailsModel(AuditModel):
 
     @cached_property
     def latest_transfer(self):
-        qs = self.transfers.order_by("-transfer_date", "-id")
-        if qs.exists():
-            return qs.first()
+        transfers = getattr(self, "transfers_ordered", None)
+        latest = transfers[0] if transfers else None
+        if transfers is None:
+            latest = self.transfers.order_by("-transfer_date", "-id").first()
+        if latest is not None:
+            return latest
         if self.current_owner:
             return f"Current Owner is {self.current_owner.name}"
         return "Data Not Found"
@@ -896,6 +899,7 @@ class LicenseOwnership(models.Model):
     )
     file_transfer_status = models.TextField(null=True, blank=True)
     last_ownership_fetch = models.DateTimeField(null=True, blank=True)
+    dgft_transfer_lookup = models.CharField(max_length=16, blank=True, default="")
 
     class Meta:
         indexes = [

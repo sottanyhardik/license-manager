@@ -11,7 +11,7 @@
  * same session share one network request instead of each re-fetching the
  * same small, rarely-changing list.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { fetchAllPages } from "./fetchAllPages";
 
 export type SelectOption = { value: string; label: string };
@@ -79,8 +79,16 @@ async function fetchPurchaseStatusOptions(): Promise<SelectOption[]> {
  * master's own declared display order — never re-derived from license or
  * allotment transaction data).
  */
-export function usePurchaseStatusOptions() {
-    return useCachedOptions(purchaseStatusCache, fetchPurchaseStatusOptions);
+export const UNASSIGNED_PURCHASE_STATUS = "UNASSIGNED";
+
+export function usePurchaseStatusOptions({ includeUnassigned = false }: { includeUnassigned?: boolean } = {}) {
+    const { options, loading } = useCachedOptions(purchaseStatusCache, fetchPurchaseStatusOptions);
+    // D-E (owner 2026-11-20): reports may add an "Unassigned" option (licences with no purchase status).
+    const withUnassigned = useMemo(
+        () => (includeUnassigned && options.length > 0 ? [...options, { value: UNASSIGNED_PURCHASE_STATUS, label: "Unassigned" }] : options),
+        [options, includeUnassigned],
+    );
+    return { options: withUnassigned, loading };
 }
 
 const sionNormCache: OptionsCache = { promise: null, data: null };

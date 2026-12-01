@@ -1,5 +1,4 @@
-"""Migrations 0058 … 0067 are additive and repeatable: backwards removes only their own
-tables, forwards recreates them, and no pre-existing table is touched."""
+"""The product mapping migrations retain other tables through a schema round trip."""
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
@@ -16,13 +15,22 @@ NEW_TABLES = {"license_productmatchdecision", "license_productmatchingjob", "lic
               # 0066 licence import item name overrides
               "license_importitemnameoverride",
               # 0067 global Description + HSN approvals
-              "license_importitemmappingapproval", "license_importitemmappingapprovalversion"}
-LATEST = "0067_import_item_mapping_approval"
+              "license_importitemmappingapproval", "license_importitemmappingapprovalversion",
+              # 0068 additional approved names and 0070 operational confirmation history
+              "license_importitemmappingapprovalitem", "license_productidentificationconfirmation",
+              # 0073 norm-specific exact approvals
+              "license_normimportapproval"}
+SOURCE_TABLE = "license_licenseimportitemsmodel"
+SOURCE_FIELDS = {"mapping_reapproval_required", "mapping_source_revision", "legacy_mapping_version_id", "confirmed_norm_parent_id"}
 
 
 class ProductMatchingMigrationRoundTripTests(TransactionTestCase):
     def _tables(self):
         return set(connection.introspection.table_names())
+
+    def _source_columns(self):
+        with connection.cursor() as cursor:
+            return {field.name for field in connection.introspection.get_table_description(cursor, SOURCE_TABLE)}
 
     def _migrate(self, target):
         executor = MigrationExecutor(connection)
@@ -30,16 +38,21 @@ class ProductMatchingMigrationRoundTripTests(TransactionTestCase):
         executor.migrate([("license", target)])
 
     def test_backwards_and_forwards_round_trip(self):
+        latest, = MigrationExecutor(connection).loader.graph.leaf_nodes("license")
         before = self._tables()
+        columns_before = self._source_columns()
         assert NEW_TABLES <= before
+        assert SOURCE_FIELDS <= columns_before
         try:
             self._migrate("0057_licensebalance_balance_cif_signed")
             after_back = self._tables()
             assert not (NEW_TABLES & after_back)
-            assert after_back == before - NEW_TABLES  # nothing else removed or added
-            self._migrate(LATEST)
+            assert after_back == before - NEW_TABLES
+            assert self._source_columns() == columns_before - SOURCE_FIELDS
+            self._migrate(latest[1])
             assert self._tables() == before
-            self._migrate(LATEST)  # idempotent re-run
+            assert self._source_columns() == columns_before
+            self._migrate(latest[1])  # idempotent re-run
             assert self._tables() == before
         finally:
-            self._migrate(LATEST)
+            self._migrate(latest[1])

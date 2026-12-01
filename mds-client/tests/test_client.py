@@ -107,6 +107,19 @@ class BulkUpsertTests(SimpleTestCase):
         self.assertEqual(len(captured["json"]), 2)
 
 
+class CreateOnlyTests(SimpleTestCase):
+    def test_create_posts_to_collection_and_surfaces_existing_key(self):
+        def handler(method, url, **kwargs):
+            self.assertEqual(method, "POST")
+            self.assertEqual(url, BASE + "item-names/")
+            self.assertEqual(kwargs["json"], {"name": "Child", "parent": "Parent"})
+            return make_response(status_code=400, json_body={"name": ["already exists"]})
+
+        client = client_with(handler)
+        with self.assertRaises(MDSHTTPError):
+            client.create_master("item-names", {"name": "Child", "parent": "Parent"})
+
+
 class DeleteByKeyTests(SimpleTestCase):
     def test_delete_by_key_posts_natural_key_body(self):
         captured = {}

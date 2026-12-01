@@ -156,6 +156,10 @@ class PlanningError(Exception):
         return {"code": self.code, "message": self.message, "details": self.details}
 
 
+class ManualNormPlanningRequired(PlanningError):
+    code = "MANUAL_NORM_PLANNING_REQUIRED"
+
+
 class LicenseNotFoundError(PlanningError):
     code = "LICENSE_NOT_FOUND"
 
@@ -212,6 +216,10 @@ class CanonicalPlanningService:
         items: Optional[Iterable[Dict[str, Any]]] = None,
         force_replan: bool = False,
         company_id: Optional[int] = None,
+        manual_group_id: Optional[int] = None,
+        manual_bulk_upsert: bool = False,
+        automatic_price: bool = False,
+        preview: bool = False,
     ) -> Dict[str, Any]:
         """Build, validate, and persist the canonical plan for one license.
 
@@ -315,17 +323,48 @@ class CanonicalPlanningService:
                     license_obj, norm_label, normalized, opening_balance,
                 )
 
+            manual_edit = None
+            configured_children = None
+            if manual_bulk_upsert and manual_group_id is None:
+                from apps.license.services.planning_item_groups import configured_planning_children
+
+                configured_children = configured_planning_children(items_by_id.values())
+
+            if (
+                automatic_price or manual_group_id is not None or configured_children
+                or (manual_bulk_upsert and (
+                    any(item.confirmed_norm_parent_id for item in items_by_id.values())
+                    or any(row["child_membership_id"] is not None for row in normalized)
+                    or LicenseItemPlan.objects.filter(
+                        import_item__license=license_obj, norm_parent__isnull=False,
+                    ).exists()
+                ))
+            ):
+                from apps.license.services.manual_plan_edit import ManualPlanEdit
+
+                manual_edit = ManualPlanEdit(
+                    license_obj, items_by_id, manual_group_id, normalized, opening_balance,
+                    configured_children=configured_children, automatic_price=automatic_price,
+                )
+                normalized = manual_edit.changed_rows
+
             allocated_items, remaining_balance = CanonicalPlanningService._run_waterfall(
-                normalized, items_by_id, opening_balance,
+                normalized, items_by_id,
+                manual_edit.remaining_cif if manual_edit else opening_balance,
+                manual_edit=manual_edit,
             )
 
             plan_lines = [
                 {
                     "import_item": row["import_item_id"],
                     "item_name": row["item_name_id"],
+                    "existing_plan_id": row.get("existing_plan_id"),
+                    "norm_parent_id": row.get("norm_parent_id"),
+                    "child_membership_id": row.get("child_membership_id"),
                     "planned_quantity": row["allocated_quantity"],
                     "unit_price": row["unit_price"],
                     "planned_cif_fc": row["planned_cif_fc"],
+                    **({"allocation_provenance": row["allocation_provenance"]} if automatic_price else {}),
                     "note": row["note"],
                     "planning_rule_id": row["planning_rule_id"],
                     "planning_rule_version": row["planning_rule_version"],
@@ -336,16 +375,21 @@ class CanonicalPlanningService:
                 # as an allotment CAP (forensic audit §4.1), so a 0-qty row would
                 # pin the whole group's cap to zero and block every future
                 # allocation against it. Reported in allocated_items, not written.
-                if row["allocated_quantity"] > DEC_000
+                if row["allocated_quantity"] > DEC_000 or (manual_edit and row.get("existing_plan_id"))
             ]
 
             # Full-replace via the shared persistence primitive, which also stamps
             # baseline_used_quantity / baseline_used_cif_fc (forensic audit §2.2
             # Layer 4). Reused rather than reimplemented so the baseline-snapshot
             # semantics can never drift from the rest of the system.
-            created = save_plan_lines_for_license(
-                license_obj, plan_lines, delete_existing=True,
-            )
+            if preview:
+                created = []
+            elif manual_edit:
+                created = manual_edit.save(plan_lines)
+            else:
+                created = save_plan_lines_for_license(
+                    license_obj, plan_lines, delete_existing=True,
+                )
 
             plan_id = CanonicalPlanningService._compute_plan_id(
                 license_obj.pk, norm_label, allocated_items,
@@ -357,6 +401,7 @@ class CanonicalPlanningService:
                 "norm_class": norm_label,
                 "status": STATUS_PLANNED,
                 "allocated_items": allocated_items,
+                "available_planning_cif": remaining_balance,
                 "allocation_summary": CanonicalPlanningService._build_summary(
                     allocated_items,
                     opening_balance=opening_balance,
@@ -1003,6 +1048,8 @@ class CanonicalPlanningService:
 
             normalized.append({
                 "index": index,
+                "existing_plan_id": raw.get("existing_plan_id"),
+                "child_membership_id": raw.get("child_membership_id"),
                 "import_item_id": item_id,
                 "item_name_id": item_name_id,
                 "priority": priority,
@@ -1165,7 +1212,7 @@ class CanonicalPlanningService:
         if not requested_ids:
             return
         found_ids = set(
-            ItemNameModel.objects.filter(pk__in=requested_ids).values_list("pk", flat=True)
+            ItemNameModel.objects.filter(pk__in=requested_ids, is_tombstone=False).values_list("pk", flat=True)
         )
         missing_ids = sorted(requested_ids - found_ids)
         if missing_ids:
@@ -1204,7 +1251,7 @@ class CanonicalPlanningService:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def _run_waterfall(normalized, items_by_id, opening_balance: Decimal):
+    def _run_waterfall(normalized, items_by_id, opening_balance: Decimal, *, manual_edit=None):
         """Allocate every requested item in priority order against the CIF pool.
 
         Two independent caps apply, and they behave differently on purpose:
@@ -1236,6 +1283,8 @@ class CanonicalPlanningService:
                     item, items_by_id,
                 )
             capacity = group_capacity_left[group_key]
+            if manual_edit:
+                capacity = manual_edit.capacity_for(item, capacity)
 
             requested = row["requested_quantity"]
             # For Split-by-% and other strategies, if requested > capacity,
@@ -1247,17 +1296,30 @@ class CanonicalPlanningService:
             )
             allocatable = quantity_position["effective_planned_qty"]
 
+            if manual_edit and manual_edit.automatic_price and requested > DEC_000 and remaining_balance <= DEC_0:
+                raise InvalidPlanInputError("No available licence CIF remains for additional planning.")
+
             allocated_qty, unit_price, planned_cif, line_status = (
                 CanonicalPlanningService._allocate_one(
                     allocatable, row["requested_unit_price"], remaining_balance,
                 )
             )
 
-            group_capacity_left[group_key] = capacity - allocated_qty
+            if manual_edit:
+                if requested > DEC_000 and allocated_qty <= DEC_000 and row.get("existing_plan_id"):
+                    raise InvalidPlanInputError("No capacity is available for the edited planning line.")
+                manual_edit.record_allocation(item, allocated_qty)
+            group_capacity_left[group_key] -= allocated_qty
             remaining_balance = quantize_cif(remaining_balance - planned_cif)
 
             allocated_items.append({
                 "import_item_id": item.id,
+                "request_index": row["index"],
+                **({
+                    "existing_plan_id": row.get("existing_plan_id"),
+                    "norm_parent_id": row["norm_parent_id"],
+                    "child_membership_id": row["child_membership_id"],
+                } if manual_edit else {}),
                 "item_name_id": row["item_name_id"],
                 "priority": row["priority"],
                 "group_key": group_key,
@@ -1273,7 +1335,10 @@ class CanonicalPlanningService:
                 "planning_rule_id": row["planning_rule_id"],
                 "planning_rule_version": row["planning_rule_version"],
                 "planning_rule_priority": row["planning_rule_priority"],
-                "allocation_provenance": row["allocation_provenance"],
+                "allocation_provenance": (
+                    {**(row["allocation_provenance"] or {}), "manual_requested_unit_price": str(row["requested_unit_price"])}
+                    if manual_edit and manual_edit.automatic_price else row["allocation_provenance"]
+                ),
             })
 
         return allocated_items, remaining_balance

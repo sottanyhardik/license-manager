@@ -12,6 +12,7 @@ import {usePurchaseStatusOptions} from "../hooks/useMasterOptions";
 import {formatDate} from "../utils/dateFormatter";
 import {useDebounce} from "@/hooks/useDebounce";
 import AllotmentFilters from "./AllotmentFilters";
+import { Button } from "@/components/ui/button";
 import LicensePlanningPanel from "../components/planning/LicensePlanningPanel";
 import { ArrowLeft, Building2, Calendar, CheckCircle2, CheckSquare, ChevronDown, Clipboard, CloudDownload, FileText, Files, Filter, Inbox, Info, ListChecks, Network, PenSquare, RefreshCw, StickyNote, Trash2, TriangleAlert, Unlock, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -176,7 +177,7 @@ export function aggregateAllottedDetails(details: Array<Record<string, any>>): A
     return [...groups.values()];
 }
 
-export default function AllotmentAction({ allotmentId: propId, isModal = false, onClose }) {
+export default function AllotmentAction({ allotmentId: propId, isModal = false, onClose, hideDgftFetch = false }) {
     const {id: paramId} = useParams();
     const navigate = useNavigate();
     const location = useLocation();
@@ -188,6 +189,8 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
     const allotmentKey = useMemo(() => qk.allotments.detail(Number(id)), [id]);
 
     const [allocationData, setAllocationData] = useState({});
+    const [filtersOpen, setFiltersOpen] = useState(true);
+    const [letterSelectionCount, setLetterSelectionCount] = useState<number | null>(null);
     const [transferLetterOpen, setTransferLetterOpen] = useState(false);
     // When an allot is rejected for exceeding the utilization plan, we stash the
     // item here so the planning panel can open and retry the allot after editing.
@@ -804,6 +807,17 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
         setDeleteConfirm({ show: false, allotmentItemId: null });
     };
 
+    const transferLetterItems = useMemo(() => (allotment?.allotment_details ?? []).map((detail) => ({
+        id: detail.id,
+        license_number: detail.license_number || "-",
+        cif_fc: detail.cif_fc || 0,
+        purchase_status: detail.purchase_status || "N/A",
+    })), [allotment?.allotment_details]);
+    const selectedLetterLicences = letterSelectionCount ?? new Set(transferLetterItems.map((item) => item.license_number)).size;
+    const filterDefaults = allotmentFilterDefaults(purchaseStatusOptions,
+        allocationInitialization?.default_search_mode, allocationInitialization?.default_item?.id ?? null);
+    const activeFilters = getActiveAllocationFilters(filters, filterDefaults, itemFilterOptions, notificationOptions, purchaseStatusOptions);
+    const clearFilters = () => updateFilters(filterDefaults);
     if (initialLoading || initializationLoading) return (
         <div className="min-h-screen bg-background">
             <div className="flex justify-between items-center mb-4 animate-pulse">
@@ -965,7 +979,7 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                                     <ListChecks className="size-4 text-primary" aria-hidden="true" />
                                 </div>
                                 <div>
-                                    <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Allotment Details</p>
+                                    <p className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Allocation Summary</p>
                                     <h3 className="text-sm font-bold leading-tight tracking-tight text-foreground">{allotment.item_name}</h3>
                                 </div>
                             </div>
@@ -1056,24 +1070,26 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                             )}
                         </h6>
                         <div className="flex items-center gap-2">
-                            <button
-                                className="flex items-center gap-1.5 rounded border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground cursor-pointer hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed"
-                                onClick={handleFetchOwnership}
-                                disabled={fetchingOwnershipIds.size > 0 || allottedDetailGroups.length === 0}
-                                title="Fetch transfer status from DGFT"
-                            >
-                                {fetchingOwnershipIds.size > 0 ? (
-                                    <>
-                                        <RefreshCw className="size-4 animate-spin" aria-hidden="true" />
-                                        Fetching…
-                                    </>
-                                ) : (
-                                    <>
-                                        <CloudDownload className="size-4" aria-hidden="true" />
-                                        Fetch from DGFT
-                                    </>
-                                )}
-                            </button>
+                            {!hideDgftFetch && (
+                                <button
+                                    className="flex items-center gap-1.5 rounded border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground cursor-pointer hover:bg-muted disabled:opacity-50 disabled:cursor-not-allowed"
+                                    onClick={handleFetchOwnership}
+                                    disabled={fetchingOwnershipIds.size > 0 || allottedDetailGroups.length === 0}
+                                    title="Fetch transfer status from DGFT"
+                                >
+                                    {fetchingOwnershipIds.size > 0 ? (
+                                        <>
+                                            <RefreshCw className="size-4 animate-spin" aria-hidden="true" />
+                                            Fetching…
+                                        </>
+                                    ) : (
+                                        <>
+                                            <CloudDownload className="size-4" aria-hidden="true" />
+                                            Fetch from DGFT
+                                        </>
+                                    )}
+                                </button>
+                            )}
                             <button
                                 className="flex items-center gap-1.5 rounded border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground cursor-pointer hover:bg-muted"
                                 onClick={() => {
@@ -1126,7 +1142,7 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                                     <th scope="col" className="min-w-[240px] font-semibold text-xs p-2">Description</th>
                                     <th scope="col" className="min-w-[80px] whitespace-nowrap font-semibold text-xs p-2">HSN Code</th>
                                     <th scope="col" className="min-w-[160px] font-semibold text-xs p-2">Exporter</th>
-                                    <th scope="col" className="min-w-[140px] font-semibold text-xs p-2">Transfer<br/>Status</th>
+                                    {!hideDgftFetch && <th scope="col" className="min-w-[140px] font-semibold text-xs p-2">Transfer<br/>Status</th>}
                                     <th scope="col" className="min-w-[100px] font-semibold text-xs p-2">License<br/>Date</th>
                                     <th scope="col" className="min-w-[100px] font-semibold text-xs p-2">Expiry<br/>Date</th>
                                     <th scope="col" className="min-w-[80px] text-right font-semibold text-xs p-2">Allotted<br/>Qty</th>
@@ -1142,24 +1158,26 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                                         <td className="px-3 py-1.5 text-xs break-words whitespace-normal">{detail.product_description}</td>
                                         <td className="px-3 py-1.5 font-mono text-xs text-muted-foreground whitespace-nowrap">{detail.hs_code || '-'}</td>
                                         <td className="px-3 py-1.5 text-xs break-words whitespace-normal">{detail.exporter}</td>
-                                        <td className="px-3 py-1.5 text-[0.80rem] leading-[1.3] break-words whitespace-normal">
-                                            {detail.current_owner && detail.file_transfer_status ? (
-                                                <div>
-                                                    <div className="mb-1 font-semibold">
-                                                        {detail.current_owner}
+                                        {!hideDgftFetch && (
+                                            <td className="px-3 py-1.5 text-[0.80rem] leading-[1.3] break-words whitespace-normal">
+                                                {detail.current_owner && detail.file_transfer_status ? (
+                                                    <div>
+                                                        <div className="mb-1 font-semibold">
+                                                            {detail.current_owner}
+                                                        </div>
+                                                        <div className="text-muted-foreground text-xs">
+                                                            {detail.file_transfer_status}
+                                                        </div>
                                                     </div>
-                                                    <div className="text-muted-foreground text-xs">
-                                                        {detail.file_transfer_status}
-                                                    </div>
-                                                </div>
-                                            ) : detail.current_owner ? (
-                                                <div className="font-semibold">{detail.current_owner}</div>
-                                            ) : detail.file_transfer_status ? (
-                                                <div className="text-muted-foreground">{detail.file_transfer_status}</div>
-                                            ) : (
-                                                <span className="text-muted-foreground">-</span>
-                                            )}
-                                        </td>
+                                                ) : detail.current_owner ? (
+                                                    <div className="font-semibold">{detail.current_owner}</div>
+                                                ) : detail.file_transfer_status ? (
+                                                    <div className="text-muted-foreground">{detail.file_transfer_status}</div>
+                                                ) : (
+                                                    <span className="text-muted-foreground">-</span>
+                                                )}
+                                            </td>
+                                        )}
                                         <td className="px-3 py-1.5 text-xs text-muted-foreground whitespace-nowrap">{detail.license_date}</td>
                                         <td className="px-3 py-1.5 text-xs text-muted-foreground whitespace-nowrap">{detail.license_expiry}</td>
                                         <td className="px-3 py-1.5 text-right font-semibold tabular-nums text-xs whitespace-nowrap">{parseInt(detail.qty || 0).toLocaleString()}</td>
@@ -1189,7 +1207,7 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                                 </tbody>
                                 {allottedDetailGroups.length > 1 && <tfoot>
                                     <tr className="bg-primary/5 border-t-2 border-primary/30">
-                                        <th scope="row" colSpan={8} className="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Total DFIA allocation</th>
+                                        <th scope="row" colSpan={hideDgftFetch ? 7 : 8} className="px-3 py-2 text-right text-xs font-bold uppercase tracking-wider text-muted-foreground">Total DFIA allocation</th>
                                         <td className="px-3 py-2 text-right text-sm font-extrabold tabular-nums text-foreground" aria-label="Total DFIA Quantity">{parseInt(allotment.alloted_quantity || 0).toLocaleString()}</td>
                                         <td className="px-3 py-2 text-right text-sm font-extrabold tabular-nums text-foreground" aria-label="Total DFIA Dollar value">${parseFloat(allotment.allotted_value || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
                                         <td></td>
@@ -1202,13 +1220,21 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
             )}
 
             <div className="mb-3 overflow-hidden rounded-xl border border-border/80 bg-card shadow-md shadow-primary/5">
-                <div className="flex items-center justify-between border-b border-border/60 px-3 py-2">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 px-3 py-2">
                     <div className="flex items-center gap-2">
                         <ListChecks className="size-4 text-primary" aria-hidden="true" />
-                        <span className="text-sm font-bold tracking-tight text-foreground">Available License Items</span>
+                        <span className="text-sm font-bold tracking-tight text-foreground">Available Licence Items</span>
                         {totalItems > 0 && (
                             <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-bold text-primary">{totalItems} items</span>
                         )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1">
+                        <span className="text-xs text-muted-foreground">{activeFilters.length} active</span>
+                        <Button type="button" size="sm" variant="ghost" disabled={!activeFilters.length} onClick={clearFilters}>Clear Filters</Button>
+                        <Button type="button" size="sm" variant="outline" aria-expanded={filtersOpen} aria-controls="available-licence-filters" onClick={() => setFiltersOpen((open) => !open)}>
+                            <Filter className="size-3.5" /> Filters
+                            <ChevronDown className={cn("size-3.5", filtersOpen && "rotate-180")} />
+                        </Button>
                     </div>
                 </div>
                 <div className="p-3">
@@ -1236,76 +1262,38 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                         </div>
                     )}
 
-                    <AllotmentFilters
-                        filters={filters}
-                        setFilters={updateFilters}
-                        availableItemNames={itemFilterOptions}
-                        notificationOptions={notificationOptions}
-                        purchaseStatusOptions={purchaseStatusOptions}
-                        routePlanningTarget={null}
-                        defaultSearchMode={allocationInitialization?.default_search_mode}
-                        defaultItemId={allocationInitialization?.default_item?.id ?? null}
-                    />
-
-                    {/* Active Filters Display */}
-                    <AllotmentActionActiveFiltersDisplay
-                        filters={filters}
-                        itemFilterOptions={itemFilterOptions}
-                        notificationOptions={notificationOptions}
-                        purchaseStatusOptions={purchaseStatusOptions}
-                        onRemoveFilter={(key) => {
-                            const defaults = {
-                                description: "",
-                                exporter: "",
-                                exclude_exporter: "",
-                                license_number: "",
-                                available_quantity_gte: "50",
-                                available_quantity_lte: "",
-                                available_value_gte: "100",
-                                available_value_lte: "",
-                                notification_number: "",
-                                norm_class: "",
-                                hs_code: "",
-                                is_expired: "all",
-                                is_restricted: "all",
-                                purchase_status: purchaseStatusOptions.map(o => o.value).join(','),
-                                license_status: "active",
-                                item_id: "",
-                                expiry_date_from: "",
-                                expiry_date_to: "",
-                                debit_based_on: null as DebitBasis | null
-                            };
-                            updateFilters({ ...filters, [key]: defaults[key as keyof typeof defaults] });
-                        }}
-                        onClearAll={() => {
-                            updateFilters({
-                                description: "",
-                                exporter: "",
-                                exclude_exporter: "",
-                                license_number: "",
-                                available_quantity_gte: "50",
-                                available_quantity_lte: "",
-                                available_value_gte: "100",
-                                available_value_lte: "",
-                                notification_number: "",
-                                norm_class: "",
-                                hs_code: "",
-                                is_expired: "all",
-                                is_restricted: "all",
-                                purchase_status: purchaseStatusOptions.map(o => o.value).join(','),
-                                license_status: "active",
-                                item_id: "",
-                                expiry_date_from: "",
-                                expiry_date_to: "",
-                                debit_based_on: filters.debit_based_on
-                            });
-                        }}
-                    />
+                    <div id="available-licence-filters" hidden={!filtersOpen}>
+                        <AllotmentFilters
+                            filters={filters}
+                            setFilters={updateFilters}
+                            availableItemNames={itemFilterOptions}
+                            notificationOptions={notificationOptions}
+                            purchaseStatusOptions={purchaseStatusOptions}
+                            routePlanningTarget={null}
+                        />
+                    </div>
+                    {activeFilters.length > 0 && (
+                        <ActiveFilters
+                            className={cn("mb-2 !border-border/60 !bg-muted/25 !px-2 !py-1", filtersOpen && "mt-2")}
+                            filters={activeFilters}
+                            compact
+                            onRemove={(key) => updateFilters(key === "expiryDateRange"
+                                ? { ...filters, expiry_date_from: "", expiry_date_to: "" }
+                                : { ...filters, [key]: filterDefaults[key as keyof typeof filterDefaults] })}
+                            onClearAll={clearFilters}
+                        />
+                    )}
 
                     {filtersReady && (
-                        <div className="mb-3 rounded-lg border border-primary/25 bg-primary/5 px-3 py-2 text-xs text-primary">
+                        <div className="my-2 rounded-md border border-border/70 bg-muted/30 px-2.5 py-1.5 text-xs text-muted-foreground">
                             {filters.debit_based_on === "PLAN" ? <><strong>PLAN BALANCE MODE</strong> — Available values are based on current remaining planned Qty and CIF.</> : <><strong>ACTUAL BALANCE MODE</strong> — Available values are based on current raw licence-item availability.</>}
                         </div>
+                    )}
+
+                    {Number(allotment?.balanced_quantity) > 0 && (
+                        <p className="mb-2 text-xs text-muted-foreground">
+                            <strong className="text-foreground">{allotment.balanced_quantity}</strong> remaining. Select eligible licence items to allocate.
+                        </p>
                     )}
 
                     <div className="allotment-candidate-queue max-h-[650px] overflow-y-auto pr-1">
@@ -1492,7 +1480,7 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                     )}
 
                     {!tableLoading && availableItems.length === 0 && (availableLicensesData?.code === "ALLOTMENT_REQUIREMENT_EXHAUSTED" ? (
-                        <div className="flex min-h-12 items-center gap-2 rounded-lg border border-success/30 bg-success/10 px-3 text-sm font-medium text-success" role="status">
+                        <div className="flex items-center gap-2 rounded-md border border-border/70 px-2.5 py-1.5 text-xs font-medium text-success" role="status">
                             <CheckCircle2 className="size-4 shrink-0" aria-hidden="true" /> Allotment fully allocated — no further licence allocation is required.
                         </div>
                     ) : (
@@ -1521,19 +1509,17 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
             {allotment && allotment.allotment_details && allotment.allotment_details.length > 0 && (
                 <section id="transfer-letter-section" className="mb-3 overflow-hidden rounded-lg border border-border bg-card">
                     <button type="button" onClick={() => setTransferLetterOpen(open => !open)} aria-expanded={transferLetterOpen} className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                        <span className="flex min-w-0 items-center gap-2"><FileText className="size-4 shrink-0 text-primary" aria-hidden="true" /><span><span className="block text-sm font-bold text-foreground">Generate Transfer Letter</span><span className="block text-xs text-muted-foreground">{allotment.allotment_details.length} selected licence{allotment.allotment_details.length === 1 ? "" : "s"} · expand to manage recipients</span></span></span>
+                        <span className="flex min-w-0 items-center gap-2"><FileText className="size-4 shrink-0 text-primary" aria-hidden="true" /><span><span className="block text-sm font-bold text-foreground">Generate Transfer Letter</span><span className="block text-xs text-muted-foreground">Manage recipients and selected licences for transfer-letter generation.</span></span></span>
+                        <span className="ml-auto mr-2 shrink-0 text-xs font-medium tabular-nums text-muted-foreground">{selectedLetterLicences} selected</span>
                         <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", transferLetterOpen && "rotate-180")} aria-hidden="true" />
                     </button>
                     <div className={transferLetterOpen ? "border-t border-border/60" : "hidden"}>
                     <TransferLetterForm
                         instanceId={id}
                         instanceType="allotment"
-                        items={allotment.allotment_details.map(detail => ({
-                            id: detail.id,
-                            license_number: detail.license_number || '-',
-                            cif_fc: detail.cif_fc || 0,
-                            purchase_status: detail.purchase_status || 'N/A'
-                        }))}
+                        items={transferLetterItems}
+                        onSelectionCountChange={setLetterSelectionCount}
+                        embedded
                         onSuccess={(msg) => toast.success(msg)}
                         onError={(msg) => toast.error(msg)}
                     />
@@ -1597,240 +1583,200 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
 /**
  * AllotmentActionActiveFiltersDisplay — shows all active filters with individual remove buttons
  */
-function AllotmentActionActiveFiltersDisplay({
-    filters,
-    itemFilterOptions,
-    notificationOptions,
-    purchaseStatusOptions,
-    onRemoveFilter,
-    onClearAll,
-}: {
-    filters: Record<string, any>;
-    itemFilterOptions: Array<{ value: any; label: string }>;
-    notificationOptions: Array<{ value: string; display_name: string }>;
-    purchaseStatusOptions: Array<{ value: string; label: string }>;
-    onRemoveFilter: (key: string) => void;
-    onClearAll: () => void;
-}) {
-    const activeFilters: ActiveFilterItem[] = useMemo(() => {
-        const items: ActiveFilterItem[] = [];
-        const defaults = {
-            description: "",
-            exporter: "",
-            exclude_exporter: "",
-            license_number: "",
-            available_quantity_gte: "50",
-            available_quantity_lte: "",
-            available_value_gte: "100",
-            available_value_lte: "",
-            notification_number: "",
-            norm_class: "",
-            hs_code: "",
-            is_expired: "all",
-            is_restricted: "all",
-            purchase_status: purchaseStatusOptions.map(o => o.value).join(','),
-            license_status: "active",
-            item_id: "",
-            expiry_date_from: "",
-            expiry_date_to: "",
-            debit_based_on: null,
-        };
+function allotmentFilterDefaults(
+    purchaseStatusOptions: Array<{ value: string; label: string }>,
+    defaultSearchMode: "PLAN" | "ACTUAL" = "ACTUAL",
+    defaultItemId: number | null = null,
+) {
+    return {
+        description: "", exporter: "", exclude_exporter: "", license_number: "", available_quantity_gte: "50",
+        available_quantity_lte: "", available_value_gte: "100", available_value_lte: "", notification_number: "",
+        norm_class: "", hs_code: "", is_expired: "all", is_restricted: "all",
+        purchase_status: purchaseStatusOptions.map((option) => option.value).join(","), license_status: "active",
+        item_id: defaultItemId == null ? "" : String(defaultItemId), expiry_date_from: "", expiry_date_to: "",
+        debit_based_on: defaultSearchMode,
+    };
+}
 
-        // License Number
-        if (filters.license_number && filters.license_number !== defaults.license_number) {
-            items.push({
-                key: 'license_number',
-                label: 'License Number',
-                value: filters.license_number,
-            });
-        }
-
-        // Item ID
-        if (filters.item_id && filters.item_id !== defaults.item_id) {
-            const itemLabel = itemFilterOptions.find(i => String(i.value) === String(filters.item_id))?.label || String(filters.item_id);
-            items.push({
-                key: 'item_id',
-                label: 'Item',
-                value: itemLabel,
-            });
-        }
-
-        // Norm Class
-        if (filters.norm_class && filters.norm_class !== defaults.norm_class) {
-            items.push({
-                key: 'norm_class',
-                label: 'Norm Class',
-                value: filters.norm_class,
-            });
-        }
-
-        // Exporter
-        if (filters.exporter && filters.exporter !== defaults.exporter) {
-            items.push({
-                key: 'exporter',
-                label: 'Exporter',
-                value: filters.exporter,
-            });
-        }
-
-        // Min Available Qty
-        if (filters.available_quantity_gte && filters.available_quantity_gte !== defaults.available_quantity_gte) {
-            items.push({
-                key: 'available_quantity_gte',
-                label: 'Min Available Qty',
-                value: filters.available_quantity_gte,
-            });
-        }
-
-        // Max Available Qty
-        if (filters.available_quantity_lte && filters.available_quantity_lte !== defaults.available_quantity_lte) {
-            items.push({
-                key: 'available_quantity_lte',
-                label: 'Max Available Qty',
-                value: filters.available_quantity_lte,
-            });
-        }
-
-        // Min Available Value
-        if (filters.available_value_gte && filters.available_value_gte !== defaults.available_value_gte) {
-            items.push({
-                key: 'available_value_gte',
-                label: 'Min Available Value',
-                value: filters.available_value_gte,
-            });
-        }
-
-        // Max Available Value
-        if (filters.available_value_lte && filters.available_value_lte !== defaults.available_value_lte) {
-            items.push({
-                key: 'available_value_lte',
-                label: 'Max Available Value',
-                value: filters.available_value_lte,
-            });
-        }
-
-        // License Status
-        if (filters.license_status && filters.license_status !== defaults.license_status) {
-            items.push({
-                key: 'license_status',
-                label: 'License Status',
-                value: filters.license_status,
-            });
-        }
-
-        // Debit Based On
-        if (filters.debit_based_on && filters.debit_based_on !== defaults.debit_based_on) {
-            items.push({
-                key: 'debit_based_on',
-                label: 'Debit Based On',
-                value: filters.debit_based_on === 'PLAN' ? 'Plan' : 'Actual',
-            });
-        }
-
-        // Notification Number
-        if (filters.notification_number && filters.notification_number !== defaults.notification_number) {
-            const notifLabel = notificationOptions.find(n => n.value === filters.notification_number)?.display_name || filters.notification_number;
-            items.push({
-                key: 'notification_number',
-                label: 'Notification',
-                value: notifLabel,
-            });
-        }
-
-        // Item Description
-        if (filters.description && filters.description !== defaults.description) {
-            items.push({
-                key: 'description',
-                label: 'Item Description',
-                value: `"${filters.description}"`,
-            });
-        }
-
-        // Exclude Exporter
-        if (filters.exclude_exporter && filters.exclude_exporter !== defaults.exclude_exporter) {
-            items.push({
-                key: 'exclude_exporter',
-                label: 'Exclude Exporter',
-                value: filters.exclude_exporter,
-            });
-        }
-
-        // HS Code
-        if (filters.hs_code && filters.hs_code !== defaults.hs_code) {
-            items.push({
-                key: 'hs_code',
-                label: 'HS Code',
-                value: filters.hs_code,
-            });
-        }
-
-        // Is Expired
-        if (filters.is_expired && filters.is_expired !== defaults.is_expired) {
-            items.push({
-                key: 'is_expired',
-                label: 'Expired',
-                value: filters.is_expired,
-            });
-        }
-
-        // Is Restricted
-        if (filters.is_restricted && filters.is_restricted !== defaults.is_restricted) {
-            items.push({
-                key: 'is_restricted',
-                label: 'Restricted',
-                value: filters.is_restricted === 'true' ? 'Yes' : 'No',
-            });
-        }
-
-        // Purchase Status
-        if (filters.purchase_status && filters.purchase_status !== defaults.purchase_status) {
-            const selectedStatuses = filters.purchase_status.split(',').map((s: string) => {
-                const opt = purchaseStatusOptions.find(o => o.value === s);
-                return opt?.label || s;
-            });
-            items.push({
-                key: 'purchase_status',
-                label: 'Purchase Status',
-                value: selectedStatuses.join(', '),
-            });
-        }
-
-        // Expiry Date Range
-        if (filters.expiry_date_from || filters.expiry_date_to) {
-            const dateRange = [
-                filters.expiry_date_from || '—',
-                filters.expiry_date_to || '—',
-            ].join(' to ');
-            items.push({
-                key: 'expiryDateRange',
-                label: 'Expiry Date',
-                value: dateRange,
-            });
-        }
-
-        return items;
-    }, [filters, itemFilterOptions, notificationOptions, purchaseStatusOptions]);
-
-    if (activeFilters.length === 0) {
-        return null;
+function getActiveAllocationFilters(
+    filters: Record<string, any>,
+    defaults: ReturnType<typeof allotmentFilterDefaults>,
+    itemFilterOptions: Array<{ value: any; label: string }>,
+    notificationOptions: Array<{ value: string; display_name: string }>,
+    purchaseStatusOptions: Array<{ value: string; label: string }>,
+): ActiveFilterItem[] {
+    const items: ActiveFilterItem[] = [];
+    // License Number
+    if (filters.license_number && filters.license_number !== defaults.license_number) {
+        items.push({
+            key: 'license_number',
+            label: 'License Number',
+            value: filters.license_number,
+        });
     }
 
-    return (
-        <div className="mb-3">
-            <ActiveFilters
-                filters={activeFilters}
-                onRemove={(key) => {
-                    if (key === 'expiryDateRange') {
-                        onRemoveFilter('expiry_date_from');
-                        onRemoveFilter('expiry_date_to');
-                    } else {
-                        onRemoveFilter(key);
-                    }
-                }}
-                onClearAll={onClearAll}
-                showCount={true}
-                compact={false}
-            />
-        </div>
-    );
+    // Item ID
+    if (String(filters.item_id ?? "") !== defaults.item_id) {
+        const itemLabel = itemFilterOptions.find(i => String(i.value) === String(filters.item_id))?.label || String(filters.item_id || "All");
+        items.push({
+            key: 'item_id',
+            label: 'Item',
+            value: itemLabel,
+        });
+    }
+
+    // Norm Class
+    if (filters.norm_class && filters.norm_class !== defaults.norm_class) {
+        items.push({
+            key: 'norm_class',
+            label: 'Norm Class',
+            value: filters.norm_class,
+        });
+    }
+
+    // Exporter
+    if (filters.exporter && filters.exporter !== defaults.exporter) {
+        items.push({
+            key: 'exporter',
+            label: 'Exporter',
+            value: filters.exporter,
+        });
+    }
+
+    // Min Available Qty
+    if (String(filters.available_quantity_gte ?? "") !== defaults.available_quantity_gte) {
+        items.push({
+            key: 'available_quantity_gte',
+            label: 'Min Available Qty',
+            value: filters.available_quantity_gte || "None",
+        });
+    }
+
+    // Max Available Qty
+    if (filters.available_quantity_lte && filters.available_quantity_lte !== defaults.available_quantity_lte) {
+        items.push({
+            key: 'available_quantity_lte',
+            label: 'Max Available Qty',
+            value: filters.available_quantity_lte,
+        });
+    }
+
+    // Min Available Value
+    if (String(filters.available_value_gte ?? "") !== defaults.available_value_gte) {
+        items.push({
+            key: 'available_value_gte',
+            label: 'Min Available Value',
+            value: filters.available_value_gte || "None",
+        });
+    }
+
+    // Max Available Value
+    if (filters.available_value_lte && filters.available_value_lte !== defaults.available_value_lte) {
+        items.push({
+            key: 'available_value_lte',
+            label: 'Max Available Value',
+            value: filters.available_value_lte,
+        });
+    }
+
+    // License Status
+    if (filters.license_status && filters.license_status !== defaults.license_status) {
+        items.push({
+            key: 'license_status',
+            label: 'License Status',
+            value: filters.license_status,
+        });
+    }
+
+    // Debit Based On
+    if (filters.debit_based_on && filters.debit_based_on !== defaults.debit_based_on) {
+        items.push({
+            key: 'debit_based_on',
+            label: 'Debit Based On',
+            value: filters.debit_based_on === 'PLAN' ? 'Plan' : 'Actual',
+        });
+    }
+
+    // Notification Number
+    if (filters.notification_number && filters.notification_number !== defaults.notification_number) {
+        const notifLabel = notificationOptions.find(n => n.value === filters.notification_number)?.display_name || filters.notification_number;
+        items.push({
+            key: 'notification_number',
+            label: 'Notification',
+            value: notifLabel,
+        });
+    }
+
+    // Item Description
+    if (filters.description && filters.description !== defaults.description) {
+        items.push({
+            key: 'description',
+            label: 'Item Description',
+            value: `"${filters.description}"`,
+        });
+    }
+
+    // Exclude Exporter
+    if (filters.exclude_exporter && filters.exclude_exporter !== defaults.exclude_exporter) {
+        items.push({
+            key: 'exclude_exporter',
+            label: 'Exclude Exporter',
+            value: filters.exclude_exporter,
+        });
+    }
+
+    // HS Code
+    if (filters.hs_code && filters.hs_code !== defaults.hs_code) {
+        items.push({
+            key: 'hs_code',
+            label: 'HS Code',
+            value: filters.hs_code,
+        });
+    }
+
+    // Is Expired
+    if (filters.is_expired && filters.is_expired !== defaults.is_expired) {
+        items.push({
+            key: 'is_expired',
+            label: 'Expired',
+            value: filters.is_expired,
+        });
+    }
+
+    // Is Restricted
+    if (filters.is_restricted && filters.is_restricted !== defaults.is_restricted) {
+        items.push({
+            key: 'is_restricted',
+            label: 'Restricted',
+            value: filters.is_restricted === 'true' ? 'Yes' : 'No',
+        });
+    }
+
+    // Purchase Status
+    if ((filters.purchase_status ?? "") !== defaults.purchase_status) {
+        const selectedStatuses = (filters.purchase_status || '').split(',').filter(Boolean).map((s: string) => {
+            const opt = purchaseStatusOptions.find(o => o.value === s);
+            return opt?.label || s;
+        });
+        items.push({
+            key: 'purchase_status',
+            label: 'Purchase Status',
+            value: selectedStatuses.join(', ') || 'All',
+        });
+    }
+
+    // Expiry Date Range
+    if (filters.expiry_date_from || filters.expiry_date_to) {
+        const dateRange = [
+            filters.expiry_date_from || '—',
+            filters.expiry_date_to || '—',
+        ].join(' to ');
+        items.push({
+            key: 'expiryDateRange',
+            label: 'Expiry Date',
+            value: dateRange,
+        });
+    }
+
+    return items;
 }

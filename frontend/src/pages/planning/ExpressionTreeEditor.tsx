@@ -18,6 +18,8 @@ type ExpressionTreeEditorProps = {
     group: RuleGroup;
     onChange: (group: RuleGroup) => void;
     ruleName?: string;
+    fields?: Array<[string, string]>;
+    operatorsForField?: (field: string) => Array<[string, string]>;
 };
 
 type GroupNodeProps = ExpressionTreeEditorProps & {
@@ -25,7 +27,7 @@ type GroupNodeProps = ExpressionTreeEditorProps & {
     onRemove?: () => void;
 };
 
-function GroupNode({ group, onChange, ruleName, depth, onRemove }: GroupNodeProps) {
+function GroupNode({ group, onChange, ruleName, depth, onRemove, fields = PLANNING_MATCH_FIELDS, operatorsForField = operatorsForPlanningField }: GroupNodeProps) {
     const isRoot = depth === 0;
     const [expanded, setExpanded] = useState(true);
     const [confirmation, setConfirmation] = useState<"all" | "group" | null>(null);
@@ -91,17 +93,19 @@ function GroupNode({ group, onChange, ruleName, depth, onRemove }: GroupNodeProp
                     group={node}
                     depth={depth + 1}
                     ruleName={ruleName}
+                    fields={fields}
+                    operatorsForField={operatorsForField}
                     onChange={(next) => replace(index, next)}
                     onRemove={() => removeAt(index)}
                 />
                 : <div key={index} className="grid min-h-10 items-center gap-2 border-l border-border pl-3 sm:grid-cols-[minmax(130px,0.8fr)_minmax(150px,0.9fr)_minmax(180px,1.5fr)_32px]">
-                    <select aria-label={`Condition ${index + 1} field`} value={node.field} onChange={(event) => { const field = event.target.value; replace(index, withConditionOperator({ ...node, field }, defaultOperatorForPlanningField(field))); }} className="h-9 rounded-md border bg-background px-2 text-sm">
-                        {PLANNING_MATCH_FIELDS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                    <select aria-label={`Condition ${index + 1} field`} value={node.field} onChange={(event) => { const field = event.target.value; replace(index, withConditionOperator({ ...node, field }, operatorsForField(field)[0]?.[0] ?? defaultOperatorForPlanningField(field))); }} className="h-9 rounded-md border bg-background px-2 text-sm">
+                        {fields.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
                     </select>
                     <select aria-label={`Condition ${index + 1} comparator`} value={conditionOperator(node)} onChange={(event) => replace(index, withConditionOperator(node, event.target.value))} className="h-9 rounded-md border bg-background px-2 text-sm">
-                        {operatorsForPlanningField(node.field).map(([value, label]) => <option key={value} value={value}>{label.charAt(0).toUpperCase() + label.slice(1)}</option>)}
+                        {operatorsForField(node.field).map(([value, label]) => <option key={value} value={value}>{label.charAt(0).toUpperCase() + label.slice(1)}</option>)}
                     </select>
-                    <input aria-label={`Condition ${index + 1} value`} value={node.value} onChange={(event) => replace(index, { ...node, value: event.target.value })} className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm" />
+                    <input disabled={["IS_EMPTY", "IS_NOT_EMPTY"].includes(conditionOperator(node))} aria-label={`Condition ${index + 1} value`} value={node.value} onChange={(event) => replace(index, { ...node, value: event.target.value })} className="h-9 min-w-0 rounded-md border bg-background px-2 text-sm" />
                     <Button type="button" size="icon" variant="ghost" className="size-8 text-muted-foreground hover:text-destructive" aria-label={`Remove condition ${index + 1}`} onClick={() => removeAt(index)}>
                         <X className="size-4" />
                     </Button>
@@ -111,7 +115,7 @@ function GroupNode({ group, onChange, ruleName, depth, onRemove }: GroupNodeProp
             </div>}
         </div>}
 
-        <ConfirmDialog show={confirmation === "all"} title="Remove all match rules?" message={`This will remove every condition and nested AND/OR group from "${ruleName || "this rule"}". The planning rule itself, price, unit and priority will remain. Save to persist the change.`} severity="danger" confirmText="Remove All" onConfirm={() => { onChange({ operator: "AND", conditions: [] }); setConfirmation(null); }} onCancel={() => setConfirmation(null)} />
+        <ConfirmDialog show={confirmation === "all"} title="Remove all match rules?" message={`This will remove every condition and nested AND/OR group from "${ruleName || "this rule"}". Clear all conditions to start over.`} severity="danger" confirmText="Remove All" onConfirm={() => { onChange({ operator: "AND", conditions: [] }); setConfirmation(null); }} onCancel={() => setConfirmation(null)} />
         <ConfirmDialog show={confirmation === "group"} title="Remove populated group?" message="This removes the group and every condition or nested group inside it." severity="danger" confirmText="Remove Group" onConfirm={() => { onRemove?.(); setConfirmation(null); }} onCancel={() => setConfirmation(null)} />
     </div>;
 }

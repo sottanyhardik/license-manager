@@ -91,6 +91,9 @@ class LicenseItemPlanSerializer(serializers.ModelSerializer):
         queryset=ItemNameModel.objects.all(), required=False, allow_null=True
     )
     item_name_label = serializers.CharField(source="item_name.name", read_only=True)
+    norm_parent_id = serializers.IntegerField(read_only=True)
+    child_membership_id = serializers.IntegerField(read_only=True)
+    item_name_review_required = serializers.SerializerMethodField()
     planning_item_id = serializers.IntegerField(source="item_name_id", read_only=True)
     planning_item_name = serializers.CharField(source="item_name.name", read_only=True)
     item_description = serializers.CharField(source="import_item.description", read_only=True)
@@ -116,6 +119,7 @@ class LicenseItemPlanSerializer(serializers.ModelSerializer):
     unlinked_allotment_cif = serializers.SerializerMethodField(read_only=True)
     effective_used_quantity = serializers.SerializerMethodField(read_only=True)
     effective_used_cif = serializers.SerializerMethodField(read_only=True)
+    percentage_utilization = serializers.SerializerMethodField(read_only=True)
     percentage_theoretical_quantity = serializers.SerializerMethodField(read_only=True)
     percentage_theoretical_cif = serializers.SerializerMethodField(read_only=True)
     theoretical_quantity = serializers.SerializerMethodField(read_only=True)
@@ -150,6 +154,8 @@ class LicenseItemPlanSerializer(serializers.ModelSerializer):
     unfilled_target_cif = serializers.SerializerMethodField(read_only=True)
     adjusted_planned_cif = serializers.SerializerMethodField(read_only=True)
     effective_unit_price = serializers.SerializerMethodField(read_only=True)
+    requested_unit_price = serializers.SerializerMethodField()
+    manual_effective_quantity = serializers.SerializerMethodField()
     candidate_planned_qty = serializers.SerializerMethodField(read_only=True)
     effective_planned_qty = serializers.SerializerMethodField(read_only=True)
     configured_unit_price = serializers.SerializerMethodField(read_only=True)
@@ -199,8 +205,18 @@ class LicenseItemPlanSerializer(serializers.ModelSerializer):
         value = self._reconciliation(obj)["plans"].get(obj.id, {}).get("adjusted_planned_cif")
         return f"{Decimal(value if value is not None else obj.planned_cif_fc or 0):.2f}"
 
+    def get_requested_unit_price(self, obj):
+        return (obj.allocation_provenance or {}).get("manual_requested_unit_price")
+
+    def get_manual_effective_quantity(self, obj):
+        if self.get_requested_unit_price(obj) is None:
+            return None
+        return self._reconciliation_value(obj, "manual_effective_quantity")
+
     def get_effective_unit_price(self, obj):
         reconciled = self._reconciliation(obj)["plans"].get(obj.id, {})
+        if self.get_requested_unit_price(obj) is not None and "effective_unit_price" in reconciled:
+            return f"{reconciled['effective_unit_price']:.2f}"
         cif = Decimal(reconciled.get("adjusted_planned_cif", obj.planned_cif_fc or 0))
         qty = Decimal(obj.planned_quantity or 0)
         return f"{(cif / qty if qty else Decimal('0')):.9f}"
@@ -260,7 +276,7 @@ class LicenseItemPlanSerializer(serializers.ModelSerializer):
         cache = self.context.setdefault("planning_usage_reconciliation", {})
         license_id = obj.license_id or obj.import_item.license_id
         if license_id not in cache:
-            cache[license_id] = reconcile_license_plans(license_id)
+            cache[license_id] = reconcile_license_plans(license_id, include_actual_utilization=True)
         return cache[license_id]
 
     def _reconciliation_value(self, obj, key, default="0"):
@@ -293,6 +309,26 @@ class LicenseItemPlanSerializer(serializers.ModelSerializer):
 
     def get_effective_used_cif(self, obj):
         return self._reconciliation_value(obj, "effective_used_cif")
+
+    def get_percentage_utilization(self, obj):
+        if self.get_split_percentage(obj) is None:
+            return None
+
+        from apps.license.services.plan_actual_utilization import percentage_utilization
+
+        provenance = obj.allocation_provenance or {}
+        target_qty = provenance.get("theoretical_target_qty", provenance.get("theoretical_quantity"))
+        target_cif = provenance.get("percentage_target_cif", provenance.get("theoretical_cif"))
+        # Individual-CIF source lines can each carry a copy of the group target.
+        share = provenance.get("source_quantity_share")
+        total_share = provenance.get("source_quantity_share_total")
+        if share is not None and total_share is not None and Decimal(str(share)) != Decimal(str(total_share)):
+            target_qty = target_cif = None
+        return percentage_utilization(
+            Decimal(str(target_qty)) if target_qty is not None else None,
+            Decimal(str(target_cif)) if target_cif is not None else None,
+            self._reconciliation(obj)["plans"].get(obj.id, {}).get("actual_utilization"),
+        )
 
     def get_percentage_theoretical_quantity(self, obj):
         value = (obj.allocation_provenance or {}).get("theoretical_quantity", obj.planned_quantity)
@@ -372,8 +408,13 @@ class LicenseItemPlanSerializer(serializers.ModelSerializer):
         rows = self._reconciliation(obj)["unmapped_usage"]
         return [{**row, "quantity": str(row["quantity"]), "cif_fc": str(row["cif_fc"])} for row in rows]
 
+    def get_item_name_review_required(self, obj):
+        return bool((obj.allocation_provenance or {}).get("item_name_review"))
+
     def get_needs_rebuild(self, obj):
         """A saved plan is stale when its versioned rule has a newer active version."""
+        if self.get_item_name_review_required(obj):
+            return True
         if not obj.planning_rule_id:
             return False
         rule = obj.planning_rule
@@ -402,7 +443,7 @@ class LicenseItemPlanSerializer(serializers.ModelSerializer):
         model = LicenseItemPlan
         fields = [
             "id", "import_item", "item_name", "item_name_label",
-            "planning_item_id", "planning_item_name", "license",
+            "planning_item_id", "planning_item_name", "license", "norm_parent_id", "child_membership_id", "item_name_review_required",
             "planned_quantity", "unit_price", "planned_cif_fc", "planned_cif_inr", "note",
             "item_description", "serial_number", "license_number",
             "item_available_quantity", "item_total_quantity", "actual_item_available_qty",
@@ -411,7 +452,7 @@ class LicenseItemPlanSerializer(serializers.ModelSerializer):
             "planning_family", "boe_used_quantity", "boe_used_cif",
             "unlinked_allotment_quantity", "unlinked_allotment_cif",
             "effective_used_quantity", "effective_used_cif",
-            "percentage_theoretical_quantity", "percentage_theoretical_cif",
+            "percentage_theoretical_quantity", "percentage_theoretical_cif", "percentage_utilization",
             "theoretical_quantity", "theoretical_cif",
             "reconciled_planned_quantity", "reconciled_planned_cif",
             "remaining_quantity", "remaining_cif", "excess_quantity", "excess_cif",
@@ -420,7 +461,7 @@ class LicenseItemPlanSerializer(serializers.ModelSerializer):
             "reconciliation_status", "status", "unmapped_usage", "needs_rebuild",
             "percentage_base_qty", "split_percentage", "theoretical_target_qty", "theoretical_target_cif",
             "new_planned_qty", "new_planned_cif", "unfilled_target_qty", "unfilled_target_cif",
-            "adjusted_planned_cif", "effective_unit_price",
+            "adjusted_planned_cif", "effective_unit_price", "requested_unit_price", "manual_effective_quantity",
             "candidate_planned_qty", "effective_planned_qty", "configured_unit_price",
             "candidate_planned_cif", "cif_cap_adjustment", "effective_planned_cif",
             "percentage_target_qty", "remaining_entitlement_qty",

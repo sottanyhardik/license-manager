@@ -7,6 +7,7 @@ path need:
 
     get_meta(model)                         -> {"max_modified", "count", "etag"}
     fetch_delta(model, since=None, etag=None) -> DeltaPage(results, next_url, etag, not_modified)
+    create_master(model, row)              -> the created row
     bulk_upsert(model, rows)                -> {"created", "updated"}
     get_changes(since=None)                 -> list[change dicts]  (create/update/delete)
 
@@ -215,6 +216,12 @@ class MDSClient:
             page = self.fetch_delta_url(page.next_url)
             for row in page.results:
                 yield row
+
+    def create_master(self, model: str, row: dict) -> dict:
+        """Create one master row. An existing natural key is a conflict."""
+        endpoint = self._endpoint_for(model)
+        resp = self._request("POST", self._url(f"{endpoint}/"), json=row)
+        return resp.json()
 
     def bulk_upsert(self, model: str, rows: list) -> dict:
         """POST /<endpoint>/bulk_upsert/ with a list of natural-key-keyed rows.

@@ -72,6 +72,7 @@ def group_boe(queryset):
 
         boe_data = {
             'boe_number': boe.bill_of_entry_number or '--',
+            'boe_date_value': boe.bill_of_entry_date,
             'boe_date': boe.bill_of_entry_date.strftime('%d-%m-%Y') if boe.bill_of_entry_date else '--',
             'port': port_code,
             'product_name': product_name,
@@ -86,3 +87,11 @@ def group_boe(queryset):
         grouped_data[company_name][license_serial][product_name][port_code].append(boe_data)
 
     return grouped_data
+
+
+def boes_by_date(ports):
+    """Return a product's BOEs in chronological order across all ports."""
+    return sorted(
+        (boe for boes in ports.values() for boe in boes),
+        key=lambda boe: (boe['boe_date_value'] is None, boe['boe_date_value'], boe['boe_number']),
+    )

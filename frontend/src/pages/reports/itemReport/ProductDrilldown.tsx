@@ -97,7 +97,7 @@ export default function ProductDrilldown({ productKey, filters }: Props) {
         );
     }
     if (state.status === "error" || !state.data) {
-        return <p role="alert" className="text-sm text-destructive">Failed to load licence details. Collapse and expand the row to retry.</p>;
+        return <p role="alert" className="text-sm text-destructive">Failed to load licence details. Close and reopen the licence references to retry.</p>;
     }
     if (state.data.licences.length === 0) {
         return <p className="text-sm text-muted-foreground">No licences for this product.</p>;

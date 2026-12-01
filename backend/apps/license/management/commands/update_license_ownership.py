@@ -294,7 +294,7 @@ def authenticate(server_url=None):
     return False, server_url
 
 
-def save_ownership_locally(dfia, data, fetched_iec=None):
+def save_ownership_locally(dfia, data, fetched_iec=None, *, transfers_only=False):
     """
     Save ownership information to local database.
     """
@@ -308,91 +308,98 @@ def save_ownership_locally(dfia, data, fetched_iec=None):
             transfers, data.get("meisScripCurrentOwnerDtls", {})
         )
 
-        # Update license exporter if not set - try to get from original owner
-        if not dfia.exporter and original_owner.get("iec"):
-            original_iec = original_owner.get("iec")
-            original_name = original_owner.get("firm")
+        if not transfers_only:
+            # Update license exporter if not set - try to get from original owner
+            if not dfia.exporter and original_owner.get("iec"):
+                original_iec = original_owner.get("iec")
+                original_name = original_owner.get("firm")
 
-            # Find or create company for original owner
-            try:
-                exporter_company = CompanyModel.objects.get(iec=original_iec)
-                logger.info("Found exporter: %s (%s)", exporter_company.name, original_iec)
-            except CompanyModel.DoesNotExist:
-                exporter_company = CompanyModel.objects.create(
-                    iec=original_iec,
-                    name=original_name or f"Company {original_iec}"
-                )
-                logger.info("Created exporter: %s (%s)", exporter_company.name, original_iec)
+                # Find or create company for original owner
+                try:
+                    exporter_company = CompanyModel.objects.get(iec=original_iec)
+                    logger.info("Found exporter: %s (%s)", exporter_company.name, original_iec)
+                except CompanyModel.DoesNotExist:
+                    exporter_company = CompanyModel.objects.create(
+                        iec=original_iec,
+                        name=original_name or f"Company {original_iec}"
+                    )
+                    logger.info("Created exporter: %s (%s)", exporter_company.name, original_iec)
 
-            # Update license with exporter
-            dfia.exporter = exporter_company
-            dfia.save(update_fields=['exporter'])
-            logger.info("Updated license exporter to %s", original_iec)
-        elif not dfia.exporter and fetched_iec:
-            # Use the IEC that was used to fetch as fallback
-            try:
-                exporter_company = CompanyModel.objects.get(iec=fetched_iec)
-                logger.info("Found exporter: %s (%s)", exporter_company.name, fetched_iec)
-            except CompanyModel.DoesNotExist:
-                exporter_company = CompanyModel.objects.create(
-                    iec=fetched_iec,
-                    name=f"Company {fetched_iec}"
-                )
-                logger.info("Created exporter: %s (%s)", exporter_company.name, fetched_iec)
+                # Update license with exporter
+                dfia.exporter = exporter_company
+                dfia.save(update_fields=['exporter'])
+                logger.info("Updated license exporter to %s", original_iec)
+            elif not dfia.exporter and fetched_iec:
+                # Use the IEC that was used to fetch as fallback
+                try:
+                    exporter_company = CompanyModel.objects.get(iec=fetched_iec)
+                    logger.info("Found exporter: %s (%s)", exporter_company.name, fetched_iec)
+                except CompanyModel.DoesNotExist:
+                    exporter_company = CompanyModel.objects.create(
+                        iec=fetched_iec,
+                        name=f"Company {fetched_iec}"
+                    )
+                    logger.info("Created exporter: %s (%s)", exporter_company.name, fetched_iec)
 
-            dfia.exporter = exporter_company
-            dfia.save(update_fields=['exporter'])
-            logger.info("Updated license exporter to %s", fetched_iec)
+                dfia.exporter = exporter_company
+                dfia.save(update_fields=['exporter'])
+                logger.info("Updated license exporter to %s", fetched_iec)
 
-        # Update license expiry date from validity field if available
-        validity_date = original_owner.get("validity")
-        if validity_date:
-            # Parse validity date (assuming DD/MM/YYYY format)
-            from datetime import datetime
-            try:
-                if '/' in validity_date:
-                    parsed_validity = datetime.strptime(validity_date, '%d/%m/%Y').date()
-                elif '-' in validity_date:
-                    parsed_validity = datetime.strptime(validity_date, '%Y-%m-%d').date()
-                else:
-                    parsed_validity = None
+            # Update license expiry date from validity field if available
+            validity_date = original_owner.get("validity")
+            if validity_date:
+                # Parse validity date (assuming DD/MM/YYYY format)
+                from datetime import datetime
+                try:
+                    if '/' in validity_date:
+                        parsed_validity = datetime.strptime(validity_date, '%d/%m/%Y').date()
+                    elif '-' in validity_date:
+                        parsed_validity = datetime.strptime(validity_date, '%Y-%m-%d').date()
+                    else:
+                        parsed_validity = None
 
-                if parsed_validity and parsed_validity != dfia.license_expiry_date:
-                    logger.info("Updating expiry date: %s -> %s", dfia.license_expiry_date, parsed_validity)
-                    dfia.license_expiry_date = parsed_validity
-                    dfia.save(update_fields=['license_expiry_date'])
-            except (ValueError, AttributeError) as e:
-                logger.warning("Could not parse validity date '%s': %s", validity_date, e)
+                    if parsed_validity and parsed_validity != dfia.license_expiry_date:
+                        logger.info("Updating expiry date: %s -> %s", dfia.license_expiry_date, parsed_validity)
+                        dfia.license_expiry_date = parsed_validity
+                        dfia.save(update_fields=['license_expiry_date'])
+                except (ValueError, AttributeError) as e:
+                    logger.warning("Could not parse validity date '%s': %s", validity_date, e)
 
-        # current_owner / file_transfer_status live on LicenseOwnership (OneToOne).
-        # Sub-row is auto-created by post_save signal on LicenseDetailsModel; get_or_create
-        # is a defensive no-op for legacy rows.
-        ownership_row, _ = LicenseOwnership.objects.get_or_create(license=dfia)
-        ownership_update_fields = []
+            # current_owner / file_transfer_status live on LicenseOwnership (OneToOne).
+            # Sub-row is auto-created by post_save signal on LicenseDetailsModel; get_or_create
+            # is a defensive no-op for legacy rows.
+            ownership_row, _ = LicenseOwnership.objects.get_or_create(license=dfia)
+            ownership_update_fields = []
 
-        if current_owner.get("iec"):
-            owner_iec = current_owner.get("iec")
-            owner_name = current_owner.get("firm")
+            if current_owner.get("iec"):
+                owner_iec = current_owner.get("iec")
+                owner_name = current_owner.get("firm")
 
-            try:
-                owner_company = CompanyModel.objects.get(iec=owner_iec)
-            except CompanyModel.DoesNotExist:
-                owner_company = CompanyModel.objects.create(
-                    iec=owner_iec,
-                    name=owner_name or f"Company {owner_iec}"
-                )
+                try:
+                    owner_company = CompanyModel.objects.get(iec=owner_iec)
+                except CompanyModel.DoesNotExist:
+                    owner_company = CompanyModel.objects.create(
+                        iec=owner_iec,
+                        name=owner_name or f"Company {owner_iec}"
+                    )
 
-            if ownership_row.current_owner_id != owner_company.id:
-                ownership_row.current_owner = owner_company
-                ownership_update_fields.append('current_owner')
+                if ownership_row.current_owner_id != owner_company.id:
+                    ownership_row.current_owner = owner_company
+                    ownership_update_fields.append('current_owner')
 
-        file_transfer_status = _derive_file_transfer_status(transfers)
-        if file_transfer_status != ownership_row.file_transfer_status:
-            ownership_row.file_transfer_status = file_transfer_status
-            ownership_update_fields.append('file_transfer_status')
+            file_transfer_status = _derive_file_transfer_status(transfers)
+            if file_transfer_status != ownership_row.file_transfer_status:
+                ownership_row.file_transfer_status = file_transfer_status
+                ownership_update_fields.append('file_transfer_status')
 
-        if ownership_update_fields:
-            ownership_row.save(update_fields=ownership_update_fields)
+            if ownership_update_fields:
+                ownership_row.save(update_fields=ownership_update_fields)
+
+        approved_dates = set()
+        if transfers_only and transfers:
+            approved_dates = set(LicenseTransferModel.objects.filter(
+                license=dfia, transfer_status__iexact="Approved",
+            ).values_list("transfer_initiation_date", flat=True))
 
         # Save/update transfers
         for transfer_data in transfers:
@@ -432,6 +439,12 @@ def save_ownership_locally(dfia, data, fetched_iec=None):
                 if transfer_init_date and timezone.is_naive(transfer_init_date):
                     transfer_init_date = timezone.make_aware(transfer_init_date)
 
+                if transfer_init_date in approved_dates and (
+                    transfer_data.get("transferStatus") or ""
+                ).strip().casefold() != "approved":
+                    # A repeated initiation record cannot establish a reversal of acceptance.
+                    continue
+
                 # Parse other datetime fields
                 transfer_date = transfer_data.get("transferDate")
                 if transfer_date:
@@ -465,9 +478,10 @@ def save_ownership_locally(dfia, data, fetched_iec=None):
                     }
                 )
 
-        # Record the timestamp of this successful fetch (on LicenseOwnership sub-row)
-        ownership_row.last_ownership_fetch = timezone.now()
-        ownership_row.save(update_fields=['last_ownership_fetch'])
+        if not transfers_only:
+            # Record the timestamp of this successful fetch (on LicenseOwnership sub-row)
+            ownership_row.last_ownership_fetch = timezone.now()
+            ownership_row.save(update_fields=['last_ownership_fetch'])
 
         return True
     except Exception:
@@ -475,7 +489,7 @@ def save_ownership_locally(dfia, data, fetched_iec=None):
         return False
 
 
-def fetch_and_update_ownership(dfia, max_retries=3, proxy=None, iec_number=None, default_iec=None):
+def fetch_and_update_ownership(dfia, max_retries=3, proxy=None, iec_number=None, default_iec=None, *, transfers_only=False):
     """
     Fetch ownership info from PRC and save locally.
     Returns tuple: (success, payload_or_none, error_msg_or_none)
@@ -529,6 +543,27 @@ def fetch_and_update_ownership(dfia, max_retries=3, proxy=None, iec_number=None,
             data = response.json()
 
             # Step 2: Save to local database (pass the IEC used for fetching)
+            if transfers_only:
+                from django.db import transaction
+
+                if not isinstance(data, dict) or not isinstance(data.get("scripTransfer"), list):
+                    return False, None, "DGFT response did not establish transfer history"
+                transfers = data["scripTransfer"]
+                dates = [
+                    parse_datetime(row.get("transferInitiationDate") or "")
+                    for row in transfers if isinstance(row, dict)
+                ]
+                if len(dates) != len(transfers) or None in dates or len(set(dates)) != len(dates):
+                    return False, None, "DGFT transfer initiation dates were missing or ambiguous"
+
+                with transaction.atomic():
+                    saved = save_ownership_locally(dfia, data, transfers_only=True)
+                    if not saved:
+                        transaction.set_rollback(True)
+                if saved:
+                    return True, {"no_transfer": not transfers}, None
+                return False, None, "Local transfer save failed"
+
             saved_locally = save_ownership_locally(dfia, data, fetched_iec=iec)
 
             if not saved_locally:

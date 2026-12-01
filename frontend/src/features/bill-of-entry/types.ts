@@ -12,6 +12,7 @@ export interface BoeDetailRow {
     id?: number;
     license_id?: number | null;
     license_number?: string | null;
+    approved_item_names?: { id: number; name: string }[];
     is_dispute?: boolean;
     [field: string]: unknown;
 }

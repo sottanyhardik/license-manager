@@ -1,23 +1,48 @@
-import { useEffect, useMemo, useState } from "react";
+import { reportQueryString } from "./itemReport/reportQueryString";
+import { useSearchParams } from "react-router-dom";
+import { ItemReportRules } from "./itemReport/ItemReportRules";
+import { hasIncompleteCondition, readRule } from "./itemReport/ruleState";
+import { useDebounce } from "@/hooks/useDebounce";
+import type { RuleGroup } from "@/api/planningRuleApi";
+import { memo, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { Card, CardContent } from "@/components/ui/card";
-import api from "../../api/axios";
+import { AuthContext } from "@/context/AuthContext";
+import { ROLES } from "@/routes/authorizationRoles";
+import { createItemNameUpdates } from "./itemReport/itemNameUpdates";
 import { toast } from "sonner";
+import { licenceItemTotals } from "./itemReport/licenceItemTableData";
+import { downloadLicenceItems } from "./itemReport/exportLicenceItems";
 import { Button } from "@/components/ui/button";
-import { CalendarDays, FileSpreadsheet, Inbox, Loader2, Package, Tag } from "lucide-react";
+import { FileSpreadsheet, Loader2, Tag, X } from "lucide-react";
 import { usePagination } from "@/hooks/usePagination";
 import DataPagination from "@/components/DataPagination";
-import PageHeader from "@/components/PageHeader";
+import { WorkspaceTitle, WorkspaceToolbar } from "@/components/workspace/WorkspaceToolbar";
+import { EmptyState, SearchInput } from "@/components/shared";
+import { TableSkeletonLoader } from "@/components/LoadingFallback";
 import ActiveFilters, { type ActiveFilterItem } from "@/components/ActiveFilters";
 import { useItemReportFilters } from "./itemReport/useItemReportFilters";
 import { useItemReportData } from "./itemReport/useItemReportData";
 import ItemReportFilters from "./itemReport/ItemReportFilters";
-import ItemReportTotalsBar from "./itemReport/ItemReportTotalsBar";
-import ItemReportTable from "./itemReport/ItemReportTable";
-import ItemReportProductTable, { ReconciliationBadge } from "./itemReport/ItemReportProductTable";
+import LicenceItemList, { type LicenceItemRow, type LicenceSort, type LicenceSortField } from "./itemReport/LicenceItemList";
+import type { SelectOption } from "./itemReport/useItemReportFilters";
+import ReconciliationBadge from "./itemReport/ReconciliationBadge";
+import ProductDrilldown from "./itemReport/ProductDrilldown";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useItemReportProducts } from "./itemReport/useItemReportProducts";
 import { buildItemReportPath } from "./reportPaths";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import type { PlanningStatus } from "./itemReport/useItemReportFilters";
+
+const buildImportListPath: typeof buildItemReportPath = (options) => {
+    const path = buildItemReportPath(options);
+    return options.format === "json" ? `${path}&layout=list` : path;
+};
+
+const standardFilterKeys = [
+    "item_names", "company_ids", "exclude_company_ids", "min_balance", "min_avail_qty", "license_status",
+    "is_restricted", "purchase_status", "norms", "notification_numbers", "expiry_date_from", "expiry_date_to",
+    "planning_status", "license_numbers",
+];
 
 const PLANNING_STATUS_OPTIONS: { value: PlanningStatus; label: string }[] = [
     { value: "all", label: "All Items" },
@@ -41,193 +66,191 @@ const EMPTY_MESSAGE: Record<PlanningStatus, string> = {
 
 
 export default function ItemReport() {
+    const [params, setParams] = useSearchParams();
     const {
         selectedItemNames, minBalance, minAvailQty, licenseStatus, selectedCompanies, excludeCompanies,
-        isRestricted, purchaseStatus, productDescSearch, hsnCodeSearch, selectedNorms, selectedNotifications,
-        notificationOptions, purchaseStatusOptions, normOptions, expiryDateFrom, expiryDateTo, planningStatus, setPlanningStatus, licenseNumbers, setLicenseNumbers,
+        isRestricted, purchaseStatus, selectedNorms, selectedNotifications,
+        notificationOptions, purchaseStatusOptions, purchaseStatusLoading, normOptions, expiryDateFrom, expiryDateTo, planningStatus, setPlanningStatus, licenseNumbers, setLicenseNumbers,
         setMinBalance, setMinAvailQty, setLicenseStatus, setIsRestricted,
-        setProductDescSearch, setHsnCodeSearch, setExpiryDateFrom, setExpiryDateTo,
+        setExpiryDateFrom, setExpiryDateTo,
         handleItemNameChange, handleCompanyChange, handleExcludeCompanyChange, handlePurchaseStatusChange,
         handleNormsChange, handleNotificationsChange, handleClearFilters,
-        hasActiveFilters, filters, debouncedFilters, isPending,
-    } = useItemReportFilters();
+        hasActiveFilters, debouncedFilters: standardFilters, isPending,
+    } = useItemReportFilters(300, params);
+    const appliedRule = params.get("rule") ?? "";
+    const [rule, setRule] = useState(() => readRule(appliedRule));
+    const search = params.get("search") ?? "";
+    const [searchReset, setSearchReset] = useState(0);
+    useEffect(() => setRule(readRule(appliedRule)), [appliedRule]);
+    const draftRule = rule.conditions.length && !hasIncompleteCondition(rule) ? JSON.stringify(rule) : "";
+    const appliedEditorRule = useMemo(() => appliedRule ? JSON.stringify(readRule(appliedRule)) : "", [appliedRule]);
+    const previewRule = draftRule === appliedEditorRule ? "" : draftRule;
+    const debouncedPreview = useDebounce(previewRule, 300) as string;
+    const previewPending = Boolean(previewRule && previewRule !== debouncedPreview);
+    const effectiveRule = previewRule && debouncedPreview ? debouncedPreview : appliedRule;
+    const debouncedFilters = useMemo(() => ({ ...standardFilters, search, rule: effectiveRule }),
+        [standardFilters, search, effectiveRule]);
+    const standardQuery = reportQueryString({ ...standardFilters, format: "json" });
+    useEffect(() => {
+        if (purchaseStatusLoading || isPending) return;
+        const selected = new URLSearchParams(standardQuery);
+        const next = new URLSearchParams(params);
+        for (const key of standardFilterKeys) {
+            if (selected.has(key)) next.set(key, selected.get(key)!);
+            else next.delete(key);
+        }
+        if (!selected.has("purchase_status") && purchaseStatusOptions.length > 0) next.set("purchase_status", "");
+        if (next.toString() !== params.toString()) setParams(next, { replace: true });
+    }, [standardQuery, isPending, params, purchaseStatusLoading, purchaseStatusOptions.length, setParams]);
+    const changeSearch = (value: string) => {
+        setParams(current => {
+            if (value) current.set("search", value);
+            else current.delete("search");
+            return current;
+        }, { replace: true });
+    };
+    const applyRule = (value: RuleGroup | null) => {
+        if (!value) setRule(readRule(""));
+        setParams(current => {
+            if (value) current.set("rule", JSON.stringify(value));
+            else current.delete("rule");
+            return current;
+        }, { replace: true });
+    };
+    const reset = () => {
+        handleClearFilters();
+        setRule(readRule(""));
+        setSearchReset(current => current + 1);
+        setParams(current => {
+            current.delete("search");
+            current.delete("rule");
+            return current;
+        }, { replace: true });
+    };
 
     const [view, setView] = useState<ReportView>("product");
-
-    const products = useItemReportProducts(debouncedFilters, view === "product");
-
-    const {
-        reportData, setReportData, loading, downloading, itemNameOptions,
-        editingCell, editValue, setEditValue, startEdit, cancelEdit, saveEdit, handleExport,
-    } = useItemReportData({
-        buildPath: buildItemReportPath,
-        availableItemsPath: "item-report/available-items/",
+    const [productKey, setProductKey] = useState("");
+    const [expandedProduct, setExpandedProduct] = useState<string | null>(null);
+    const { hasRole } = useContext(AuthContext);
+    const [itemNameUpdates] = useState(createItemNameUpdates);
+    const [sort, setSort] = useState<LicenceSort | null>(null);
+    const [exporting, setExporting] = useState(false);
+    const productView = view === "product";
+    const products = useItemReportProducts(debouncedFilters, productView);
+    const { reportData, loading, error, ruleError, itemNameOptions, requestedAt } = useItemReportData({
+        buildPath: buildImportListPath,
+        availableItemsPath: "item-report/available-items/?scope=report",
         debouncedFilters,
         exportFilename: "item_report.xlsx",
         requireQuery: false,
-        enabled: view === "import",
+        enabled: !productView,
     });
-    const planningCounts = (view === "product" ? products.data?.planning_counts : reportData?.planning_counts) as Record<PlanningStatus, number> | undefined;
-
-    // Paginate by LICENSE GROUP (not raw item row) — a license's item rows
-    // must never be split across a page boundary, since the first row of
-    // each group carries the license-level columns the rest rowSpan into.
-    // The report's own data is already sorted by expiry date server-side
-    // (see item_report.py's generate_report), so grouping here preserves
-    // that order. Totals bar / Excel export always use the FULL,
-    // unpaginated `reportData.items` — only the on-screen table paginates.
-    const licenseGroups = useMemo(() => {
-        if (!reportData?.items) return [];
-        const map = new Map<string, any[]>();
-        reportData.items.forEach((item: any) => {
-            if (!map.has(item.license_id)) map.set(item.license_id, []);
-            map.get(item.license_id)!.push(item);
-        });
-        return Array.from(map.values());
-    }, [reportData]);
-
-    const pagination = usePagination({ initialPageSize: 25 });
-    useEffect(() => {
-        pagination.setTotalItems(licenseGroups.length);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [licenseGroups.length]);
-    useEffect(() => {
-        // Reset to page 1 whenever the filtered dataset changes, so the
-        // user never gets stranded on a page beyond the new result set.
-        pagination.goToPage(1);
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [reportData]);
-
-    const groupStart = (pagination.currentPage - 1) * pagination.pageSize;
-    const priorPageGroups = useMemo(
-        () => licenseGroups.slice(0, groupStart),
-        [licenseGroups, groupStart]
+    const snapshotTime = productView ? products.requestedAt : requestedAt;
+    const hasMappingUpdates = useSyncExternalStore(
+        itemNameUpdates.subscribeToSnapshot,
+        () => itemNameUpdates.hasChangesSince(snapshotTime),
     );
-    // Sr No increments once per raw item row (see ItemReportTable), so the
-    // continuation offset for page N+1 must be the raw-row count of every
-    // license group on prior pages — not the group count itself.
-    const startSrNo = useMemo(
-        () => priorPageGroups.reduce((sum, group) => sum + group.length, 0),
-        [priorPageGroups]
-    );
-    const pageItems = useMemo(
-        () => licenseGroups.slice(groupStart, groupStart + pagination.pageSize).flat(),
-        [licenseGroups, groupStart, pagination.pageSize]
-    );
+    const planningCounts = (productView ? products.data?.planning_counts : reportData?.planning_counts) as Record<PlanningStatus, number> | undefined;
+    const matchingProducts = useMemo(() => new Set(products.data?.items?.flatMap(row => row.product_keys)),
+        [products.data?.items]);
+    const activeProduct = matchingProducts.has(productKey) ? productKey : "";
+    const productRows = products.data?.items;
+    const importRows = reportData?.items as LicenceItemRow[] | undefined;
+    const visibleProductRows = useMemo(() => productRows?.filter((row) => (
+        (!activeProduct || row.product_keys.includes(activeProduct))
+    )), [productRows, activeProduct]);
+    const productGroups = useMemo(() => groupLicences(visibleProductRows, sort), [visibleProductRows, sort]);
+    const importGroups = useMemo(() => groupLicences(importRows, sort), [importRows, sort]);
+    const reportReady = productView ? products.data : reportData;
+    const productTotals = useMemo(() => licenceItemTotals(productGroups), [productGroups]);
+    const importTotals = useMemo(() => licenceItemTotals(importGroups), [importGroups]);
+    const activeGroups = productView ? productGroups : importGroups;
+    const activeLoading = productView ? products.loading : loading;
 
-    const handleItemNamesEdit = async (item: any, selectedOptions: { value: unknown; label: string }[] | null) => {
+    const exportExcel = async () => {
+        setExporting(true);
         try {
-            const itemNameIds = selectedOptions ? selectedOptions.map(v => v.value) : [];
-            await api.patch(`license-items/${item.id}/`, {
-                items: itemNameIds
-            });
-            toast.success('Item names updated successfully');
-
-            // Fetch updated item data to check if it still matches filters
-            const response = await api.get(buildItemReportPath({format: "json", ...filters}));
-            const updatedReportData = response.data;
-
-            // Find the updated item in the new data
-            const updatedItem = updatedReportData.items.find((i: any) => i.id === item.id);
-
-            if (updatedItem) {
-                // Item still matches filters - update the row
-                setReportData((prev) => {
-                    if (!prev) return prev;
-                    const updatedItems = prev.items.map((i: any) => i.id === item.id ? updatedItem : i);
-                    return {...prev, items: updatedItems};
-                });
-            } else {
-                // Item no longer matches filters - remove it from the list
-                setReportData((prev) => {
-                    if (!prev) return prev;
-                    const filteredItems = prev.items.filter((i: any) => i.id !== item.id);
-                    return {...prev, items: filteredItems, total_items: filteredItems.length};
-                });
-                toast.info('Item removed from list as it no longer matches the filters');
-            }
+            await downloadLicenceItems(activeGroups, productView ? productTotals : importTotals, itemNameUpdates,
+                snapshotTime, productView ? "item_report_products.xlsx" : "item_report.xlsx");
         } catch {
-            toast.error('Failed to update item names. Please try again.');
+            toast.error("Failed to export the Item Report.");
+        } finally {
+            setExporting(false);
         }
     };
 
+    const sortLicences = useCallback((field: LicenceSortField) => {
+        setSort((current) => ({
+            field,
+            direction: current?.field === field && current.direction === "ascending" ? "descending" : "ascending",
+        }));
+    }, []);
+
     return (
         <div className="min-h-screen bg-background">
-            <PageHeader
-                pretitle="Reports"
-                title="Item Report"
-                description={
-                    view === "product" && products.data ? (
-                        <div className="flex flex-wrap items-center gap-2 mt-1">
-                            <CalendarDays className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                            <span>{products.data.report_date}</span>
-                            <span className="text-muted-foreground">•</span>
-                            <Package className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                            <span>{products.data.products.length} products</span>
-                        </div>
-                    ) : view === "import" && reportData ? (
-                        <div className="flex flex-wrap items-center gap-2 mt-1">
-                            <CalendarDays className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                            <span>{reportData.report_date}</span>
-                            <span className="text-muted-foreground">•</span>
-                            <Package className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-                            <span>{reportData.total_items} items</span>
-                        </div>
-                    ) : undefined
+            <WorkspaceToolbar
+                start={<WorkspaceTitle title="Item Report" breadcrumbs={[{ label: "Home", to: "/" }, { label: "Reports" }]}
+                                       count={reportReady ? (productView ? productGroups : importGroups).length : undefined} countNoun="licence" />}
+                search={<SearchInput key={searchReset} label="Product description or HSN code" placeholder="Search product description or HSN code"
+                                     value={search} onChange={changeSearch} delay={300} className="[&_input]:h-9" />}
+                isUpdating={isPending || previewPending}
+                filterActions={
+                    <Button type="button" variant="ghost" size="sm" onClick={reset} disabled={!hasActiveFilters && !appliedRule && !search && !rule.conditions.length}>
+                        <X className="size-3.5" aria-hidden="true" />Reset
+                    </Button>
                 }
                 actions={
                     <Button
                         variant="outline"
                         size="sm"
-                        onClick={() => (view === "product" ? products.exportExcel(filters) : handleExport(filters))}
-                        disabled={view === "product" ? products.downloading : downloading}
+                        onClick={exportExcel}
+                        disabled={exporting || activeLoading || isPending || previewPending || !activeGroups.length}
                     >
-                        {(view === "product" ? products.downloading : downloading) ? <Loader2 className="size-3.5 animate-spin shrink-0" /> : <FileSpreadsheet className="size-3.5 shrink-0" />}
-                        <span className="hidden sm:inline">{(view === "product" ? products.downloading : downloading) ? 'Generating…' : 'Export Excel'}</span>
-                        <span className="sm:hidden">{(view === "product" ? products.downloading : downloading) ? '…' : 'Export'}</span>
+                        {exporting ? <Loader2 className="size-3.5 animate-spin shrink-0" /> : <FileSpreadsheet className="size-3.5 shrink-0" />}
+                        <span className="hidden sm:inline">{exporting ? 'Generating…' : 'Export Excel'}</span>
+                        <span className="sm:hidden">{exporting ? '…' : 'Export'}</span>
                     </Button>
                 }
+                filters={<ItemReportFilters
+                    itemReport
+                    productView={productView}
+                    minBalance={minBalance}
+                    onMinBalanceChange={setMinBalance}
+                    minAvailQty={minAvailQty}
+                    onMinAvailQtyChange={setMinAvailQty}
+                    licenseStatus={licenseStatus}
+                    onLicenseStatusChange={setLicenseStatus}
+                    expiryDateFrom={expiryDateFrom}
+                    onExpiryDateFromChange={setExpiryDateFrom}
+                    expiryDateTo={expiryDateTo}
+                    onExpiryDateToChange={setExpiryDateTo}
+                    selectedCompanies={selectedCompanies}
+                    onCompanyChange={handleCompanyChange}
+                    excludeCompanies={excludeCompanies}
+                    onExcludeCompanyChange={handleExcludeCompanyChange}
+                    isRestricted={isRestricted}
+                    onIsRestrictedChange={setIsRestricted}
+                    purchaseStatusOptions={purchaseStatusOptions}
+                    purchaseStatus={purchaseStatus}
+                    onPurchaseStatusChange={handlePurchaseStatusChange}
+                    normOptions={normOptions}
+                    selectedNorms={selectedNorms}
+                    onNormsChange={handleNormsChange}
+                    notificationOptions={notificationOptions}
+                    selectedNotifications={selectedNotifications}
+                    onNotificationsChange={handleNotificationsChange}
+                    itemNameOptions={itemNameOptions}
+                    selectedItemNames={selectedItemNames}
+                    onItemNameChange={handleItemNameChange}
+                    licenseNumbers={licenseNumbers}
+                    onLicenseNumbersChange={setLicenseNumbers}
+                />}
             />
 
-            <ItemReportFilters
-                isPending={isPending}
-                hasActiveFilters={hasActiveFilters}
-                onClearFilters={handleClearFilters}
-                minBalance={minBalance}
-                onMinBalanceChange={setMinBalance}
-                minAvailQty={minAvailQty}
-                onMinAvailQtyChange={setMinAvailQty}
-                licenseStatus={licenseStatus}
-                onLicenseStatusChange={setLicenseStatus}
-                expiryDateFrom={expiryDateFrom}
-                onExpiryDateFromChange={setExpiryDateFrom}
-                expiryDateTo={expiryDateTo}
-                onExpiryDateToChange={setExpiryDateTo}
-                selectedCompanies={selectedCompanies}
-                onCompanyChange={handleCompanyChange}
-                excludeCompanies={excludeCompanies}
-                onExcludeCompanyChange={handleExcludeCompanyChange}
-                isRestricted={isRestricted}
-                onIsRestrictedChange={setIsRestricted}
-                purchaseStatusOptions={purchaseStatusOptions}
-                purchaseStatus={purchaseStatus}
-                onPurchaseStatusChange={handlePurchaseStatusChange}
-                normOptions={normOptions}
-                selectedNorms={selectedNorms}
-                onNormsChange={handleNormsChange}
-                notificationOptions={notificationOptions}
-                selectedNotifications={selectedNotifications}
-                onNotificationsChange={handleNotificationsChange}
-                productDescSearch={productDescSearch}
-                onProductDescSearchChange={setProductDescSearch}
-                hsnCodeSearch={hsnCodeSearch}
-                onHsnCodeSearchChange={setHsnCodeSearch}
-                itemNameOptions={itemNameOptions}
-                selectedItemNames={selectedItemNames}
-                onItemNameChange={handleItemNameChange}
-                licenseNumbers={licenseNumbers}
-                onLicenseNumbersChange={setLicenseNumbers}
-            />
+            <ItemReportRules rule={rule} onChange={setRule} onApply={applyRule} applied={Boolean(appliedRule)}
+                             previewing={Boolean(previewRule)} previewPending={previewPending || activeLoading || isPending}
+                             requestError={previewPending ? "" : productView ? products.ruleError : ruleError}
+                             matchingCount={reportReady ? activeGroups.reduce((count, group) => count + group.length, 0) : undefined} />
 
             {/* Active Filters Display */}
             <ItemReportActiveFiltersDisplay
@@ -240,8 +263,7 @@ export default function ItemReport() {
                     excludeCompanies,
                     isRestricted,
                     purchaseStatus,
-                    productDescSearch,
-                    hsnCodeSearch,
+                    productDescSearch: search,
                     selectedNorms,
                     selectedNotifications,
                     expiryDateFrom,
@@ -258,8 +280,7 @@ export default function ItemReport() {
                         case 'excludeCompanies': handleExcludeCompanyChange(null); break;
                         case 'isRestricted': setIsRestricted('all'); break;
                         case 'purchaseStatus': handlePurchaseStatusChange(purchaseStatusOptions.map(o => o.value)); break;
-                        case 'productDescSearch': setProductDescSearch(''); break;
-                        case 'hsnCodeSearch': setHsnCodeSearch(''); break;
+                        case 'productDescSearch': changeSearch(''); break;
                         case 'selectedNorms': handleNormsChange(null); break;
                         case 'selectedNotifications': handleNotificationsChange(null); break;
                         case 'expiryDateFrom': setExpiryDateFrom(''); break;
@@ -267,144 +288,164 @@ export default function ItemReport() {
                         case 'licenseNumbers': setLicenseNumbers(''); break;
                     }
                 }}
-                onClearAll={handleClearFilters}
+                onClearAll={reset}
                 purchaseStatusOptions={purchaseStatusOptions}
             />
 
-            {/* View switch — both views share the filters and Planning Status */}
-            <div role="group" aria-label="Report view" className="mt-3 inline-flex rounded-lg border border-border p-0.5">
-                {VIEW_OPTIONS.map((option) => (
-                    <Button
-                        key={option.value}
-                        type="button"
-                        size="sm"
-                        variant={view === option.value ? "default" : "ghost"}
-                        aria-pressed={view === option.value}
-                        onClick={() => setView(option.value)}
-                    >
-                        {option.label}
-                    </Button>
-                ))}
-            </div>
+            <Tabs value={view} onValueChange={(value) => {
+                if (value === view) return;
+                setView(value as ReportView);
+            }} className="mt-3 min-w-0">
+                <TabsList aria-label="Report view" className="h-auto max-w-full flex-wrap justify-start">
+                    {VIEW_OPTIONS.map(({ value, label }) => <TabsTrigger key={value} value={value}>{label}</TabsTrigger>)}
+                </TabsList>
+                <div className="mt-2 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2 rounded-lg border border-border/70 bg-card px-3 py-2 shadow-sm">
+                    {/* Planning Status (server-side filter; counts are within the other active filters) */}
+                    <div className="flex flex-wrap items-center gap-2">
+                        <label id="planning-status-label" htmlFor="planning-status" className="text-sm font-medium">Planning Status</label>
+                        <Select value={planningStatus} onValueChange={(value) => setPlanningStatus(value as PlanningStatus)}>
+                            <SelectTrigger id="planning-status" aria-labelledby="planning-status-label" className="h-8 w-[220px]">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                {PLANNING_STATUS_OPTIONS.map((option) => (
+                                    <SelectItem key={option.value} value={option.value}>
+                                        {option.label}{planningCounts ? ` (${planningCounts[option.value].toLocaleString("en-IN")})` : ""}
+                                    </SelectItem>
+                                ))}
+                            </SelectContent>
+                        </Select>
+                    </div>
 
-            {/* Planning Status (server-side filter; counts are within the other active filters) */}
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-                <label id="planning-status-label" htmlFor="planning-status" className="text-sm font-medium">Planning Status</label>
-                <Select value={planningStatus} onValueChange={(value) => setPlanningStatus(value as PlanningStatus)}>
-                    <SelectTrigger id="planning-status" aria-labelledby="planning-status-label" className="h-8 w-[220px]">
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {PLANNING_STATUS_OPTIONS.map((option) => (
-                            <SelectItem key={option.value} value={option.value}>
-                                {option.label}{planningCounts ? ` (${planningCounts[option.value].toLocaleString("en-IN")})` : ""}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
-            </div>
-
-            {view === "product" && products.data && !products.loading && (
-                <div className="mt-3"><ReconciliationBadge reconciliation={products.data.reconciliation} /></div>
-            )}
-
-            {/* Sticky Totals Bar */}
-            {view === "import" && !loading && (reportData?.items?.length ?? 0) > 0 && (
-                <ItemReportTotalsBar items={reportData.items} />
-            )}
-
-            {/* Report Table */}
-            <div className="row mt-3">
-                <div className="col-span-full">
-                    {view === "product" && products.loading && (
-                        <Card>
-                            <CardContent className="flex flex-col items-center py-8 text-center">
-                                <Loader2 className="mb-2 size-8 animate-spin text-primary" />
-                                <h5 className="text-muted-foreground">Loading product report…</h5>
-                            </CardContent>
-                        </Card>
+                    {productView && products.data && !products.loading && (
+                        <div className="flex min-w-0 flex-wrap items-center gap-2">
+                            <label className="flex items-center gap-2 text-sm font-medium">
+                                Product / SION
+                                <select className="h-8 max-w-[60vw] rounded-md border bg-card px-2 text-sm"
+                                        value={activeProduct} onChange={(event) => {
+                                            setProductKey(event.target.value);
+                                            setExpandedProduct(null);
+                                        }}>
+                                    <option value="">All products</option>
+                                    {products.data.products.filter(({ key }) => matchingProducts.has(key)).map((product) => (
+                                        <option key={product.key} value={product.key}>{product.item_name} × {product.sion || "—"}</option>
+                                    ))}
+                                </select>
+                            </label>
+                            {activeProduct && (
+                                <Button size="sm" variant="outline" aria-expanded={expandedProduct === activeProduct}
+                                        onClick={() => setExpandedProduct(expandedProduct === activeProduct ? null : activeProduct)}>
+                                    {expandedProduct === activeProduct ? "Hide licence references" : "Show licence references"}
+                                </Button>
+                            )}
+                            <ReconciliationBadge reconciliation={products.data.reconciliation} />
+                        </div>
                     )}
 
-                    {view === "product" && !products.loading && products.data && products.data.products.length === 0 && (
-                        <Card>
-                            <CardContent className="py-5 text-center">
-                                <Inbox className="size-4" aria-hidden="true" />
-                                <h5 className="mt-3 text-muted-foreground">{EMPTY_MESSAGE[planningStatus]}</h5>
-                                <p className="text-muted-foreground">Try adjusting your filters to see more results.</p>
-                            </CardContent>
-                        </Card>
-                    )}
-
-                    {view === "product" && !products.loading && products.data && products.data.products.length > 0 && (
-                        <ItemReportProductTable
-                            products={products.data.products}
-                            totals={products.data.totals}
-                            filters={debouncedFilters}
-                        />
-                    )}
-
-                    {view === "import" && loading && (
-                        <Card>
-                            <CardContent className="flex flex-col items-center py-8 text-center">
-                                <Loader2 className="mb-2 size-8 animate-spin text-primary" />
-                                <h5 className="text-muted-foreground">Loading Item Report…</h5>
-                                <p className="text-muted-foreground text-sm">Please wait while we fetch the data</p>
-                            </CardContent>
-                        </Card>
-                    )}
-
-
-                    {view === "import" && !loading && reportData && (reportData.items?.length ?? 0) === 0 && (
-                        <Card>
-                            <CardContent className="py-5 text-center">
-                                <Inbox className="size-4" aria-hidden="true" />
-                                <h5 className="mt-3 text-muted-foreground">{EMPTY_MESSAGE[planningStatus]}</h5>
-                                <p className="text-muted-foreground">Try adjusting your filters to see more results.</p>
-                                <div className="mx-auto mt-3 max-w-[600px] text-left">
-                                    <p className="mb-2 text-sm text-muted-foreground"><strong>Tip:</strong> When searching by Product Description or HSN Code, consider:</p>
-                                    <ul className="text-sm text-muted-foreground">
-                                        <li>Setting License Status to "All"</li>
-                                        <li>Lowering the Min Balance (CIF) to 100</li>
-                                        <li>Checking if your search term matches exactly (case-insensitive partial match)</li>
-                                    </ul>
-                                </div>
-                            </CardContent>
-                        </Card>
-                    )}
-
-                    {view === "import" && !loading && (reportData?.items?.length ?? 0) > 0 && (
-                        <>
-                            <ItemReportTable
-                                items={pageItems}
-                                totalsItems={reportData.items}
-                                startSrNo={startSrNo}
-                                itemNameMode="editable"
-                                itemNameOptions={itemNameOptions}
-                                onItemNamesChange={handleItemNamesEdit}
-                                editingCell={editingCell}
-                                editValue={editValue}
-                                onEditValueChange={setEditValue}
-                                onStartEdit={startEdit}
-                                onCancelEdit={cancelEdit}
-                                onSaveEdit={saveEdit}
-                            />
-                            <DataPagination
-                                currentPage={pagination.currentPage}
-                                totalPages={pagination.totalPages}
-                                pageSize={pagination.pageSize}
-                                hasNext={!pagination.isLastPage}
-                                hasPrevious={!pagination.isFirstPage}
-                                totalItems={licenseGroups.length}
-                                onPageChange={pagination.goToPage}
-                                onPageSizeChange={pagination.setPageSize}
-                            />
-                        </>
-                    )}
                 </div>
-            </div>
+
+                <TabsContent value="product" forceMount hidden={!productView} aria-hidden={!productView} className={productView ? "mt-3 min-w-0" : "hidden"}>
+                    {products.data && hasMappingUpdates && productView && (
+                        <p className="mb-2 text-xs text-muted-foreground">Item Names show saved corrections. Product grouping and totals reflect the loaded report.</p>
+                    )}
+                    <ReportListPane groups={productGroups} totals={productTotals} loading={products.loading} error={products.error}
+                                    ready={!!products.data} emptyMessage={EMPTY_MESSAGE[planningStatus]} editable={hasRole(ROLES.LICENSE_MANAGER)}
+                                    updates={itemNameUpdates} requestedAt={products.requestedAt} sort={sort}
+                                    onSort={sortLicences} productKey={activeProduct} />
+                    {productView && !products.loading && activeProduct && expandedProduct === activeProduct && (
+                        <div className="mt-3">
+                            <ProductDrilldown productKey={activeProduct} filters={debouncedFilters} />
+                        </div>
+                    )}
+                </TabsContent>
+                <TabsContent value="import" forceMount hidden={productView} aria-hidden={productView} className={productView ? "hidden" : "mt-3 min-w-0"}>
+                    <ReportListPane groups={importGroups} totals={importTotals} loading={loading} error={error} ready={!!reportData}
+                                    emptyMessage={EMPTY_MESSAGE[planningStatus]} editable={hasRole(ROLES.LICENSE_MANAGER)}
+                                    updates={itemNameUpdates} requestedAt={requestedAt} sort={sort} onSort={sortLicences} />
+                    {reportData && hasMappingUpdates && !productView && selectedItemNames.length > 0 && (
+                        <p className="mt-2 text-xs text-muted-foreground">Item Names show saved corrections. Rows stay in the loaded filter results while you edit.</p>
+                    )}
+                </TabsContent>
+            </Tabs>
         </div>
     );
 }
+
+function groupLicences(rows: LicenceItemRow[] | undefined, sort: LicenceSort | null) {
+    const groups = new Map<number, LicenceItemRow[]>();
+    for (const item of rows ?? []) {
+        const group = groups.get(item.license_id);
+        if (group) group.push(item);
+        else groups.set(item.license_id, [item]);
+    }
+    const result = [...groups.values()];
+    if (!sort) return result;
+    return result.sort(([a], [b]) => {
+        const left = a[sort.field];
+        const right = b[sort.field];
+        if (!left) return right ? 1 : 0;
+        if (!right) return -1;
+        return left.localeCompare(right) * (sort.direction === "ascending" ? 1 : -1);
+    });
+}
+
+const ReportListPane = memo(function ReportListPane({
+    groups, totals, loading, error, ready, emptyMessage, editable, updates, requestedAt, sort, onSort, productKey,
+}: {
+    groups: LicenceItemRow[][];
+    totals: ReturnType<typeof licenceItemTotals>;
+    loading: boolean;
+    error: boolean;
+    ready: boolean;
+    emptyMessage: string;
+    editable: boolean;
+    updates: ReturnType<typeof createItemNameUpdates>;
+    requestedAt: number;
+    sort: LicenceSort | null;
+    onSort: (field: LicenceSortField) => void;
+    productKey?: string;
+}) {
+    const pagination = usePagination({ initialPageSize: 25 });
+    const { setTotalItems, goToPage } = pagination;
+    useEffect(() => {
+        setTotalItems(groups.length);
+        goToPage(1);
+    }, [groups, goToPage, setTotalItems]);
+    const groupStart = (pagination.currentPage - 1) * pagination.pageSize;
+    const startSrNo = groups.slice(0, groupStart).reduce((sum, group) => sum + group.length, 0);
+    const pageGroups = useMemo(
+        () => groups.slice(groupStart, groupStart + pagination.pageSize),
+        [groups, groupStart, pagination.pageSize],
+    );
+
+    if (loading) {
+        return (
+            <div role="status" aria-label="Loading Item Report" className="overflow-hidden rounded-lg border border-border/70 bg-card shadow-sm">
+                <TableSkeletonLoader columns={14} />
+            </div>
+        );
+    }
+    if (error) return <Card><CardContent role="alert" className="py-5 text-center">Unable to load the Item Report.</CardContent></Card>;
+    if (!ready) return null;
+    if (!pageGroups.length) return <EmptyState size="page" title={emptyMessage} description="Try adjusting your search or filters." />;
+    return (
+        <>
+            <LicenceItemList key={`${productKey ?? ""}:${groupStart}`} groups={pageGroups} startSrNo={startSrNo}
+                             editable={editable} updates={updates} requestedAt={requestedAt} sort={sort} onSort={onSort}
+                             totals={groupStart + pageGroups.length === groups.length ? totals : undefined} />
+            <DataPagination
+                currentPage={pagination.currentPage}
+                totalPages={pagination.totalPages}
+                pageSize={pagination.pageSize}
+                hasNext={!pagination.isLastPage}
+                hasPrevious={!pagination.isFirstPage}
+                totalItems={groups.length}
+                onPageChange={pagination.goToPage}
+                onPageSizeChange={pagination.setPageSize}
+            />
+        </>
+    );
+});
 
 /**
  * ItemReportActiveFiltersDisplay — shows all active filters with individual remove buttons
@@ -425,7 +466,6 @@ function ItemReportActiveFiltersDisplay({
         isRestricted: string;
         purchaseStatus: string[];
         productDescSearch: string;
-        hsnCodeSearch: string;
         selectedNorms: string[];
         selectedNotifications: string[];
         expiryDateFrom: string;
@@ -518,21 +558,11 @@ function ItemReportActiveFiltersDisplay({
         if (filters.productDescSearch) {
             items.push({
                 key: 'productDescSearch',
-                label: 'Product Description',
+                label: 'Product Description or HSN',
                 value: `"${filters.productDescSearch}"`,
             });
         }
 
-        // HSN Code Search
-        if (filters.hsnCodeSearch) {
-            items.push({
-                key: 'hsnCodeSearch',
-                label: 'HSN Code',
-                value: `"${filters.hsnCodeSearch}"`,
-            });
-        }
-
-        // Norms
         if (filters.selectedNorms.length > 0) {
             items.push({
                 key: 'selectedNorms',

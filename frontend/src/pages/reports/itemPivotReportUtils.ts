@@ -59,12 +59,9 @@ export function visibleItemFields(item: any, group: any): { key: string; label: 
             || group.licenses.some((license: any) => hasPivotValue(license.items?.[item.key]?.[key])));
 }
 
-// Item Summary name: a canonical row (Item Name × SION) shows its canonical Item Name, so two items of one category never
-// read as one row; a row without a canonical identity falls back to its product category (RUTILE, ALUMINIUM OXIDE, ...).
-export function itemSummaryName(row: { product_category?: string | null; item_name?: string | null; canonical_item_id?: number | null }): string {
-    if (row.canonical_item_id != null && row.item_name) return row.item_name;
-    const category = row.product_category;
-    return category && category !== 'UNCLASSIFIED' ? category : (row.item_name || '');
+export function itemSummaryName(row: { item_name?: string | null; canonical_item_id?: number | null }): string {
+    if (row.canonical_item_id != null) return row.item_name || '—';
+    return row.item_name === 'NOT ATTRIBUTED (TARGET MISSING)' ? row.item_name : 'Unmapped Item';
 }
 
 // One Item Summary row per matrix item, read from the same totals the matrix shows above it.
@@ -76,7 +73,7 @@ export function itemSummaryRowsFromMatrix(group: any): any[] {
         const sionSuffix = ` - ${item.sion}`;
         const rawName = item.name?.endsWith(sionSuffix) ? item.name.slice(0, -sionSuffix.length) : item.name;
         return {
-            item_name: itemSummaryName({ product_category: item.product_category, item_name: rawName }),
+            item_name: itemSummaryName({ canonical_item_id: item.canonical_item_id, item_name: rawName }),
             sion: item.sion,
             hsn_codes: [...new Set(cells.map((cell: any) => cell.hsn_code).filter(Boolean))],
             license_count: cells.length,

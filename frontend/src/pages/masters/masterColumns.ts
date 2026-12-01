@@ -76,7 +76,15 @@ export const MASTER_COLUMNS: Readonly<Record<string, MasterColumnConfig>> = {
     groups: { columns: [text("name", "Group", "minmax(12rem,3fr)")] },
     "item-names": {
         // The API row carries `norm_details` and `sion_norm_class_label` (no group name; `group` is an id or null).
-        columns: [text("name", "Item", "minmax(12rem,2fr)"), text("norm_details", "Norms", "minmax(8rem,1fr)"), text("sion_norm_class_label", "SION class", "minmax(10rem,2fr)"), num("display_order", "Order", "minmax(4rem,5rem)"), num("restriction_percentage", "Restriction %")],
+        columns: [
+            text("name", "Item", "minmax(12rem,2fr)"),
+            text("parent_name", "Parent Item Name", "minmax(10rem,1fr)"),
+            text("sub_item_names", "Active sub-items", "minmax(12rem,2fr)"),
+            text("norm_details", "Norms", "minmax(8rem,1fr)"),
+            text("sion_norm_class_label", "SION class", "minmax(10rem,2fr)"),
+            num("display_order", "Order", "minmax(4rem,5rem)"),
+            num("restriction_percentage", "Restriction %"),
+        ],
     },
     "scheme-codes": { columns: [code("code", "Code"), text("label", "Scheme", "minmax(12rem,3fr)")] },
     "notification-numbers": { columns: [code("code", "Notification", "minmax(7rem,9rem)"), text("label", "Description", "minmax(12rem,3fr)")] },

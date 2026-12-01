@@ -5,6 +5,7 @@ from typing import Literal
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 
 
 ACTIVE_PLAN = "ACTIVE_PLAN"
@@ -25,13 +26,15 @@ class PlanSionResolution:
 def resolve_plan_sion(plan) -> PlanSionResolution:
     """Resolve a plan's applicable SION without silently picking a first row.
 
-    LicenseItemPlan has no direct SION foreign key.  The persisted canonical
-    source is the plan's import item licence export-norm relationship.  It is
-    usable only when one norm applies; multi-norm licences remain ambiguous
-    until a more-specific persisted planning mapping exists.
+    Prefer an explicit saved planning membership or confirmed import membership.
+    An unconfirmed legacy line can use the licence export norm if exactly one applies.
     """
     if not plan.import_item_id or not plan.license_id or not plan.item_name_id:
         return PlanSionResolution("UNRESOLVED", None, None, "MISSING_PLAN_IDENTITY", (), "Plan identity is incomplete.")
+    scoped_parent = plan.norm_parent or plan.import_item.confirmed_norm_parent
+    if scoped_parent:
+        norm = scoped_parent.norm
+        return PlanSionResolution("RESOLVED", norm.pk, norm.norm_class, "NORM_MEMBERSHIP", (norm.pk,), None)
     from apps.core.models import SionNormClassModel
     candidates = list(SionNormClassModel.objects.filter(
         export_item__license_id=plan.license_id,
@@ -55,21 +58,31 @@ def get_current_allocation_plan(*, license, license_item, sion, planning_target_
 
     if not all((license, license_item, sion, planning_target_item)):
         return NO_ACTIVE_PLAN, None
-    candidates = LicenseItemPlan.objects.filter(
+    candidates = list(LicenseItemPlan.objects.filter(
+        Q(norm_parent__norm__norm_class=sion)
+        | Q(norm_parent__isnull=True, import_item__confirmed_norm_parent__norm__norm_class=sion)
+        | Q(
+            norm_parent__isnull=True, import_item__confirmed_norm_parent__isnull=True,
+            import_item__license__export_license__norm_class__norm_class=sion,
+        ),
         license=license,
         import_item=license_item,
         item_name=planning_target_item,
         is_active=True,
         is_deleted=False,
         is_cancelled=False,
-        import_item__license__export_license__norm_class__norm_class=sion,
-    ).order_by("id")
-    count = candidates.count()
-    if count == 0:
+    ).exclude(allocation_provenance__has_key="item_name_review").select_related(
+        "import_item__hs_code",
+    ).order_by("id").distinct())
+    from apps.license.services.planning_item_groups import current_norm_child_ids_for_plans
+
+    current_children = current_norm_child_ids_for_plans(candidates)
+    candidates = [plan for plan in candidates if not plan.child_membership_id or plan.pk in current_children]
+    if not candidates:
         return NO_ACTIVE_PLAN, None
-    if count != 1:
+    if len(candidates) != 1:
         return AMBIGUOUS_ACTIVE_PLAN, None
-    return ACTIVE_PLAN, candidates.get()
+    return ACTIVE_PLAN, candidates[0]
 
 
 class PlanLifecycleService:

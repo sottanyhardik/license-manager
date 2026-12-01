@@ -470,6 +470,13 @@ class LicenseDetailsViewSet(_LicenseDetailsViewSetBase):
             'aggregation_level': 'leaf LicenseItemPlan rows; parent groups are not added again',
         }
 
+        positions = reconciliation["plans"].values()
+        if any("manual_effective_quantity" in position for position in positions):
+            reserved_cif = sum((position.get("planning_cif_reservation", Decimal("0")) for position in positions), Decimal("0"))
+            data["operational_reconciliation"]["remaining_planning_cif"] = str(
+                max(reconciliation["manual_opening_cif"] - reserved_cif, Decimal("0"))
+            )
+
         # Attach canonical license plan presentation (single source of truth)
         try:
             presentation = LicensePlanPresentationService.get_license_plan(instance.id)
@@ -586,6 +593,8 @@ class LicenseDetailsViewSet(_LicenseDetailsViewSetBase):
             # Validity must report an expired or inactive licence's current
             # state.  Object permissions still apply after lookup.
             'check_validity',
+            'import_item_names', 'import_item_names_preview', 'import_item_names_save',
+            'import_item_names_revert', 'import_item_names_history',
             'hide_boe', 'restore_boe', 'hide_boe_bulk', 'restore_boe_bulk',
         ]
 
@@ -991,8 +1000,18 @@ class LicenseDetailsViewSet(_LicenseDetailsViewSetBase):
         requested_license = self.get_object()
         from apps.license.services.sion_rule_engine import SionRulePlanningService
         from apps.license.api.views.sion_planning_rule import SionPlanningRuleViewSet
+        from apps.license.services.canonical_planning_service import ManualNormPlanningRequired
+        from apps.license.services.planning_item_groups import (
+            MANUAL_NORM_PLANNING_MESSAGE, manual_norm_planning_license_ids,
+        )
+
         with transaction.atomic():
             license_obj = LicenseDetailsModel.objects.select_for_update().get(pk=requested_license.pk)
+            if manual_norm_planning_license_ids([license_obj.pk]):
+                return Response(
+                    ManualNormPlanningRequired(MANUAL_NORM_PLANNING_MESSAGE).as_dict(),
+                    status=status.HTTP_409_CONFLICT,
+                )
             _, sion_ids = SionPlanningRuleViewSet._resolve_sions_for_license(license_obj.pk)
             results = [
                 SionRulePlanningService.plan_sion(

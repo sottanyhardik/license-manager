@@ -239,6 +239,52 @@ class TestPlanModeSplitRows:
         }
         assert {Decimal(row["plan_position"]["remaining_qty"]) for row in pko_rows} == {Decimal("30.000")}
 
+    def test_configured_child_uses_only_its_own_source_and_ledger_debits(
+        self, allotment_client, allotment_obj, veg_oil_split,
+    ):
+        source = veg_oil_split["import_item"]
+        parent = ItemNameModel.objects.create(name="Vegetable oil group")
+        source.items.add(parent)
+        line = veg_oil_split["pko_line"]
+        child = line.item_name
+        child.parent = parent
+        child.save(update_fields=["parent"])
+        sibling = LicenseImportItemsModel.objects.create(
+            license=source.license, serial_number=15, description=source.description,
+            quantity=Decimal("25.000"), available_quantity=Decimal("25.000"),
+        )
+        sibling.items.add(parent)
+        AllotmentItems.objects.create(
+            allotment=allotment_obj, item=sibling, allocation_basis="PLAN",
+            planning_target_item=child, qty=Decimal("12.000"), cif_fc=Decimal("21.60"),
+        )
+
+        response = _get_available_licenses(allotment_client, allotment_obj, debit_based_on="plan")
+        assert response.status_code == 200, response.data
+        (row,) = [row for row in response.data["available_items"] if row["planning_target_item_id"] == child.pk]
+        assert row["import_item_id"] == source.pk
+        assert Decimal(row["plan_position"]["remaining_qty"]) == Decimal("30.000")
+
+        from apps.license.services.plan_enforcement import plan_line_status_for
+
+        assert plan_line_status_for(line)["remaining_quantity"] == Decimal("30.000")
+
+        allotment_obj.required_quantity = Decimal("100")
+        allotment_obj.save(update_fields=["required_quantity"])
+        rejected = allotment_client.post(
+            f"/api/allotment-actions/{allotment_obj.pk}/allocate-items/",
+            {
+                "search_mode": "PLAN",
+                "allocations": [{
+                    "item_id": sibling.pk, "planning_target_item_id": child.pk,
+                    "qty": "1", "cif_fc": "1",
+                }],
+            },
+            format="json",
+        )
+        assert rejected.status_code == 400, rejected.data
+        assert rejected.data["errors"][0]["code"] == "NO_PLANNED_BALANCE"
+
     def test_fully_consumed_plan_line_is_excluded(
         self, allotment_client, allotment_obj, veg_oil_split,
     ):

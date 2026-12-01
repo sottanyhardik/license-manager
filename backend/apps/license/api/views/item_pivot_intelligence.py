@@ -9,7 +9,7 @@ from __future__ import annotations
 import logging
 
 from django.db import transaction
-from rest_framework import status
+from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
@@ -92,11 +92,142 @@ def _drop_mapping_counts() -> None:
     """Import-item links changed → Mapping workspace pending counts are stale (after commit)."""
     from apps.license.services.product_intelligence.item_name_mapping import drop_counts_cache
 
-    transaction.on_commit(drop_counts_cache)
+    transaction.on_commit(drop_counts_cache, robust=True)
 
 
 def _can_approve(user) -> bool:
     return bool(user and user.is_authenticated and (user.is_superuser or user.has_any_role(["LICENSE_MANAGER"])))
+
+
+class MappingWorkspaceQuerySerializer(serializers.Serializer):
+    tab = serializers.ChoiceField(choices=("import", "boe", "allotment", "operational"), default="import")
+    q = serializers.CharField(allow_blank=True, default="", max_length=200)
+    hsn = serializers.CharField(allow_blank=True, default="", max_length=20)
+    offset = serializers.IntegerField(min_value=0, max_value=2**63 - 201, default=0)
+    limit = serializers.IntegerField(min_value=1, max_value=200, default=50)
+    state = serializers.ChoiceField(choices=("pending", "confirmed"), default="pending")
+    unified = serializers.BooleanField(default=False)
+    select_matching = serializers.BooleanField(default=False)
+
+
+
+class OperationalPlanningIdentitySerializer(serializers.Serializer):
+    item_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, allow_null=True)
+    description = serializers.CharField(allow_blank=True, trim_whitespace=False, max_length=2000)
+    hsn = serializers.CharField(allow_blank=True, max_length=20)
+
+
+class OperationalPlanningReviewSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=("boe", "allotment"))
+    row_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+    planning_item_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+
+
+class OperationalPlanningConfirmationSerializer(OperationalPlanningReviewSerializer):
+    document_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+    import_item_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, required=False, allow_null=True)
+    source_revision = serializers.IntegerField(min_value=0, required=False, allow_null=True)
+    identity = OperationalPlanningIdentitySerializer()
+    expected_planning_item_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1, allow_null=True)
+    correction = serializers.BooleanField(default=False)
+
+
+class OperationalDocumentSelectionSerializer(serializers.Serializer):
+    kind = serializers.ChoiceField(choices=("boe", "allotment"))
+    document_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+    product_name = serializers.CharField(max_length=255, trim_whitespace=False)
+
+
+MAX_OPERATIONAL_DOCUMENTS = 1000
+
+
+class OperationalBulkSelectionSerializer(serializers.Serializer):
+    documents = OperationalDocumentSelectionSerializer(many=True, max_length=MAX_OPERATIONAL_DOCUMENTS, allow_empty=False)
+    planning_item_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
+    preview = serializers.BooleanField(default=False)
+
+
+def _mapping_workspace_counts(tab=None, count=None):
+    from apps.license.services.product_intelligence.mapping_workspace import workspace_rows
+    from apps.license.services.product_intelligence.operational_confirmation import pending_count
+
+    counts = {}
+    for kind in ("import", "boe", "allotment"):
+        if kind == tab and count is not None:
+            counts[kind] = count
+        else:
+            counts[kind] = workspace_rows(count_only=True) if kind == "import" else pending_count(kind)
+    return counts
+
+
+def _confirm_import_workspace(body, user):
+    from apps.license.services.product_intelligence.mapping_workspace import pending_occurrences
+    from apps.license.services.product_intelligence import import_item_approval as ia
+    from apps.license.services.product_matching import MatchValidationError, text_score
+
+    selected = body.get("item_ids")
+    candidates = body.get("candidates", [])
+    if not isinstance(selected, list) or not selected or not isinstance(candidates, list) or len(candidates) > 10:
+        raise MatchValidationError("Select Item Names and at most 10 additional descriptions.")
+    primary_hsn = ia.clean_hsn(body.get("hsn_code") or "")
+    decisions = []
+    for candidate in [body, *candidates]:
+        if not isinstance(candidate, dict):
+            raise MatchValidationError("Each selected source must have a description, HSN and revision.")
+        description, hsn = candidate.get("description"), candidate.get("hsn_code") or ""
+        source_id, revision = candidate.get("source_id"), candidate.get("source_revision")
+        version = candidate.get("expected_version")
+        if (not isinstance(description, str) or not isinstance(hsn, str)
+                or type(source_id) is not int or source_id <= 0
+                or type(revision) is not int or revision < 0 or type(version) is not int or version < 0):
+            raise MatchValidationError("Each selected source must have a description, HSN and revision.")
+        _, key_hash, hsn = ia._identity(description, hsn)
+        if hsn != primary_hsn or (candidate is not body and text_score(body["description"], description)[0] < 76):
+            raise MatchValidationError("Grouped approvals require similar descriptions and the same HSN.")
+        sources = candidate.get("reapproval_sources", [])
+        if (not isinstance(sources, list) or len(sources) > ia.MAX_RECORDS or any(
+                not isinstance(record, dict) or type(record.get("id")) is not int or record["id"] <= 0
+                or type(record.get("revision")) is not int or record["revision"] < 0 for record in sources)):
+            raise MatchValidationError("The selected reapproval sources are invalid. Reload the queue and try again.")
+        versions = {record["id"]: record["revision"] for record in sources}
+        if len(versions) != len(sources) or versions.get(source_id, revision) != revision:
+            raise MatchValidationError("The selected reapproval sources contain inconsistent versions.")
+        decisions.append((key_hash, hsn, description, source_id, revision, version, versions))
+    if len({(key, hsn) for key, hsn, *_ in decisions}) != len(decisions):
+        raise MatchValidationError("Select each original description and HSN only once.")
+    with transaction.atomic():
+        ia.lock_identities((key, hsn) for key, hsn, *_ in decisions)
+        ia.lock_approvals({key for _, _, description, *_ in decisions for key in ia.identity_hashes(description)},
+                          include_inactive=True)
+        ia.lock_matching_licences((description, hsn) for _, hsn, description, *_ in decisions)
+        results = {}
+        for _, hsn, description, source_id, revision, version, versions in sorted(decisions):
+            results[source_id] = ia.approve(
+                description=description, hsn=hsn, item_ids=selected, user=user,
+                source=ia.A.MAPPING_WORKSPACE, expected_version=version, workspace_source=(source_id, revision),
+                reapproval_sources=versions, lock_licence_rows=False, extend_sion=True,
+            )
+        # Accepted rows can already have the selected links. Use queue applicability
+        # after the write to determine which groups actually left the pending queue.
+        pending = pending_occurrences()
+    result = results[body["source_id"]]
+    return {
+        **result,
+        "applied": sum(entry["applied"] for entry in results.values()),
+        "unchanged": sum(entry["unchanged"] for entry in results.values()),
+        "reapproved_ids": sorted({pk for entry in results.values() for pk in entry["reapproved_ids"]}),
+        "added_sions": sorted({code for entry in results.values() for code in entry["added_sions"]}),
+        "pending_count": len(pending),
+        "pending_records": sum(pending.get((description, hsn), 0) for _, hsn, description, *_ in decisions),
+        "decisions_changed": sum(entry["action"] != "UNCHANGED" for entry in results.values()),
+        "conflicts": sum(entry["conflicts"] for entry in results.values()),
+        "overridden": sum(entry["overridden"] for entry in results.values()),
+        "affected_record_ids": sorted({pk for entry in results.values() for pk in entry["affected_record_ids"]}),
+        "confirmed_keys": [
+            f"{key}:{hsn}" for key, hsn, description, *_ in decisions
+            if (description, hsn) not in pending
+        ],
+    }
 
 
 class ItemPivotMatchingMixin:
@@ -520,14 +651,101 @@ class ItemPivotItemNameMappingMixin:
         from apps.license.services.product_intelligence.import_item_approval import listing
 
         p = request.query_params
+        if p.get("view") == "workspace":
+            from apps.license.services.product_intelligence import operational_mapping
+            from apps.license.services.product_intelligence.mapping_workspace import workspace_rows
+            from apps.license.services.product_intelligence.operational_confirmation import pending_rows
+
+            query = MappingWorkspaceQuerySerializer(data=p)
+            query.is_valid(raise_exception=True)
+            tab = query.validated_data["tab"]
+            options = {field: query.validated_data[field] for field in ("q", "hsn", "offset", "limit")}
+            if tab == "operational":
+                if query.validated_data["select_matching"]:
+                    if not _can_approve(request.user):
+                        return Response({"detail": "Bulk selection requires LICENSE_MANAGER."}, status=status.HTTP_403_FORBIDDEN)
+                    documents = operational_mapping.select_matching(q=options["q"], limit=MAX_OPERATIONAL_DOCUMENTS)
+                    return Response({"documents": documents})
+                data = operational_mapping.workspace_rows(
+                    q=options["q"], offset=options["offset"], limit=options["limit"], state=query.validated_data["state"],
+                )
+                data["counts"]["import"] = workspace_rows(count_only=True)
+                return Response({**data, "can_apply": _can_approve(request.user)})
+            if tab == "import":
+                data = workspace_rows(**options)
+                count = data.pop("pending_count")
+                if query.validated_data["unified"]:
+                    return Response({
+                        **data, "counts": {"import": count, **operational_mapping.pending_counts()},
+                        "can_apply": _can_approve(request.user),
+                    })
+            else:
+                data = pending_rows(tab, **options)
+                count = data["total"] if not (options["q"] or options["hsn"]) else None
+            return Response({**data, "counts": _mapping_workspace_counts(tab, count), "can_apply": _can_approve(request.user)})
         data = listing(q=(p.get("q") or "").strip()[:200], status=(p.get("status") or "").strip()[:20],
                        offset=_safe_int(p.get("offset"), 0), limit=_safe_int(p.get("limit"), 50))
         return Response({**data, "can_apply": _can_approve(request.user)})
 
+    @action(detail=False, methods=["get", "post"], url_path="matching/item-name-mapping/import/rule-bulk/search", permission_classes=[])
+    def import_rule_bulk_search(self, request):
+        from apps.license.api.serializers.rule_bulk_mapping import RulePageSerializer, RuleSearchSerializer
+        from apps.license.services.product_intelligence import rule_bulk_mapping
+        from apps.license.services.product_matching import MatchValidationError
+
+        user = request.user
+        if not user.is_authenticated or not (user.is_superuser or user.has_any_role(ReportPermission.required_roles_for_read)):
+            return Response({"detail": "Report access is required."}, status=status.HTTP_403_FORBIDDEN)
+        if request.method == "POST":
+            serializer = RuleSearchSerializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+            result = rule_bulk_mapping.search(request.user, serializer.validated_data)
+        else:
+            serializer = RulePageSerializer(data=request.query_params)
+            serializer.is_valid(raise_exception=True)
+            options = serializer.validated_data
+            try:
+                result = rule_bulk_mapping.page(request.user, str(options["snapshot"]), options["offset"])
+            except MatchValidationError as exc:
+                return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({**result, "can_apply": _can_approve(request.user)})
+
+    @action(detail=False, methods=["get", "post"], url_path="matching/item-name-mapping/import/rule-bulk/apply", permission_classes=[])
+    def import_rule_bulk_apply(self, request):
+        from apps.license.api.serializers.rule_bulk_mapping import RuleConfirmationSerializer, RuleRequestSerializer
+        from apps.license.services.product_intelligence import rule_bulk_mapping
+        from apps.license.services.product_matching import MatchValidationError
+
+        if not _can_approve(request.user):
+            return Response({"detail": "Bulk approval requires LICENSE_MANAGER."}, status=status.HTTP_403_FORBIDDEN)
+        if request.method == "POST":
+            serializer = RuleConfirmationSerializer(data=request.data)
+        else:
+            serializer = RuleRequestSerializer(data=request.query_params)
+        serializer.is_valid(raise_exception=True)
+        try:
+            if request.method == "POST":
+                result = rule_bulk_mapping.submit(request.user, serializer.validated_data)
+            else:
+                result = rule_bulk_mapping.status_for(request.user, str(serializer.validated_data["request_id"]))
+        except MatchValidationError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except rule_bulk_mapping.RequestConflict as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        response_status = (
+            status.HTTP_202_ACCEPTED if request.method == "POST" and result["status"] in ("QUEUED", "PROCESSING")
+            else status.HTTP_200_OK
+        )
+        return Response(result, status=response_status)
+
     @action(detail=False, methods=["post"], url_path="matching/item-name-mapping/import/approvals/save", permission_classes=[])
     def import_approval_save(self, request):
-        """Body: ``{description, hsn_code, item_id | null, expected_version?}`` — create or revise (null = deliberate clear).
-        LICENSE_MANAGER; 400 invalid, 409 stale version."""
+        """Save a Description + HSN approval as LICENSE_MANAGER.
+
+        Multi-name requests use `item_ids` and add missing SION associations
+        for compatible rows. Legacy `item_id` requests keep their validation.
+        An empty list or a null legacy ID clears the approval's links.
+        """
         from apps.license.models import ImportItemMappingApproval
         from apps.license.services.product_intelligence import import_item_approval as ia
         from apps.license.services.product_matching import MatchValidationError
@@ -537,18 +755,73 @@ class ItemPivotItemNameMappingMixin:
         body = request.data if isinstance(request.data, dict) else None
         if body is None or not isinstance(body.get("description"), str) or not isinstance(body.get("hsn_code", ""), (str, type(None))):
             return Response({"detail": "A JSON object with the description and HSN code is required."}, status=status.HTTP_400_BAD_REQUEST)
+        if "item_ids" in body and ("item_id" in body or not isinstance(body["item_ids"], list)):
+            return Response({"detail": "Supply item_ids as an array or item_id as a single value."}, status=status.HTTP_400_BAD_REQUEST)
         expected = body.get("expected_version")
         if expected is not None and (not isinstance(expected, int) or isinstance(expected, bool)):
             return Response({"expected_version": "Must be an integer."}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            result = ia.approve(description=body["description"], hsn=body.get("hsn_code") or "", item_id=body.get("item_id"), user=request.user,
-                                source=ImportItemMappingApproval.MAPPING_WORKSPACE, expected_version=expected)
+            if body.get("workspace") is True:
+                result = _confirm_import_workspace(body, request.user)
+            else:
+                result = ia.approve(description=body["description"], hsn=body.get("hsn_code") or "", item_id=body.get("item_id"),
+                                    item_ids=body.get("item_ids"), user=request.user,
+                                    source=ImportItemMappingApproval.MAPPING_WORKSPACE, expected_version=expected,
+                                    extend_sion="item_ids" in body)
         except MatchValidationError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except ia.ApprovalConcurrencyError as exc:
             return Response({"detail": str(exc), "version": exc.version}, status=status.HTTP_409_CONFLICT)
         _drop_mapping_counts()
+        if body.get("workspace") is True:
+            result["counts"] = _mapping_workspace_counts("import", result["pending_count"])
         return Response(result, status=status.HTTP_201_CREATED if result["action"] != "UNCHANGED" else status.HTTP_200_OK)
+
+    @action(detail=False, methods=["get", "post"], url_path="matching/item-name-mapping/import/approvals/confirm-product",
+            permission_classes=[])
+    def import_approval_confirm_product(self, request):
+        from apps.license.services.product_intelligence.operational_confirmation import OperationalConfirmationConflict, confirm
+        from apps.license.services.product_matching import MatchValidationError
+
+        if not _can_approve(request.user):
+            return Response({"detail": "Product confirmation requires LICENSE_MANAGER."}, status=status.HTTP_403_FORBIDDEN)
+        body = request.data
+        if request.method == "GET" or (isinstance(body, dict) and body.get("bulk") is True):
+            from apps.license.services.product_intelligence import operational_mapping
+
+            preview = request.method == "GET"
+            selected = not preview and "documents" in body
+            if preview:
+                payload = OperationalPlanningReviewSerializer(data=request.query_params)
+            elif selected:
+                payload = OperationalBulkSelectionSerializer(data=body)
+            else:
+                payload = OperationalPlanningConfirmationSerializer(data=body)
+            payload.is_valid(raise_exception=True)
+            try:
+                if preview:
+                    result = operational_mapping.review(**payload.validated_data)
+                elif selected:
+                    result = operational_mapping.confirm_selection(user=request.user, **payload.validated_data)
+                else:
+                    result = operational_mapping.confirm(user=request.user, **payload.validated_data)
+            except MatchValidationError as exc:
+                return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            except OperationalConfirmationConflict as exc:
+                return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+            return Response(result)
+        fields = ("row_id", "approval_id", "approval_version", "import_item_id", "document_id", "source_revision")
+        if (not isinstance(body, dict) or body.get("kind") not in ("boe", "allotment")
+                or any(type(body.get(field)) is not int or body[field] < (0 if field == "source_revision" else 1)
+                       for field in fields)):
+            return Response({"detail": "Supply the source, document and current approval details."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            result = confirm(body["kind"], user=request.user, **{field: body[field] for field in fields})
+        except MatchValidationError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except OperationalConfirmationConflict as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_409_CONFLICT)
+        return Response({**result, "counts": _mapping_workspace_counts()})
 
     @action(detail=False, methods=["post"], url_path=r"matching/item-name-mapping/import/approvals/(?P<approval_id>\d+)/revoke", permission_classes=[])
     def import_approval_revoke(self, request, approval_id=None):

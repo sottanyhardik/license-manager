@@ -1,15 +1,29 @@
+import { useQuery } from "@tanstack/react-query";
 import { TriangleAlert } from "lucide-react";
+
+import { boeApi } from "@/api";
 
 import DetailTable from "@/components/primitives/DetailTable";
 import { cn } from "@/lib/utils";
+import { qk } from "@/lib/queryKeys";
 import { openLicenseCopyPdf } from "@/utils/licenseCopyPdf";
 
 import { fmtFc2, fmtInr, fmtQty } from "./format";
-import type { BoeDetailRow } from "./types";
+import type { BoeDetailRow, BoeListItem } from "./types";
+
+export function BoeImportItemsTab({ item }: { item: BoeListItem }) {
+    const rows = item.item_details ?? [];
+    const query = useQuery({
+        queryKey: qk.boes.detail(item.id),
+        queryFn: () => boeApi.fetchBOE<BoeListItem>(item.id),
+        enabled: rows.some((row) => row.approved_item_names === undefined),
+        staleTime: 30_000,
+    });
+    return <BoeItemsTable rows={query.data?.item_details ?? rows} />;
+}
 
 /**
- * The BOE item table, moved unchanged from the card's former expanded body
- * (columns, formatting, dispute styling and licence-copy buttons are identical).
+ * Shows approved names alongside the original description and existing debit fields.
  */
 export function BoeItemsTable({ rows }: { rows: BoeDetailRow[] }) {
     return (
@@ -33,7 +47,19 @@ export function BoeItemsTable({ rows }: { rows: BoeDetailRow[] }) {
                     ) : (
                         <span className={cn(row.is_dispute ? 'text-destructive' : 'text-primary')}>{v || '—'}</span>
                     ) },
-                { key: 'item_description', label: 'Item',      muted: true },
+                { key: 'item_description', label: 'Item',
+                    render: (value, row) => (
+                        <div>
+                            {row.approved_item_names?.length === 1 ? (
+                                <div className="font-medium">{row.approved_item_names[0].name}</div>
+                            ) : row.approved_item_names && (
+                                <div className="text-xs text-amber-700">
+                                    {row.approved_item_names.length ? "Conflicting Item Names" : "Canonical Item Name unresolved"}
+                                </div>
+                            )}
+                            <div className="text-muted-foreground">{value || '—'}</div>
+                        </div>
+                    ) },
                 { key: 'hs_code',          label: 'HS Code',   nowrap: true,
                     render: v => v ? <code>{v}</code> : '—' },
                 { key: 'qty',              label: 'Qty',       align: 'right', nowrap: true,

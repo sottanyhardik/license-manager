@@ -7,7 +7,14 @@ vi.mock("@/api/axios", () => ({
         get: vi.fn((url: string) => {
             if (url === "bill-of-entries/") return Promise.resolve({ data: LIST() });
             const boe = url.match(/^bill-of-entries\/(\d+)\/$/);
-            if (boe) return Promise.resolve({ data: { id: Number(boe[1]), cha: `CHA of ${boe[1]}`, exchange_rate: "82.30" } });
+            if (boe) {
+                const id = Number(boe[1]);
+                const record = BOE_FIXTURE.find((item) => item.id === id);
+                const items = record?.item_details?.map((row) => ({
+                    ...row, approved_item_names: id === 201 ? [{ id: 9, name: "Standard Palm Oil" }] : [],
+                }));
+                return Promise.resolve({ data: { id, cha: `CHA of ${id}`, exchange_rate: "82.30", item_details: items } });
+            }
             const allot = url.match(/^allotments\/(\d+)\/$/);
             if (allot) return Promise.resolve({ data: { id: Number(allot[1]), invoice: `ALLOT-INV-${allot[1]}`, cif_fc: "1500.00" } });
             return new Promise(() => {});
@@ -108,6 +115,9 @@ describe("BOE record workspace (expanded register row)", () => {
         expect(within(overview).getByText("12.346")).toBeInTheDocument();
         expect(within(overview).getByText("1,215.03")).toBeInTheDocument();
         expect(within(overview).queryByText("1234567.89")).toBeNull();
+        await user.click(screen.getByRole("tab", { name: "Import Items" }));
+        expect(screen.getByText("Standard Palm Oil")).toBeInTheDocument();
+        expect(screen.getByText("Palm oil")).toBeInTheDocument();
         await user.click(screen.getByRole("tab", { name: "Licence Mapping" }));
         expect(screen.getByRole("button", { name: "Open License Copy PDF for 0310123456" })).toBeInTheDocument();
         expect(screen.getByText("GE")).toBeInTheDocument();

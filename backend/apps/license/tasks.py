@@ -627,3 +627,10 @@ def product_intel_build_and_train(user_id: int | None = None, train: bool = True
         return out
     finally:
         cache.delete(inventory_cache_key() + ":train-lock")
+
+
+@shared_task(name="license.run_rule_bulk_mapping", queue=QUEUE, acks_late=True, reject_on_worker_lost=True, ignore_result=True)
+def run_rule_bulk_mapping(receipt_id):
+    from apps.license.services.product_intelligence.rule_bulk_mapping import run
+
+    run(receipt_id)

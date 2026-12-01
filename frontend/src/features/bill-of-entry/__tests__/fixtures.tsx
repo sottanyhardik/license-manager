@@ -15,7 +15,7 @@ export const BOE_FIXTURE = [
         exchange_rate: "82.30", appraisement: "Yes", ooc_date: "07-01-2025", cha: "Beta CHA", comments: null,
         allotment: [301], boe_pdf_copy: "/media/boe/7012345.pdf",
         item_details: [
-            { id: 1, license_id: 11, license_number: "0310123456", item_description: "Palm oil", hs_code: "15119000", qty: "12.3456", cif_fc: "15000.5", cif_inr: "1234567.89", is_dispute: false, item_serial_number: 3, condition_type: "E", purchase_status: "GE" },
+            { id: 1, license_id: 11, license_number: "0310123456", item_description: "Palm oil",  hs_code: "15119000", qty: "12.3456", cif_fc: "15000.5", cif_inr: "1234567.89", is_dispute: false, item_serial_number: 3, condition_type: "E", purchase_status: "GE" },
         ],
     },
     {

@@ -114,9 +114,19 @@ def plan_line_status_for(plan_line) -> dict | None:
     # projected-row PK.  This remains valid when `save_plan_lines_for_license`
     # deletes and recreates all plan rows.
     from apps.license.services.plan_grouping import group_ids_of
+    from apps.license.services.planning_item_groups import current_norm_child_ids_for_plans
+
+    current_child_id = current_norm_child_ids_for_plans([plan_line]).get(plan_line.pk)
+    child_id = plan_line.child_membership_id or current_child_id
+    bound_to_source = child_id or (plan_line.item_name_id and plan_line.item_name.parent_id)
+    source_ids = [plan_line.import_item_id] if bound_to_source else group_ids_of(plan_line.import_item)
+    scoped_debits = Q(child_membership_id=child_id)
+    if current_child_id:
+        scoped_debits |= Q(child_membership__isnull=True)
     used = AllotmentItems.objects.filter(
         _ALLOTTED_FILTER,
-        item_id__in=group_ids_of(plan_line.import_item),
+        scoped_debits,
+        item_id__in=source_ids,
         planning_target_item_id=plan_line.item_name_id,
         allocation_basis="PLAN",
     ).aggregate(
@@ -137,7 +147,7 @@ def plan_line_status_for(plan_line) -> dict | None:
     }
 
 
-def plan_line_status_for_many(plan_lines) -> dict[int, dict]:
+def plan_line_status_for_many(plan_lines, *, child_target_ids=None, current_norm_child_ids=None) -> dict[int, dict]:
     """Bulk equivalent of :func:`plan_line_status_for` for plan-mode rows.
 
     Candidate grids routinely contain many plan lines.  Do not delegate to
@@ -149,8 +159,13 @@ def plan_line_status_for_many(plan_lines) -> dict[int, dict]:
     if not ids:
         return {}
     from apps.allotment.models import AllotmentItems
+    from apps.core.models import ItemNameModel
     from apps.license.models import LicenseImportItemsModel
     from apps.license.services.plan_grouping import plan_group_key
+    from apps.license.services.planning_item_groups import current_norm_child_ids_for_plans
+
+    if current_norm_child_ids is None:
+        current_norm_child_ids = current_norm_child_ids_for_plans(plan_lines)
 
     license_ids = {line.import_item.license_id for line in plan_lines if line.pk}
     sources = list(LicenseImportItemsModel.objects.filter(license_id__in=license_ids)
@@ -160,21 +175,41 @@ def plan_line_status_for_many(plan_lines) -> dict[int, dict]:
         groups.setdefault((source.license_id, plan_group_key(source)), []).append(source.id)
     item_ids = [source.id for source in sources]
     target_ids = {line.item_name_id for line in plan_lines}
+    if child_target_ids is None:
+        child_target_ids = set(ItemNameModel.objects.filter(
+            pk__in=target_ids, parent_id__isnull=False,
+        ).values_list("pk", flat=True))
     debits = AllotmentItems.objects.filter(
         _ALLOTTED_FILTER, allocation_basis="PLAN", item_id__in=item_ids,
         planning_target_item_id__in=target_ids,
-    ).values("item_id", "planning_target_item_id").annotate(
+    ).values("item_id", "planning_target_item_id", "child_membership_id").annotate(
         q=Coalesce(Sum("qty"), Value(DEC_000), output_field=DecimalField()),
         v=Coalesce(Sum("cif_fc"), Value(DEC_0), output_field=DecimalField()),
     )
-    debit_map = {(row["item_id"], row["planning_target_item_id"]): (row["q"] or DEC_000, row["v"] or DEC_0) for row in debits}
+    debit_map = {
+        (row["item_id"], row["planning_target_item_id"], row["child_membership_id"]): (
+            row["q"] or DEC_000, row["v"] or DEC_0,
+        )
+        for row in debits
+    }
     result = {}
     for line in plan_lines:
         if not line.pk:
             continue
-        group_ids = groups.get((line.import_item.license_id, plan_group_key(line.import_item)), [])
-        used_qty = sum((debit_map.get((item_id, line.item_name_id), (DEC_000, DEC_0))[0] for item_id in group_ids), DEC_000)
-        used_cif = sum((debit_map.get((item_id, line.item_name_id), (DEC_000, DEC_0))[1] for item_id in group_ids), DEC_0)
+        current_child_id = current_norm_child_ids.get(line.pk)
+        child_id = line.child_membership_id or current_child_id
+        group_ids = (
+            [line.import_item_id]
+            if child_id or line.item_name_id in child_target_ids
+            else groups.get((line.import_item.license_id, plan_group_key(line.import_item)), [])
+        )
+        membership_ids = (child_id, None) if current_child_id else (child_id,)
+        line_debits = [
+            debit_map.get((item_id, line.item_name_id, membership_id), (DEC_000, DEC_0))
+            for item_id in group_ids for membership_id in membership_ids
+        ]
+        used_qty = sum((qty for qty, _ in line_debits), DEC_000)
+        used_cif = sum((cif for _, cif in line_debits), DEC_0)
         original_qty = Decimal(str(line.planned_quantity or DEC_000))
         original_cif = Decimal(str(line.planned_cif_fc or DEC_0))
         result[line.pk] = {"original_quantity": original_qty, "used_quantity": used_qty,
@@ -266,6 +301,13 @@ def save_plan_lines_for_license(license_obj, lines, *, delete_existing=True) -> 
         return baseline_cache[item_id]
 
     if delete_existing:
+        from apps.license.services.canonical_planning_service import ManualNormPlanningRequired
+        from apps.license.services.planning_item_groups import (
+            MANUAL_NORM_PLANNING_MESSAGE, manual_norm_planning_license_ids,
+        )
+
+        if manual_norm_planning_license_ids([license_obj.pk]):
+            raise ManualNormPlanningRequired(MANUAL_NORM_PLANNING_MESSAGE)
         # `plan_line` is a nullable, migration-compatibility FK with SET_NULL.
         # It is never read as allocation authority.  Consequently no plan row
         # may be retained merely because a historic transaction once pointed at
@@ -277,11 +319,12 @@ def save_plan_lines_for_license(license_obj, lines, *, delete_existing=True) -> 
     # second business entitlement: retain one deterministic canonical row and
     # never double its quantity/CIF while consolidating duplicate output.
     consolidated = {}
-    for ln in lines:
+    for index, ln in enumerate(lines):
         key = (
             ln.get("import_item"), ln.get("item_name"),
             str(ln.get("unit_price", 0) or 0),
             ln.get("planning_rule_id"),
+            index if "manual_requested_unit_price" in (ln.get("allocation_provenance") or {}) else None,
         )
         consolidated.setdefault(key, dict(ln))
     created = []
@@ -295,6 +338,8 @@ def save_plan_lines_for_license(license_obj, lines, *, delete_existing=True) -> 
             license=license_obj,
             import_item_id=ln.get("import_item"),
             item_name_id=ln.get("item_name"),
+            norm_parent_id=ln.get("norm_parent_id"),
+            child_membership_id=ln.get("child_membership_id"),
             planned_quantity=planned_quantity,
             unit_price=ln.get("unit_price", 0) or 0,
             planned_cif_fc=planned_cif_fc,

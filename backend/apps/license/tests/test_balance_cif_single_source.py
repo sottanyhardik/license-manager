@@ -77,7 +77,8 @@ class WriterSplitConsolidationTests(LicenseBalanceLedgerFixtureMixin, TestCase):
         item.save()
 
         self.assertEqual(item.available_value_calculated, Decimal("0.01"))
-        self.assertEqual(calculate_available_value(item), 0.01)
+        # D-D (owner 2026-11-20): single writer returns Decimal (was float 0.01)
+        self.assertEqual(calculate_available_value(item), Decimal("0.01"))
 
     def test_calculate_available_value_preserves_serial_one_fallback_rule(self):
         """If every item OTHER than serial_number 1 has zero CIF, serial 1

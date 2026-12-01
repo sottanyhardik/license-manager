@@ -18,6 +18,7 @@ import LicensePlanningPanel from "../../components/planning/LicensePlanningPanel
 import { PURCHASE_STATUS_PALETTE, PURCHASE_STATUS_UNKNOWN } from "../../theme/tokens";
 import NormCardGrid from "./NormCardGrid";
 import ItemPivotFilters from "./ItemPivotFilters";
+import ItemPivotGroups from "./ItemPivotGroups";
 import { parseLicenseNumbers } from "./itemPivotFilterHelpers";
 import C969EntitlementTable, { C969GroupSummary } from "./C969EntitlementTable";
 import { openAuthedFile } from "../../utils/documentDownload";
@@ -257,19 +258,148 @@ function ItemSummaryReconciliation({ reconciliation }: { reconciliation: any }) 
     return <div role="status" className={cn('border-t px-3 py-2 text-[11px]', reconciliation.reconciled ? 'text-muted-foreground' : 'text-destructive')}>
         {reconciliation.reconciled ? 'Reconciled with the Licence Summary, licence by licence' : `Does not reconcile with the Licence Summary — ${reconciliation.unreconciled_license_count ?? '?'} of ${reconciliation.license_ids?.length ?? 0} licences differ`} ({reconciliation.license_ids?.length ?? 0} licences):{' '}
         {Object.entries(reconciliation.metrics).map(([key, m]: [string, any]) => `${labels[key] ?? key} ${pivotNumber(m.licence_summary, 2)} / ${pivotNumber(m.item_summary, 2)}${Number(m.difference) ? ` (difference ${pivotNumber(m.difference, 2)})` : ''}`).join(' · ')}
-        {records.length > 0 && <span className="block text-amber-700 dark:text-amber-400">{records.length} BOE / allotment / billed record(s) are not carried by a planned item (no planning target, or a target not planned on the licence) and are shown as NOT ATTRIBUTED — map them in Mapping → BOE / Allotment.</span>}
+        {records.length > 0 && <span className="block text-amber-700 dark:text-amber-400">{records.length} BOE / allotment / billed record(s) are not carried by a planned item. Their values remain included in the Item Summary.</span>}
     </div>;
 }
 
-// Item Summary table for every norm except C969, which renders C969GroupSummary instead.
-// One row per canonical item (Item Name × SION) with a SUBTOTAL row. Every notification and the all-notification total
-// read the SAME backend projection of the licence matrix, so the Total Summary is the exact sum of the notification summaries.
+type ItemSummaryRow = {
+    canonical_item_id?: number | null;
+    identity_key?: string;
+    item_name?: string | null;
+    sion?: string;
+    sions?: string[];
+    hsn_codes?: string[];
+    units?: string[];
+    mixed_units?: boolean;
+    license_count?: number;
+    source_records?: {
+        import_item_id?: number;
+        row_id?: number;
+        license_number?: string;
+        reference?: string;
+        transaction_description?: string;
+        description?: string;
+        reason?: string;
+        hsn_code?: string;
+        qty?: string;
+        cif_fc?: string;
+    }[];
+    planning_splits?: {
+        id: number;
+        license_number: string;
+        name: string;
+        planned_quantity: string;
+        boe_quantity: string;
+        allotment_quantity: string;
+        boe_descriptions: string[];
+    }[];
+    import_items?: {
+        import_item_id: number;
+        license_id: number;
+        license_number: string;
+        serial_number: number;
+        description: string;
+        hsn_code: string;
+    }[];
+} & Record<string, unknown>;
+
 function ItemSummaryTable({ group }: { group: any }) {
-    // The backend owns the row order. Prefixing the name with its SION-rule priority keeps that order auditable.
-    const rows = (group?.item_summary || []).map((row: any) => ({ ...row, item_name: row.planning_priority != null ? `${row.planning_priority} · ${itemSummaryName(row)}` : itemSummaryName(row) }));
-    const subtotal = itemSummarySubtotal(rows);
+    const rows: ItemSummaryRow[] = group?.item_summary || [];
+    const mapped = rows.filter((row) => row.canonical_item_id != null);
+    const unmapped = rows.filter((row) => row.canonical_item_id == null);
+    const subtotal = { ...itemSummarySubtotal(rows), ...group?.item_summary_totals };
+    const columns = [...ITEM_SUMMARY_QUANTITY_COLUMNS, ...ITEM_SUMMARY_PLAN_COLUMNS];
     const cellClass = 'border p-2 text-right tabular-nums';
-    return <CardContent className="p-0"><div className="overflow-x-auto"><table className="min-w-[1000px] w-full border-collapse text-xs"><thead className="sticky top-0 z-10 bg-muted"><tr><th rowSpan={2} className="border p-2 text-left">ITEM</th><th rowSpan={2} className="border p-2">SION</th><th rowSpan={2} className="border p-2">HSN CODES</th><th rowSpan={2} className="border p-2">LICENCES</th><th colSpan={ITEM_SUMMARY_QUANTITY_COLUMNS.length} className="border p-2 text-center">QUANTITY POSITION</th><th colSpan={ITEM_SUMMARY_PLAN_COLUMNS.length} className="border p-2 text-center">CIF POSITION</th></tr><tr>{[...ITEM_SUMMARY_QUANTITY_COLUMNS, ...ITEM_SUMMARY_PLAN_COLUMNS].map(([key, label]) => <th key={key} className="border p-2 text-right whitespace-nowrap">{label}</th>)}</tr></thead><tbody>{rows.map((item: any, index: number) => <tr key={`${item.sion}:${item.item_name}:${index}`} className="hover:bg-muted/30"><td className="border p-2 font-semibold">{item.item_name}</td><td className="border p-2 text-center">{item.sion}</td><td className="border p-2">{item.hsn_codes?.join(', ') || '—'}</td><td className="border p-2 text-right">{item.license_count}</td>{[...ITEM_SUMMARY_QUANTITY_COLUMNS, ...ITEM_SUMMARY_PLAN_COLUMNS].map(([key]) => <td key={key} className={cellClass}>{itemSummaryValue(item[key])}</td>)}</tr>)}<tr className="bg-muted font-bold"><td colSpan={4} className="border p-2">SUBTOTAL</td>{[...ITEM_SUMMARY_QUANTITY_COLUMNS, ...ITEM_SUMMARY_PLAN_COLUMNS].map(([key]) => <td key={key} className={cellClass}>{itemSummaryValue(subtotal[key])}</td>)}</tr></tbody></table></div><ItemSummaryReconciliation reconciliation={group?.reconciliation} /></CardContent>;
+    const renderRow = (item: ItemSummaryRow, index: number) => (
+        <tr key={item.identity_key ?? item.canonical_item_id ?? index} className="hover:bg-muted/30">
+            <td className="border p-2 font-semibold">
+                {itemSummaryName(item)}
+                {!!item.import_items?.length && (
+                    <details className="mt-1 text-xs font-normal">
+                        <summary className="cursor-pointer">Licence import items ({item.import_items.length})</summary>
+                        <ul className="space-y-1 py-1">
+                            {item.import_items.map((source) => (
+                                <li key={source.import_item_id}>
+                                    <Link to={`/licenses/${source.license_id}/overview`} className="text-primary underline">{source.license_number}</Link>
+                                    {' · '}{source.serial_number} · {source.description} · {source.hsn_code || '—'}
+                                </li>
+                            ))}
+                        </ul>
+                    </details>
+                )}
+                {!!item.planning_splits?.length && (
+                    <details className="mt-1 text-xs font-normal">
+                        <summary className="cursor-pointer">Planning splits ({item.planning_splits.length})</summary>
+                        <ul className="space-y-2 py-1">
+                            {item.planning_splits.map((split) => (
+                                <li key={split.id}>
+                                    <div>{split.name} · {split.license_number}</div>
+                                    <div>Planned {pivotNumber(split.planned_quantity, 3)} · Allotted {pivotNumber(split.allotment_quantity, 3)} · BOE {pivotNumber(split.boe_quantity, 3)}</div>
+                                    {!!split.boe_descriptions.length && <div className="text-muted-foreground">{split.boe_descriptions.join(', ')}</div>}
+                                </li>
+                            ))}
+                        </ul>
+                    </details>
+                )}
+                {!!item.source_records?.length && (
+                    <details className="mt-1 text-xs font-normal">
+                        <summary className="cursor-pointer">Attribution exceptions ({item.source_records.length})</summary>
+                        <ul className="space-y-2 py-1">
+                            {item.source_records.map((record, index) => (
+                                <li key={index}>
+                                    <div>{[record.license_number, record.reference, record.transaction_description || record.description, record.hsn_code].filter(Boolean).join(' · ')}</div>
+                                    <div className="text-muted-foreground">
+                                        {record.reason?.replace(/_/g, ' ')}
+                                        {record.qty != null && ` · Qty ${pivotNumber(record.qty, 3)}`}
+                                        {record.cif_fc != null && ` · CIF ${pivotNumber(record.cif_fc, 2)}`}
+                                    </div>
+                                </li>
+                            ))}
+                        </ul>
+                    </details>
+                )}
+                {item.mixed_units && <div className="text-[11px] font-normal text-muted-foreground">Mixed units · {item.units?.join(', ')}</div>}
+            </td>
+            <td className="border p-2 text-center">{item.sions?.join(', ') || item.sion || '—'}</td>
+            <td className="border p-2">{item.hsn_codes?.join(', ') || '—'}</td>
+            <td className="border p-2 text-right">{item.license_count}</td>
+            {columns.map(([key]) => <td key={key} className={cellClass}>{itemSummaryValue(item[key])}</td>)}
+        </tr>
+    );
+
+    return (
+        <CardContent className="p-0">
+            <div className="overflow-x-auto">
+                <table className="min-w-[1000px] w-full border-collapse text-xs">
+                    <thead className="sticky top-0 z-10 bg-muted">
+                        <tr>
+                            <th rowSpan={2} className="border p-2 text-left">ITEM NAME</th>
+                            <th rowSpan={2} className="border p-2">SION</th>
+                            <th rowSpan={2} className="border p-2">HSN CODES</th>
+                            <th rowSpan={2} className="border p-2">LICENCES</th>
+                            <th colSpan={ITEM_SUMMARY_QUANTITY_COLUMNS.length} className="border p-2 text-center">QUANTITY POSITION</th>
+                            <th colSpan={ITEM_SUMMARY_PLAN_COLUMNS.length} className="border p-2 text-center">CIF POSITION</th>
+                        </tr>
+                        <tr>{columns.map(([key, label]) => <th key={key} className="border p-2 text-right whitespace-nowrap">{label}</th>)}</tr>
+                    </thead>
+                    <tbody>{mapped.map(renderRow)}</tbody>
+                    {unmapped.length > 0 && (
+                        <tbody aria-label="Unmapped Items">
+                            <tr className="bg-muted/50"><th scope="rowgroup" colSpan={4 + columns.length} className="border p-2 text-left">Unmapped Items</th></tr>
+                            {unmapped.map(renderRow)}
+                        </tbody>
+                    )}
+                    <tfoot>
+                        <tr className="bg-muted font-bold">
+                            <td colSpan={4} className="border p-2">SUBTOTAL</td>
+                            {columns.map(([key]) => <td key={key} className={cellClass}>{itemSummaryValue(subtotal[key])}</td>)}
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <ItemSummaryReconciliation reconciliation={group?.reconciliation} />
+        </CardContent>
+    );
 }
 
 function FioriSummary({ summary, groups, grandTotal, showCards = true, showGrandTotal = true }: { summary: any; groups: any[]; grandTotal: any; showCards?: boolean; showGrandTotal?: boolean }) {
@@ -279,7 +409,28 @@ function FioriSummary({ summary, groups, grandTotal, showCards = true, showGrand
         ['Actual Balance CIF', summary?.actual_balance_cif, 2, 'text-green-700'], ['Effective Planned CIF', summary?.effective_planned_cif, 2, 'text-blue-700'],
         ['Final Balance CIF', summary?.final_balance_cif, 2, 'text-green-700'], ['Coverage %', summary?.planning_coverage_percent, 2, 'text-green-700'],
     ];
-    const Section = ({ title, group, strong = false }: { title: string; group: any; strong?: boolean }) => <Card className={cn("mt-4 rounded-md shadow-none", strong && "border-2 border-primary")}><CardHeader className={cn("border-b py-3", strong ? "bg-primary text-primary-foreground" : "bg-muted/40")}><div><h2 className="text-base font-semibold">{title}</h2><p className="text-xs opacity-80">{group?.license_count ?? 0} Licences · canonical item and SION reconciliation</p><TotalSummaryPopulation check={group?.summary_check} /></div></CardHeader>{group?.c969_entitlement ? <C969GroupSummary group={group} /> : <ItemSummaryTable group={group} />}</Card>;
+    const Section = ({ title, group, strong = false }: { title: string; group: any; strong?: boolean }) => (
+        <>
+            <Card className={cn("mt-4 rounded-md shadow-none", strong && "border-2 border-primary")}>
+                <CardHeader className={cn("border-b py-3", strong ? "bg-primary text-primary-foreground" : "bg-muted/40")}>
+                    <div>
+                        <h2 className="text-base font-semibold">{title}</h2>
+                        <p className="text-xs opacity-80">{group?.license_count ?? 0} Licences · grouped by Item Name</p>
+                        <TotalSummaryPopulation check={group?.summary_check} />
+                    </div>
+                </CardHeader>
+                <ItemSummaryTable group={group} />
+            </Card>
+            {group?.c969_entitlement && (
+                <Card className="mt-4 rounded-md shadow-none">
+                    <CardHeader className="border-b bg-muted/40 py-3">
+                        <h2 className="text-base font-semibold">C969 Entitlement by Category</h2>
+                    </CardHeader>
+                    <C969GroupSummary group={group} />
+                </Card>
+            )}
+        </>
+    );
     return <>{showCards && <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">{cards.map(([label, value, digits, color]) => <Card key={String(label)} className="rounded-md shadow-none"><CardContent className="p-3"><div className="text-[11px] font-medium text-muted-foreground">{label}</div><div className={cn('mt-1 text-sm font-bold tabular-nums', color as string)}>{pivotNumber(value, digits as number)}</div></CardContent></Card>)}</div>}{groups.map(group => <Section key={`${group.notification_number}:${group.purchase_status?.name}`} title={`Item Summary — Notification ${group.notification_number} · ${group.purchase_status?.name || 'UNASSIGNED'}`} group={group} />)}{showGrandTotal && grandTotal && <Section title={TOTAL_SUMMARY_TITLE} group={grandTotal} strong />}</>;
 }
 
@@ -377,7 +528,7 @@ export default function ItemPivotReport() {
     // see useMasterOptions.ts), applied once as soon as the master data
     // loads (matches the same one-time-default pattern the Item Report page
     // uses for its own Purchase Status filter).
-    const { options: purchaseStatusOptions } = usePurchaseStatusOptions();
+    const { options: purchaseStatusOptions } = usePurchaseStatusOptions({ includeUnassigned: true });
     const [purchaseStatus, setPurchaseStatus] = useState<string[]>([]);
     // License Numbers filter: the textarea draft vs. the applied (parsed, de-duplicated) list sent to the API.
     const [licenseNumbersInput, setLicenseNumbersInput] = useState('');
@@ -886,7 +1037,7 @@ export default function ItemPivotReport() {
                     )}
 
                     {!loading && activeNormTab && Array.isArray(reportData?.groups) && (
-                        reportData.groups.length ? <>{/* Total first; each notification keeps its concise license, matrix, and item views together. */}<div className="mb-4 flex flex-wrap gap-1 border-b pb-2"><Button variant={activeNotification === 'total' ? 'default' : 'ghost'} size="sm" onClick={() => setActiveNotification('total')}>Total Summary</Button>{reportData.groups.map((group: any) => { const tabId = `${group.notification_number}:${group.purchase_status?.id ?? group.purchase_status?.name ?? ''}`; return <Button key={tabId} variant={activeNotification === tabId ? 'default' : 'ghost'} size="sm" onClick={() => setActiveNotification(tabId)}>Notification {group.notification_number} · {group.purchase_status?.name || 'UNASSIGNED'} ({group.license_count})</Button>; })}</div>{activeNotification === 'total' ? <><FioriSummary summary={reportData.global_summary || reportData.summary} groups={[]} grandTotal={activeNormTab === 'C969' && reportData.c969_entitlement ? null : (reportData.grand_total?.license_count ? reportData.grand_total : null)} />{activeNormTab === 'C969' && reportData.c969_entitlement && <C969EntitlementTable data={reportData.c969_entitlement} licenceCount={reportData.grand_total?.license_count} />}</> : reportData.groups.filter((group: any) => `${group.notification_number}:${group.purchase_status?.id ?? group.purchase_status?.name ?? ''}` === activeNotification).map((group: any) => <div key={activeNotification} className="space-y-4"><NotificationLicenseSummary group={group} /><CanonicalPivot groups={[group]} onCondition={handleCanonicalCondition} onTransfer={handleCanonicalTransfer} onReplan={handleCanonicalReplan} onIssue={handleCanonicalIssue} selectedItem={searchParams.get('item')} exceptionOnly={searchParams.get('exceptions_only') === '1'} /><FioriSummary summary={{}} groups={[group]} grandTotal={null} showCards={false} showGrandTotal={false} /></div>)}{searchParams.get('exceptions_only') && <Button className="mt-3" variant="outline" size="sm" onClick={clearExceptionFilter}>Clear Exception Filter</Button>}</> : (
+                        reportData.groups.length ? <>{/* Total first; each notification keeps its concise license, matrix, and item views together. */}<div className="mb-4 flex flex-wrap gap-1 border-b pb-2"><Button variant={activeNotification === 'total' ? 'default' : 'ghost'} size="sm" onClick={() => setActiveNotification('total')}>Total Summary</Button>{reportData.groups.map((group: any) => { const tabId = `${group.notification_number}:${group.purchase_status?.id ?? group.purchase_status?.name ?? ''}`; return <Button key={tabId} variant={activeNotification === tabId ? 'default' : 'ghost'} size="sm" onClick={() => setActiveNotification(tabId)}>Notification {group.notification_number} · {group.purchase_status?.name || 'UNASSIGNED'} ({group.license_count})</Button>; })}</div>{activeNotification === 'total' ? <><FioriSummary summary={reportData.global_summary || reportData.summary} groups={[]} grandTotal={reportData.grand_total?.license_count ? reportData.grand_total : null} />{activeNormTab === 'C969' && reportData.c969_entitlement && <C969EntitlementTable data={reportData.c969_entitlement} licenceCount={reportData.grand_total?.license_count} />}</> : reportData.groups.filter((group: any) => `${group.notification_number}:${group.purchase_status?.id ?? group.purchase_status?.name ?? ''}` === activeNotification).map((group: any) => <div key={activeNotification} className="space-y-4"><NotificationLicenseSummary group={group} /><CanonicalPivot groups={[group]} onCondition={handleCanonicalCondition} onTransfer={handleCanonicalTransfer} onReplan={handleCanonicalReplan} onIssue={handleCanonicalIssue} selectedItem={searchParams.get('item')} exceptionOnly={searchParams.get('exceptions_only') === '1'} /><ItemPivotGroups licences={group.licenses} norm={activeNormTab} /><FioriSummary summary={{}} groups={[group]} grandTotal={null} showCards={false} showGrandTotal={false} /></div>)}{searchParams.get('exceptions_only') && <Button className="mt-3" variant="outline" size="sm" onClick={clearExceptionFilter}>Clear Exception Filter</Button>}</> : (
                             <div className="rounded-xl border border-border bg-card py-8 text-center text-muted-foreground sm:py-10 md:py-12">No licences match the selected filters.</div>
                         )
                     )}
@@ -1535,7 +1686,7 @@ export default function ItemPivotReport() {
                                                                             {formatIndianNumber(itemData.available, 2)}
                                                                         </td>
                                                                         <td className="text-right">
-                                                                            {itemData.planned_qty ? formatIndianNumber(itemData.planned_qty, 2) : '-'}
+                                                                            {itemData.planned_qty ? formatIndianNumber(itemData.planned_qty, 3) : '-'}
                                                                         </td>
                                                                         <td className="text-right">
                                                                             {itemData.unit_price ? itemData.unit_price.toFixed(2) : '-'}
@@ -1573,7 +1724,7 @@ export default function ItemPivotReport() {
                                                                                                     {formatIndianNumber(itemData.available, 2)}
                                                                                                 </td>
                                                                                                 <td className="text-right">
-                                                                                                    {itemData.planned_qty ? formatIndianNumber(itemData.planned_qty, 2) : '-'}
+                                                                                                    {itemData.planned_qty ? formatIndianNumber(itemData.planned_qty, 3) : '-'}
                                                                                                 </td>
                                                                                                 <td className="text-right">
                                                                                                     {itemData.unit_price ? itemData.unit_price.toFixed(2) : '-'}
@@ -1605,7 +1756,7 @@ export default function ItemPivotReport() {
                                                                         {formatIndianNumber(summary.total_available || 0, 2)}
                                                                     </td>
                                                                     <td className="text-right font-bold">
-                                                                        {formatIndianNumber(summary.total_planned_qty || 0, 2)}
+                                                                        {formatIndianNumber(summary.total_planned_qty || 0, 3)}
                                                                     </td>
                                                                     <td className="text-right font-bold">
                                                                         {summary.total_planned_qty > 0
@@ -1689,7 +1840,7 @@ export default function ItemPivotReport() {
                                                                     {formatIndianNumber(itemData.available, 2)}
                                                                 </td>
                                                                 <td className="text-right">
-                                                                    {itemData.planned_qty ? formatIndianNumber(itemData.planned_qty, 2) : '-'}
+                                                                    {itemData.planned_qty ? formatIndianNumber(itemData.planned_qty, 3) : '-'}
                                                                 </td>
                                                                 <td className="text-right">
                                                                     {itemData.unit_price ? itemData.unit_price.toFixed(2) : '-'}
@@ -1707,7 +1858,7 @@ export default function ItemPivotReport() {
                                                                 {formatIndianNumber(ns.total_available || 0, 2)}
                                                             </td>
                                                             <td className="text-right font-bold">
-                                                                {formatIndianNumber(ns.total_planned_qty || 0, 2)}
+                                                                {formatIndianNumber(ns.total_planned_qty || 0, 3)}
                                                             </td>
                                                             <td className="text-right font-bold">
                                                                 {(ns.total_planned_qty || 0) > 0

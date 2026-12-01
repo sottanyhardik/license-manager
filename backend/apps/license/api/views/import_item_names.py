@@ -35,13 +35,20 @@ def add_import_item_name_actions(viewset_class):
         svc = _svc()
         data = request.data if isinstance(request.data, dict) else {}
         try:
-            result = svc.save_changes(license_id=lic.pk, changes=data.get("changes"), user=request.user, reason=str(data.get("reason") or ""))
+            result = svc.save_changes(
+                license_id=lic.pk, changes=data.get("changes"), user=request.user,
+                reason=str(data.get("reason") or ""), extend_sion=data.get("extend_sion") is True,
+                allow_multiple=data.get("allow_multiple") is True,
+            )
         except MatchValidationError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         except (svc.OverrideConcurrencyError, svc.ia.ApprovalConcurrencyError) as exc:
             return Response({"detail": str(exc), "import_item_ids": exc.import_item_ids}, status=status.HTTP_409_CONFLICT)
-        return Response({"saved": result["saved"], "unchanged": result["unchanged"], "mapping_change": result["mapping_change"],
-                         "propagation": result["propagation"], "rows": svc.rows_for_licence(lic.pk)}, status=status.HTTP_201_CREATED)
+        response = {"saved": result["saved"], "unchanged": result["unchanged"], "mapping_change": result["mapping_change"],
+                    "propagation": result["propagation"]}
+        # The report already has the rows and applies the authoritative affected IDs.
+        response["rows"] = [] if request.query_params.get("return") == "changes" else svc.rows_for_licence(lic.pk)
+        return Response(response, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=['post'], url_path='import-item-names/preview')
     def import_item_names_preview(self, request, pk=None):
@@ -81,6 +88,41 @@ def add_import_item_name_actions(viewset_class):
             raise NotFound("Import item not found.")
         return Response({"events": _svc().history(int(import_item_id), license_id=lic.pk)})
 
-    for method in (import_item_names, import_item_names_save, import_item_names_preview, import_item_names_revert, import_item_names_history):
+    @action(detail=True, methods=["get", "post"], url_path="norm-item-mapping")
+    def norm_item_mapping(self, request, pk=None):
+        from apps.license.services import norm_import_mapping
+        from apps.license.services.product_matching import MatchValidationError
+
+        licence = self.get_object()
+        try:
+            if request.method == "GET":
+                raw = request.query_params.get("norm")
+                if raw and (len(raw) > 18 or not raw.isascii() or not raw.isdecimal()):
+                    raise MatchValidationError("Choose an applicable active SION.")
+                return Response(norm_import_mapping.workspace(licence.pk, int(raw) if raw else None))
+            denied = _deny(request)
+            if denied:
+                return denied
+            data = request.data if isinstance(request.data, dict) else {}
+            return Response(norm_import_mapping.confirm(
+                licence.pk, data.get("norm"), data.get("changes"), request.user,
+            ))
+        except MatchValidationError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+    @action(detail=True, methods=["get"], url_path=r"norm-item-mapping/(?P<source_id>\d+)/history")
+    def norm_item_mapping_history(self, request, pk=None, source_id=None):
+        from apps.license.services import norm_import_mapping
+        from apps.license.services.product_matching import MatchValidationError
+
+        licence = self.get_object()
+        try:
+            if len(source_id) > 18:
+                raise MatchValidationError("Import item not found.")
+            return Response({"events": norm_import_mapping.history(licence.pk, int(source_id))})
+        except MatchValidationError as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_404_NOT_FOUND)
+
+    for method in (import_item_names, import_item_names_save, import_item_names_preview, import_item_names_revert, import_item_names_history, norm_item_mapping, norm_item_mapping_history):
         setattr(viewset_class, method.__name__, method)
     return viewset_class

@@ -13,6 +13,7 @@ from apps.core.constants import ROW_TYPE_CHOICES
 from apps.core.filters import CombinedFilterBackend, EnhancedSearchFilter, AdvancedOrderingFilter
 from apps.core.filtersets import AllotmentFilterSet
 from apps.core.views.master_view import MasterViewSet
+from apps.license.models import LicenseTransferModel
 from django_filters.rest_framework import DjangoFilterBackend
 
 
@@ -232,6 +233,11 @@ def custom_get_queryset_with_defaults(self):
         'item__license__port',
     ).prefetch_related(
         Prefetch(
+            'item__license__transfers',
+            queryset=LicenseTransferModel.objects.select_related('to_company'),
+            to_attr='allotment_transfer_history',
+        ),
+        Prefetch(
             'item__utilization_plans',
             queryset=LicenseItemPlan.objects.select_related('item_name'),
         ),
@@ -397,3 +403,82 @@ def destroy_allotment(self, request, pk=None):
 
 
 AllotmentViewSet.destroy = destroy_allotment
+
+DGFT_REFRESH_TOKEN_SALT = "allotment-dgft-transfer-refresh"
+
+
+@action(detail=False, methods=["post", "get"], url_path="fetch-dgft", permission_classes=[AllotmentPermission])
+def fetch_dgft(self, request):
+    return _fetch_dgft(self, request)
+
+
+@action(detail=True, methods=["post"], url_path="fetch-dgft", permission_classes=[AllotmentPermission])
+def fetch_detail_dgft(self, request, pk=None):
+    return _fetch_dgft(self, request, allotment=self.get_object())
+
+
+def _fetch_dgft(self, request, allotment=None):
+    from django.core import signing
+    from django.db.models import Count, Subquery
+    from kombu.exceptions import OperationalError
+
+    from apps.allotment.tasks import DGFT_REFRESH_LIMIT, refresh_allotted_dgft_transfers
+
+    if request.method == "POST":
+        from apps.license.management.commands.update_license_ownership import get_dgft_ownership_credentials
+
+        from apps.allotment.models import AllotmentItems
+
+        links = AllotmentItems.objects.filter(item__license_id__isnull=False)
+        if allotment is not None:
+            matching_count = 1
+            links = links.filter(allotment_id=allotment.pk)
+        else:
+            # Snapshot the filtered list before response pagination.
+            matching = self.filter_queryset(self.get_queryset()).order_by().values("pk")
+            matching_count = matching.count()
+            if not matching_count:
+                return Response({"detail": "No matching allotments found for DGFT fetching."})
+            links = links.filter(allotment_id__in=Subquery(matching))
+        counts = list(links.order_by().values("item__license_id").annotate(links=Count("pk")))
+        if not counts:
+            message = ("No DFIA licence numbers found in this allotment." if allotment is not None
+                       else "No DFIA licence numbers found in the filtered allotments.")
+            return Response({"detail": message})
+        licence_ids = [entry["item__license_id"] for entry in counts]
+        summary = {
+            "matching_allotments": matching_count,
+            "total": len(licence_ids),
+            "duplicates_skipped": sum(entry["links"] - 1 for entry in counts),
+        }
+        if not all(get_dgft_ownership_credentials()[:3]):
+            return Response({"detail": "DGFT credentials are not configured."}, status=503)
+        try:
+            job = refresh_allotted_dgft_transfers.delay(licence_ids, summary)
+        except OperationalError:
+            return Response({"detail": "The DGFT refresh worker is unavailable."}, status=503)
+        token = signing.dumps((request.user.pk, job.id), salt=DGFT_REFRESH_TOKEN_SALT)
+        return Response({"token": token, **summary}, status=202)
+
+    try:
+        user_id, job_id = signing.loads(
+            request.query_params.get("token", ""), salt=DGFT_REFRESH_TOKEN_SALT,
+            max_age=DGFT_REFRESH_LIMIT + 3600,
+        )
+    except signing.BadSignature:
+        return Response({"detail": "Invalid or expired DGFT refresh token."}, status=404)
+    if user_id != request.user.pk:
+        return Response(status=404)
+    job = refresh_allotted_dgft_transfers.AsyncResult(job_id)
+    if job.state in {"FAILURE", "REVOKED"}:
+        return Response({"state": "failed", "error": "The DGFT refresh stopped before completing."})
+    if job.state == "SUCCESS":
+        return Response({"state": "completed", **job.result})
+    if job.state == "PROGRESS":
+        return Response({"state": "running", **job.info})
+    return Response({"state": "queued"})
+
+
+AllotmentViewSet.fetch_dgft = fetch_dgft
+
+AllotmentViewSet.fetch_detail_dgft = fetch_detail_dgft

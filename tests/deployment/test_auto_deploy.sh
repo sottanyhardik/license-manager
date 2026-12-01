@@ -17,7 +17,7 @@ cat > "$TMP/bin/ssh" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 printf 'ssh\n' >> "$DEPLOY_TEST_EVENTS"
-printf '%s\n' "$*" >> "$DEPLOY_TEST_SSH_ARGS"
+printf '%s\n' "${@: -2:1}" >> "$DEPLOY_TEST_SSH_ARGS"
 count=$(grep -c '^' "$DEPLOY_TEST_EVENTS")
 cat >/dev/null || true
 [[ "${MOCK_SSH_FAILURE_EVENT:-0}" != "$count" ]] || exit 42
@@ -33,7 +33,12 @@ set -euo pipefail
 printf 'curl\n' >> "$DEPLOY_TEST_EVENTS"
 printf '200'
 EOF
-chmod +x "$TMP/bin/ssh" "$TMP/bin/scp" "$TMP/bin/curl"
+cat > "$TMP/bin/sshpass" <<'EOF'
+#!/usr/bin/env bash
+shift
+exec "$@"
+EOF
+chmod +x "$TMP/bin/"*
 
 run_deploy() {
   (
@@ -52,20 +57,13 @@ run_deploy() {
 rm -f "$TMP/events" "$TMP/ssh-args"
 run_deploy >"$TMP/output" 2>&1
 
-# Three configured servers, with one remote deploy then one health check each.
-[[ $(grep -c '^ssh$' "$TMP/events") -eq 3 ]]
-[[ $(grep -c '^curl$' "$TMP/events") -eq 3 ]]
-[[ $(wc -l < "$TMP/ssh-args") -eq 3 ]]
-[[ $(sed -n '1p' "$TMP/events") == ssh ]]
-[[ $(sed -n '2p' "$TMP/events") == curl ]]
-[[ $(sed -n '3p' "$TMP/events") == ssh ]]
-[[ $(sed -n '4p' "$TMP/events") == curl ]]
-[[ $(sed -n '5p' "$TMP/events") == ssh ]]
-[[ $(sed -n '6p' "$TMP/events") == curl ]]
+# The default deploy reaches only the new server, then checks its health.
+[[ $(cat "$TMP/ssh-args") == django@168.144.157.41 ]]
+[[ $(cat "$TMP/events") == $'ssh\ncurl' ]]
+grep -Fq 'Deployed: 168.144.157.41 → https://license-manager.duckdns.org' "$TMP/output"
 ! grep -Fq 'not-a-real-secret' "$TMP/output"
 
-# A real remote-stage failure must leave a non-zero deploy result. The script
-# continues to report the remaining configured servers then returns failure.
+# A remote-stage failure must return a non-zero result and skip health checks.
 rm -f "$TMP/events" "$TMP/ssh-args"
 if (
   cd "$TMP/repo"
@@ -73,12 +71,13 @@ if (
     DEPLOY_TEST_EVENTS="$TMP/events" \
     DEPLOY_TEST_SSH_ARGS="$TMP/ssh-args" \
     DEPLOY_PASSWORD='not-a-real-secret' \
-    MOCK_SSH_FAILURE_EVENT=3 \
+    MOCK_SSH_FAILURE_EVENT=1 \
     bash "$SCRIPT" </dev/null
 ) >"$TMP/failure-output" 2>&1; then
   echo 'expected mocked remote deployment failure' >&2
   exit 1
 fi
+[[ $(cat "$TMP/events") == ssh ]]
 ! grep -Fq 'not-a-real-secret' "$TMP/failure-output"
 
 echo 'auto-deploy zero-argument mock contract: passed'

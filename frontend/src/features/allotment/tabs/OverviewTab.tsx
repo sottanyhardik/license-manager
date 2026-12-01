@@ -1,3 +1,5 @@
+import { Button } from "@/components/ui/button";
+import { BoeTab } from "./BoeTab";
 import { ModuleAccordion } from "@/components/workspace";
 import { DetailQueryBoundary } from "../DetailQueryBoundary";
 import { FieldGrid, type FieldSpec } from "@/components/shared/FieldGrid";
@@ -24,6 +26,8 @@ const SECTIONS: { id: string; title: string; defaultOpen?: boolean; fields: Fiel
         { key: "alloted_quantity", label: "Allotted Qty" },
         { key: "balanced_quantity", label: "Balanced Qty" },
         { key: "allotted_value", label: "Allotted Value" },
+        { key: "balanced_value", label: "Remaining Value" },
+        { key: "allocation_completion", label: "Allocation Completion" },
         { key: "unit_value_per_unit", label: "Unit Value" },
         { key: "cif_fc", label: "CIF (FC)" },
         { key: "exchange_rate", label: "Exchange Rate" },
@@ -45,18 +49,40 @@ const SECTIONS: { id: string; title: string; defaultOpen?: boolean; fields: Fiel
 ];
 
 /** Overview: `allotments/:id/` header fields, as received. */
-export function OverviewTab({ id }: { id: number }) {
+export function OverviewTab({ id, canViewBoes, boesOpen, onToggleBoes }: {
+    id: number;
+    canViewBoes: boolean;
+    boesOpen: boolean;
+    onToggleBoes: () => void;
+}) {
     return (
         <DetailQueryBoundary id={id}>
-            {(record) => (
-                <ModuleAccordion
-                    persistKey={`allotment:${id}:overview`}
-                    sections={SECTIONS.map((s) => ({
-                        id: s.id, title: s.title, defaultOpen: s.defaultOpen,
-                        render: () => <FieldGrid record={record} fields={s.fields} />,
-                    }))}
-                />
-            )}
+            {(record) => {
+                const requiredQty = Number(record.required_quantity);
+                const allottedQty = Number(record.alloted_quantity ?? 0);
+                const allocationCompletion = requiredQty > 0 && Number.isFinite(allottedQty)
+                    ? `${Math.min(100, Math.round(allottedQty / requiredQty * 100))}%`
+                    : "—";
+                return (
+                    <div className="space-y-3">
+                        <ModuleAccordion
+                            persistKey={`allotment:${id}:overview`}
+                            sections={SECTIONS.map((section) => ({
+                                id: section.id, title: section.title, defaultOpen: section.defaultOpen,
+                                render: () => <FieldGrid record={{ ...record, allocation_completion: allocationCompletion }} fields={section.fields} />,
+                            }))}
+                        />
+                        {canViewBoes && (
+                            <section aria-label="Linked bills of entry" className="space-y-2">
+                                <Button variant="outline" size="sm" aria-expanded={boesOpen} onClick={onToggleBoes}>
+                                    View linked BOEs
+                                </Button>
+                                {boesOpen && <BoeTab id={id} />}
+                            </section>
+                        )}
+                    </div>
+                );
+            }}
         </DetailQueryBoundary>
     );
 }

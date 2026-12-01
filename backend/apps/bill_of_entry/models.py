@@ -377,6 +377,15 @@ class BillOfEntryModel(AuditModel):
 # Row Details
 # -----------------------------
 class RowDetails(AuditModel):
+    child_membership = models.ForeignKey(
+        "core.ItemNameChildMembership", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="boe_rows",
+    )
+    attributed_sub_item = models.ForeignKey(
+        "core.ItemNameModel", on_delete=models.PROTECT, null=True, blank=True,
+        related_name="attributed_boe_rows",
+    )
+    sub_item_attribution_exception = models.CharField(max_length=32, blank=True, default="")
     bill_of_entry = models.ForeignKey(
         BillOfEntryModel,
         on_delete=models.CASCADE,

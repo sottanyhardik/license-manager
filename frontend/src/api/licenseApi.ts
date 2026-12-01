@@ -172,13 +172,27 @@ export const fetchItemPlans = async <T = ApiRecord>(licenseId: ApiId): Promise<T
  * Create/update many plan lines for a license in one call.
  * lines = [{import_item, planned_quantity, planned_cif_fc, planned_cif_inr?, note?}]
  */
-export const bulkUpsertItemPlans = async <T = ApiRecord>(licenseId: ApiId, lines: ApiRecord[]): Promise<T> => {
+export const bulkUpsertItemPlans = async <T = ApiRecord>(
+    licenseId: ApiId, lines: ApiRecord[], planningGroup?: number,
+): Promise<T> => {
     const response = await api.post('license-item-plans/bulk-upsert/', {
         license: licenseId,
         lines,
+        ...(planningGroup === undefined ? {} : {planning_group: planningGroup}),
     });
     return response.data;
 };
+
+export type PlanningPricePreview = {
+    lines: { request_index: number; unit_price: string; planned_cif_fc: string; planned_quantity: string }[];
+    remaining_cif: string;
+};
+
+export const previewItemPlanPrices = async (
+    licenseId: ApiId, lines: ApiRecord[], planningGroup: number, signal: AbortSignal,
+): Promise<PlanningPricePreview> => (await api.post("license-item-plans/price-preview/", {
+    license: licenseId, lines, planning_group: planningGroup,
+}, { signal })).data;
 
 /**
  * Create a single plan line.

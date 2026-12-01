@@ -14,13 +14,15 @@ Concrete viewsets for all 17 masters are generated from MASTER_REGISTRY.
 import hashlib
 
 from django.db.models import Count, Max
+from django.db.models.deletion import ProtectedError
 from django.utils.dateparse import parse_datetime
 from django.utils.http import quote_etag
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
-from .models import MASTER_REGISTRY, MasterChange
+from .models import MASTER_REGISTRY, ItemName, MasterChange
 from .pagination import ChangeFeedCursorPagination
 from .serializers import SERIALIZERS, MasterChangeSerializer
 
@@ -60,6 +62,14 @@ class MasterViewSet(viewsets.ModelViewSet):
         max_modified, count, etag = self._meta_values()
         return Response({"max_modified": max_modified, "count": count, "etag": etag})
 
+    def perform_destroy(self, instance):
+        if isinstance(instance, ItemName) and instance.parent_id:
+            raise ValidationError({"detail": "Review child deletion in License Manager."})
+        try:
+            super().perform_destroy(instance)
+        except ProtectedError as exc:
+            raise ValidationError({"detail": "This record is referenced by existing records."}) from exc
+
     @action(detail=False, methods=["post"], url_path="delete_by_key")
     def delete_by_key(self, request):
         """Delete the row identified by its NATURAL KEY (ids diverge across
@@ -86,7 +96,7 @@ class MasterViewSet(viewsets.ModelViewSet):
         # .delete() would emit the MasterChange, but iterating keeps the natural
         # key available and is trivial volume for a single-key delete).
         for obj in Model.objects.filter(**{field: key}):
-            obj.delete()
+            self.perform_destroy(obj)
             deleted += 1
         return Response({"deleted": deleted}, status=status.HTTP_200_OK)
 
@@ -123,7 +133,7 @@ def _make_viewset(model, natural_key):
         f"{model.__name__}ViewSet",
         (MasterViewSet,),
         {
-            "queryset": model.objects.all(),
+            "queryset": model.objects.select_related("parent") if model is ItemName else model.objects.all(),
             "serializer_class": SERIALIZERS[model],
             "natural_key_field": natural_key,
         },

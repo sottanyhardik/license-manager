@@ -88,9 +88,11 @@ def _apply_form_import_items(import_item, items):
         return
     from apps.license.services.product_intelligence.import_item_approval import approval_for
 
-    if import_item.pk and approval_for(import_item) is not None:
+    if import_item.pk and (
+        import_item.confirmed_norm_parent_id or import_item.mapping_reapproval_required or approval_for(import_item) is not None
+    ):
         # Owner amendment 2026-11-20: an approved (or cleared) Description + HSN mapping is changed only in Licence Detail →
-        # Import Items / Product Mapping → Approved; the form's stale items are ignored.
+        # Import Items; the form's stale items are ignored.
         logging.getLogger(__name__).info("Import item %s: approved Description + HSN mapping kept; licence form items ignored", import_item.id)
         return
     wanted = {getattr(item, 'pk', item) for item in items}

@@ -193,8 +193,17 @@ class LicenseImportItemSerializer(serializers.ModelSerializer):
                 wanted = sorted({getattr(i, "pk", i) for i in value})
                 if wanted != sorted(instance.items.values_list("pk", flat=True)):
                     raise serializers.ValidationError(
-                        "This Description + HSN has an approved mapping — change it in Licence Detail → Import Items or Product Mapping → Approved.")
+                        "This Description + HSN has an approved mapping — change it in Licence Detail → Import Items.")
         return value
+    def update(self, instance, validated_data):
+        # DRF applies many-to-many writes after the source identity edit.
+        # Discard the form's stale selection if the edit requires reapproval.
+        items = validated_data.pop("items", None)
+        updated = super().update(instance, validated_data)
+        if items is not None and not updated.mapping_reapproval_required:
+            updated.items.set(items)
+        return updated
+
     license_date = IndianDateField(source="license.license_date", read_only=True, allow_null=True)
     license_expiry_date = IndianDateField(source="license.license_expiry_date", read_only=True, allow_null=True)
     notification_number = serializers.SlugRelatedField(source="license.notification_number", slug_field="code", read_only=True)
@@ -301,10 +310,39 @@ class LicenseImportItemSerializer(serializers.ModelSerializer):
             return f"{obj.hs_code.hs_code}"
         return None
 
+    def _live_item_map(self, key, builder, obj):
+        """Bulk live map (D-D, owner 2026-11-20) cached in the shared context.
+
+        Callers may pre-supply ``context[key]``; otherwise the first lookup
+        builds it once for every sibling of the enclosing list serializer (or
+        just *obj* when standalone) — never one engine call per row.
+        """
+        live_map = self.context.get(key)
+        if live_map is None or obj.id not in live_map:
+            items = [obj]
+            parent = getattr(self, 'parent', None)
+            siblings = getattr(parent, 'instance', None) if isinstance(parent, serializers.ListSerializer) else None
+            if siblings is not None:
+                sibling_items = [item for item in siblings if isinstance(item, LicenseImportItemsModel)]
+                if any(item.id == obj.id for item in sibling_items):
+                    items = sibling_items
+            live_map = {**(live_map or {}), **builder(items)}
+            self.context[key] = live_map
+        return live_map.get(obj.id)
+
     def get_available_quantity(self, obj):
-        # Stored field is kept in sync by update_balance_values / the bulk
-        # serializer flow; reading it avoids N round-trips per list response.
-        return float(obj.available_quantity or 0)
+        # D-D / D-F (owner 2026-11-20): LIVE available quantity (one formula,
+        # 3 dp), not the stored cache column. Field name/type unchanged.
+        from apps.license.services.item_live_values import item_available_qty_map
+
+        if self._include_canonical_quantity():
+            # Same formula as `item_available_qty_map` (signed engine value
+            # floored at 0, 3 dp) from the batch already computed for the
+            # canonical fields — avoids a second engine call per page.
+            from apps.core.constants import DEC_0
+            return float(self._qty_3dp(max(self._unfloored_available_quantity(obj), DEC_0)))
+        value = self._live_item_map('available_quantity_map', item_available_qty_map, obj)
+        return float(value) if value is not None else 0.0
 
     def get_available_value(self, obj):
         """
@@ -328,7 +366,10 @@ class LicenseImportItemSerializer(serializers.ModelSerializer):
         if value_map is not None:
             value = value_map.get(obj.id)
             return float(value) if value is not None else 0.0
-        return float(obj.available_value_calculated or 0)
+        from apps.license.services.item_live_values import item_available_value_map
+
+        value = self._live_item_map('available_value_map', item_available_value_map, obj)
+        return float(value) if value is not None else 0.0
 
     # All balance read-outs use the stored fields (kept in sync by
     # update_balance_values + the bulk serializer flow). Reading from the

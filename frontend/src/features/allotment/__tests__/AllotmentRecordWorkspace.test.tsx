@@ -88,6 +88,9 @@ describe("Allotment register rows", () => {
         expect(within(a).getByText("INV-101")).toBeInTheDocument();
         expect(within(a).getByText("0310001111 +1")).toHaveAttribute("title", "0310001111, 0310002222");
         expect(within(a).getByText("Acme Foods")).toBeInTheDocument();
+        expect(within(a).queryByText("Transfer Status")).not.toBeInTheDocument();
+        expect(within(a).queryByText("Receiving company - 10-10-2026 - Pending")).not.toBeInTheDocument();
+        expect(within(a).queryByText("Pending Acceptance")).not.toBeInTheDocument();
         expect(within(row(102)).getByText("BOE linked")).toBeInTheDocument();
         expect(within(row(102)).getByText("No invoice")).toBeInTheDocument();
         expect(within(row(103)).getByText("-5")).toBeInTheDocument();
@@ -102,24 +105,49 @@ describe("Allotment register rows", () => {
         expect(screen.queryByRole("tablist")).toBeNull();
     });
 
+    it("shows the linked DFIA items and refreshes only the open allotment", async () => {
+        vi.mocked(api.post).mockResolvedValue({ data: { detail: "No work queued" } });
+        get.mockResolvedValueOnce({ data: ALLOTMENT_FIXTURES[0] });
+        const user = setup();
+        const a = row(101);
+        await user.click(within(a).getByRole("button", { name: "Expand allotment #101" }));
+        expect(await within(a).findByText("98%")).toBeInTheDocument();
+        const allotmentDate = within(a).getByText("01-10-2026");
+        const productDescription = within(a).getByText("Palm Oil, Palm Oil RBD");
+        await user.click(within(a).getByRole("tab", { name: "DGFT Transfer" }));
+        expect(within(a).getByText("01-10-2026")).toBe(allotmentDate);
+        expect(within(a).getByText("Palm Oil, Palm Oil RBD")).toBe(productDescription);
+        const table = await within(a).findByRole("table", { name: "DFIA transfers" });
+        expect(within(table).getByText("INNSA1")).toBeInTheDocument();
+        expect(within(table).getByText("12,345")).toBeInTheDocument();
+        expect(within(table).getByText("Receiving company - 10-10-2026 - Pending")).toBeInTheDocument();
+        expect(within(table).getByText("Status Unavailable")).toBeInTheDocument();
+        await user.click(within(a).getByRole("button", { name: "Fetch from DGFT" }));
+        expect(api.post).toHaveBeenCalledWith("allotments/101/fetch-dgft/", undefined, { params: undefined });
+
+        await user.click(within(row(103)).getByRole("button", { name: "Expand allotment #103" }));
+        await user.click(within(row(103)).getByRole("tab", { name: "DGFT Transfer" }));
+        expect(await within(row(103)).findByText("No DFIA licences are linked to this allotment.")).toBeInTheDocument();
+        expect(within(row(103)).queryByRole("button", { name: "Fetch from DGFT" })).not.toBeInTheDocument();
+    });
+
     it("lazy-loads each tab from its existing endpoint and hides tabs without data", async () => {
         const user = setup({ roles: ["ALLOTMENT_MANAGER", "BOE_VIEWER"] });
         await user.click(within(row(101)).getByRole("button", { name: "Expand allotment #101" }));
         const a = row(101);
         const tabs = within(a).getAllByRole("tab").map((t) => t.textContent);
         // 101 is not BOE-linked → no BOE tab; History needs USER_MANAGER.
-        expect(tabs).toEqual(["Overview", "Allotted Licences (2)", "Allocation", "Allocate Licence", "Documents", "Edit"]);
+        expect(tabs).toEqual(["Overview", "Allotted Licences (2)", "Allocate Licence", "DGFT Transfer", "Documents", "Edit"]);
         await user.click(await within(a).findByRole("button", { name: "Shipment & contact" }));
         expect(within(a).getByText("Contact-101")).toBeInTheDocument();
         expect(urls()).toEqual(["allotments/101/"]);
 
-        await user.click(within(a).getByRole("tab", { name: "Allocation" }));
-        expect(await within(a).findByText("ALLOTTED-101")).toBeInTheDocument();
-        expect(within(a).getByText("Palm Oil RBD")).toBeInTheDocument();
-        expect(urls()).toEqual(["allotments/101/"]);
-
         await user.click(within(a).getByRole("tab", { name: /Allotted Licences/ }));
         const table = await within(a).findByRole("table", { name: "Allotted licences" });
+        expect(within(table).getByText("Palm Oil RBD")).toBeInTheDocument();
+        expect(within(table).getByText("Standard Palm Oil")).toBeInTheDocument();
+        expect(within(table).getByText("Total DFIA allocation")).toBeInTheDocument();
+        expect(within(table).queryByRole("columnheader", { name: "Transfer Status" })).toBeNull();
         expect(await within(table).findByText("SION-11")).toBeInTheDocument();
         expect(within(table).getAllByText("$1,234.50")).toHaveLength(2);
         // Outstanding + status come from each licence's own ledger row for ALT-101 (never another allotment's).
@@ -132,17 +160,21 @@ describe("Allotment register rows", () => {
         expect(urls()).toContain("licenses/11/overview-allotments/");
     });
 
-    it("shows the BOE tab only for BOE-linked allotments and BOE readers", async () => {
-        let user = setup({ roles: ["ALLOTMENT_MANAGER", "BOE_VIEWER"] });
+    it("keeps seven tabs and loads linked BOEs on demand from Overview", async () => {
+        let user = setup({ roles: ["ALLOTMENT_MANAGER", "BOE_VIEWER", "USER_MANAGER"] });
         await user.click(within(row(102)).getByRole("button", { name: "Expand allotment #102" }));
-        await user.click(within(row(102)).getByRole("tab", { name: "BOE" }));
+        expect(within(row(102)).getAllByRole("tab").map((tab) => tab.textContent)).toEqual([
+            "Overview", "Allotted Licences (1)", "Allocate Licence", "DGFT Transfer", "Documents", "Edit", "History",
+        ]);
+        expect(urls()).not.toContain("bill-of-entries/");
+        await user.click(await within(row(102)).findByRole("button", { name: "View linked BOEs" }));
         expect(await within(row(102)).findByText("BOE-77")).toBeInTheDocument();
         expect(get).toHaveBeenCalledWith("bill-of-entries/", expect.objectContaining({ params: { allotment: 102, page_size: 100 } }));
 
         document.body.innerHTML = "";
         user = setup({ roles: ["ALLOTMENT_MANAGER"] });
         await user.click(within(row(102)).getByRole("button", { name: "Expand allotment #102" }));
-        expect(within(row(102)).queryByRole("tab", { name: "BOE" })).toBeNull();
+        expect(within(row(102)).queryByRole("button", { name: "View linked BOEs" })).toBeNull();
     });
 
     it("edits inline and returns to Overview on save or cancel", async () => {

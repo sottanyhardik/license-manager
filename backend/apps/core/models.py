@@ -359,6 +359,9 @@ class ItemGroupModel(MasterSyncMixin, AuditModel):
 class ItemNameModel(MasterSyncMixin, AuditModel):
     group = models.ForeignKey('core.ItemGroupModel', on_delete=models.CASCADE, related_name='items', null=True,
                               blank=True)
+    parent = models.ForeignKey(
+        "self", on_delete=models.PROTECT, related_name="sub_items", null=True, blank=True,
+    )
     name = models.CharField(max_length=255, unique=True)
     is_active = models.BooleanField(default=True)
     sion_norm_class = models.ForeignKey(
@@ -392,6 +395,17 @@ class ItemNameModel(MasterSyncMixin, AuditModel):
 
     class Meta:
         ordering = ['display_order', 'group__name', 'name']
+        constraints = [
+            models.CheckConstraint(
+                condition=~models.Q(pk=models.F("parent_id")),
+                name="item_name_cannot_parent_itself",
+            ),
+            models.UniqueConstraint(
+                fields=["parent", "normalized_name"],
+                condition=models.Q(parent__isnull=False),
+                name="unique_normalized_item_name_per_parent",
+            ),
+        ]
 
     def get_natural_key_values(self):
         return (self.name,)
@@ -403,6 +417,8 @@ class ItemNameModel(MasterSyncMixin, AuditModel):
 
     def save(self, *args, **kwargs):
         self.normalized_name = self.normalize_name(self.name)
+        if kwargs.get("update_fields") is not None and "name" in kwargs["update_fields"]:
+            kwargs["update_fields"] = {*kwargs["update_fields"], "normalized_name"}
         super().save(*args, **kwargs)
 
     def __str__(self):
@@ -410,6 +426,30 @@ class ItemNameModel(MasterSyncMixin, AuditModel):
 
     def get_absolute_url(self):
         return reverse('masters:itemnamemodel-list')
+
+
+class ItemNameNormMembership(AuditModel):
+    norm = models.ForeignKey("core.SionNormClassModel", on_delete=models.PROTECT)
+    parent = models.ForeignKey(ItemNameModel, on_delete=models.PROTECT, related_name="norm_memberships")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["norm", "parent"], name="unique_item_name_norm_parent"),
+        ]
+
+
+class ItemNameChildMembership(AuditModel):
+    norm_parent = models.ForeignKey(
+        ItemNameNormMembership, on_delete=models.PROTECT, related_name="child_memberships",
+    )
+    product = models.ForeignKey(ItemNameModel, on_delete=models.PROTECT, related_name="child_memberships")
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["norm_parent", "product"], name="unique_item_name_norm_child"),
+        ]
 
 
 class HSCodeModel(MasterSyncMixin, AuditModel):

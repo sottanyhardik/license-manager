@@ -1,6 +1,6 @@
 import type { DetailTab } from "@/components/workspace";
 
-import { BoeItemsTable } from "./BoeItemsTable";
+import { BoeImportItemsTab } from "./BoeItemsTable";
 import { OverviewTab } from "./tabs/OverviewTab";
 import { BoeDetailsTab } from "./tabs/BoeDetailsTab";
 import { LicenceMappingTab } from "./tabs/LicenceMappingTab";
@@ -21,7 +21,7 @@ export function buildBoeRecordTabs(
     return [
         { id: "overview", label: "Overview", render: () => <OverviewTab item={item} omit={overviewOmit} /> },
         { id: "boe-details", label: "BOE Details", render: () => <BoeDetailsTab boeId={item.id} /> },
-        { id: "import-items", label: "Import Items", render: () => <BoeItemsTable rows={rows} /> },
+        { id: "import-items", label: "Import Items", render: () => <BoeImportItemsTab item={item} /> },
         { id: "licence-mapping", label: "Licence Mapping", render: () => <LicenceMappingTab rows={rows} /> },
         { id: "allotment-mapping", label: "Allotment Mapping", render: () => <AllotmentMappingTab allotment={item.allotment} /> },
         {

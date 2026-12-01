@@ -80,7 +80,20 @@ class LicenseExportItemModel(models.Model):
 # -----------------------------
 # Import Items
 # -----------------------------
+class LicenseImportItemsQuerySet(models.QuerySet):
+    def bulk_create(self, objs, *args, **kwargs):
+        created = super().bulk_create(objs, *args, **kwargs)
+        ids = [row.pk for row in created if row.pk and (row.description or "").strip()]
+        if ids:
+            from apps.license.services.product_intelligence.description_mapping import schedule_bulk_mapping
+
+            schedule_bulk_mapping(ids, using=self.db)
+        return created
+
+
 class LicenseImportItemsModel(models.Model):
+    objects = LicenseImportItemsQuerySet.as_manager()
+
     serial_number = models.IntegerField(default=0)
     license = models.ForeignKey("license.LicenseDetailsModel", on_delete=models.CASCADE,
                                 related_name="import_license",
@@ -90,6 +103,14 @@ class LicenseImportItemsModel(models.Model):
     items = models.ManyToManyField(ItemNameModel, blank=True, related_name="license_import_item")
 
     description = models.CharField(max_length=2000, blank=True, db_index=True, null=True)
+    confirmed_norm_parent = models.ForeignKey(
+        "core.ItemNameNormMembership", on_delete=models.PROTECT, null=True, blank=True, editable=False,
+        related_name="confirmed_import_items",
+    )
+    mapping_reapproval_required = models.BooleanField(default=False, editable=False)
+    mapping_source_revision = models.PositiveIntegerField(default=0, editable=False)
+    legacy_mapping_version = models.ForeignKey("license.ImportItemMappingApprovalVersion", null=True, blank=True,
+                                               editable=False, on_delete=models.PROTECT, related_name="+")
     quantity = models.DecimalField(max_digits=15, decimal_places=3, default=DEC_000)
     old_quantity = models.DecimalField(max_digits=15, decimal_places=3, default=DEC_000)
     unit = models.CharField(max_length=10, choices=UNIT_CHOICES, default=KG)
@@ -137,7 +158,20 @@ class LicenseImportItemsModel(models.Model):
         # `condition_type` + `license.services.condition_pool`; the boolean is
         # kept purely as a fast filter/index for existing queries.
         self.is_restricted = bool((self.condition_type or "").strip())
-        super().save(*args, **kwargs)
+        update_fields = kwargs.get("update_fields")
+        identity_fields = {"description", "hs_code", "hs_code_id", "license", "license_id"}
+        if self._state.adding or (update_fields is not None and not identity_fields.intersection(update_fields)):
+            return super().save(*args, **kwargs)
+        # Hold the source lock through the edit and its applicability audit.
+        from apps.license.services.product_intelligence.import_item_approval import invalidate_source_edit, lock_licences
+
+        with transaction.atomic(using=kwargs.get("using") or self._state.db):
+            previous_licence = type(self).objects.filter(pk=self.pk).values_list("license_id", flat=True).first()
+            lock_licences({previous_licence, self.license_id} - {None})
+            changed = invalidate_source_edit(self, update_fields)
+            if changed and update_fields is not None:
+                kwargs["update_fields"] = set(update_fields) | {"mapping_reapproval_required", "mapping_source_revision", "legacy_mapping_version", "confirmed_norm_parent"}
+            return super().save(*args, **kwargs)
 
     @cached_property
     def required_cif(self) -> Decimal:
@@ -224,9 +258,11 @@ class LicenseImportItemsModel(models.Model):
               All items on this licence sharing the same condition_type share
               that pool. available_value = min(pool_remaining, license_balance).
               (Computed via `license.services.condition_pool`.)
-        3. If the import credit row carries a positive FC CIF, non-% items
-              use that item's own CIF less its own applicable BOE/allotment
-              usage.  A zero-CIF item instead uses the live licence balance.
+        3. D-A (owner 2026-11-20): if the licence's individual_item_cif_override
+              is literally True AND the row carries a positive FC CIF, non-% items
+              use that item's own CIF less its own BOE/allotment usage; every
+              other case uses the live licence balance. Always capped at
+              max(licence balance, 0).
         4. If condition_type == "AU": the same CIF-source hierarchy applies;
               AU remains non-transferable, not a separate CIF pool.
         5. Otherwise (empty condition_type / "open"): use the same hierarchy.
@@ -275,9 +311,17 @@ class LicenseImportItemsModel(models.Model):
         # (zero) item CIF retains the authoritative live Financial Ledger
         # fallback; never use the denormalized LicenseBalance cache here.
         from apps.license.services.balance_calculator import ItemBalanceCalculator
-        if ItemBalanceCalculator.has_item_attributed_cif(self):
-            return ItemBalanceCalculator.calculate_item_attributed_balance(self)
-        return max(LicenseBalanceCalculator.calculate_financial_balance(self.license), DEC_0)  # CAP clamp
+        # D-A (owner 2026-11-20): item-attributed value only when the licence
+        # override is literally True; otherwise the licence balance. Always
+        # capped at max(licence balance, 0).
+        from apps.license.services.effective_cif_mode import INDIVIDUAL_ITEM, resolve_effective_cif_mode
+        license_balance = max(LicenseBalanceCalculator.calculate_financial_balance(self.license), DEC_0)  # CAP clamp
+        if (
+            resolve_effective_cif_mode(self.license) == INDIVIDUAL_ITEM
+            and ItemBalanceCalculator.has_item_attributed_cif(self)
+        ):
+            return min(ItemBalanceCalculator.calculate_item_attributed_balance(self), license_balance)
+        return license_balance
 
     @cached_property
     def license_expiry(self) -> Optional[date]:

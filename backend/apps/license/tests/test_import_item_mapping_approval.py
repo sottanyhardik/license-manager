@@ -1,4 +1,5 @@
 """Global Description + HSN -> Item Name approvals (owner amendment 2026-11-20)."""
+from datetime import date, timedelta
 from decimal import Decimal
 from unittest import mock
 
@@ -42,7 +43,7 @@ class ApprovalFixture(pivot_fixture.IntelligenceFixture):
             itemnamemodel_id__in=[self.pko.pk, self.olive.pk, self.sugar.pk, self.milk.pk]).delete()
         self.lic, self.other = self.licences
         self.r1 = self.item(self.lic, 1, HSN, DESC, "500")
-        self.r2 = self.item(self.lic, 2, HSN, "PALM KERNEL OIL ", "300")
+        self.r2 = self.item(self.lic, 2, HSN, DESC, "300")
         self.foreign = self.item(self.other, 1, HSN, DESC, "70")
         self.diff_hsn = self.item(self.other, 2, "15131100", DESC, "20")
         self.diff_desc = self.item(self.lic, 3, HSN, "Palm Kernel Oil Refined", "10")
@@ -83,6 +84,21 @@ class ApprovalTests(ApprovalFixture):
         for r in (self.r1, self.r2, self.foreign):
             assert self.links(r) == [self.pko.pk]
         assert MappingChange.objects.get(kind=MappingChange.IMPORT_ITEM_APPROVAL).import_item_ids == sorted([self.r1.pk, self.r2.pk, self.foreign.pk])
+
+    def test_legacy_multi_name_approval_leaves_new_rows_unmapped(self):
+        self.approve(self.pko)
+        legacy = ImportItemMappingApproval.objects.get()
+        legacy.additional_items.add(self.olive)
+        self.r1.items.add(self.olive)
+
+        with self.captureOnCommitCallbacks(execute=True):
+            future = self.item(self.other, 9, HSN, DESC, "40")
+
+        assert self.links(future) == []
+        assert self.links(self.r1) == sorted([self.pko.pk, self.olive.pk])
+        assert ia.apply_for_records([future]) == {
+            "covered": {future.pk}, "applied": 0, "conflicts": 1,
+        }
 
     def test_different_hsn_and_different_description_and_no_hsn_are_untouched(self):
         self.approve(self.pko)
@@ -169,29 +185,26 @@ class ApprovalTests(ApprovalFixture):
         assert self.links(self.r1) == []
         assert auto_apply(self.r1.pk) == "APPROVED" and apply_for_licence(self.lic.pk) == 0 and self.links(self.r1) == []
 
-    def test_new_record_gets_the_approval_and_hsn_change_triggers_propagation(self):
+    def test_future_exact_record_inherits_and_source_edits_require_confirmation(self):
         self.approve(self.pko)
-        new = self.item(self.lic, 20, HSN, "palm  kernel OIL.", "1")
-        new.items.clear()
         with self.captureOnCommitCallbacks(execute=True):
-            new.save()
-            LicenseImportItemsModel.objects.filter(pk=new.pk).first()
-        assert self.links(new) == []  # a plain re-save (no description / HSN change) does not touch links
-        moved = LicenseImportItemsModel.objects.get(pk=self.diff_hsn.pk)
-        assert self.links(moved) == []
-        moved.hs_code = HSCodeModel.objects.get(hs_code=HSN)
+            new = self.item(self.lic, 20, HSN, DESC, "1")
+            similar = self.item(self.lic, 21, HSN, "palm  kernel OIL.", "1")
+        assert self.links(new) == [self.pko.pk]
+        assert self.links(similar) == []
         with self.captureOnCommitCallbacks(execute=True):
-            moved.save()
-        assert self.links(moved) == [self.pko.pk]  # the new (description, HSN) combination is approved
-        again = LicenseImportItemsModel.objects.get(pk=new.pk)
-        again.description = "palm kernel oil  "
-        again.items.clear()
-        with self.captureOnCommitCallbacks(execute=True):
-            again.description = "PALM KERNEL OIL (x)"
-            again.save()
-            again.description = DESC
-            again.save()
-        assert self.links(again) == [self.pko.pk]
+            self.diff_hsn.hs_code = HSCodeModel.objects.get(hs_code=HSN)
+            self.diff_hsn.save(update_fields=["hs_code"])
+            new.description = "Palm kernel Oil"
+            new.save(update_fields=["description"])
+            new.description = DESC
+            new.save(update_fields=["description"])
+        assert self.links(self.diff_hsn) == self.links(new) == []
+        self.diff_hsn.refresh_from_db()
+        new.refresh_from_db()
+        assert self.diff_hsn.mapping_reapproval_required and new.mapping_reapproval_required
+        assert new.mapping_source_revision == 2
+        assert self.links(self.foreign) == [self.pko.pk]
 
     # 6 ---------------------------------------------------------------------------------------------------------------
     def test_reassign_is_versioned_and_idempotent(self):
@@ -306,7 +319,7 @@ class ApprovalTests(ApprovalFixture):
         assert self.diff_desc.pk not in after and not ({self.r1.pk, self.r2.pk, self.foreign.pk} & after)
         suggestion = {"source_key": "k", "description": DESC, "import_item_ids": [self.r1.pk, self.diff_hsn.pk], "hsn_code": HSN, "sion": "PI1",
                       "sion_known": True, "band": "HIGH", "confidence": 100, "checks": {}, "explanation": "", "suggestion": {"item_id": self.olive.pk}}
-        with pytest.raises(MatchValidationError, match="1 record\\(s\\) have an approved Description \\+ HSN mapping — revise it in Product Mapping → Approved"):
+        with pytest.raises(MatchValidationError, match="1 record\\(s\\) have an approved Description \\+ HSN mapping — revise it in Licence Detail → Import Items"):
             decide(suggestions=[suggestion], decision=ProductMatchDecision.APPROVED, user=self.user, item_id=self.olive.pk)
         assert self.links(self.diff_hsn) == []
         decision = ProductMatchDecision.objects.create(source_key="k", source_description=DESC, normalized_description="x", import_item_ids=[self.r1.pk],
@@ -363,7 +376,7 @@ class ApprovalTests(ApprovalFixture):
         self.foreign.items.set([self.sugar])
         self.r1.items.set([self.sugar])
         ov.save_overrides(license_id=self.lic.pk, changes=[{"import_item_id": self.r2.pk, "item_id": None, "expected_item_ids": []}], user=self.user)
-        p = ia.preview(description=" palm kernel oil ", hsn=HSN)
+        p = ia.preview(description=DESC, hsn=HSN)
         assert p["records"] == 3 and p["licences"] == 2 and p["overridden"] == 1
         assert p["licence_numbers"] == ["PIVOT-INT-000", "PIVOT-INT-001"]
         assert p["current_item_sets"] == {self.sugar.name: 2, "": 1}  # Item Names, never id lists
@@ -491,7 +504,7 @@ class ApprovalReviewFixTests(ApprovalFixture):
         for r in (a, b, c, d):
             r.items.clear()
         assert ia.clean_hsn(" \t1513190\u00a0\n") == "1513190" and ia.combination(c)[2] == "1513190"
-        assert sorted(r.pk for r in ia.records_for(ia.combination(a)[1], "1513190")) == sorted([a.pk, b.pk, c.pk, d.pk])
+        assert sorted(r.pk for r in ia.records_for(DESC, "1513190")) == sorted([a.pk, b.pk, c.pk, d.pk])
         pending_before = counts(fresh=True)["import"]["records"]
         res = ia.approve(description=DESC, hsn="\t1513190 ", item_id=self.pko.pk, user=self.user)
         assert res["records"] == 4 and res["applied"] == 4
@@ -579,6 +592,107 @@ class ApprovalApiTests(ApprovalFixture):
         assert rec.status_code == 201 and rec.json()["propagation"] == [] and self.links(self.r1) == [self.sugar.pk] and self.links(self.r2) == []
         assert ImportItemNameOverride.objects.filter(import_item=self.r1).exists()
 
+    def test_compact_save_returns_the_exact_changed_rows_across_licences(self):
+        response = self.api(self.user).post(
+            self.SAVE.format(self.lic.pk) + "?return=changes",
+            {"changes": [self.change(self.r1, self.pko)]}, format="json",
+        )
+        assert response.status_code == 201
+        data = response.json()
+        assert data["rows"] == []
+        assert set(data["propagation"][0]["applied_ids"]) == {self.r1.pk, self.r2.pk, self.foreign.pk}
+
+    def test_global_selection_rejects_multiple_canonical_names(self):
+        change = self.change(self.r1, None)
+        del change["item_id"]
+        response = self.api(self.user).post(
+            self.SAVE.format(self.lic.pk) + "?return=changes",
+            {"changes": [{**change, "item_ids": [self.pko.pk, self.olive.pk]}]},
+            format="json",
+        )
+        assert response.status_code == 400
+        assert self.links(self.r1) == self.links(self.foreign) == []
+
+    def test_report_opt_in_saves_multiple_names_and_rejects_stale_changes(self):
+        client = self.api(self.user)
+        url = self.SAVE.format(self.lic.pk) + "?return=changes"
+        change = {
+            "import_item_id": self.r1.pk, "item_ids": [self.pko.pk, self.olive.pk],
+            "expected_item_ids": [], "scope": "global",
+        }
+        body = {"extend_sion": True, "allow_multiple": True, "changes": [change]}
+        response = client.post(url, body, format="json")
+        assert response.status_code == 201, response.content
+        assert set(self.links(self.r1)) == set(self.links(self.foreign)) == {self.pko.pk, self.olive.pk}
+
+        change["item_ids"] = [self.olive.pk]
+        response = client.post(url, body, format="json")
+        assert response.status_code == 409, response.content
+        assert set(self.links(self.r1)) == {self.pko.pk, self.olive.pk}
+
+        change["expected_item_ids"] = [self.pko.pk, self.olive.pk]
+        response = client.post(url, body, format="json")
+        assert response.status_code == 201, response.content
+        assert self.links(self.r1) == self.links(self.foreign) == [self.olive.pk]
+
+    def test_inline_save_adds_missing_sion_and_propagates_the_existing_pair(self):
+        other_norm = SionNormClassModel.objects.create(head_norm=self.sion.head_norm, norm_class="PX-INLINE", is_active=True)
+        self.pko.norms.set([other_norm])
+        response = self.api(self.user).post(
+            self.SAVE.format(self.lic.pk) + "?return=changes",
+            {"extend_sion": True, "changes": [self.change(self.r1, self.pko)]}, format="json",
+        )
+        assert response.status_code == 201, response.content
+        result = response.json()["propagation"][0]
+        assert result["conflicts"] == 0 and result["added_sions"] == [self.sion.norm_class]
+        assert set(result["applied_ids"]) == {self.r1.pk, self.r2.pk, self.foreign.pk}
+        assert set(self.pko.norms.values_list("pk", flat=True)) == {other_norm.pk, self.sion.pk}
+        assert self.links(self.diff_hsn) == self.links(self.diff_desc) == []
+
+    def test_inline_mapping_can_resolve_expired_licence_with_existing_permissions(self):
+        expired = date.today() - timedelta(days=11)
+        type(self.lic).objects.filter(pk=self.lic.pk).update(license_expiry_date=expired)
+        url = self.SAVE.format(self.lic.pk) + "?return=changes"
+        body = {"extend_sion": True, "changes": [self.change(self.r1, self.pko)]}
+        assert self.api(self.viewer).post(url, body, format="json").status_code == 403
+        response = self.api(self.user).post(url, body, format="json")
+        assert response.status_code == 201, response.content
+        assert set(response.json()["propagation"][0]["applied_ids"]) == {self.r1.pk, self.r2.pk, self.foreign.pk}
+        self.lic.refresh_from_db()
+        assert self.lic.license_expiry_date == expired
+
+    def test_workspace_lists_pairs_and_saves_one_name_without_affecting_other_pairs(self):
+        client = self.api(self.user)
+        workspace = {"view": "workspace", "q": "Palm Kernel Oil", "limit": 1}
+        first = client.get(self.WS, workspace)
+        assert first.status_code == 200
+        assert first.json()["total"] >= 3 and len(first.json()["rows"]) == 1
+        listing = client.get(self.WS, {**workspace, "limit": 100}).json()
+        matching = next(row for row in listing["rows"] if row["description"] == DESC and row["hsn"] == HSN)
+        assert matching["sions"] == [self.sion.norm_class] and matching["items"] == []
+        with CaptureQueriesContext(connection) as narrow:
+            client.get(self.WS, workspace)
+        with CaptureQueriesContext(connection) as wide:
+            client.get(self.WS, {**workspace, "limit": 100})
+        assert len(wide) <= len(narrow) + 2  # hydrate selected names only when the page includes them
+        request = {"description": matching["description"], "hsn_code": matching["hsn"],
+                   "item_ids": [self.pko.pk, self.pko.pk], "expected_version": matching["version"]}
+        assert self.api(self.viewer).post(self.WS + "save/", request, format="json").status_code == 403
+        other_norm = SionNormClassModel.objects.create(head_norm=self.sion.head_norm, norm_class="PX-WORK", is_active=True)
+        self.pko.norms.set([other_norm])
+        saved = client.post(self.WS + "save/", request, format="json")
+        assert saved.status_code == 201, saved.content
+        assert saved.json()["added_sions"] == [self.sion.norm_class]
+        assert set(self.pko.norms.values_list("pk", flat=True)) == {other_norm.pk, self.sion.pk}
+        assert set(saved.json()["applied_ids"]) == {self.r1.pk, self.r2.pk, self.foreign.pk}
+        assert self.links(self.diff_hsn) == self.links(self.diff_desc) == []
+        assert not any(row["key"] == matching["key"] for row in client.get(self.WS, {**workspace, "limit": 100}).json()["rows"])
+        updated = saved.json()["approval"]
+        assert {item["id"] for item in updated["items"]} == {self.pko.pk}
+        assert client.post(self.WS + "save/", request, format="json").status_code == 409
+        cleared = client.post(self.WS + "save/", {**request, "item_ids": [], "expected_version": updated["version"]}, format="json")
+        assert cleared.status_code == 201 and self.links(self.r1) == self.links(self.foreign) == []
+
     def test_licence_detail_save_errors(self):
         c = self.api(self.user)
         url = self.SAVE.format(self.lic.pk)
@@ -651,6 +765,59 @@ class ApprovalApiTests(ApprovalFixture):
         done = c.post(f"{self.WS}{aid}/revoke/", {}, format="json")
         assert done.status_code == 200 and done.json()["action"] == "REVOKE" and c.get(self.WS).json()["total"] == 0
         assert c.post(f"{self.WS}999999/revoke/", {}, format="json").status_code == 400
+
+    def test_workspace_source_reapproval_preserves_other_records_and_history(self):
+        client = self.api(self.user)
+        body = {
+            "workspace": True, "source_id": self.r1.pk, "source_revision": self.r1.mapping_source_revision,
+            "description": DESC, "hsn_code": HSN, "expected_version": 0,
+            "item_ids": [self.pko.pk, self.pko.pk],
+        }
+        saved = client.post(self.WS + "save/", body, format="json")
+        assert saved.status_code == 201, saved.content
+        result = saved.json()
+        assert set(result["affected_record_ids"]) == {self.r1.pk, self.r2.pk, self.foreign.pk}
+        ids = [self.pko.pk]
+        assert self.links(self.r1) == self.links(self.foreign) == ids
+        assert self.links(self.diff_desc) == self.links(self.diff_hsn) == []
+        duplicate = client.post(self.WS + "save/", body, format="json")
+        assert duplicate.status_code == 200 and duplicate.json()["applied_ids"] == []
+        conflict = client.post(self.WS + "save/", {**body, "expected_version": 1, "item_ids": [self.sugar.pk]}, format="json")
+        assert conflict.status_code == 400 and self.links(self.r1) == ids
+
+        with self.captureOnCommitCallbacks(execute=True):
+            future = self.item(self.other, 12, HSN, DESC, "1")
+        assert self.links(future) == ids
+
+        self.r1.description = "Revised Palm Kernel Oil"
+        self.r1.save(update_fields=["description"])
+        self.r1.description = DESC
+        self.r1.save(update_fields=["description"])
+        assert self.links(self.r1) == [] and self.links(self.foreign) == ids
+        stale_source = client.post(self.WS + "save/", {**body, "expected_version": 1}, format="json")
+        assert stale_source.status_code == 409
+        stale_version = client.post(self.WS + "save/", {
+            **body, "source_revision": self.r1.mapping_source_revision, "expected_version": 9,
+        }, format="json")
+        assert stale_version.status_code == 409 and stale_version.json()["version"] == 1
+        reapproved = client.post(self.WS + "save/", {
+            **body, "source_revision": self.r1.mapping_source_revision, "expected_version": 1,
+        }, format="json")
+        assert reapproved.status_code == 200 and reapproved.json()["reapproved_ids"] == [self.r1.pk]
+        assert self.links(self.r1) == ids
+        assert list(ImportItemMappingApprovalVersion.objects.values_list("action", flat=True)) == ["CREATE"]
+        assert ProductIntelAuditEvent.objects.filter(action="import_item_approval_invalidated").count() == 2
+
+    def test_approval_endpoint_rolls_back_links_and_history_on_late_failure(self):
+        client = self.api(self.user)
+        body = {"description": DESC, "hsn_code": HSN, "expected_version": 0, "item_ids": [self.pko.pk]}
+        with mock.patch.object(ia, "_audit", side_effect=MatchValidationError("Audit failed")):
+            rejected = client.post(self.WS + "save/", body, format="json")
+        assert rejected.status_code == 400 and rejected.json()["detail"] == "Audit failed"
+        assert self.links(self.r1) == self.links(self.foreign) == []
+        assert not ImportItemMappingApproval.objects.exists()
+        assert not ImportItemMappingApprovalVersion.objects.exists()
+        assert not MappingChange.objects.filter(kind=MappingChange.IMPORT_ITEM_APPROVAL).exists()
 
     def test_licence_form_and_item_patch_cannot_change_an_approved_combination(self):
         from apps.license.api.serializers._license_write import _apply_form_import_items

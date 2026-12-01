@@ -17,7 +17,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 import pytest
 
 from apps.core.models import CompanyModel, HSCodeModel, ItemNameModel, NotificationNumber
-from apps.license.models import LicenseDetailsModel, LicenseImportItemsModel, LicenseItemPlan
+from apps.license.models import LicenseDetailsModel, LicenseExportItemModel, LicenseImportItemsModel, LicenseItemPlan
 
 
 User = get_user_model()
@@ -131,6 +131,10 @@ def test_item_report_includes_import_item_with_no_plan_and_filters_by_own_tag(
 def test_item_report_filters_min_balance_and_company_ids(report_viewer_client, item_report_masters):
     lic_a = _make_license("ITEM-REPORT-A", item_report_masters["parle"])
     lic_b = _make_license("ITEM-REPORT-B", item_report_masters["other"])
+    # D-D (owner 2026-11-20): the report shows LIVE item value (licence balance), not the stored cache.
+    LicenseExportItemModel.objects.create(license=lic_a, description="exp", cif_fc=Decimal("500"))
+    # D-D (owner 2026-11-20): the report shows LIVE item value (licence balance), not the stored cache.
+    LicenseExportItemModel.objects.create(license=lic_b, description="exp", cif_fc=Decimal("50"))
     item_a = _make_import_item(lic_a, item_report_masters["hs_code"], serial=1, available_value=Decimal("500.00"))
     item_b = _make_import_item(lic_b, item_report_masters["hs_code"], serial=1, available_value=Decimal("50.00"))
 
@@ -277,6 +281,8 @@ def test_item_report_unit_price_from_cif_fc_with_available_balance_fallback(
     to available_balance / actual available quantity only when it doesn't (e.g. an
     older/incomplete record with cif_fc still at its zero default)."""
     lic = _make_license("ITEM-REPORT-UNITPRICE", item_report_masters["parle"])
+    # D-D (owner 2026-11-20): the report shows LIVE item value (licence balance), not the stored cache.
+    LicenseExportItemModel.objects.create(license=lic, description="exp", cif_fc=Decimal("40"))
     with_cif = _make_import_item(
         lic, item_report_masters["hs_code"], serial=1,
         quantity=Decimal("100.000"), cif_fc=Decimal("250.00"),
@@ -493,6 +499,10 @@ def test_item_report_excel_export_single_sheet_with_totals_row(report_viewer_cli
 
     lic_a = _make_license("ITEM-REPORT-ONESHEET-A", item_report_masters["parle"])
     lic_b = _make_license("ITEM-REPORT-ONESHEET-B", item_report_masters["other"])
+    # D-D (owner 2026-11-20): the report shows LIVE item value (licence balance), not the stored cache.
+    LicenseExportItemModel.objects.create(license=lic_a, description="exp", cif_fc=Decimal("500"))
+    # D-D (owner 2026-11-20): the report shows LIVE item value (licence balance), not the stored cache.
+    LicenseExportItemModel.objects.create(license=lic_b, description="exp", cif_fc=Decimal("300"))
     restricted = _make_import_item(
         lic_a, item_report_masters["hs_code"], condition_type="AU",
         available_value=Decimal("500.00"), available_quantity=Decimal("50.000"),
@@ -596,3 +606,204 @@ def test_item_report_excel_rows_match_json_rows(report_viewer_client, item_repor
         column_map={"available_quantity": 12, "available_balance": 14},
         header_row=1, key_field="license_number", key_column=2,
     )
+
+
+@pytest.mark.django_db
+def test_import_list_projection_preserves_filtered_rows_and_counts(report_viewer_client, item_report_masters):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    masters = item_report_masters
+    included = _make_license("ITEM-PROJECTION-IN", masters["parle"])
+    excluded = _make_license("ITEM-PROJECTION-EXPIRED", masters["parle"], expiry_days=-31)
+    for licence in (included, excluded):
+        LicenseExportItemModel.objects.create(license=licence, description="Export", cif_fc=Decimal("500"))
+        for serial in range(1, 3):
+            _make_import_item(licence, masters["hs_code"], serial=serial, item_names=[masters["wheat"]])
+    params = {
+        "min_balance": 200, "min_avail_qty": 0, "license_status": "active",
+        "purchase_status": "G2,HF,GE,MI,SM,GO,CO,UNASSIGNED",
+    }
+    with CaptureQueriesContext(connection) as full_queries:
+        full = report_viewer_client.get(REPORT_URL, params).json()
+    with CaptureQueriesContext(connection) as list_queries:
+        compact = report_viewer_client.get(REPORT_URL, {**params, "layout": "list"}).json()
+    assert list_queries and len(list_queries) < len(full_queries)
+    assert compact["total_items"] == full["total_items"] == 2
+    assert {row["license_number"] for row in compact["items"]} == {included.license_number}
+    assert compact["planning_counts"] == full["planning_counts"]
+    extra_fields = {"total_cif", "debited_quantity", "debited_cif"}
+    assert all(
+        {field: value for field, value in row.items() if field not in extra_fields}
+        == {field: original[field] for field in row if field not in extra_fields}
+        for original, row in zip(full["items"], compact["items"], strict=True)
+    )
+    assert all(row["total_cif"] == 500 and row["debited_quantity"] == row["debited_cif"] == 0
+               for row in compact["items"])
+    assert "balance_cif" in full["items"][0]
+    assert "condition_sheet" in full["items"][0]
+    assert "condition_sheet" not in compact["items"][0]
+
+    # Positive minimum quantity still applies the live quantity filter to the list.
+    empty = report_viewer_client.get(REPORT_URL, {**params, "layout": "list", "min_avail_qty": 101}).json()
+    assert empty["items"] == []
+    assert empty["total_items"] == 0
+
+
+@pytest.mark.django_db
+def test_import_report_query_count_is_flat_across_licences(report_viewer_client, item_report_masters):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+    from apps.license.models import LicenseTransferModel
+
+    masters = item_report_masters
+
+    def add_licence(index):
+        licence = _make_license(f"ITEM-QUERY-{index}", masters["parle"])
+        LicenseExportItemModel.objects.create(license=licence, description="Export", cif_fc=Decimal("500"))
+        LicenseTransferModel.objects.create(license=licence, from_company=masters["other"], to_company=masters["parle"],
+                                            transfer_date=date.today(), transfer_status="Accepted")
+        for serial in range(1, 4):
+            item = _make_import_item(licence, masters["hs_code"], serial=serial, item_names=[masters["wheat"]])
+            # Historical whitespace triggers the full-pool credit fallback.
+            LicenseImportItemsModel.objects.filter(pk=item.pk).update(condition_type="100% ")
+
+    add_licence(0)
+    with CaptureQueriesContext(connection) as small:
+        first = report_viewer_client.get(REPORT_URL).json()
+    for index in range(1, 6):
+        add_licence(index)
+    with CaptureQueriesContext(connection) as large:
+        larger = report_viewer_client.get(REPORT_URL).json()
+    assert first["total_items"] == 3
+    assert larger["total_items"] == 18
+    assert all("Accepted from" in item["latest_transfer"] for item in larger["items"])
+    assert all(item["available_balance"] == 500 for item in larger["items"])
+    assert len(large) == len(small)
+
+
+def test_universal_search_and_nested_rules(report_viewer_client, item_report_masters):
+    import json
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    company = item_report_masters["parle"]
+    licence = _make_license("ITEM-REPORT-SEARCH", company)
+    leading_zero = HSCodeModel.objects.create(hs_code="00123999")
+    description_only = _make_import_item(licence, item_report_masters["hs_code"], serial=1)
+    both = _make_import_item(licence, leading_zero, serial=2, item_names=[item_report_masters["wheat"]])
+    hsn_only = _make_import_item(licence, leading_zero, serial=3)
+    LicenseImportItemsModel.objects.filter(pk__in=[description_only.pk, both.pk]).update(description="Grade 0012")
+    alpha_hsn = HSCodeModel.objects.create(hs_code="AB129999")
+    alpha_hsn_only = _make_import_item(licence, alpha_hsn, serial=4)
+    LicenseImportItemsModel.objects.filter(pk=description_only.pk).update(description="Grade 0012 aB sample")
+    params = {"min_balance": 0, "search": "0012", "license_numbers": licence.license_number}
+    alphabetic = report_viewer_client.get(REPORT_URL, {**params, "search": "AB"})
+    assert alphabetic.status_code == 200
+    assert [row["id"] for row in alphabetic.json()["items"]] == [description_only.pk, alpha_hsn_only.pk]
+    result = report_viewer_client.get(REPORT_URL, params)
+    assert result.status_code == 200
+    assert [row["id"] for row in result.json()["items"]] == [description_only.pk, both.pk, hsn_only.pk]
+
+    paginated = report_viewer_client.get(REPORT_URL, {**params, "page": 2, "page_size": 1}).json()
+    assert (paginated["page"], paginated["page_size"], paginated["count"]) == (2, 1, 3)
+    assert [row["id"] for row in paginated["items"]] == [both.pk]
+    assert report_viewer_client.get(REPORT_URL, {**params, "page": 0}).status_code == 400
+
+    rule = {"operator": "AND", "conditions": [
+        {"field": "norm", "comparator": "IS_EMPTY", "value": ""},
+        {"operator": "OR", "conditions": [
+            {"field": "HSN", "comparator": "EQUALS", "value": "00123999"},
+            {"field": "PRODUCT_DESCRIPTION", "comparator": "CONTAINS", "value": "unknown"},
+        ]},
+    ]}
+    params["rule"] = json.dumps(rule)
+    result = report_viewer_client.get(REPORT_URL, params)
+    assert result.status_code == 200
+    assert [row["id"] for row in result.json()["items"]] == [both.pk, hsn_only.pk]
+    result = report_viewer_client.get(REPORT_URL, {**params, "item_names": item_report_masters["wheat"].pk})
+    assert [row["id"] for row in result.json()["items"]] == [both.pk]
+    excel = report_viewer_client.get(REPORT_URL, {**params, "_format": "excel", "page": 1, "page_size": 1})
+    assert excel.status_code == 200
+    sheet = load_workbook(BytesIO(excel.content)).active
+    headers = {cell.value: cell.column for cell in sheet[1]}
+    assert [sheet.cell(row, headers["Product Description"]).value for row in (2, 3)] == ["Grade 0012", "Import item 3"]
+    assert sheet.cell(2, headers["HSN Code"]).value == "00123999"
+    assert sheet.cell(2, headers["Available Quantity"]).data_type == "n"
+    assert sheet.cell(2, headers["License Expiry Date"]).number_format == "DD-MM-YYYY"
+
+    assert report_viewer_client.get(REPORT_URL, {**params, "rule": "{"}).status_code == 400
+    result = report_viewer_client.get(REPORT_URL, {**params, "rule": '{"operator":"AND","conditions":[]}'})
+    assert result.json()["items"] == []
+
+
+def test_standard_filter_options_and_combinations(report_viewer_client, item_report_masters):
+    from apps.core.models import HeadSIONNormsModel, PurchaseStatus, SionNormClassModel
+
+    masters = item_report_masters
+    threshold_qty = (0, 10, 50, 100, 500, 1000, 5000, 10000)
+    credit = (100, 200, 500, 1000, 5000, 10000, 11000, 12000)
+    expiry = (-31, -29, -1, 0, 30, 31, 40, 50)
+    codes = ("GE", "MI", "CO", "IP", "SM", "OT", "GO", "RA")
+    head = HeadSIONNormsModel.objects.create(name="Item report matrix")
+    norm = SionNormClassModel.objects.create(norm_class="QA-IR", head_norm=head)
+    masters["wheat"].sion_norm_class = norm
+    masters["wheat"].save(update_fields=["sion_norm_class"])
+    notification = NotificationNumber.objects.create(code="IR-QA", label="Item report matrix")
+    items = []
+    licences = []
+    for index, code in enumerate(codes):
+        exporter = masters["parle"] if index < 4 else masters["other"]
+        licence = _make_license(f"ITEM-MATRIX-{index}", exporter, expiry_days=expiry[index])
+        purchase, _ = PurchaseStatus.objects.get_or_create(code=code, defaults={"label": code})
+        LicenseDetailsModel.objects.filter(pk=licence.pk).update(
+            purchase_status=purchase, notification_number=notification if index % 2 else None,
+        )
+        LicenseExportItemModel.objects.create(license=licence, cif_fc=Decimal(credit[index]))
+        name = masters["wheat"] if index % 2 else masters["milk"]
+        item = _make_import_item(licence, masters["hs_code"], quantity=Decimal(threshold_qty[index]), item_names=[name])
+        LicenseImportItemsModel.objects.filter(pk=item.pk).update(is_restricted=index % 2 == 1)
+        items.append(item.pk)
+        licences.append(licence.license_number)
+
+    def assert_scope(expected, **filters):
+        response = report_viewer_client.get(REPORT_URL, {
+            "layout": "list", "min_balance": 0, "license_status": "all", "license_numbers": ",".join(licences), **filters,
+        })
+        assert response.status_code == 200, response.content
+        assert [row["id"] for row in response.json()["items"]] == [items[index] for index in expected]
+
+    for minimum in credit[:6]:
+        assert_scope([i for i, value in enumerate(credit) if value >= minimum], min_balance=minimum)
+    for minimum in threshold_qty:
+        assert_scope([i for i, qty in enumerate(threshold_qty) if qty >= minimum], min_avail_qty=minimum)
+    for i, code in enumerate(codes):
+        assert_scope([i], purchase_status=code)
+    assert_scope([0, 4], purchase_status="GE,SM")
+    assert_scope(range(8), purchase_status="")
+    assert_scope(range(8), license_status="all", is_restricted="all")
+    assert_scope(range(1, 8), license_status="active")
+    assert_scope([3, 4], license_status="expiring_soon")
+    assert_scope([0, 1, 2], license_status="expired")
+    assert_scope([3, 4, 5, 6, 7], expiry_date_from=date.today().isoformat())
+    assert_scope([0, 1, 2, 3], expiry_date_to=date.today().isoformat())
+    assert_scope([4], license_status="expiring_soon", expiry_date_from=(date.today() + timedelta(days=1)).isoformat())
+    assert_scope([5, 6, 7], min_balance=500, min_avail_qty=1000)
+    assert_scope([], company_ids=masters["parle"].pk, exclude_company_ids=masters["parle"].pk)
+    assert_scope(range(4), company_ids=f'{masters["parle"].pk},{masters["other"].pk}', exclude_company_ids=masters["other"].pk)
+    assert_scope([1, 3, 5, 7], is_restricted="true")
+    assert_scope([0, 2, 4, 6], is_restricted="false")
+    assert_scope([3], is_restricted="true", purchase_status="CO,IP")
+    assert_scope([1, 3, 5, 7], norms=norm.norm_class, search="1905")
+    assert_scope([1, 3, 5, 7], notification_numbers=notification.code)
+    assert_scope([1], license_numbers=",".join(licences[:2]), item_names=masters["wheat"].pk)
+    assert_scope([1], search="ITEM", license_numbers=",".join(licences[:2]), item_names=masters["wheat"].pk)
+    assert_scope([3], search="1905", min_balance=500, min_avail_qty=100, license_status="expiring_soon",
+                 expiry_date_from=date.today().isoformat(), expiry_date_to=date.today().isoformat(),
+                 company_ids=masters["parle"].pk, exclude_company_ids=masters["other"].pk,
+                 is_restricted="true", purchase_status="IP,SM", norms="QA-IR,NOMATCH",
+                 notification_numbers=notification.code, license_numbers=",".join(licences[2:5]),
+                 item_names=f'{masters["wheat"].pk},{masters["milk"].pk}')
+    LicenseDetailsModel.objects.filter(license_number=licences[7]).update(purchase_status=None)
+    assert_scope([3, 7], purchase_status="IP,UNASSIGNED")

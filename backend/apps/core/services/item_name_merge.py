@@ -24,7 +24,7 @@ from dataclasses import dataclass
 
 from django.apps import apps
 from django.db import transaction
-from django.db.models import Count, Sum
+from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from apps.core.models import (
@@ -99,6 +99,12 @@ def preview(canonical_id: int, source_ids: list[int], norm_union: list[str] | No
     if conflicts:
         return {"conflicts": conflicts, "references_moved": None}
     canonical = items[canonical_id]
+    hierarchy = ItemNameModel.objects.filter(
+        Q(pk__in=items, parent__isnull=False) | Q(parent_id__in=items)
+        | Q(pk__in=items, norm_memberships__isnull=False) | Q(pk__in=items, child_memberships__isnull=False),
+    )
+    if hierarchy.exists():
+        conflicts.append("A merge member participates in an Item Name hierarchy.")
     if not canonical.is_active:
         conflicts.append(f"canonical {canonical_id} is inactive")
     if ItemNameMergeSource.objects.filter(source_id=canonical_id, is_current=True).exists():

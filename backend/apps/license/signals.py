@@ -245,23 +245,13 @@ def propagate_debit_target_change(sender, instance, created, **kwargs):
 
 def _update_all_import_items_available_value(license_instance):
     """
-    Update available_value for ALL import items in a license, using the
-    pool-based condition_type model.
-
-    Cost is O(M) where M = number of distinct %-condition groups on this
-    licence (typically 1–5), rather than O(N²) per-item — the helper
-    `condition_pool.compute_condition_pools` issues ~3 SUM queries per group
-    and reuses the result across every item that shares that condition_type.
-
-    Semantics (see `available_value_calculated`):
-      • `condition_type` ending in "%"  → pool-limited, capped at licence balance
-      • `condition_type == "AU"`         → licence balance (non-transferable)
-      • empty condition_type             → licence balance (open)
+    Refresh stored available_value / available_quantity for ALL import items
+    of a licence via `item_live_values.write_stored_available` (D-A / D-D / D-F,
+    owner 2026-11-20) — the same single writer `update_balance_values` uses.
+    Bulk: a fixed number of queries regardless of item count.
 
     Uses bulk `.update()` to bypass post_save signals and prevent recursion.
     """
-    from apps.license.services.condition_pool import compute_condition_pools
-
     if license_instance is None or not getattr(license_instance, "pk", None):
         return
 
@@ -270,40 +260,12 @@ def _update_all_import_items_available_value(license_instance):
         if not import_items:
             return
 
-        # `update_license_flags` writes the new balance via .filter().update()
-        # on the LicenseBalance sub-table — refresh that sub-row, not the parent.
-        # (balance_cif is no longer a field on LicenseDetailsModel.)
-        if hasattr(license_instance, "balance") and license_instance.balance is not None:
-            license_instance.balance.refresh_from_db(fields=["balance_cif"])
-        license_balance = license_instance.balance_cif or DEC_0
+        # D-D (owner 2026-11-20): ONE writer — the same live D-A/D-F formulas
+        # `update_balance_values` uses (item_live_values); bulk, no per-item
+        # queries. Replaces the former cached-`balance_cif` + pool copy.
+        from apps.license.services.item_live_values import write_stored_available
 
-        # One-shot computation of remaining pools for every %-condition on
-        # this licence (handles 0 groups too — returns an empty dict).
-        pools = compute_condition_pools(license_instance)
-
-        updates_made = 0
-        for item in import_items:
-            try:
-                if item.cif_inr == SPECIAL_AVAILABLE_VALUE or item.cif_fc == SPECIAL_AVAILABLE_VALUE:
-                    new_av = SPECIAL_AVAILABLE_VALUE
-                else:
-                    cond = (item.condition_type or "").strip()
-                    if cond.endswith("%") and cond in pools:
-                        new_av = min(pools[cond], license_balance)
-                    else:
-                        # "AU" or empty: just track licence balance.
-                        new_av = license_balance
-
-                if item.available_value != new_av:
-                    LicenseImportItemsModel.objects.filter(pk=item.pk).update(
-                        available_value=new_av
-                    )
-                    updates_made += 1
-            except Exception:
-                logger.exception(
-                    "Error updating available_value for import item %s",
-                    _instance_id(item),
-                )
+        updates_made = write_stored_available(import_items)
 
         if updates_made > 0:
             logger.info(
@@ -794,15 +756,18 @@ def apply_saved_description_mapping(sender, instance, created, **kwargs):
     and never fails the save — the mapping's Retry re-applies it."""
     if kwargs.get("raw", False) or not instance.pk or not (instance.description or "").strip():
         return
-    from apps.license.services.product_intelligence.description_mapping import auto_apply, description_key
+    from apps.license.services.product_intelligence.description_mapping import auto_apply
 
     old = getattr(instance, "_orig_description", _MISSING)
     old_hs = getattr(instance, "_orig_hs_code_id", _MISSING)
     instance._orig_description = instance.description
     instance._orig_hs_code_id = instance.hs_code_id
-    description_same = old is _MISSING or description_key(old) == description_key(instance.description)
-    hsn_same = old_hs is _MISSING or old_hs == instance.hs_code_id  # a changed HSN moves the record to another (description, HSN) combination
-    if not created and description_same and hsn_same:
+    update_fields = kwargs.get("update_fields")
+    description_same = (old is _MISSING or old == instance.description
+                        or (update_fields is not None and "description" not in update_fields))
+    hsn_same = (old_hs is _MISSING or old_hs == instance.hs_code_id
+                or (update_fields is not None and not {"hs_code", "hs_code_id"}.intersection(update_fields)))
+    if instance.mapping_reapproval_required or (not created and description_same and hsn_same):
         return
     pk = instance.pk
 

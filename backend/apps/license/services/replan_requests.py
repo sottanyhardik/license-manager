@@ -13,20 +13,24 @@ _ACTIVE = (LicenseReplanRequest.STATUS_PENDING, LicenseReplanRequest.STATUS_QUEU
            LicenseReplanRequest.STATUS_RUNNING, LicenseReplanRequest.STATUS_RETRY_PENDING)
 
 
+def _publish_replans(request_ids: list[int]) -> None:
+    """The dispatcher accepts at most 1,000 request IDs per task."""
+    for offset in range(0, len(request_ids), 1000):
+        batch = request_ids[offset:offset + 1000]
+        try:
+            from apps.license.tasks import dispatch_replan_requests
+
+            result = dispatch_replan_requests.delay(batch)
+            LicenseReplanRequest.objects.filter(
+                pk__in=batch, status=LicenseReplanRequest.STATUS_PENDING,
+            ).update(task_id=str(result.id or ""))
+        except Exception:
+            # The durable pending rows remain eligible for Beat recovery.
+            logger.exception("Could not publish %d durable replan requests; recovery will retry", len(batch))
+
+
 def _publish_after_commit(request_id: int) -> None:
-    """Publish only a serialisable id; recovery owns the broker failure gap."""
-    try:
-        from apps.license.tasks import dispatch_replan_requests
-        result = dispatch_replan_requests.delay([request_id])
-        # Correlate the durable row with the first task in the chain.  The
-        # dispatcher replaces this with the per-licence worker task id later.
-        LicenseReplanRequest.objects.filter(
-            pk=request_id, status=LicenseReplanRequest.STATUS_PENDING,
-        ).update(task_id=str(result.id or ""))
-    except Exception:
-        # Not silent: audit logs expose the failure while the durable PENDING
-        # row remains eligible for Beat recovery.
-        logger.exception("Could not publish durable replan request %s; recovery will retry", request_id)
+    _publish_replans([request_id])
 
 
 def _coalesce_locked(*, license_obj, reason: str, scope: str, sion_id: int | None, source_model: str = "", source_pk: str = ""):
@@ -106,3 +110,46 @@ def mark_license_replan_source_changed(*, license_id: int, reason: str, source_m
         if dispatch and (created or request.status == LicenseReplanRequest.STATUS_PENDING):
             transaction.on_commit(lambda request_id=request.pk: _publish_after_commit(request_id))
         return request
+
+
+@transaction.atomic
+def mark_mapping_replans(license_ids, *, mapping_change_id):
+    """Coalesce one ordinary licence replan per licence affected by a mapping."""
+    licenses = LicenseDetailsModel.objects.filter(pk__in=set(license_ids))
+    ids = list(licenses.select_for_update().order_by("pk").values_list("pk", flat=True))
+    if not ids:
+        return
+    licenses.update(planning_source_revision=F("planning_source_revision") + 1)
+    requests = {
+        request.license_id: request
+        for request in LicenseReplanRequest.objects.select_for_update(no_key=True)
+        .filter(license_id__in=ids, status__in=_ACTIVE).order_by("license_id")
+    }
+    updates, creates = [], []
+    for license_id, revision in licenses.values_list("pk", "planning_source_revision"):
+        fields = {
+            "source_revision": revision, "reason": "item_master_link_changed",
+            "scope": LicenseReplanRequest.SCOPE_LICENSE, "sion_id": None,
+            "source_model": "license.MappingChange", "source_pk": str(mapping_change_id),
+        }
+        request = requests.get(license_id)
+        if request is None:
+            creates.append(LicenseReplanRequest(license_id=license_id, **fields))
+            continue
+        for name, value in fields.items():
+            setattr(request, name, value)
+        request.trigger_count += 1
+        if request.status == LicenseReplanRequest.STATUS_RETRY_PENDING:
+            request.status = LicenseReplanRequest.STATUS_PENDING
+            request.next_retry_at = None
+        updates.append(request)
+    LicenseReplanRequest.objects.bulk_update(
+        updates,
+        ["source_revision", "reason", "scope", "sion_id", "source_model", "source_pk", "trigger_count", "status", "next_retry_at"],
+        batch_size=250,
+    )
+    LicenseReplanRequest.objects.bulk_create(creates, batch_size=500)
+    pending_ids = [request.pk for request in [*updates, *creates]
+                   if request.status == LicenseReplanRequest.STATUS_PENDING]
+    if pending_ids:
+        transaction.on_commit(lambda: _publish_replans(pending_ids))

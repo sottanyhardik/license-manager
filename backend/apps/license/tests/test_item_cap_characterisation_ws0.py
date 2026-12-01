@@ -18,7 +18,7 @@ from apps.bill_of_entry.models import BillOfEntryModel, RowDetails
 from apps.core.constants import DEBIT
 from apps.core.models import CompanyModel
 from apps.license.models import LicenseDetailsModel, LicenseExportItemModel, LicenseImportItemsModel
-from apps.license.services.balance_calculator import ItemBalanceCalculator, LicenseBalanceCalculator
+from apps.license.services.balance_calculator import ItemBalanceCalculator
 from apps.license.services.effective_cif_mode import project_effective_item_cif
 from apps.trade.models import LicenseTrade, LicenseTradeLine
 

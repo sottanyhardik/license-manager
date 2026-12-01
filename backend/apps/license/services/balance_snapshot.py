@@ -24,7 +24,6 @@ from decimal import Decimal
 from typing import Any, Dict
 
 from apps.core.constants import DEC_0
-from apps.core.utils.decimal_utils import to_decimal
 
 
 def _empty_snapshot() -> Dict[str, Any]:

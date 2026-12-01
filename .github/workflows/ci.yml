@@ -42,8 +42,17 @@ jobs:
       - name: Build
         run: npm run build
 
+      - name: Upload SPA build for backend routing tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist/
+          if-no-files-found: error
+          retention-days: 1
+
   backend:
     name: Backend (pytest · Django 6 / py3.14)
+    needs: frontend
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -86,6 +95,18 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      - name: Download SPA build for backend routing tests
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-dist
+          path: frontend/dist/
+
+      - name: Check SPA artifact and POSIX quality gate
+        working-directory: .
+        run: |
+          test -s frontend/dist/index.html
+          dash -n scripts/dev/quality-gate.sh
 
       - name: System libs (libpq for psycopg)
         run: sudo apt-get update && sudo apt-get install -y libpq-dev

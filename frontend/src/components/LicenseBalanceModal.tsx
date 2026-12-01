@@ -7,7 +7,7 @@ import { formatDate } from '../utils/dateFormatter';
 import { openPdfPreview } from '../utils/pdfPreview';
 import { openAuthedFile } from '../utils/documentDownload';
 import ConditionBadge from './ConditionBadge';
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { FileText, FileSpreadsheet, X, Loader2, Check, CheckCircle, Inbox, Package, PenSquare, Pencil, Plus } from "lucide-react";
 import OverUtilisedBadge from "./OverUtilisedBadge";
@@ -372,6 +372,7 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
         <Dialog open={show} onOpenChange={(o) => !o && onHide()}>
             <DialogContent
                 showCloseButton={false}
+                aria-describedby={undefined}
                 className="flex max-h-[95vh] w-[98vw] max-w-[1920px] flex-col overflow-hidden p-0"
             >
                 {/* Custom gradient header */}
@@ -379,10 +380,12 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                     className="flex shrink-0 items-center justify-between px-6 py-4 text-white"
                     style={{ background: 'linear-gradient(135deg, var(--tb-brand), var(--tb-brand-hover))' }}
                 >
-                    <h5 className="flex items-center gap-2 text-[1.15rem] font-semibold tracking-tight text-white">
-                        <FileText className="size-5" />
-                        License Balance Report{licenseData ? ` — ${licenseData.license_number}` : ''}
-                    </h5>
+                    <DialogTitle asChild>
+                        <h5 className="flex items-center gap-2 text-[1.15rem] font-semibold tracking-tight text-white">
+                            <FileText className="size-5" />
+                            License Balance Report{licenseData ? ` — ${licenseData.license_number}` : ''}
+                        </h5>
+                    </DialogTitle>
                     <div className="flex items-center gap-2">
                         {licenseData && (
                             <>

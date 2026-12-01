@@ -26,6 +26,11 @@ async function openBalance(item: Record<string, unknown>) {
 beforeEach(() => vi.clearAllMocks());
 
 describe("LicenseBalanceModal server-authoritative balance quantity", () => {
+    it("identifies the balance report by name to assistive technology", async () => {
+        await openBalance(L8);
+        expect(screen.getByRole("dialog", { name: /^License Balance Report/ })).toBeInTheDocument();
+    });
+
     it("renders available_quantity_canonical as received, without an over-use badge (L8)", async () => {
         const el = await openBalance(L8);
         expect(el).toHaveTextContent("Balance: 12335.89");

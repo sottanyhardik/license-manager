@@ -41,7 +41,7 @@ gate_frontend() {
 gate_backend() {
   py_ok || { skip "backend (check/migrations/pytest)" "Python >= 3.14 required (found: $("$PY" --version 2>&1)); see docs/claude/INSTALLATION.md"; return; }
   export DJANGO_SETTINGS_MODULE=lmanagement.settings TESTING=true
-  export SECRET_KEY="${SECRET_KEY_TEST:-ci-not-a-secret-key-for-tests-only}"
+  export DJANGO_SECRET_KEY="${SECRET_KEY_TEST:-ci-not-a-secret-key-for-tests-only}"
   export DB_NAME="${DB_NAME:-lmanagement}" DB_USER="${DB_USER:-lmanagement}" DB_PASS="${DB_PASS:-lmanagement}"
   export DB_HOST="${DB_HOST:-localhost}" DB_PORT="${DB_PORT:-5432}" REDIS_URL="${REDIS_URL:-redis://localhost:6379/0}"
   is_local "$DB_HOST" || { skip "backend" "DB host is not local — refusing to run against it"; return; }

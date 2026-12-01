@@ -85,7 +85,7 @@ jobs:
     env:
       DJANGO_SETTINGS_MODULE: lmanagement.settings
       TESTING: "true"
-      SECRET_KEY: ci-not-a-secret-key-for-tests-only
+      DJANGO_SECRET_KEY: ci-not-a-secret-key-for-tests-only
       DB_NAME: lmanagement
       DB_USER: lmanagement
       DB_PASS: lmanagement

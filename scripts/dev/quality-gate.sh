@@ -79,7 +79,7 @@ gate_mds_inner() {
 }
 gate_mds_client() {
   py_ok || { skip "mds-client (runtests)" "Python >= 3.14 required"; return; }
-  run "mds-client: runtests" mds-client "$PY" runtests.py
+  run "mds-client: runtests" mds-client env DJANGO_SETTINGS_MODULE=tests.settings "$PY" runtests.py
 }
 for area in "$@"; do
   case $area in

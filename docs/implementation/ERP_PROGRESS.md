@@ -13,6 +13,7 @@
 - [x] Inspected selected source files and existing architecture/audit documents.
 - [x] Added follow-up evidence for Item Report JSON/Excel row-grain mismatch and float conversion in a planning primitive.
 - [x] Corrected relationship classification: invoice–BOE reconciliation is distinct from BOE–Allotment linking.
+- [x] Opened draft documentation PR #3: https://github.com/sottanyhardik/license-manager/pull/3 (not merged).
 
 ## Current evidence-based status
 

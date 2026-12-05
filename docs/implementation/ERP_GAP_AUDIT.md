@@ -99,3 +99,33 @@ Status values: **Evidence found** = relevant code/docs exist; **Gap/Conflict ide
 - The user’s local uncommitted changes and database state are not visible through this GitHub review.
 - Some repository audit documents are older and must be revalidated against current source before acting on their findings.
 - This document is a first-pass audit register, not final implementation acceptance.
+
+
+## Follow-up inspection — concrete current-source observations
+
+The following items were checked directly in the sampled `develop` source after the initial audit draft:
+
+1. **Item Report JSON/Excel row-grain mismatch (BR-07).**  
+   `backend/apps/license/views/item_report.py` defines `_merge_report_items_by_group()`. Its docstring states that JSON `generate_report` remains one row per raw import item, while `export_to_excel` uses merged group rows. This conflicts with the confirmed requirement that Item Report and its Excel export show original import items only. Verify the exact call site and any report consumer assumptions, then remove/replace export grouping without changing totals or source identities. Add JSON-vs-Excel row-grain parity tests.
+
+2. **Float conversion in a shared planning primitive.**  
+   `backend/apps/license/services/planning_allocation.py` implements `quantize_money()` by returning `float(value.quantize(...))`. This conflicts with the cross-cutting Decimal-only arithmetic requirement if the returned value participates in business calculations. Trace all callers. Keep Decimal through calculation and persistence; convert to formatted text/number only at a presentation boundary with explicit tests.
+
+3. **Invoice–BOE reconciliation is a distinct relationship from BOE–Allotment.**  
+   `backend/apps/reconciliation/services/boe_link_reconciler.py` includes a legacy `trade.boes` reconciliation path that can create `InvoiceBOEAllocation` records. This is invoice–BOE linking, not BOE–Allotment linking. Do not disable it merely because BR-09 prohibits inferred BOE–Allotment links. Review it against BR-08: confirmed legacy explicit trade.boes relationships may be migrated; uncertain candidate matches must remain review-only and must not be auto-merged based only on amount.
+
+4. **Item Pivot has classification/grouping helpers.**  
+   `backend/apps/license/views/item_pivot_report.py` imports `merge_planned_import_items` and `merge_items_for_classification` from `plan_grouping`. Confirm these helpers are used only for calculation/classification aggregation and that displayed rows preserve original source item identities. The Item Pivot golden reference and existing approved calculations remain controlling.
+
+5. **Norm-specific planning behaviour is documented and must be preserved.**  
+   `docs/modules/MODULE_2_PLANNING_BUSINESS_RULES.md` describes E1, E5, E126, E132 and A3627 planner behaviours, and documents E126/E132 fractional split CIF defects plus PP auto-plan coverage gap. This is evidence of existing specialised behaviour, not permission to hardcode new example norms/commodities into the generic engine. Revalidate each finding against current HEAD before changing it.
+
+6. **Accounting validation evidence is historical and narrower than the new accounting scope.**  
+   `ACCOUNTING_VALIDATION_CHECKLIST.md` and `ACCOUNTING_VALIDATION_REPORT.md` document 16 passing checks on purchase/sale/profit-loss ledger semantics dated 2026-08-14. They do not establish that payment posting, bank reconciliation, suspense reopen, inventory valuation, TDS or migration requirements BR-17–23 are implemented.
+
+7. **Invoice tax fields are not tax-engine evidence.**  
+   `backend/apps/license/models/invoice.py` stores recipient GST identification and invoice totals. This alone does not prove GST computation or tax posting. Apply BR-16 only after tracing the specific licence-trade invoice/ledger flow.
+
+### Revised relationship finding
+
+The earlier initial-audit wording that associated `boe_link_reconciler.py` with BR-09 was too broad. The inspected path is invoice–BOE reconciliation. BR-09 specifically prohibits automatic BOE–Allotment linking. Keep these relationship types separate throughout code, API names, audit events and tests.

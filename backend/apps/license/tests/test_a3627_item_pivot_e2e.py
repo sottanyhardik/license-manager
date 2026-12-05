@@ -18,9 +18,12 @@ from django.contrib.auth.models import Group
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from apps.allotment.models import AllotmentItems, AllotmentModel
+from apps.bill_of_entry.models import BillOfEntryModel, RowDetails
 from apps.core.constants import GE
-from apps.core.models import CompanyModel, HeadSIONNormsModel, HSCodeModel, PurchaseStatus, SionNormClassModel
-from apps.license.models import LicenseDetailsModel, LicenseExportItemModel, LicenseImportItemsModel
+from apps.core.constants import DEBIT
+from apps.core.models import CompanyModel, HeadSIONNormsModel, HSCodeModel, ItemNameModel, NotificationNumber, PurchaseStatus, SionNormClassModel
+from apps.license.models import LicenseDetailsModel, LicenseExportItemModel, LicenseImportItemsModel, LicenseItemPlan
 from apps.license.services.a3627_classifier import classify_a3627
 from apps.license.services.product_classification import classify_product
 from apps.license.views import item_pivot_report as pivot_module
@@ -133,8 +136,10 @@ def test_e5_licence_in_same_report_is_not_reclassified_as_a3627(pivot_client, a3
 
 # --- Excel workbook --------------------------------------------------------------
 
-def _workbook_for_export():
-    response = ItemPivotReportView().export_to_excel_streaming(min_balance=0, license_status="all")
+def _workbook_for_export(**kwargs):
+    options = {"min_balance": 0, "license_status": "all"}
+    options.update(kwargs)
+    response = ItemPivotReportView().export_to_excel_streaming(**options)
     data = b"".join(response.streaming_content)
     return openpyxl.load_workbook(io.BytesIO(data), data_only=True)
 
@@ -166,7 +171,7 @@ def _excel_categories_for_licence(workbook, number):
 
 @pytest.mark.django_db
 def test_excel_export_places_each_line_under_its_category(a3627_licences):
-    workbook = _workbook_for_export()
+    workbook = _workbook_for_export(sion_norm="A3627", min_balance=-10**9, license_numbers=[_licence_number(index) for index in range(len(A3627_LINES))])
     for index, (serial, hsn, description, expected) in enumerate(A3627_LINES):
         categories = _excel_categories_for_licence(workbook, _licence_number(index))
         assert categories.get(hsn) is not None, (serial, hsn)
@@ -225,6 +230,242 @@ def test_rutile_cell_carries_balance_cif_over_balance_qty(pivot_client, a3627_li
     cell = next(iter(row["items"].values()))
     assert cell["product_category"] == "RUTILE"
     assert cell["unit_price"] == "0.50"
+
+
+@pytest.mark.django_db
+def test_3411007772_a3627_quantity_flow_uses_import_qty_and_does_not_double_count_usage(pivot_client):
+    company = CompanyModel.objects.create(iec=f"34{uuid.uuid4().int % 10**8:08d}", name="A3627 Quantity Exporter")
+    status, _ = PurchaseStatus.objects.get_or_create(code=GE, defaults={"label": "Global Exim"})
+    head = HeadSIONNormsModel.objects.create(name=f"A3627Q{uuid.uuid4().hex[:6]}")
+    a3627 = SionNormClassModel.objects.create(head_norm=head, norm_class="A3627", is_active=True)
+    rutile = ItemNameModel.objects.filter(name="RUTILE").first()
+    if rutile is None:
+        rutile = ItemNameModel.objects.create(name="RUTILE", sion_norm_class=a3627)
+    rutile.norms.add(a3627)
+    if rutile.sion_norm_class_id != a3627.id:
+        rutile.sion_norm_class = a3627
+        rutile.save(update_fields=["sion_norm_class"])
+    hsn, _ = HSCodeModel.objects.get_or_create(hs_code="32061190")
+    lic = LicenseDetailsModel.objects.create(
+        license_number="3411007772", license_date=date.today() - timedelta(days=1),
+        license_expiry_date=date.today() + timedelta(days=30), exporter=company, purchase_status=status,
+    )
+    LicenseExportItemModel.objects.create(license=lic, norm_class=a3627, cif_fc=Decimal("10000"))
+    item = LicenseImportItemsModel.objects.create(
+        license=lic, serial_number=1, hs_code=hsn,
+        description="Glass Formers namely Rutile 32061190", quantity=Decimal("1000.000"),
+        available_quantity=Decimal("1000.000"), cif_fc=Decimal("500.00"), unit="KGS",
+    )
+    item.items.set([rutile])
+    LicenseItemPlan.objects.create(
+        license=lic, import_item=item, item_name=rutile, planned_quantity=Decimal("600.000"),
+        unit_price=Decimal("0.50"), planned_cif_fc=Decimal("300.00"),
+        allocation_provenance={"strategy": "STANDARD", "source_item_ids": [item.pk], "sion": "A3627"},
+    )
+    boe = BillOfEntryModel.objects.create(
+        company=company, bill_of_entry_number="A3627Q-BOE", bill_of_entry_date=date.today(),
+        exchange_rate=Decimal("80"), product_name="RUTILE",
+    )
+    RowDetails.objects.create(
+        bill_of_entry=boe, sr_number=item, transaction_type=DEBIT, qty=Decimal("125.000"),
+        cif_fc=Decimal("62.50"), cif_inr=Decimal("5000.00"),
+    )
+    allotment = AllotmentModel.objects.create(company=company, item_name="RUTILE", required_quantity=Decimal("75.000"), invoice="A3627Q-ALLOT")
+    AllotmentItems.objects.create(allotment=allotment, item=item, qty=Decimal("75.000"), cif_fc=Decimal("37.50"), cif_inr=Decimal("3000.00"))
+
+    payload = pivot_client.get(PIVOT_URL, {"min_balance": 0, "license_status": "all", "license_numbers": "3411007772"}).json()
+    row = _pivot_row(payload, "3411007772")
+    cell = next(iter(row["items"].values()))
+
+    assert cell["canonical_item_id"] == rutile.pk
+    assert cell["product_category"] == "RUTILE"
+    assert cell["sion"] == "A3627"
+    assert cell["hsn_code"] == "32061190"
+    assert Decimal(str(cell["total_qty"])) == Decimal("1000.000")
+    assert Decimal(str(cell["debited_qty"])) == Decimal("125.000")
+    assert Decimal(str(cell["allotted_qty"])) == Decimal("75.000")
+    assert Decimal(str(cell["balance_qty"])) == Decimal("800.000")
+    assert Decimal(str(cell["plan_qty"])) == Decimal("600.000")
+
+
+@pytest.mark.django_db
+def test_3411007772_a3627_golden_reference_row_api_summary_and_excel(pivot_client):
+    company = CompanyModel.objects.create(iec=f"35{uuid.uuid4().int % 10**8:08d}", name="A3627 Golden Exporter")
+    status, _ = PurchaseStatus.objects.get_or_create(code=GE, defaults={"label": "Global Exim"})
+    notification, _ = NotificationNumber.objects.get_or_create(code="025/2023", defaults={"label": "025/2023"})
+    head = HeadSIONNormsModel.objects.create(name=f"A3627G{uuid.uuid4().hex[:6]}")
+    a3627 = SionNormClassModel.objects.create(head_norm=head, norm_class="A3627", is_active=True)
+    rutile, _ = ItemNameModel.objects.get_or_create(name="RUTILE", defaults={"sion_norm_class": a3627})
+    if rutile.sion_norm_class_id != a3627.id:
+        rutile.sion_norm_class = a3627
+        rutile.save(update_fields=["sion_norm_class"])
+    hsn, _ = HSCodeModel.objects.get_or_create(hs_code="32061190")
+
+    licences = []
+    for index in range(26):
+        number = "3411007772" if index == 0 else f"A3627-GOLDEN-{index:02d}"
+        lic = LicenseDetailsModel.objects.create(
+            license_number=number,
+            license_date=date.today() - timedelta(days=1),
+            license_expiry_date=date.today() + timedelta(days=30 + index),
+            exporter=company,
+            notification_number=notification,
+            purchase_status=status,
+        )
+        licences.append(lic)
+
+    lic = licences[0]
+    LicenseExportItemModel.objects.create(license=lic, norm_class=a3627, cif_fc=Decimal("3182084.18"))
+    item = LicenseImportItemsModel.objects.create(
+        license=lic,
+        serial_number=1,
+        hs_code=hsn,
+        description="Glass Formers namely Rutile 32061190",
+        quantity=Decimal("822153.630"),
+        available_quantity=Decimal("0.630"),
+        cif_fc=Decimal("3182084.18"),
+        unit="KGS",
+    )
+    item.items.set([rutile])
+    LicenseItemPlan.objects.create(
+        license=lic,
+        import_item=item,
+        item_name=rutile,
+        planned_quantity=Decimal("0.630"),
+        unit_price=Decimal("3.507936508"),
+        planned_cif_fc=Decimal("2.21"),
+        allocation_provenance={
+            "strategy": "STANDARD",
+            "source_item_ids": [item.pk],
+            "sion": "A3627",
+            "audit_remaining_quantity": "0.630",
+        },
+    )
+    allotment = AllotmentModel.objects.create(
+        company=company,
+        item_name="RUTILE",
+        required_quantity=Decimal("822153.000"),
+        unit_value_per_unit=Decimal("3.120"),
+        is_allotted=True,
+        invoice="A3627G-ALLOT",
+    )
+    AllotmentItems.objects.create(
+        allotment=allotment,
+        item=item,
+        qty=Decimal("822153.000"),
+        cif_fc=Decimal("2565061.13"),
+        cif_inr=Decimal("205204890.40"),
+    )
+    boe = BillOfEntryModel.objects.create(
+        company=company,
+        bill_of_entry_number="A3627G-BOE",
+        bill_of_entry_date=date.today(),
+        exchange_rate=Decimal("80"),
+        product_name="RUTILE",
+    )
+    boe.allotment.add(allotment)
+    allotment.is_boe = True
+    allotment.save(update_fields=["is_boe"])
+    mapped_boe = BillOfEntryModel.objects.create(
+        company=company,
+        bill_of_entry_number="A3627G-BOE-MAPPED",
+        bill_of_entry_date=date.today(),
+        exchange_rate=Decimal("80"),
+        product_name="RUTILE",
+        planning_target_item=rutile,
+    )
+    RowDetails.objects.create(
+        bill_of_entry=mapped_boe,
+        sr_number=item,
+        transaction_type=DEBIT,
+        qty=Decimal("17853.000"),
+        cif_fc=Decimal("61592.85"),
+        cif_inr=Decimal("4927428.00"),
+    )
+    RowDetails.objects.create(
+        bill_of_entry=boe,
+        sr_number=item,
+        transaction_type=DEBIT,
+        qty=Decimal("804300.000"),
+        cif_fc=Decimal("2503468.28"),
+        cif_inr=Decimal("200277462.40"),
+    )
+
+    for index, other in enumerate(licences[1:], 1):
+        LicenseExportItemModel.objects.create(license=other, norm_class=a3627, cif_fc=Decimal("0.00"))
+        other_item = LicenseImportItemsModel.objects.create(
+            license=other,
+            serial_number=1,
+            hs_code=hsn,
+            description="Glass Formers namely Rutile 32061190",
+            quantity=Decimal("0.000"),
+            available_quantity=Decimal("0.000"),
+            cif_fc=Decimal("0.00"),
+            unit="KGS",
+        )
+        other_item.items.set([rutile])
+
+    license_numbers = ",".join(lic.license_number for lic in licences)
+    params = {
+        "sion_norm": "A3627",
+        "min_balance": -10**9,
+        "license_status": "all",
+        "license_numbers": license_numbers,
+    }
+    payload = pivot_client.get(PIVOT_URL, params).json()
+    group = next(group for group in payload["groups"] if group["notification_number"] == "025/2023")
+    row = _pivot_row(payload, "3411007772")
+    cell = row["items"]["RUTILE:A3627"]
+
+    assert f"NOT ATTRIBUTED (TARGET MISSING):A3627" not in row["items"]
+    assert group["license_count"] == 26
+    assert group["issue_license_count"] == 0
+    assert payload["summary"]["license_count"] == 26
+    assert Decimal(row["total_cif"]) == Decimal("3182084.18")
+    assert Decimal(row["debited_cif"]) == Decimal("2565061.13")
+    assert Decimal(row["allotted_cif"]) == Decimal("0.00")
+    assert Decimal(row["planned_cif"]) == Decimal("2.21")
+    assert Decimal(row["balance_cif"]) == Decimal("617023.05")
+    assert cell["product_category"] == "RUTILE"
+    assert Decimal(cell["total_qty"]) == Decimal("822153.630")
+    assert Decimal(cell["allotted_qty"]) == Decimal("0.000")
+    assert Decimal(cell["allotted_cif"]) == Decimal("0.00")
+    assert Decimal(cell["debited_qty"]) == Decimal("822153.000")
+    assert Decimal(cell["boe_used_cif"]) == Decimal("2565061.13")
+    assert Decimal(cell["balance_qty"]) == Decimal("0.630")
+    assert cell["unit_price"] == "979401.67"
+    assert Decimal(cell["plan_qty"]) == Decimal("0.630")
+    assert Decimal(cell["planned_cif"]) == Decimal("2.21")
+    assert Decimal(cell["debited_qty"]) + Decimal(cell["allotted_qty"]) + Decimal(cell["balance_qty"]) == Decimal(cell["total_qty"])
+    assert Decimal(cell["plan_qty"]) == Decimal(cell["balance_qty"])
+    assert Decimal(cell["debited_qty"]) == Decimal("822153.000")
+    assert Decimal(group["totals"]["items"]["RUTILE:A3627"]["planned_cif"]) == Decimal("2.21")
+    assert Decimal(payload["summary"]["actual_boe_cif"]) == Decimal("2565061.13")
+    assert Decimal(payload["summary"]["actual_allotment_cif"]) == Decimal("0.00")
+    assert Decimal(payload["summary"]["effective_planned_cif"]) == Decimal("2.21")
+    assert Decimal(payload["summary"]["final_balance_cif"]) == Decimal("617020.84")
+
+    workbook = _workbook_for_export(sion_norm=params["sion_norm"], min_balance=params["min_balance"],
+                                    license_numbers=license_numbers.split(","))
+    sheet = next(ws for ws in workbook.worksheets if ws.title.startswith("025-2023"))
+    data_row = next(row for row in sheet.iter_rows(min_row=4) if row[1].value == "3411007772")
+    start = next(column for column in range(10, sheet.max_column + 1) if sheet.cell(2, column).value == "RUTILE")
+    stop = next((column for column in range(start + 1, sheet.max_column + 1)
+                 if sheet.cell(3, column).value == "HSN CODE"), sheet.max_column + 1)
+    metrics = {sheet.cell(3, column).value: data_row[column - 1].value for column in range(start, stop)}
+    assert Decimal(str(metrics["TOTAL QTY"])) == Decimal("822153.630")
+    quantity_column = next(column for column in range(start, stop) if sheet.cell(3, column).value == "TOTAL QTY")
+    assert data_row[quantity_column - 1].number_format == '0","00","000.000'
+    if "ALLOTTED QTY" in metrics:
+        assert Decimal(str(metrics["ALLOTTED QTY"])) == Decimal("0.000")
+    if "ALLOTTED CIF" in metrics:
+        assert Decimal(str(metrics["ALLOTTED CIF"])) == Decimal("0.00")
+    assert Decimal(str(metrics["DEBITED QTY"])) == Decimal("822153.000")
+    assert Decimal(str(metrics["DEBITED CIF"])) == Decimal("2565061.13")
+    assert Decimal(str(metrics["BALANCE QTY"])) == Decimal("0.630")
+    assert Decimal(str(metrics["UNIT PRICE"])) == Decimal("979401.67")
+    assert Decimal(str(metrics["PLAN QTY"])) == Decimal("0.630")
+    assert Decimal(str(metrics["PLANNED CIF"])) == Decimal("2.21")
 
 
 @pytest.mark.django_db

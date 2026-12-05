@@ -54,6 +54,25 @@ async function confirm(page: Page, button: string) {
     await dialog.getByRole("button", { name: button, exact: true }).click();
 }
 
+async function selectCustomer(page: Page) {
+    await page.getByRole("combobox", { name: "Party" }).fill("E2E Imp");
+    await page.getByRole("option", { name: /E2E Importer Ltd/ }).click();
+}
+
+async function postCustomerReceipt(page: Page, amount: string, date: string, utr: string) {
+    await page.goto("/accounting/payments", { waitUntil: "networkidle" });
+    await page.getByRole("radio", { name: "Receive from customer" }).click();
+    await selectCustomer(page);
+    await page.getByLabel("Bank / cash").selectOption({ label: "E2E Bank E2E-001" });
+    await page.getByLabel("Date", { exact: true }).fill(date);
+    await page.getByLabel("Amount through bank").fill(amount);
+    await page.getByLabel(/UTR/).fill(utr);
+    await page.getByRole("button", { name: "Allocate oldest first" }).click();
+    await page.getByRole("button", { name: "Post receipt" }).click();
+    await confirm(page, "Post");
+    await expect(page.getByRole("row").filter({ hasText: utr })).toBeVisible();
+}
+
 test.describe("accounting on a real isolated backend", () => {
     test.skip(!enabled, "Requires the isolated harness with LM_E2E_SEED=seed_accounting_e2e.");
     test.describe.configure({ mode: "serial" });
@@ -97,30 +116,48 @@ test.describe("accounting on a real isolated backend", () => {
             await expect(row.getByText("ACCOUNTED", { exact: true })).toBeVisible();
         }
 
-        await page.goto("/accounting/payments", { waitUntil: "networkidle" });
-        await page.getByRole("radio", { name: "Receive from customer" }).click();
-        await page.getByRole("combobox", { name: "Party" }).fill("E2E Imp");
-        await page.getByRole("option", { name: /E2E Importer Ltd/ }).click();
-        await page.getByLabel("Bank / cash").selectOption({ label: "E2E Bank E2E-001" });
-        await page.getByLabel("Date").first().fill("2026-05-20");
-        await page.getByLabel("Amount through bank").fill("360000.00");
-        await page.getByLabel(/UTR/).fill("E2EUTR2026052000001");
-        await page.getByRole("button", { name: "Allocate oldest first" }).click();
-        await page.getByRole("button", { name: "Post receipt" }).click();
-        await confirm(page, "Post");
-        await expect(page.getByRole("row").filter({ hasText: "E2EUTR2026052000001" })).toBeVisible();
+        await postCustomerReceipt(page, "160000.00", "2026-05-20", "E2EUTR2026052000001");
+
+        await page.goto("/accounting/party-ledger", { waitUntil: "networkidle" });
+        await selectCustomer(page);
+        const openBills = page.getByRole("table", { name: "Open bills" });
+        await expect(openBills.getByRole("row").filter({ hasText: "E2E/SAL/0001" })).toContainText("2,00,000.00");
+
+        await postCustomerReceipt(page, "200000.00", "2026-05-22", "E2EUTR2026052200002");
+        await page.goto("/accounting/party-ledger", { waitUntil: "networkidle" });
+        await selectCustomer(page);
+        await expect(openBills).toContainText("Nothing outstanding.");
+        const ledger = page.getByRole("table", { name: "Ledger" });
+        const receipts = ledger.getByRole("row").filter({
+            has: page.getByRole("cell", { name: "RECEIPT", exact: true }),
+        });
+        for (const [date, amount] of [["2026-05-20", "1,60,000.00"], ["2026-05-22", "2,00,000.00"]]) {
+            const receipt = receipts.filter({ has: page.getByRole("cell", { name: date, exact: true }) });
+            await expect(receipt.getByRole("cell", { name: amount, exact: true })).toHaveCount(1);
+        }
+        await expect(ledger).toContainText("Closing 0.00");
+
+        await chooseEntity(page, "E2E Global LLP");
+        await selectCustomer(page);
+        await expect(page.getByText(/This party has no ledger in these books yet/)).toBeVisible();
+        await chooseEntity(page, "E2E Mercantile LLP");
 
         await page.goto("/accounting/banking/workbench", { waitUntil: "networkidle" });
         const csv = "Date,Narration,Ref No,Debit,Credit,Balance\n"
-            + "20/05/2026,NEFT CR E2E IMPORTER,E2EUTR2026052000001,,360000.00,860000.00\n"
+            + "20/05/2026,NEFT CR E2E IMPORTER,E2EUTR2026052000001,,160000.00,660000.00\n"
+            + "22/05/2026,NEFT CR E2E IMPORTER,E2EUTR2026052200002,,200000.00,860000.00\n"
             + "25/05/2026,UNKNOWN CREDIT,,,1000.00,861000.00\n";
         await page.getByLabel("Statement file").setInputFiles({ name: "e2e.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
         await page.getByRole("button", { name: "Import" }).click();
-        await expect(page.getByRole("status").filter({ hasText: "2 new" })).toBeVisible();
+        await expect(page.getByRole("status").filter({ hasText: "3 new" })).toBeVisible();
         await page.getByRole("button", { name: /Auto-match/ }).click();
-        await expect(page.getByText(/1 by UTR/)).toBeVisible();
+        await expect(page.getByText(/2 by UTR/)).toBeVisible();
         await page.getByLabel("As of").fill("2026-05-31");
         await expect(page.getByText("Reconciled — difference 0.00")).toBeVisible();
+
+        await page.goto("/accounting/reports/profit-loss", { waitUntil: "networkidle" });
+        await expect(page.getByText("MATCHED", { exact: true }).first()).toBeVisible();
+        await expect(page.getByRole("row", { name: "Net profit 1,10,000.00" })).toBeVisible();
         expect(errors, errors.join("\n")).toEqual([]);
     });
 
@@ -145,6 +182,29 @@ test.describe("accounting on a real isolated backend", () => {
         await page.getByRole("button", { name: "Run dry run" }).click();
         await expect(page.getByText(/Run #\d+ — dry run/)).toBeVisible();
         await expect(page.getByText("ALREADY ACCOUNTED").first()).toBeVisible();
+    });
+
+    test("an invoice draft can be confirmed and cancelled without a posting", async ({ page }) => {
+        await signIn(page, "e2e_approver");
+        await page.goto("/accounting/invoices/new", { waitUntil: "networkidle" });
+        await chooseEntity(page, "E2E Mercantile LLP");
+        await selectCustomer(page);
+        await page.getByLabel("Our number").fill("E2E/DRAFT/0001");
+        await page.getByLabel("Date", { exact: true }).fill("2026-06-01");
+        const account = page.getByRole("combobox", { name: "Account line 1" });
+        const freight = account.getByRole("option", { name: /freight/i });
+        await account.selectOption({ label: (await freight.textContent())! });
+        await page.getByLabel("Amount line 1").fill("100.00");
+        await page.getByRole("button", { name: "Save draft" }).click();
+        await expect(page).toHaveURL(/\/accounting\/invoices\/\d+$/);
+        const bill = page.getByText("EXPENSE E2E/DRAFT/0001", { exact: false }).first();
+        await expect(bill).toContainText("DRAFT");
+        await page.getByRole("button", { name: "Confirm", exact: true }).click();
+        await expect(bill).toContainText("CONFIRMED");
+        await page.getByRole("button", { name: "Cancel", exact: true }).click();
+        await confirm(page, "Cancel bill");
+        await expect(bill).toContainText("CANCELLED");
+        await expect(page.locator("dt").filter({ hasText: /^Voucher$/ })).toHaveCount(0);
     });
 
     test("viewer sees no write actions; non-accounting user is kept out", async ({ page }) => {

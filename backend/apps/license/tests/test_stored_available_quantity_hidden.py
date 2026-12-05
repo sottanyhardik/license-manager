@@ -1,15 +1,11 @@
-"""A-2 option (i): the stored quantity writer is hidden-BOE aware.
+"""Stored quantity writer is hidden-BOE aware and preserves 3 decimals.
 
-BUSINESS-RULE CHANGE, A-2 option (i): APPROVED by the owner 2026-11-17 (landed in 9a4dcf94;
-doc 11 §9 A-2), QUANTITY ONLY:
-``apps.core.scripts.calculate_balance`` now excludes genuinely hidden BOE debit
-rows from the stored ``debited_quantity`` / ``available_quantity`` exactly as
-``ItemBalanceCalculator`` does.  Unchanged by design: the integer floor of the
-stored ``available_quantity`` (Q-10), the CIF fields ``debited_value`` /
-``available_value`` (hidden CIF still counted there), and no bulk refresh.
-
-Before this change (pinned in doc 11 §6 L8) the L8 shape stored
-``available_quantity=0`` and ``debited_quantity=12335``.
+SYS-OD-001 Option A, approved 2026-12-02, supersedes the earlier Q-10
+integer-floor cache expectation. The stored ``available_quantity`` cache now
+uses the canonical live formula at 3 decimal places:
+``max(0, qty - debited_qty - outstanding_allotted_qty - direct_sale_qty)``.
+Hidden BOE quantity remains excluded from the quantity debit while hidden BOE
+CIF continues to be counted by the CIF balance surfaces.
 """
 import uuid
 from decimal import Decimal
@@ -29,11 +25,6 @@ from apps.license.tests.test_quantity_parity import QuantityFixtureMixin
 D = Decimal
 
 
-def floor0(value):
-    """The stored writer's existing rule: integer floor, never below 0."""
-    return max(value.to_integral_value(rounding="ROUND_FLOOR"), D("0"))
-
-
 class StoredAvailableQuantityHiddenBoeTests(QuantityFixtureMixin, TestCase):
     def setUp(self):
         self.company = self.make_company()
@@ -43,10 +34,10 @@ class StoredAvailableQuantityHiddenBoeTests(QuantityFixtureMixin, TestCase):
         item = self.make_item(self.lic, "12335.890")
         self.debit(self.make_boe(self.company, hidden=True), item, "12335.000", cif="500.00")
         stored = self.stored(item)
-        self.assertEqual(stored.available_quantity, D("12335"))  # was 0
+        self.assertEqual(stored.available_quantity, D("12335.890"))  # was 0
         self.assertEqual(stored.debited_quantity, D("0"))  # was 12335
         self.assertEqual(stored.debited_value, D("500.00"))  # CIF out of scope: hidden CIF still counted
-        self.assertEqual(stored.available_quantity, floor0(self.engine(item)))
+        self.assertEqual(stored.available_quantity, self.engine(item))
 
     def test_restored_boe_counts_again(self):
         item = self.make_item(self.lic, "12335.890")
@@ -54,7 +45,7 @@ class StoredAvailableQuantityHiddenBoeTests(QuantityFixtureMixin, TestCase):
         self.debit(boe, item, "12335.000")
         self.restore_log(boe)
         stored = self.stored(item)
-        self.assertEqual(stored.available_quantity, D("0"))  # floor(0.890)
+        self.assertEqual(stored.available_quantity, D("0.890"))
         self.assertEqual(stored.debited_quantity, D("12335.00"))
 
     def test_oth_without_hide_log_is_not_hidden(self):
@@ -75,7 +66,7 @@ class StoredAvailableQuantityHiddenBoeTests(QuantityFixtureMixin, TestCase):
         self.sale(self.company, item, "21314.000")
         stored = self.stored(item)
         self.assertEqual(self.engine(item), D("18418.610"))
-        self.assertEqual(stored.available_quantity, D("18418"))  # was 0
+        self.assertEqual(stored.available_quantity, D("18418.610"))  # was 0
         self.assertEqual(stored.debited_quantity, D("40547.00"))  # visible D + direct sale; was 78314
         self.assertEqual(stored.debited_value, D("300.00"))  # CIF unchanged
 
@@ -100,8 +91,8 @@ class StoredAvailableQuantityHiddenBoeTests(QuantityFixtureMixin, TestCase):
         for fn in (writer.calculate_available_quantity, writer.calculate_debited_quantity,
                    writer.calculate_allotted_quantity, writer.calculate_debited_value):
             self.assertEqual(fn(sql_item, sql), fn(pre_item, pre), fn.__name__)
-        self.assertEqual(writer.calculate_available_quantity(sql_item, sql), D("852"))
-        self.assertEqual(writer.calculate_available_quantity(sql_item, sql), floor0(self.engine(item)))
+        self.assertEqual(writer.calculate_available_quantity(sql_item, sql), D("852.500"))
+        self.assertEqual(writer.calculate_available_quantity(sql_item, sql), self.engine(item))
 
     def test_api_db_consistency_with_and_without_hidden(self):
         plain = self.make_item(self.lic, "1253.620", serial=1)
@@ -112,7 +103,7 @@ class StoredAvailableQuantityHiddenBoeTests(QuantityFixtureMixin, TestCase):
             stored = self.stored(item)
             canonical = D(self.payload(stored)["available_quantity_canonical"])
             self.assertEqual(canonical, self.engine(item))
-            self.assertEqual(stored.available_quantity, floor0(canonical))
+            self.assertEqual(stored.available_quantity, canonical)
 
 
 class AllotmentGatingAfterHiddenBoeTests(QuantityFixtureMixin, TestCase):

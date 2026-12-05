@@ -57,9 +57,10 @@ export function useItemReportFilters(delay = 500, initial?: URLSearchParams) {
     const [expiryDateTo, setExpiryDateTo] = useState(() => initial?.get("expiry_date_to") ?? "");
     const [planningStatus, setPlanningStatus] = useState<PlanningStatus>(() => {
         const status = initial?.get("planning_status");
-        return status === "planned" || status === "unplanned" ? status : "all";
+        return status === "all" || status === "unplanned" ? status : "planned";
     });
     const [licenseNumbers, setLicenseNumbers] = useState(() => initial?.get("license_numbers") ?? "");
+    const [unmappedItems] = useState(() => initial?.get("unmapped_items") === "1");
 
     useEffect(() => {
         let isMounted = true;
@@ -109,7 +110,8 @@ export function useItemReportFilters(delay = 500, initial?: URLSearchParams) {
         expiryDateTo,
         planningStatus,
         licenseNumbers,
-    }), [selectedItemNames, minBalance, minAvailQty, licenseStatus, selectedCompanies, excludeCompanies, isRestricted, purchaseStatus, productDescSearch, hsnCodeSearch, selectedNorms, selectedNotifications, expiryDateFrom, expiryDateTo, planningStatus, licenseNumbers]);
+        unmappedItems: unmappedItems ? "1" : "",
+    }), [selectedItemNames, minBalance, minAvailQty, licenseStatus, selectedCompanies, excludeCompanies, isRestricted, purchaseStatus, productDescSearch, hsnCodeSearch, selectedNorms, selectedNotifications, expiryDateFrom, expiryDateTo, planningStatus, licenseNumbers, unmappedItems]);
 
     const { debouncedFilters, isPending } = useDebouncedFilters(filters, delay);
 
@@ -153,11 +155,11 @@ export function useItemReportFilters(delay = 500, initial?: URLSearchParams) {
         setSelectedNotifications([]);
         setExpiryDateFrom('');
         setExpiryDateTo('');
-        setPlanningStatus('all');
+        setPlanningStatus('planned');
         setLicenseNumbers('');
     };
 
-    const hasActiveFilters = selectedItemNames.length > 0 || minBalance !== 200 || minAvailQty !== 0 || licenseStatus !== 'active' || selectedCompanies.length > 0 || excludeCompanies.length > 0 || isRestricted !== 'all' || !isDefaultSelection(purchaseStatus, purchaseStatusOptions) || productDescSearch !== '' || hsnCodeSearch !== '' || selectedNorms.length > 0 || selectedNotifications.length > 0 || expiryDateFrom !== '' || expiryDateTo !== '' || planningStatus !== 'all' || licenseNumbers.trim() !== '';
+    const hasActiveFilters = selectedItemNames.length > 0 || minBalance !== 200 || minAvailQty !== 0 || licenseStatus !== 'active' || selectedCompanies.length > 0 || excludeCompanies.length > 0 || isRestricted !== 'all' || !isDefaultSelection(purchaseStatus, purchaseStatusOptions) || productDescSearch !== '' || hsnCodeSearch !== '' || selectedNorms.length > 0 || selectedNotifications.length > 0 || expiryDateFrom !== '' || expiryDateTo !== '' || planningStatus !== 'planned' || licenseNumbers.trim() !== '' || unmappedItems;
 
     // Whether there's enough of a query to actually load/show a report —
     // matches the "select filters to view report" gating used by both pages.

@@ -325,3 +325,8 @@ def bulk_get_or_create_boe(boe_row):
                 update_rows.append(update_row)
         RowDetails.objects.bulk_create(new_rows)
         RowDetails.objects.bulk_update(update_rows, ['cif_inr', 'cif_fc', 'qty'])
+
+        if update_rows:
+            from apps.license.services.allocation_boe_utilisation import revalidate_bound_boe_rows
+
+            revalidate_bound_boe_rows([row.pk for row in update_rows])

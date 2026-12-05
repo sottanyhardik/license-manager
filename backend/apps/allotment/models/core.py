@@ -222,6 +222,37 @@ class AllotmentModel(AuditModel):
         return total
 
 
+class AllotmentActionRequest(AuditModel):
+    """Durable idempotency ledger for consequential allotment actions."""
+
+    ACTION_ALLOCATE_ITEMS = "ALLOCATE_ITEMS"
+
+    allotment = models.ForeignKey(
+        "allotment.AllotmentModel",
+        on_delete=models.CASCADE,
+        related_name="action_requests",
+    )
+    action = models.CharField(max_length=64, default=ACTION_ALLOCATE_ITEMS, db_index=True)
+    idempotency_key = models.CharField(max_length=128)
+    request_fingerprint = models.CharField(max_length=64)
+    response_payload = models.JSONField(default=dict, blank=True)
+    response_status = models.PositiveSmallIntegerField(default=0)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["allotment", "action", "idempotency_key"],
+                name="uniq_allotment_action_idempotency_key",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=["allotment", "action", "idempotency_key"], name="allot_action_idem_lookup_idx"),
+        ]
+
+    def __str__(self):
+        return f"{self.allotment_id}:{self.action}:{self.idempotency_key}"
+
+
 class AllotmentItems(AuditModel):
     child_membership = models.ForeignKey(
         "core.ItemNameChildMembership", on_delete=models.PROTECT, null=True, blank=True,
@@ -288,10 +319,8 @@ class AllotmentItems(AuditModel):
         'license.LicenseItemPlan', on_delete=models.SET_NULL, null=True, blank=True,
         related_name='allotment_allocations',
     )
-    # Durable PLAN-debit identity.  These are transaction facts and remain
-    # meaningful after every projected LicenseItemPlan row has been deleted.
-    # `plan_line` above is retained only for a rolling migration and must not
-    # be used by runtime validation, grouping, or reports.
+    # Legacy PLAN-debit dimensions survive replacement of projected plans.
+    # Committed allocation plans preserve their exact plan_line relationship.
     planning_sion_key = models.CharField(max_length=128, blank=True, default='', db_index=True)
     effective_unit_price = models.DecimalField(
         max_digits=15, decimal_places=2, default=DEC_0,
@@ -510,3 +539,12 @@ def delete_stock(sender, instance, **kwargs):
     except Exception:
         # fallback immediate invocation in environments without on_commit
         _job()
+
+
+@receiver(post_save, sender=AllotmentItems)
+@receiver(post_delete, sender=AllotmentItems)
+def invalidate_linked_allotment_pivot(sender, instance, using, **kwargs):
+    if instance.plan_line_id and not kwargs.get("raw"):
+        from apps.core.cache_utils import invalidate_item_pivot_on_commit
+
+        invalidate_item_pivot_on_commit(using=using)

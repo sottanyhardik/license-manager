@@ -205,7 +205,7 @@ def _confirm_import_workspace(body, user):
             results[source_id] = ia.approve(
                 description=description, hsn=hsn, item_ids=selected, user=user,
                 source=ia.A.MAPPING_WORKSPACE, expected_version=version, workspace_source=(source_id, revision),
-                reapproval_sources=versions, lock_licence_rows=False, extend_sion=True,
+                reapproval_sources=versions, lock_licence_rows=False, extend_sion=True, allow_multiple=True,
             )
         # Accepted rows can already have the selected links. Use queue applicability
         # after the write to determine which groups actually left the pending queue.

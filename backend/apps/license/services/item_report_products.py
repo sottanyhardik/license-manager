@@ -95,7 +95,7 @@ def parse_filters(query):
             raise ValueError
     except (ArithmeticError, ValueError) as exc:
         raise FilterError("min_avail_qty", "Must be a finite number.") from exc
-    planning_status = (query.get("planning_status") or "all").strip().lower()
+    planning_status = (query.get("planning_status") or "planned").strip().lower()
     if planning_status not in PLANNING_STATUSES:
         raise FilterError("planning_status", f"Must be one of: {', '.join(PLANNING_STATUSES)}.")
     _ids("company_ids", query.get("company_ids"))
@@ -122,6 +122,7 @@ def parse_filters(query):
         "item_names": _ids("item_names", query.get("item_names")),
         "hsn_code": (query.get("hsn_code") or "").strip(),
         "license_numbers": _csv(query.get("license_numbers")),
+        "unmapped_items": query.get("unmapped_items") == "1",
         "planning_status": planning_status,
     }
 
@@ -219,8 +220,11 @@ def select_licence_rows(filters, trace_rows=False):
 
 def _identity_filter(filters):
     ids, hsn = set(filters["item_names"]), filters["hsn_code"].lower()
+    unmapped = filters.get("unmapped_items")
 
     def keep(row):
+        if unmapped and row["canonical_item_id"] is not None:
+            return False
         if ids and row["canonical_item_id"] not in ids:
             return False
         return not hsn or any(hsn in str(code).lower() for code in row.get("hsn_codes") or [])
@@ -386,7 +390,8 @@ def _assemble(filters, norms, licence_rows, pivot_rows, matching_keys=None):
 # --- drill-down ------------------------------------------------------------------------------------------------------------
 
 def _row(entry, kind):
-    base = {"row_id": entry["row_id"], "qty": entry["qty"], "cif": entry["cif"]}
+    base = {"row_id": entry["row_id"], "import_item_id": entry.get("import_item_id"),
+            "qty": entry["qty"], "cif": entry["cif"]}
     if entry.get("share") is not None:
         base["share"] = entry["share"]
     if kind == "BOE":
@@ -401,6 +406,7 @@ def _piece_usage_rows(piece):
     """Transaction rows of one identity piece: the engine's traced rows, or the NOT ATTRIBUTED records."""
     if piece.get("unattributed"):
         return [{"kind": rec["kind"], "row_id": rec["row_id"], "record_id": rec["record_id"], "reference": rec.get("reference") or "",
+                 "import_item_id": rec.get("import_item_id"),
                  "date": rec.get("date"), "qty": rec["qty"], "cif": rec["cif_fc"], "share": None} for rec in piece.get("unattributed_records", [])
                 if rec["kind"] in ("BOE", "ALLOTMENT", "BILLED")]
     return list(piece.get("usage_rows") or [])

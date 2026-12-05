@@ -62,6 +62,10 @@ def piece_identity_key(piece):
     return ("no_item_name", sion) if canonical_id is None else (canonical_id, sion)
 
 
+def _normalized_sion_key(value):
+    return str(value or "").strip()
+
+
 def identity_key_text(key):
     return f"{key[0]}:{key[1]}"
 
@@ -118,10 +122,24 @@ def _identity_pieces(cell):
 
 
 def _report_identity(piece, identities):
+    if piece.get("planning_strategy") == "UNIVERSAL_ALLOCATION" and piece.get("canonical_item_id") is not None:
+        # A saved allocation deliberately maps its source to an explicit target.
+        return piece
     ids = {source["import_item_id"] for source in piece.get("identity_sources", ()) if source.get("import_item_id")}
     candidates = [identities.sources.get(pk) for pk in ids]
+    explicit_canonical_id = piece.get("canonical_item_id")
+    source_has_unique_mapping = bool(candidates and all(candidate and candidate.unique for candidate in candidates))
+    if (explicit_canonical_id is not None
+            and not source_has_unique_mapping
+            and piece.get("identity_reason") is None
+            and piece.get("planning_strategy") in {"SPLIT_BY_PERCENT", "SPLIT_BY_PERCENTAGE"}):
+        return {
+            **piece,
+            "item_name": identities.names.get(explicit_canonical_id, piece.get("item_name")),
+            "identity_reason": None,
+        }
     canonical_id = None
-    if candidates and all(candidate and candidate.unique for candidate in candidates):
+    if source_has_unique_mapping:
         name_ids = {next(iter(candidate.ids)) for candidate in candidates}
         if len(name_ids) == 1:
             canonical_id = name_ids.pop()
@@ -188,11 +206,11 @@ def project_item_summary(licenses, *, reporting_identities=None):
         pieces = ((item_key, piece) for item_key, whole_cell in (license_row.get("items") or {}).items() for piece in _report_pieces(whole_cell, reporting_identities))
         for item_key, cell in pieces:
             canonical_id = cell.get("canonical_item_id")
-            sion = cell.get("sion") or ""
+            sion = _normalized_sion_key(cell.get("sion"))
             # Identity = canonical Item Name × SION. NOT ATTRIBUTED usage, and sources with no single Item Name, are their
             # own rows — never merged into an item, and the no-Item-Name sources are never merged with each other by name.
             no_item_name = not cell.get("unattributed") and canonical_id is None
-            key = (canonical_id, "") if reporting_identities is not None and canonical_id is not None else piece_identity_key(cell)
+            key = (canonical_id, sion) if canonical_id is not None else piece_identity_key({**cell, "sion": sion})
             bucket = buckets.setdefault(key, {
                 "canonical_item_id": canonical_id, "identity": key,
                 "item_name": NO_ITEM_NAME_CATEGORY if no_item_name else cell.get("item_name") or item_key,
@@ -273,6 +291,7 @@ def project_item_summary(licenses, *, reporting_identities=None):
             available_cif = max(_d(cell.get("available_cif")), ZERO_CIF) if has_item_cif_cap else ZERO_CIF
             planned_qty = max(_d(cell.get("effective_planned_qty", cell.get("plan_qty"))), ZERO_QTY)
             planned_cif = max(_d(cell.get("effective_planned_cif", cell.get("planned_cif"))), ZERO_CIF)
+            is_committed = cell.get("planning_strategy") == "UNIVERSAL_ALLOCATION"
             # NOT ATTRIBUTED usage has no entitlement of its own — it is reported, not an item over-use.
             over_utilized_qty = (ZERO_QTY if cell.get("unattributed")
                                  else _d(cell["pooled_over_utilized_qty"]) if cell.get("pooled_over_utilized_qty") is not None
@@ -283,12 +302,13 @@ def project_item_summary(licenses, *, reporting_identities=None):
             values = {
                 "total_qty": total, "boe_used_qty": boe_qty, "allotted_qty": allot_qty,
                 "actual_used_qty": actual_qty, "available_qty": available_qty,
-                "planned_qty": planned_qty, "balance_qty": max(available_qty - planned_qty, ZERO_QTY),
+                "planned_qty": planned_qty,
+                "balance_qty": available_qty if is_committed else max(available_qty - planned_qty, ZERO_QTY),
                 "boe_used_cif": boe_cif, "allotted_cif": allot_cif,
                 "actual_used_cif": actual_cif, "available_cif": available_cif,
                 "planned_cif": planned_cif, "balance_cif": max(available_cif - planned_cif, ZERO_CIF),
                 "over_utilized_qty": over_utilized_qty, "over_utilized_cif": over_utilized_cif,
-                "over_planned_qty": max(planned_qty - available_qty, ZERO_QTY),
+                "over_planned_qty": max(planned_qty - (total if is_committed else available_qty), ZERO_QTY),
                 "over_planned_cif": max(_d(cell.get("over_planned_cif")), ZERO_CIF) if has_item_cif_cap else ZERO_CIF,
             }
             for name, value in values.items():

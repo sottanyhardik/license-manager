@@ -271,10 +271,28 @@ def _link_one(allotment_id, boe_id, batch_id, license_ids, user):
         if (allotment_id, boe_id) not in clean:
             return None
         prev = allotment.is_boe
-        items = [
-            {"item_id": pk, "sr_id": sr, "qty": str(_q3(q)), "cif_fc": str(_q2(c))}
-            for pk, sr, q, c in allotments[allotment_id]["items"]
-        ]
+        allotment_item_ids = [pk for pk, _sr, _q, _c in allotments[allotment_id]["items"]]
+        allotment_items = {
+            item.pk: item
+            for item in django_apps.get_model("allotment", "AllotmentItems").objects.select_related(
+                "plan_line",
+            ).filter(pk__in=allotment_item_ids)
+        }
+        items = []
+        for pk, sr, q, c in allotments[allotment_id]["items"]:
+            allotment_item = allotment_items.get(pk)
+            plan_line = getattr(allotment_item, "plan_line", None)
+            items.append({
+                "allotment_item_id": pk,
+                "item_id": sr,
+                "sr_id": sr,
+                "qty": str(_q3(q)),
+                "cif_fc": str(_q2(c)),
+                "plan_line_id": getattr(allotment_item, "plan_line_id", None),
+                "planning_target_item_id": getattr(allotment_item, "planning_target_item_id", None),
+                "planning_group_id": getattr(plan_line, "planning_group_id", None),
+                "planning_group_item_id": getattr(plan_line, "planning_group_item_id", None),
+            })
         boe.allotment.add(allotment)
         if not allotment.is_boe:
             allotment.is_boe = True

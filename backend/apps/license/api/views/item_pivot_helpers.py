@@ -6,6 +6,7 @@ tables, notification summary, planning-split rows). Split out of
 
 import logging
 
+from apps.core.exporters.excel.cell_formats import indian_number_format
 
 logger = logging.getLogger(__name__)
 
@@ -17,7 +18,18 @@ PIVOT_ITEM_FIELDS = [
     ("balance_qty", "BALANCE QTY"), ("restriction_percent", "RESTRICTION %"), ("restriction_value", "RESTRICTION VAL"),
     ("plan_qty", "PLAN QTY"), ("planned_cif", "PLANNED CIF"),
 ]
-PIVOT_ALWAYS_SHOWN_FIELDS = {"hsn_code", "description"}
+PIVOT_ALWAYS_SHOWN_FIELDS = {
+    "hsn_code",
+    "description",
+    "total_qty",
+    "allotted_qty",
+    "allotted_cif",
+    "debited_qty",
+    "boe_used_cif",
+    "balance_qty",
+    "plan_qty",
+    "planned_cif",
+}
 
 # Item tints cycled per item block, as ITEM_BG_COLORS in ItemPivotReport.tsx (rgba over white).
 PIVOT_ITEM_TINTS = [
@@ -55,11 +67,13 @@ def _pivot_item_fields(item, group):
     if item.get("product_category") == "RUTILE":
         fields = fields[:10] + [("unit_price", "UNIT PRICE")] + fields[10:]
     total = group["totals"]["items"].get(item["key"]) or {}
+    licence_cells = [row["items"].get(item["key"]) or {} for row in group["licenses"]]
     return [
         (key, label) for key, label in fields
-        if key in PIVOT_ALWAYS_SHOWN_FIELDS
+        if key in {"hsn_code", "description"}
+        or (key in PIVOT_ALWAYS_SHOWN_FIELDS and (key in total or any(key in cell for cell in licence_cells)))
         or _pivot_has_value(total.get(key))
-        or any(_pivot_has_value((license_row["items"].get(item["key"]) or {}).get(key)) for license_row in group["licenses"])
+        or any(_pivot_has_value(cell.get(key)) for cell in licence_cells)
     ]
 
 
@@ -142,6 +156,7 @@ def _item_summary_subtotal(rows):
 
 def _write_item_summary_table(sheet, start_row, title, rows, subtotal, header_font, header_fill):
     """Write the Item Summary table: a header row, one row per item, then SUBTOTAL. Returns the next free row."""
+    from decimal import Decimal, InvalidOperation
     from openpyxl.styles import Alignment
 
     headers =[title, "SION", "HSN CODES", "LICENCES"] + [label for label, _field in ITEM_SUMMARY_EXCEL_METRICS]
@@ -151,10 +166,18 @@ def _write_item_summary_table(sheet, start_row, title, rows, subtotal, header_fo
         cell.fill = header_fill
     sheet.cell(row=start_row, column=1).alignment = Alignment(wrap_text=True, vertical='center')
 
-    def metric(value):
+    def write_metric(row, column, value, field):
         # Numeric cells stay numeric: a calculated zero is written as 0 (never blanked); a genuinely missing value (e.g. no
         # unit price) is an empty cell — never a text dash, so formulas and totals over the column keep working.
-        return float(value) if value not in (None, '') else None
+        if value in (None, ''):
+            return
+        try:
+            value = Decimal(str(value))
+        except (InvalidOperation, ValueError):
+            pass
+        cell = sheet.cell(row=row, column=column, value=value)
+        if isinstance(value, Decimal):
+            cell.number_format = indian_number_format(value, 3 if field.endswith("_qty") else 2)
 
     row_number = start_row + 1
     unmapped_heading = False
@@ -168,11 +191,11 @@ def _write_item_summary_table(sheet, start_row, title, rows, subtotal, header_fo
         sheet.cell(row=row_number, column=3, value=", ".join(row["hsn_codes"]) or None)
         sheet.cell(row=row_number, column=4, value=row["license_count"])
         for col_idx, (_label, field) in enumerate(ITEM_SUMMARY_EXCEL_METRICS, 5):
-            sheet.cell(row=row_number, column=col_idx, value=metric(row.get(field)))
+            write_metric(row_number, col_idx, row.get(field), field)
         row_number += 1
     sheet.cell(row=row_number, column=1, value="SUBTOTAL").font = header_font
     for col_idx, (_label, field) in enumerate(ITEM_SUMMARY_EXCEL_METRICS, 5):
-        sheet.cell(row=row_number, column=col_idx, value=metric(subtotal.get(field)))
+        write_metric(row_number, col_idx, subtotal.get(field), field)
     return row_number + 1
 
 

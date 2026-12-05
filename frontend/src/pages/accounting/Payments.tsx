@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -85,6 +85,7 @@ function RecordPayment({ onDone }: { onDone: () => void }) {
     const [form, setForm] = useState({ bank_account_id: "", date: new Date().toISOString().slice(0, 10), amount: "", tds_amount: "",
         mode: "NEFT", reference: "", narration: "" });
     const [alloc, setAlloc] = useState<Record<number, string>>({});
+    const manualRequests = useRef(new Map<string, string>());
     const banks = useQuery({ queryKey: acctKeys.of(entityId, "banks"), queryFn: () => acctGet<BankAccount[]>("bank-accounts/", { entity: entityId }) });
     const bills = useQuery({
         queryKey: acctKeys.of(entityId, "open-bills", party?.id, direction),
@@ -101,11 +102,26 @@ function RecordPayment({ onDone }: { onDone: () => void }) {
     const valid = party && form.bank_account_id && isMoneyInput(form.amount) && !unallocated.startsWith("-") && !overLine;
     const resetSelection = () => { setAlloc({}); setBankLine(null); setAmountTouched(false); };
     const save = useMutation({
-        mutationFn: () => acctPost<Payment>("payments/", { entity: entityId, direction, party_id: party?.id, ...form,
-            tds_amount: direction === "RECEIPT" ? form.tds_amount || "0" : "0",
-            ...(bankLine ? { statement_line_id: bankLine.id } : {}),
-            allocations: Object.entries(effectiveAlloc).filter(([, a]) => isMoneyInput(a) && !isZero(a)).map(([id, amount]) => ({ invoice_id: Number(id), amount })) }),
-        onSuccess: (p) => {
+        mutationFn: async () => {
+            const body = {
+                entity: entityId, direction, party_id: party?.id, ...form,
+                tds_amount: direction === "RECEIPT" ? form.tds_amount || "0" : "0",
+                allocations: Object.entries(effectiveAlloc)
+                    .filter(([, amount]) => isMoneyInput(amount) && !isZero(amount))
+                    .map(([id, amount]) => ({ invoice_id: Number(id), amount })),
+            };
+            if (bankLine) {
+                const payment = await acctPost<Payment>("payments/", { ...body, statement_line_id: bankLine.id });
+                return { payment, identity: null };
+            }
+            const identity = JSON.stringify(body);
+            const key = manualRequests.current.get(identity) ?? crypto.randomUUID();
+            manualRequests.current.set(identity, key);
+            const payment = await acctPost<Payment>("payments/", { ...body, idempotency_key: key });
+            return { payment, identity };
+        },
+        onSuccess: ({ payment: p, identity }) => {
+            if (identity) manualRequests.current.delete(identity);
             toast.success(`${p.voucher_number} posted${bankLine ? " and matched to the bank transaction" : ""}`);
             resetSelection(); setForm({ ...form, amount: "", tds_amount: "", reference: "" }); onDone();
         },

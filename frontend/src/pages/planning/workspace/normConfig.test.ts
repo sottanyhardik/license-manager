@@ -61,8 +61,8 @@ describe("normConfig", () => {
     });
 
     it("shows only tabs with meaningful content", () => {
-        expect(visibleNormTabs({ rules: [], config: null, hasSimulation: false })).toEqual(["overview", "rules", "validation"]);
-        expect(visibleNormTabs({ rules: [], config: config({ A: "0.5", B: "0.5" }), hasSimulation: true })).toEqual(["overview", "rules", "split", "mapping", "validation", "simulation"]);
+        expect(visibleNormTabs({ rules: [], config: null, hasSimulation: false })).toEqual(["overview", "rules", "allocation", "reconciliation", "validation"]);
+        expect(visibleNormTabs({ rules: [], config: config({ A: "0.5", B: "0.5" }), hasSimulation: true })).toEqual(["overview", "rules", "allocation", "split", "mapping", "reconciliation", "validation", "simulation"]);
         expect(normalizeTab("audit")).toBe("history");
         expect(normalizeTab("nonsense")).toBe("overview");
     });

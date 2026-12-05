@@ -3,6 +3,9 @@ from __future__ import annotations
 
 from datetime import date
 from decimal import Decimal
+from hashlib import sha256
+import json
+from uuid import UUID
 
 from django.db import transaction
 from django.db.models import Sum
@@ -55,7 +58,7 @@ def check_direction(direction: str, invoice: Invoice) -> None:
 def record_payment(*, entity: EntityBooks, direction: str, party: CompanyModel, bank_account: BankAccount,
                    payment_date: date, amount, tds_amount=ZERO, mode: str = "NEFT", reference: str = "",
                    narration: str = "", allocations: list[tuple[Invoice, Decimal]] | None = None,
-                   trade_payment_id: int | None = None, user=None) -> Payment:
+                   trade_payment_id: int | None = None, idempotency_key: str | None = None, user=None) -> Payment:
     """Create, post and allocate a payment/receipt in one transaction."""
     amount, tds_amount = to_money(amount), to_money(tds_amount)
     if direction not in PaymentDirection.values:
@@ -77,11 +80,32 @@ def record_payment(*, entity: EntityBooks, direction: str, party: CompanyModel, 
         raise AccountingError("TDS on this bill is already booked on the invoice; do not enter it again on the receipt.",
                               "tds_already_on_bill")
 
-    payment = Payment.objects.create(
-        entity=entity, direction=direction, party=party, bank_account=bank_account, date=payment_date, amount=amount,
-        tds_amount=tds_amount, mode=mode, reference=reference.strip(), narration=narration,
-        trade_payment_id=trade_payment_id,
-    )
+    payment_fields = {
+        "direction": direction, "party_id": party.pk, "bank_account_id": bank_account.pk, "date": payment_date,
+        "amount": amount, "tds_amount": tds_amount, "mode": mode, "reference": reference.strip(),
+        "narration": narration, "trade_payment_id": trade_payment_id,
+    }
+    if idempotency_key:
+        try:
+            key = UUID(str(idempotency_key))
+        except ValueError as exc:
+            raise AccountingError("Use a UUID for the payment idempotency key.", "invalid_idempotency_key") from exc
+        payload = {
+            **payment_fields,
+            "allocations": sorted((invoice.pk, to_money(value)) for invoice, value in allocations),
+        }
+        fingerprint = sha256(json.dumps(payload, sort_keys=True, default=str).encode("utf-8")).hexdigest()
+        payment, created = Payment.objects.get_or_create(
+            entity=entity, idempotency_key=key, defaults={**payment_fields, "request_fingerprint": fingerprint},
+        )
+        if not created:
+            if payment.request_fingerprint != fingerprint:
+                raise AccountingError(
+                    "This payment idempotency key is already bound to a different request.", "idempotency_key_conflict",
+                )
+            return payment
+    else:
+        payment = Payment.objects.create(entity=entity, **payment_fields)
     payable_side = direction == PaymentDirection.PAYMENT
     party_acct = party_account(entity, party, payable=payable_side)
     bank = bank_account.account

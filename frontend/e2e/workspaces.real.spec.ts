@@ -51,6 +51,17 @@ async function noOverflow(page: Page) {
     return page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
 }
 
+async function createIncentiveLicence(page: Page, number: string) {
+    const company = (await api<{ results: { id: number }[] }>(page, "GET", "masters/companies/?page_size=1")).body.results[0];
+    const port = (await api<{ results: { id: number }[] }>(page, "GET", "masters/ports/?page_size=1")).body.results[0];
+    const created = await api<{ id: number; license_number: string }>(page, "POST", "incentive-licenses/", {
+        license_type: "RODTEP", license_number: number, license_date: "2026-04-01", license_expiry_date: "2099-03-31",
+        exporter: company.id, port_code: port.id, license_value: "100000.00", is_active: true, notes: "e2e",
+    });
+    expect(created.status, JSON.stringify(created.body).slice(0, 300)).toBe(201);
+    return created.body;
+}
+
 test.describe("Five ERP workspaces (real backend)", () => {
     test.skip(!realBackendEnabled, "Requires the isolated local browser harness; never points at a shared database.");
     test.describe.configure({ mode: "serial" });
@@ -125,15 +136,8 @@ test.describe("Five ERP workspaces (real backend)", () => {
 
     test("Incentive Licences: toolbar, compact rows, inline record, edit/cancel/save, old /edit URL", async ({ page }) => {
         await page.goto("/incentive-licenses?page=1", { waitUntil: "networkidle" });
-        const company = (await api<{ results: { id: number }[] }>(page, "GET", "masters/companies/?page_size=1")).body.results[0];
-        const port = (await api<{ results: { id: number }[] }>(page, "GET", "masters/ports/?page_size=1")).body.results[0];
         const number = `E2EINC${RUN}`;
-        const created = await api(page, "POST", "incentive-licenses/", {
-            license_type: "RODTEP", license_number: number, license_date: "2026-04-01", license_expiry_date: "2099-03-31",
-            exporter: company.id, port_code: port.id, license_value: "100000.00", is_active: true, notes: "e2e",
-        });
-        expect(created.status, JSON.stringify(created.body).slice(0, 300)).toBe(201);
-        const id = created.body.id as number;
+        const { id } = await createIncentiveLicence(page, number);
 
         await page.goto(`/incentive-licenses?search=${number}&page=1`, { waitUntil: "networkidle" });
         await expectWorkspaceToolbar(page, "Incentive Licenses");
@@ -175,7 +179,11 @@ test.describe("Five ERP workspaces (real backend)", () => {
             is_active: true, roles: ["LICENSE_VIEWER", "INCENTIVE_LICENSE_VIEWER"],
         });
         expect(made.status, JSON.stringify(made.body).slice(0, 300)).toBe(201);
-        const incentive = (await api<{ results: { id: number; license_number: string }[] }>(page, "GET", "incentive-licenses/?page_size=1")).body.results[0];
+        const draft = await api<{ id: number; status: string }>(page, "POST", "allocation-configurations/", {
+            license: 2509, name: `Restricted publication ${RUN}`,
+        });
+        expect(draft.status, JSON.stringify(draft.body).slice(0, 300)).toBe(201);
+        const incentive = await createIncentiveLicence(page, `E2EVW${RUN}`);
 
         const viewer = await viewerPage(browser);
         try {
@@ -203,6 +211,13 @@ test.describe("Five ERP workspaces (real backend)", () => {
             await expect(lic.getByRole("tab", { name: "Overview" })).toBeVisible();
             await expect(lic.getByRole("tab", { name: "Edit" })).toHaveCount(0);
             expect((await api(viewer, "PATCH", "licenses/2509/", { file_number: "viewer" })).status).toBe(403);
+            expect((await api(viewer, "POST", "bill-of-entries/", {})).status).toBe(403);
+            expect((await api(viewer, "POST", `allocation-configurations/${draft.body.id}/publish/`, {})).status).toBe(403);
+            const unchanged = await api<{ status: string; published_at: string | null }>(
+                page, "GET", `allocation-configurations/${draft.body.id}/`,
+            );
+            expect(unchanged.status).toBe(200);
+            expect(unchanged.body).toMatchObject({ status: "DRAFT", published_at: null });
 
             // Manager-only workspaces are refused (route guard) — the API stays authoritative.
             for (const path of ["/planning", "/ledger-upload"]) {

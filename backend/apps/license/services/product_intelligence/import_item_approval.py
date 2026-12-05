@@ -737,7 +737,7 @@ def apply_for_records(records) -> dict:
     applied = conflicts = 0
     for approval_id in sorted(by_approval):
         approval = approvals[approval_id]
-        if len(approval.approved_item_ids) > 1:
+        if len(approval.approved_item_ids) > 1 and approval.source != A.MAPPING_WORKSPACE:
             conflicts += len(by_approval[approval_id])
             continue
         result = _apply_records(approval, by_approval[approval_id], user=None,

@@ -362,6 +362,7 @@ class PaymentListView(ApproverView):
             mode=param(request, "mode", "NEFT"), reference=param(request, "reference", "") or "",
             narration=param(request, "narration", "") or "",
             allocations=_allocations(e, request.data.get("allocations")), user=request.user,
+            idempotency_key=request.headers.get("Idempotency-Key") or param(request, "idempotency_key"),
         )
         return ok(payment_dict(p), status.HTTP_201_CREATED)
 

@@ -366,13 +366,16 @@ def test_mixed_legacy_and_strategy_rules_share_one_available_quantity_waterfall(
     dietary_rule.strategy = None
     dietary_rule.max_unit_price = Decimal("2.70")
     dietary_rule.save(update_fields=("import_item", "priority", "strategy", "max_unit_price"))
-    dietary_source.available_quantity = Decimal("8.000")
-    dietary_source.save(update_fields=("available_quantity",))
     wpc_source = LicenseImportItemsModel.objects.create(
         license=license_obj, serial_number=2,
         hs_code=HSCodeModel.objects.create(hs_code="35020000", product_description="WPC", unit="kg"),
         description="WPC", unit="kg", quantity=Decimal("10.000"), available_quantity=Decimal("10.000"),
     )
+    # Creating another import item triggers the canonical cache writer for the
+    # licence. Apply this stale-cache regression fixture after setup so the
+    # planner reads the intended persisted operational cache value.
+    LicenseImportItemsModel.objects.filter(pk=dietary_source.pk).update(available_quantity=Decimal("8.000"))
+    dietary_source.refresh_from_db()
     wpc_rule = SionPlanningRule.objects.create(
         sion=sion, name="WPC", import_item=wpc_output, strategy="STANDARD",
         priority=2, max_unit_price=Decimal("25.00"), unit="kg",

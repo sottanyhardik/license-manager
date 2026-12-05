@@ -369,7 +369,7 @@ const LedgerUpload = () => {
     const {
         files, uploading, results, error, dragActive, fileProgress,
         handleDrag, handleDrop, handleFileChange, handleUpload: originalHandleUpload,
-        formatFileSize, removeFile, clearFiles,
+        formatFileSize, removeFile, clearFiles, setFiles,
     } = useFileUpload({
         endpoint: "upload-ledger/",
         fileFieldName: "ledger",
@@ -396,6 +396,8 @@ const LedgerUpload = () => {
 
         const allFileTasks: LedgerFileTask[] = [];
         const allErrors: LedgerUploadError[] = [];
+        let acknowledgedFiles = 0;
+        let requestError: string | null = null;
 
         try {
             for (let i = 0; i < files.length; i += UPLOAD_BATCH_SIZE) {
@@ -416,20 +418,24 @@ const LedgerUpload = () => {
 
                 allFileTasks.push(...normalizeLedgerFileTasks(response.data?.file_tasks));
                 allErrors.push(...normalizeLedgerUploadErrors(response.data?.errors));
+                acknowledgedFiles += batch.length;
             }
-
+        } catch (err) {
+            requestError = getLedgerUploadErrorMessage(err);
+        } finally {
             if (allFileTasks.length > 0) {
                 setAsyncFileTasks(allFileTasks);
                 setShowTaskModal(true);
+            }
+            if (requestError && acknowledgedFiles > 0) {
+                setFiles(files.slice(acknowledgedFiles));
+                resetFileInput();
+            } else if (!requestError && allFileTasks.length > 0) {
                 clearFiles();
                 resetFileInput();
             }
-            if (allErrors.length > 0) {
-                setAsyncError(buildAsyncUploadErrorMessage(allErrors));
-            }
-        } catch (err) {
-            setAsyncError(getLedgerUploadErrorMessage(err));
-        } finally {
+            const fileError = allErrors.length ? buildAsyncUploadErrorMessage(allErrors) : null;
+            setAsyncError([fileError, requestError].filter(Boolean).join(" ") || null);
             setAsyncUploading(false);
             setBatchProgress(null);
             uploadInFlightRef.current = false;

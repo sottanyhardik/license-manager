@@ -29,7 +29,7 @@ from apps.trade.models import LicenseTrade, LicenseTradeLine
 
 URL = "/api/reports/item-report/products/"
 DRILL = "/api/reports/item-report/products/drilldown/"
-BASE = {"license_status": "all", "min_balance": "-1000000000", "norms": "E1"}
+BASE = {"license_status": "all", "min_balance": "-1000000000", "norms": "E1", "planning_status": "all"}
 
 
 class ProductReportTests(TestCase):

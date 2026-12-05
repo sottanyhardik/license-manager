@@ -17,6 +17,7 @@ vi.mock("../pages/masters/MasterList", () => ({ default: function MockMasterList
 vi.mock("../pages/masters/MasterForm", () => ({ default: () => <div>MASTER FORM</div> }));
 vi.mock("../pages/Forbidden", () => ({ default: () => <div>FORBIDDEN</div> }));
 vi.mock("../pages/mapping/ProductMappingWorkspace", () => ({ default: () => <div>MAPPING WORKSPACE</div> }));
+vi.mock("../pages/planning/LicensePlanningWorkspace", () => ({ default: () => <div>PLANNING WORKSPACE</div> }));
 
 function Where() {
     const l = useLocation();
@@ -92,5 +93,11 @@ describe("/licenses/:id redirect", () => {
         renderAt("/mapping/tools");
         expect(await screen.findByText("MAPPING WORKSPACE")).toBeTruthy();
         expect(screen.getByTestId("where").textContent).toBe("/mapping");
+    });
+
+    it("redirects the old Norm Designer URL into Planning rules and preserves context", async () => {
+        renderAt("/masters/norm-designer?sion=A3627&license_id=25#designer");
+        expect(await screen.findByText("PLANNING WORKSPACE")).toBeTruthy();
+        expect(screen.getByTestId("where").textContent).toBe("/planning?sion=A3627&license_id=25&view=rules#designer");
     });
 });

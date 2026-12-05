@@ -140,4 +140,20 @@ def compare_golden_norm(norm: str, *, profile=None) -> tuple[ShadowCaseResult, .
     return tuple(compared)
 
 
+def latest_planning_profile_for_norm(norm: str):
+    """Return the active/latest persisted profile used by DB-source comparisons."""
+    from apps.license.models import SionPlanningProfile
+
+    return (
+        SionPlanningProfile.objects.filter(sion__norm_class__iexact=norm)
+        .order_by("-is_active", "-version", "-pk")
+        .first()
+    )
+
+
+def count_shadow_differences(results: Iterable[ShadowCaseResult]) -> int:
+    """Count all differences across shadow comparison cases."""
+    return sum(len(result.differences) for result in results)
+
+
 SUPPORTED_SHADOW_NORMS = ("E1", "E5", "E126", "E132", "A3627")

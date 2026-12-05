@@ -1,13 +1,16 @@
 """HTTP contract: permissions, Decimal-as-string money, and the trade -> bank workflow through the API."""
-from datetime import date
 from decimal import Decimal
+from uuid import uuid4
 
 from django.contrib.auth.models import Group
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase
+from django.urls import reverse
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
+from apps.accounting.models import Payment, Voucher
+from apps.license.models import LicenseDetailsModel, LicenseImportItemsModel
 
 from . import helpers as h
 
@@ -55,6 +58,29 @@ class AccountingApiTests(TestCase):
                          "managers draft/confirm; approvers post")
         self.assertEqual(self.approver.post(f"/api/accounting/invoices/{inv['id']}/post/").status_code, 200)
 
+    def test_manual_payment_retry_posts_once_and_keeps_request_bound_to_original_amount(self):
+        self._activate()
+        bank = h.bank(self.lm.accounting_books)
+        key = str(uuid4())
+        path = "/api/accounting/payments/"
+        payload = {
+            "entity": self.lm.pk, "direction": "PAYMENT", "party_id": self.supplier.pk,
+            "bank_account_id": bank.pk, "date": "2026-05-10", "amount": "250.00",
+        }
+        first = self.approver.post(path, payload, format="json", headers={"Idempotency-Key": key})
+        self.assertEqual(first.status_code, 201, first.content)
+        retry = self.approver.post(path, dict(payload, amount="250"), format="json", headers={"Idempotency-Key": key})
+        self.assertEqual(retry.status_code, 201, retry.content)
+        self.assertEqual(first.json()["id"], retry.json()["id"])
+        conflict = self.approver.post(
+            path, dict(payload, amount="255"), format="json", headers={"Idempotency-Key": key},
+        )
+        self.assertEqual(conflict.status_code, 400, conflict.content)
+        self.assertEqual(conflict.json()["code"], "idempotency_key_conflict")
+        payment = Payment.objects.get(entity_id=self.lm.pk)
+        self.assertEqual(payment.amount, D("250.00"))
+        self.assertEqual(Voucher.objects.filter(entity_id=self.lm.pk, source_type="PAYMENT").count(), 1)
+
     def test_workflow_and_money_as_strings(self):
         entity = self._activate()
         self.assertEqual(entity["id"], self.lm.pk, "entity id is the existing company id")
@@ -64,9 +90,23 @@ class AccountingApiTests(TestCase):
             "entity": self.lm.pk, "bank_name": "HDFC", "account_number": "50100", "opening_balance": "100000.00",
         }, format="json").json()
         self.assertEqual(bank["book_balance"], "100000.00")
-        trade = h.trade("PURCHASE", self.supplier, self.lm, D("25000.00"), on=date(2026, 5, 3))
-        inv = self.approver.post("/api/accounting/invoices/from-trade/", {"trade_id": trade.pk, "credit_days": 15},
-                                 format="json").json()
+        licence = LicenseDetailsModel.objects.create(license_number="ACCT-API-0001", exporter=self.supplier)
+        source = LicenseImportItemsModel.objects.create(license=licence, serial_number=1, description="API purchase item")
+        trade_operator = client_with("TRADE_MANAGER")
+        trade = trade_operator.post(reverse("trade:trade-list"), {
+            "direction": "PURCHASE", "from_company": self.supplier.pk, "to_company": self.lm.pk,
+            "invoice_number": "ACCT-API/PUR/01", "invoice_date": "2026-05-03",
+            "lines": [{"sr_number": source.pk, "mode": "CIF_INR", "cif_inr": "25000.00", "pct": "100.000"}],
+            "payments": [],
+        }, format="json")
+        self.assertEqual(trade.status_code, 201, trade.content)
+        draft = self.manager.post("/api/accounting/invoices/from-trade/",
+                                  {"trade_id": trade.json()["id"], "credit_days": 15}, format="json")
+        self.assertEqual(draft.status_code, 201, draft.content)
+        inv = draft.json()
+        self.assertEqual(inv["status"], "DRAFT")
+        confirmed = self.manager.post(f"/api/accounting/invoices/{inv['id']}/confirm/")
+        self.assertEqual(confirmed.json()["status"], "CONFIRMED")
         inv = self.approver.post(f"/api/accounting/invoices/{inv['id']}/post/").json()
         self.assertEqual(inv["status"], "POSTED")
         self.assertEqual(inv["net_amount"], "25000.00")

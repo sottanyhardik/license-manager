@@ -789,3 +789,450 @@ Detail: `docs/erp-architecture/boe-modernization-progress.md`, `docs/boe-moderni
 - Grouped Bill of Entry PDF and Excel exports sort BOE rows by date ascending across ports within each company and product. PDF port totals follow the product's BOE rows.
 - Updated the two affected export snapshots. All 33 focused BOE export and API tests passed with an isolated local test database.
 <!-- CHECKPOINT:boe-report-date-order:END -->
+
+
+<!-- CHECKPOINT:planning-group-allotment-provenance:BEGIN -->
+- PLAN-mode allotment allocation now stores the server-resolved active `LicenseItemPlan` on `AllotmentItems.plan_line`, preserving PlanningGroup and PlanningGroupItem provenance through the existing plan row while keeping allocation validation based on stable business dimensions.
+- Focused verification passed: the new RED→GREEN provenance test, the 17-test allotment plan-line regression file, the 77-test PlanningGroup plus allotment backend regression set, targeted Ruff/Flake8 checks, and migration dry-run.
+- The complete ERP remains not ready. Remaining work includes all planning modes, allotment idempotency/concurrency, BOE/invoice reservation conversion, recalculation, pivots, frontend workflows, exports, performance and independent review.
+<!-- CHECKPOINT:planning-group-allotment-provenance:END -->
+
+
+<!-- CHECKPOINT:planning-group-allotment-api-provenance:BEGIN -->
+- PLAN-mode allocation responses now include the resolved plan line, planning target item, PlanningGroup and PlanningGroupItem identifiers. Serialized allotment detail rows expose the same plan and group provenance for downstream UI and reconciliation drilldown.
+- Focused verification passed: RED→GREEN provenance response/serializer test, 17 affected allotment plan-line tests, 77 combined PlanningGroup plus allotment tests, Ruff, Flake8 and migration dry-run.
+- Independent read-only review was dispatched after the backend slice. Review disposition remains pending while BOE/reconciliation inspection continues.
+<!-- CHECKPOINT:planning-group-allotment-api-provenance:END -->
+
+
+## 2026-12-03 Codex continuation — allotment provenance review fix and BOE auto-link provenance
+
+Branch and state verified on `feature/v5`; worktree remains dirty with extensive pre-existing modified and untracked work preserved. No reset, clean, stash, rebase, merge, push, deployment, production migration, or production data change was performed.
+
+Completed in this slice:
+- Processed independent review from Parfit for the allotment provenance slice.
+- Added regression coverage proving a stale raw `plan_line_id` in an allocate-items request is ignored and the current server-resolved planning target is used.
+- Split the unknown planning target rejection case so raw availability fallback remains pinned.
+- Made `AllotmentItemSerializer.plan_line` explicitly read-only and added a serializer trust-boundary regression.
+- Added BOE auto-link integration coverage for a PlanningGroup-derived PLAN allotment exact-matching a BOE.
+- Extended `AUTO_LINK_ALLOTMENT` audit evidence to include `allotment_item_id`, `plan_line_id`, `planning_target_item_id`, `planning_group_id`, and `planning_group_item_id` for linked allotment items.
+- Confirmed exact auto-link still converts the reservation into BOE linkage without double-counting the balance, preserving existing balance math.
+
+Changed files in this slice:
+- `backend/apps/allotment/api/serializers.py`
+- `backend/apps/allotment/tests/test_allocate_items_plan_line_balance.py`
+- `backend/apps/reconciliation/services/allotment_auto_link.py`
+- `backend/apps/reconciliation/tests/test_allotment_auto_link.py`
+- execution/audit docs
+
+Migrations:
+- None created. `makemigrations --check --dry-run` reported `No changes detected`.
+
+Verification evidence:
+- `cd backend && .venv/bin/python -m pytest apps/allotment/tests/test_allocate_items_plan_line_balance.py::TestPlanLineLedgerResidual::test_allotment_item_serializer_keeps_plan_line_read_only -q` → 1 passed, exit 0. Red run before serializer change failed because `plan_line.read_only` was False.
+- `cd backend && .venv/bin/python -m pytest apps/reconciliation/tests/test_allotment_auto_link.py::AutoLinkTests::test_planning_group_plan_allotment_auto_link_preserves_plan_provenance -q` → 1 passed, exit 0. Red run before service change failed with missing `allotment_item_id` in log item.
+- `cd backend && .venv/bin/python -m pytest apps/allotment/tests/test_allocate_items_plan_line_balance.py -q && ruff check apps/allotment/api/views_actions.py apps/allotment/api/serializers.py apps/allotment/tests/test_allocate_items_plan_line_balance.py && .venv/bin/python -m flake8 apps/allotment/api/views_actions.py apps/allotment/api/serializers.py apps/allotment/tests/test_allocate_items_plan_line_balance.py --select=F821,F822,F823 && .venv/bin/python manage.py makemigrations --check --dry-run` → 19 passed, Ruff passed, Flake8 passed, no migrations, exit 0.
+- `cd backend && .venv/bin/python -m pytest apps/reconciliation/tests/test_allotment_auto_link.py apps/allotment/tests/test_allocate_items_plan_line_balance.py -q && ruff check apps/reconciliation/services/allotment_auto_link.py apps/reconciliation/tests/test_allotment_auto_link.py apps/allotment/api/serializers.py apps/allotment/tests/test_allocate_items_plan_line_balance.py && .venv/bin/python -m flake8 apps/reconciliation/services/allotment_auto_link.py apps/reconciliation/tests/test_allotment_auto_link.py apps/allotment/api/serializers.py apps/allotment/tests/test_allocate_items_plan_line_balance.py --select=F821,F822,F823 && .venv/bin/python manage.py makemigrations --check --dry-run` → 37 passed, Ruff passed, Flake8 passed, no migrations, exit 0.
+
+Review findings and fixes:
+- Important review finding fixed by adding direct stale raw `plan_line_id` coverage. The implementation already ignored the raw id, and the test now pins that behavior.
+- Minor review finding fixed by making serializer `plan_line` read-only.
+- Self-review of BOE auto-link change found no balance formula change. The change only enriches append-only reconciliation log evidence from existing linked allotment item and plan FK fields.
+
+Remaining incomplete requirements:
+- Full all-five planning-mode confirmation coverage and persistence validation.
+- Confirmation concurrency stress tests.
+- Allotment idempotency and duplicate request protection beyond current plan-line cap enforcement.
+- Formal BOE allocation, invoice, trade and SYS-OD-002 quantity precedence lifecycle integration for PlanningGroup-derived rows.
+- Automatic recalculation and discrepancy reporting.
+- Product and PlanningGroup Item Pivot reconciliation, Plan Not Debited, dashboard, frontend workflows, Excel exports, performance validation and full acceptance gates.
+
+Exact next task:
+- Continue test-first into formal BOE/invoice lifecycle integration: add a failing test that a PlanningGroup-derived allotment linked through `BOEAllotmentAllocation` and invoice allocation preserves plan/group/import-item provenance and applies reservation-to-actual conversion without double counting under SYS-OD-002.
+
+Resume commands:
+- `cd /Users/drushahardiksottany/PycharmProjects/license-manager && git status --short`
+- `cd backend && .venv/bin/python -m pytest apps/reconciliation/tests/test_allocation_service.py apps/reconciliation/tests/test_allotment_auto_link.py apps/allotment/tests/test_allocate_items_plan_line_balance.py -q`
+
+## 2026-12-03 Codex continuation — formal BOE allocation provenance
+
+Completed in this slice:
+- Added PlanningGroup-derived allotment coverage for formal `BOEAllotmentAllocation` creation.
+- Extended allotment-side allocation audit snapshots with `plan_line_id`, `planning_target_item_id`, `planning_group_id`, and `planning_group_item_id`.
+- Preserved existing independent invoice-side and allotment-side BOE allocation ledgers and balance formulas.
+
+Changed files in this slice:
+- `backend/apps/reconciliation/services/allocation_service.py`
+- `backend/apps/reconciliation/tests/test_allocation_service.py`
+- execution/audit docs
+
+Migrations:
+- None created. `makemigrations --check --dry-run` reported `No changes detected`.
+
+Verification evidence:
+- Red: `cd backend && .venv/bin/python -m pytest apps/reconciliation/tests/test_allocation_service.py::BOEAllotmentAllocationTests::test_planning_group_allotment_allocation_snapshot_preserves_plan_provenance -q` failed with `KeyError: 'plan_line_id'`.
+- Green: same command passed, 1 passed, exit 0.
+- Regression: `cd backend && .venv/bin/python -m pytest apps/reconciliation/tests/test_allocation_service.py apps/reconciliation/tests/test_allotment_auto_link.py apps/allotment/tests/test_allocate_items_plan_line_balance.py -q && ruff check apps/reconciliation/services/allocation_service.py apps/reconciliation/tests/test_allocation_service.py apps/reconciliation/services/allotment_auto_link.py apps/reconciliation/tests/test_allotment_auto_link.py apps/allotment/api/serializers.py apps/allotment/tests/test_allocate_items_plan_line_balance.py && .venv/bin/python -m flake8 apps/reconciliation/services/allocation_service.py apps/reconciliation/tests/test_allocation_service.py apps/reconciliation/services/allotment_auto_link.py apps/reconciliation/tests/test_allotment_auto_link.py apps/allotment/api/serializers.py apps/allotment/tests/test_allocate_items_plan_line_balance.py --select=F821,F822,F823 && .venv/bin/python manage.py makemigrations --check --dry-run` → 62 passed, Ruff passed, Flake8 passed, no migrations, exit 0.
+
+Review notes:
+- Self-review found this is an audit evidence extension only. It does not alter remaining-balance calculation, allocation validation, reversal, or edit/supersede behavior.
+
+Remaining incomplete requirements:
+- SYS-OD-002 invoice/BOE greater-valid quantity precedence across full lifecycle remains to be verified and integrated with PlanningGroup-derived flows.
+- Confirmation for all planning modes, concurrency, recalculation, pivots, frontend, exports, performance and full acceptance remain incomplete.
+
+Exact next task:
+- Run a broader focused backend regression for planning + allotment + reconciliation, then continue test-first into invoice/BOE quantity precedence and Plan Not Debited/recalculation integration.
+
+## 2026-12-03 Codex continuation — focused backend regression checkpoint
+
+Regression evidence:
+- `cd backend && .venv/bin/python -m pytest apps/license/tests/test_planning_groups.py apps/license/tests/test_planning_group_api.py apps/license/tests/test_planning_group_optimizer_adapter.py apps/license/tests/test_split_planning_optimizer.py apps/license/tests/test_planning_entitlement_service.py apps/allotment/tests/test_allocate_items_plan_line_balance.py apps/reconciliation/tests/test_allotment_auto_link.py apps/reconciliation/tests/test_allocation_service.py -q` → 122 passed in 55.56s, exit 0.
+
+Current status:
+- PlanningGroup preview/confirmation, live entitlement facade, allotment plan provenance, BOE exact auto-link provenance, and formal BOE-allotment allocation provenance have focused backend coverage.
+- System remains NOT READY for owner acceptance. The full lifecycle, frontend, exports, recalculation, performance and final acceptance gates are still incomplete.
+
+Exact next task:
+- Continue with SYS-OD-002 invoice/BOE quantity precedence in the full lifecycle. Add a failing integration test that links a PlanningGroup-derived allotment to BOE and invoice/trade records where invoice and BOE quantities differ, verifies the greater valid normalized quantity is used once, preserves original quantities and provenance, and reports the mismatch without double-counting.
+
+Resume commands:
+- `cd /Users/drushahardiksottany/PycharmProjects/license-manager && git status --short`
+- `cd backend && .venv/bin/python -m pytest apps/reconciliation/tests/test_allocation_service.py apps/reconciliation/tests/test_allotment_auto_link.py apps/allotment/tests/test_allocate_items_plan_line_balance.py -q`
+
+## 2026-12-03 Codex continuation — SYS-OD-002 report selector integration verified
+
+Implemented SYS-OD-002 read-only reconciliation report integration for formal invoice/BOE allocations. `qty_comparison()` now includes active, current `InvoiceBOEAllocation` rows even when the legacy `trade.boes` M2M is not populated, reports original invoice quantity, original BOE quantity, greater-valid `consumption_total`, `quantity_source`, and `quantity_mismatch`, and suppresses only duplicate legacy rows for the same trade. Unrelated legacy quantity mismatches remain visible. Source `LicenseTradeLine.qty_kg` and `RowDetails.qty` are preserved. No balance math, allocation validation, reversal, or migration behavior was changed.
+
+Changed files in this milestone:
+- `backend/apps/reconciliation/selectors.py`
+- `backend/apps/reconciliation/tests/test_reconciliation.py`
+- Prior SYS-OD-002 lifecycle evidence remains in `backend/apps/reconciliation/services/allocation_service.py` and `backend/apps/reconciliation/tests/test_allocation_service.py`.
+
+Test-first evidence:
+- Red: `cd backend && .venv/bin/python -m pytest apps/reconciliation/tests/test_reconciliation.py::QtyComparisonQueryTests::test_formal_invoice_boe_allocation_reports_greater_valid_quantity_evidence -q` initially failed with `AssertionError: 0 != 1`, proving the selector ignored formal allocations.
+- Green focused: `cd backend && .venv/bin/python -m pytest apps/reconciliation/tests/test_reconciliation.py::QtyComparisonQueryTests::test_formal_invoice_boe_allocation_reports_greater_valid_quantity_evidence apps/reconciliation/tests/test_reconciliation.py::QtyComparisonQueryTests::test_formal_quantity_rows_do_not_hide_unrelated_legacy_quantity_mismatches -q` → 2 passed in 32.86s, exit 0.
+- Related regression and checks: `cd backend && .venv/bin/python -m pytest apps/reconciliation/tests/test_reconciliation.py apps/reconciliation/tests/test_allocation_service.py apps/license/tests/test_sale_trade_quantity_consumption.py apps/license/tests/test_quantity_parity.py apps/license/tests/test_boe_invoice_representation.py -q && ruff check apps/reconciliation/selectors.py apps/reconciliation/tests/test_reconciliation.py apps/reconciliation/services/allocation_service.py apps/reconciliation/tests/test_allocation_service.py && .venv/bin/python -m flake8 apps/reconciliation/selectors.py apps/reconciliation/tests/test_reconciliation.py apps/reconciliation/services/allocation_service.py apps/reconciliation/tests/test_allocation_service.py --select=F821,F822,F823 && .venv/bin/python manage.py makemigrations --check --dry-run` → 91 passed in 55.22s, Ruff passed, Flake8 F821/F822/F823 passed, no migrations, exit 0.
+
+Review notes:
+- Self-review checked SYS-OD-002 Option B behavior, source quantity preservation, no double-counting in `ItemBalanceCalculator`, API/report compatibility, and legacy mismatch visibility. No Critical or Important findings remain for this slice.
+- Limitation retained for later lifecycle work: formal quantity report rows are allocation-pair evidence. Broader aggregate dashboards, frontend presentation, exports, partial/multiple invoice UI flows, automatic recalculation and final acceptance remain incomplete.
+
+Current status:
+- SYS-OD-002 backend allocation audit evidence and reconciliation selector evidence are implemented and focused-regression verified. The full ERP remains NOT READY because frontend, exports, all planning modes, confirmation concurrency/idempotency hardening, recalculation, pivots, performance and full acceptance gates remain open.
+
+Exact next task:
+- Continue the autonomous loop into the next incomplete backend dependency: inspect remaining planning confirmation/idempotency/stale-preview implementation and add failing tests for the highest-risk unverified gap that is not already covered by the current SYS-OD-002 regressions.
+
+## 2026-12-03 Codex continuation — PlanningGroup confirmation stale-preview gate verified
+
+Implemented an additional stale-preview protection gate for PlanningGroup confirmation. Confirmation now requires a `preview_fingerprint` from the preview endpoint instead of allowing a direct confirm request to silently generate and confirm a fresh server-side preview. This closes the bypass where a user could confirm without proving which preview was reviewed. The preview fingerprint material now excludes volatile `calculated_at` provenance so identical material inputs produce a reproducible fingerprint across preview and confirm while the response payload can still display live provenance.
+
+Changed files in this milestone:
+- `backend/apps/license/api/views/planning_group.py`
+- `backend/apps/license/tests/test_planning_group_api.py`
+
+Test-first evidence:
+- Red: `cd backend && .venv/bin/python -m pytest apps/license/tests/test_planning_group_api.py::test_planning_group_confirm_requires_preview_fingerprint -q` failed with status 201 instead of 400, proving direct confirmation bypassed preview-fingerprint validation.
+- Intermediate diagnostic: after requiring the fingerprint, existing confirmation/idempotency tests failed with `STALE_PREVIEW` because the fingerprint included volatile `calculated_at`. Root cause was traced to `_preview_material()` hashing unsanitized provenance.
+- Green focused: `cd backend && .venv/bin/python -m pytest apps/license/tests/test_planning_group_api.py::test_planning_group_confirm_requires_preview_fingerprint apps/license/tests/test_planning_group_api.py::test_planning_group_api_confirms_live_preview_into_plan_lines_with_provenance apps/license/tests/test_planning_group_api.py::test_planning_group_confirm_retries_same_idempotency_key_without_duplicate_plan_lines apps/license/tests/test_planning_group_api.py::test_planning_group_confirm_rejects_same_idempotency_key_with_different_payload apps/license/tests/test_planning_group_api.py::test_planning_group_confirm_rejects_stale_preview_fingerprint_after_balance_change -q` → 5 passed in 33.39s, exit 0.
+- Related planning regression and checks: `cd backend && .venv/bin/python -m pytest apps/license/tests/test_planning_group_api.py apps/license/tests/test_planning_group_optimizer_adapter.py apps/license/tests/test_planning_entitlement_service.py -q && ruff check apps/license/api/views/planning_group.py apps/license/tests/test_planning_group_api.py apps/license/services/planning_group_optimizer.py && .venv/bin/python -m flake8 apps/license/api/views/planning_group.py apps/license/tests/test_planning_group_api.py apps/license/services/planning_group_optimizer.py --select=F821,F822,F823 && .venv/bin/python manage.py makemigrations --check --dry-run` → 25 passed in 34.01s, Ruff passed, Flake8 F821/F822/F823 passed, no migrations, exit 0.
+
+Review notes:
+- Self-review checked stale-preview semantics, idempotency retry behavior, conflict behavior, request fingerprint stability and migration impact. No Critical or Important findings remain for this slice.
+- API behavior intentionally changed for this incomplete V5 workflow: clients must call preview first and send `input_fingerprint` as `preview_fingerprint` to confirm. Existing backend tests were updated to follow that workflow. Frontend confirmation behavior still needs to be verified and updated if it does not send the fingerprint.
+
+Current status:
+- PlanningGroup VALUE_OPTIMIZATION confirmation has stronger stale-preview validation and reproducible input fingerprints. The full ERP remains NOT READY because all planning modes, frontend confirmation retry/stale handling, direct-sale source integration, recalculation, pivots, exports, performance and final acceptance remain incomplete.
+
+Exact next task:
+- Inspect the React PlanningGroup confirmation workflow and API client usage. Add or update frontend tests so confirmation sends the preview `input_fingerprint`, handles `PREVIEW_FINGERPRINT_REQUIRED`, stale `STALE_PREVIEW`, and idempotent retry responses without fake success states.
+
+## 2026-12-03 Codex continuation — PlanningGroup all-mode backend preview/confirmation path verified
+
+Implemented backend PlanningGroup preview/confirmation routing for all configured modes:
+- `VALUE_OPTIMIZATION` continues to use the existing value optimizer.
+- `QUANTITY_SPLIT`, `FIXED_RATE_SPLIT`, and `FLEXIBLE_RATE_SPLIT` now use the existing pure split optimizer and persist resulting plan lines through the same confirmation/idempotency/stale-preview path.
+- `PRIORITY_BASED_QUANTITY` now allocates deterministically by configured PlanningGroupItem priority, respecting live entitlement max quantity, requested quantity, CIF budget, and configured member rate.
+
+The API no longer rejects non-`VALUE_OPTIMIZATION` groups at preview/confirm. Confirmed plan rows continue to carry PlanningGroup, PlanningGroupItem, canonical item, import item and provenance through the existing `LicenseItemPlan` persistence path.
+
+Changed files in this milestone:
+- `backend/apps/license/services/planning_group_optimizer.py`
+- `backend/apps/license/api/views/planning_group.py`
+- `backend/apps/license/tests/test_planning_group_api.py`
+
+Test-first evidence:
+- Red: `cd backend && .venv/bin/python -m pytest apps/license/tests/test_planning_group_api.py::test_planning_group_api_previews_and_confirms_quantity_split_mode -q` failed because preview returned a 400 response without `input_fingerprint`, proving non-value modes were rejected.
+- Green: same command passed, 1 passed in 33.39s, exit 0.
+- Red: `cd backend && .venv/bin/python -m pytest apps/license/tests/test_planning_group_api.py::test_planning_group_api_previews_and_confirms_priority_based_quantity_mode -q` failed because preview returned a 400 response without `input_fingerprint`, proving priority mode was still unsupported.
+- Green: same command passed, 1 passed in 33.25s, exit 0.
+- Related planning regression and checks: `cd backend && .venv/bin/python -m pytest apps/license/tests/test_planning_group_api.py apps/license/tests/test_planning_group_optimizer_adapter.py apps/license/tests/test_split_planning_optimizer.py apps/license/tests/test_planning_groups.py -q && ruff check apps/license/services/planning_group_optimizer.py apps/license/api/views/planning_group.py apps/license/tests/test_planning_group_api.py apps/license/tests/test_split_planning_optimizer.py apps/license/tests/test_planning_groups.py && .venv/bin/python -m flake8 apps/license/services/planning_group_optimizer.py apps/license/api/views/planning_group.py apps/license/tests/test_planning_group_api.py apps/license/tests/test_split_planning_optimizer.py apps/license/tests/test_planning_groups.py --select=F821,F822,F823 && .venv/bin/python manage.py makemigrations --check --dry-run` → 57 passed in 35.11s, Ruff passed, Flake8 F821/F822/F823 passed, no migrations, exit 0.
+
+Review notes:
+- Self-review checked mode routing, provenance continuity, deterministic Decimal quantization, no new migrations, and no replacement of the pure split optimizer. No Critical or Important findings remain for this slice.
+- Limitation retained for later work: API-level tests now cover value optimization, quantity split and priority quantity. Fixed/flexible API paths share the split adapter and are covered by pure optimizer tests, but still need dedicated API lifecycle tests, frontend workflows and export reconciliation before final acceptance.
+
+Current status:
+- PlanningGroup backend preview/confirmation is no longer limited to `VALUE_OPTIMIZATION`. The full ERP remains NOT READY because frontend workspace, direct-sale source completeness, allotment idempotency, BOE/invoice lifecycle UI, recalculation, pivots, exports, performance and full acceptance gates remain open.
+
+Exact next task:
+- Add dedicated API lifecycle tests for `FIXED_RATE_SPLIT` and `FLEXIBLE_RATE_SPLIT` confirmations, then continue to frontend PlanningGroup workspace/API integration so preview fingerprints, stale conflicts and idempotent retry behavior are exercised from the UI.
+
+
+## 2026-12-03 Codex continuation — PlanningGroup fixed/flexible API lifecycle coverage verified
+
+Implemented dedicated API lifecycle coverage for `FIXED_RATE_SPLIT` and `FLEXIBLE_RATE_SPLIT` planning groups. The adapter now resolves inherited group-level fixed and flexible rates/bounds for active PlanningGroupItem rows, so group-level owner configuration is reflected in preview allocations and persisted `LicenseItemPlan` rows. Flexible rate mode accepts a below-USD-3 minimum rate when policy/configuration allows it. Existing preview fingerprint, idempotency retry, stale-preview rejection, deterministic provenance and `LicenseItemPlan` persistence paths are reused.
+
+Changed files in this milestone:
+- `backend/apps/license/services/planning_group_optimizer.py`
+- `backend/apps/license/tests/test_planning_group_api.py`
+
+Test-first evidence:
+- Red: `cd backend && .venv/bin/python -m pytest apps/license/tests/test_planning_group_api.py::test_planning_group_api_fixed_rate_split_inherits_group_rate_and_idempotently_confirms apps/license/tests/test_planning_group_api.py::test_planning_group_api_flexible_rate_split_inherits_group_bounds_allows_below_three_and_rejects_stale_preview -q` failed with both allocations reporting rate `0.00` instead of inherited `1.70` and `1.20`.
+- Green focused: same command passed, 2 passed in 32.67s, exit 0.
+- Related planning regression and checks: `cd backend && .venv/bin/python -m pytest apps/license/tests/test_planning_group_api.py apps/license/tests/test_planning_group_optimizer_adapter.py apps/license/tests/test_split_planning_optimizer.py apps/license/tests/test_planning_groups.py -q && ruff check apps/license/services/planning_group_optimizer.py apps/license/api/views/planning_group.py apps/license/tests/test_planning_group_api.py apps/license/tests/test_split_planning_optimizer.py apps/license/tests/test_planning_groups.py && .venv/bin/python -m flake8 apps/license/services/planning_group_optimizer.py apps/license/api/views/planning_group.py apps/license/tests/test_planning_group_api.py apps/license/tests/test_split_planning_optimizer.py apps/license/tests/test_planning_groups.py --select=F821,F822,F823 && .venv/bin/python manage.py makemigrations --check --dry-run` → 59 passed in 36.63s, Ruff passed, Flake8 F821/F822/F823 passed, no migrations, exit 0.
+
+Review notes:
+- Self-review checked that the implementation changes only group/member rate resolution in the PlanningGroup adapter, keeps Decimal arithmetic, does not alter persistence schema, does not bypass preview fingerprint validation, and preserves existing member-level fixed/flexible overrides. No Critical or Important findings remain for this slice.
+- No production deployment, push, merge, rebase or production/shared database operation was performed.
+
+Current status:
+- PlanningGroup backend API acceptance now has direct lifecycle tests for all five modes. The full ERP remains NOT READY because frontend PlanningGroup workspace, direct-sale source completeness, allotment idempotency/concurrency hardening, full BOE/invoice/trade reconciliation UI, ledgers, Plan Not Debited, recalculation, pivots, exports, performance and full acceptance gates remain open.
+
+Exact next task:
+- Inspect the existing frontend API/client routing and React design-system patterns, then add a real PlanningGroup frontend workspace that lists groups, previews allocations, sends `preview_fingerprint` on confirmation, handles `PREVIEW_FINGERPRINT_REQUIRED` and `STALE_PREVIEW`, and shows confirmation history without fake data or inert controls.
+
+
+## 2026-12-03 Codex continuation — PlanningGroup frontend preview/confirmation workspace introduced
+
+Implemented the first real API-backed PlanningGroup frontend workspace. The workspace lists active PlanningGroups, displays the selected group, accepts total quantity/CIF inputs, calls the preview endpoint, displays allocation rows and the returned `input_fingerprint`, confirms by sending that fingerprint as `preview_fingerprint`, and surfaces stale-preview/API errors without showing a fake success state. It is wired to `/planning-groups` behind the existing `LICENSE_MANAGER` route guard and added to the main route config.
+
+Changed files in this milestone:
+- `frontend/src/api/planningGroupApi.ts`
+- `frontend/src/api/index.ts`
+- `frontend/src/pages/planning-groups/PlanningGroupWorkspace.tsx`
+- `frontend/src/pages/planning-groups/PlanningGroupWorkspace.test.tsx`
+- `frontend/src/routes/AppRoutes.tsx`
+- `frontend/src/routes/config.ts`
+
+Test-first evidence:
+- Red: `cd frontend && npm test -- PlanningGroupWorkspace.test.tsx` failed because `./PlanningGroupWorkspace` did not exist.
+- Green focused: `cd frontend && npm test -- PlanningGroupWorkspace.test.tsx` → 1 test file passed, 2 tests passed, exit 0.
+- Frontend typecheck: `cd frontend && npm run typecheck` → exit 0.
+- Frontend lint on touched files: `cd frontend && npx eslint src/api/planningGroupApi.ts src/pages/planning-groups/PlanningGroupWorkspace.tsx src/pages/planning-groups/PlanningGroupWorkspace.test.tsx src/routes/AppRoutes.tsx src/routes/config.ts` → exit 0.
+
+Review notes:
+- Self-review checked that the UI uses real `planning-groups/`, `planning-groups/:id/preview/`, and `planning-groups/:id/confirm/` calls through the central axios client, preserves the preview-fingerprint confirmation contract, does not use fake/demo data, and keeps route authorization aligned with existing license-manager planning access.
+- Limitations retained for later work: this is a first vertical frontend workspace. It does not yet include full member management, editing group definitions, confirmation history API display, pagination/sorting, Playwright coverage, exports, or reconciliation dashboard integration.
+- No production deployment, push, merge, rebase or production/shared database operation was performed.
+
+Current status:
+- PlanningGroup backend all-mode API coverage and a frontend preview/confirm workflow are implemented and focused-verified. The full ERP remains NOT READY because direct-sale source completeness, allotment idempotency/concurrency hardening, full BOE/invoice/trade reconciliation UI, ledgers, Plan Not Debited, automatic recalculation, pivots, exports, performance and full acceptance gates remain open.
+
+Exact next task:
+- Resume at direct-sale source completeness for SYS-OD-001. Inspect direct-sale/trade source models and balance services, add failing tests showing missing source data is not silently treated as verified zero, then connect verified direct-sale quantity into available quantity without double-counting BOE-linked sales or formal invoice/BOE allocations.
+
+## 2026-12-03 SYS-OD-001 direct-sale source completeness slice
+
+- Current branch verified as `feature/v5`; worktree was already dirty with substantial modified and untracked backend, frontend and documentation work. No reset, clean, stash, rebase, merge, push, deployment or production/shared database action was performed.
+- Implemented direct-sale source completeness evidence for the planning entitlement facade without adding a second direct-sale source of truth.
+- `PlanningEntitlementService` now consumes `ItemBalanceCalculator.direct_sale_source_evidence()` so planning direct-sale quantity/CIF uses the same BOE/allocation-aware SALE-line population as the balance engine.
+- Added explicit `direct_sale_source_status` values on planning entitlement results: `VERIFIED_ZERO`, `VERIFIED_SOURCE_ROWS`, and `INCOMPLETE`.
+- Missing direct-sale source coverage is now surfaced when stored import-item availability differs from the canonical recalculation and no traceable direct-sale source rows exist. This avoids treating missing/unavailable source data as verified zero.
+- Source references now include direct-sale line IDs and trade IDs in `source_transaction_refs`.
+- Changed files in this slice: `backend/apps/license/services/balance_calculator.py`, `backend/apps/license/services/planning_entitlement.py`, `backend/apps/license/tests/test_planning_entitlement_service.py`, plus this execution log and audit status documents.
+- Tests executed:
+  - RED before implementation: `cd backend && .venv/bin/python -m pytest apps/license/tests/test_planning_entitlement_service.py::test_entitlement_marks_missing_direct_sale_source_when_cached_balance_implies_untraced_consumption apps/license/tests/test_planning_entitlement_service.py::test_entitlement_verified_zero_direct_sale_has_explicit_source_status -q` exited 1 with 2 failed because `PlanningEntitlementResult` had no `direct_sale_source_status`.
+  - GREEN after implementation: same command exited 0 with 2 passed.
+  - Related regression: `cd backend && .venv/bin/python -m pytest apps/license/tests/test_planning_entitlement_service.py apps/license/tests/test_sale_trade_quantity_consumption.py apps/license/tests/test_quantity_parity.py -q` exited 0 with 37 passed.
+  - Static checks: `cd backend && ruff check apps/license/services/balance_calculator.py apps/license/services/planning_entitlement.py apps/license/tests/test_planning_entitlement_service.py && .venv/bin/python -m flake8 apps/license/services/balance_calculator.py apps/license/services/planning_entitlement.py apps/license/tests/test_planning_entitlement_service.py --select=F821,F822,F823` exited 0.
+  - Migration consistency: `cd backend && .venv/bin/python manage.py makemigrations --check --dry-run` exited 0 with no changes detected.
+- Review notes: the implementation is additive and uses the existing balance-engine direct-sale query. It does not create transactions, infer missing rows as zero, or overwrite original source quantities. `balance_calculator.py` already contained unrelated prior dirty-worktree changes, including `calculate_financial_balance_for_licenses(..., purchase_credit_map=None)`; those were preserved and not reclassified as this slice's work.
+- Remaining SYS-OD-001 work: expose source completeness in relevant APIs/UI beyond planning entitlement, add stale-cache reconciliation workflow, duplicate-source exception reporting, and broader direct-sale reversal/correction coverage.
+- Next exact task: continue with allotment idempotency and concurrency hardening unless the direct-sale API/UI exposure is selected as the next smallest independent vertical slice.
+
+## 2026-12-03 allotment allocation idempotency slice
+
+- Implemented durable idempotency for `POST /api/allotment-actions/{id}/allocate-items/` using the `Idempotency-Key` header or `idempotency_key` request body field.
+- Added `AllotmentActionRequest` as a database-backed idempotency ledger with a unique `(allotment, action, idempotency_key)` constraint and stored request fingerprint/response payload.
+- Replayed identical allocation requests now return the original response without increasing `AllotmentItems.qty` or `cif_fc` again.
+- Replayed keys with a different request fingerprint return `409 IDEMPOTENCY_KEY_CONFLICT`.
+- Migration created: `backend/apps/allotment/migrations/0017_allotmentactionrequest.py`.
+- Changed files in this slice: `backend/apps/allotment/models/core.py`, `backend/apps/allotment/models/__init__.py`, `backend/apps/allotment/api/views_actions.py`, `backend/apps/allotment/tests/test_module3_allocation_scenarios.py`, `backend/apps/allotment/migrations/0017_allotmentactionrequest.py`, plus durable docs.
+- Tests executed:
+  - RED after correcting test setup: `cd backend && .venv/bin/python -m pytest apps/allotment/tests/test_module3_allocation_scenarios.py::TestCanonicalAllocationScenarios::test_24_idempotency_key_replay_returns_original_allocation_without_double_reserving -q` exited 1 because replay doubled the row from `50.000` to `100.000`.
+  - GREEN: same command exited 0 with 1 passed.
+  - Related regression: `cd backend && .venv/bin/python -m pytest apps/allotment/tests/test_module3_allocation_scenarios.py -q` exited 0 with 29 passed in 314.37s.
+  - Static checks: `cd backend && ruff check apps/allotment/api/views_actions.py apps/allotment/models/core.py apps/allotment/models/__init__.py apps/allotment/tests/test_module3_allocation_scenarios.py && .venv/bin/python -m flake8 apps/allotment/api/views_actions.py apps/allotment/models/core.py apps/allotment/models/__init__.py apps/allotment/tests/test_module3_allocation_scenarios.py --select=F821,F822,F823` exited 0.
+  - Migration consistency: `cd backend && .venv/bin/python manage.py makemigrations --check --dry-run` exited 0 with no changes detected.
+- Review notes: the idempotency record is locked inside the same transaction after locking the parent allotment, preserving the existing deterministic allocation serialization boundary. The replay response is returned only after a completed response payload/status exists, so an interrupted transaction does not certify a partial allocation.
+- Remaining allotment work: add focused conflict-key coverage, expand concurrent idempotent retry coverage, cancellation/reversal lifecycle coverage, and reconciliation of planned versus allotted versus BOE-debited quantity/CIF.
+- Next exact task: add idempotency conflict and concurrent same-key retry regression, then continue to cancellation/reversal and BOE conversion coverage.
+
+### 2026-12-03 allotment idempotency follow-up verification
+
+- Additional related regression: `cd backend && .venv/bin/python -m pytest apps/allotment/tests/test_allocate_items_plan_line_balance.py apps/allotment/tests/test_available_licenses_plan_mode.py -q` exited 0 with 34 passed in 42.82s.
+- Refactored `_idempotency_key()` for readability after the green tests. Static recheck: `cd backend && ruff check apps/allotment/api/views_actions.py && .venv/bin/python -m flake8 apps/allotment/api/views_actions.py --select=F821,F822,F823` exited 0.
+- Review note: the visible `git diff` for `backend/apps/allotment/api/views_actions.py` also contains pre-existing changes from prior work in this dirty checkout, including public `parse_condition_percentage` usage and plan-line provenance in response payloads. Those were preserved, not reimplemented in this segment.
+
+## Execution update — 2026-12-04 10:42 IST — SYS-OD-001 direct-sale source completeness API/UI surfacing
+
+| Field | Evidence |
+|---|---|
+| Feature | PlanningGroup preview provenance and frontend visibility for direct-sale source completeness. |
+| Status | Verified focused slice. System remains NOT READY. |
+| Root cause | `PlanningEntitlementResult` carried `direct_sale_source_status`, warnings, and source refs, but optimizer/API preview provenance and the PlanningGroup UI did not expose that evidence. |
+| Implementation | `PlanningEntitlementResult.as_optimizer_entitlement()` now includes `source_transaction_refs`; `PlanningGroupOptimizer` carries direct-sale source status, warnings, and source refs into allocation provenance for all live modes; `PlanningGroupWorkspace` renders direct-sale source completeness badges from allocation provenance. |
+| Database | No model change. `makemigrations --check --dry-run` reported no changes. |
+| Tests | RED backend API test failed with missing `direct_sale_source_status`; RED frontend test failed with missing “Direct-sale source incomplete” text. GREEN verification: `cd backend && .venv/bin/python -m pytest apps/license/tests/test_planning_entitlement_service.py apps/license/tests/test_planning_group_api.py -q` → 28 passed, exit 0. `cd frontend && npm test -- --run src/pages/planning-groups/PlanningGroupWorkspace.test.tsx` → 3 passed, exit 0. |
+| Static/type checks | `cd backend && ruff check apps/license/services/planning_entitlement.py apps/license/services/planning_group_optimizer.py apps/license/api/views/planning_group.py apps/license/tests/test_planning_group_api.py && .venv/bin/python -m flake8 apps/license/services/planning_entitlement.py apps/license/services/planning_group_optimizer.py apps/license/api/views/planning_group.py apps/license/tests/test_planning_group_api.py --select=F821,F822,F823` → passed, exit 0. `cd frontend && npm run typecheck -- --pretty false` → passed, exit 0. |
+| Review | Second-pass review found the slice additive and provenance-only. It does not alter quantity/CIF calculation, source row selection, or permissions. |
+| Remaining | Direct-sale exception workspace category, duplicate-source exception reporting, stale cached balance reconciliation workflow, reversals/corrections coverage, broader UI surfacing outside PlanningGroup, and full acceptance gates remain pending. |
+| Next action | Continue SYS-OD-001 by adding missing-direct-sale-source exception reporting to the reconciliation/exception workspace, then continue allotment idempotency conflict/concurrency tests. |
+
+## Execution update — 2026-12-04 10:50 IST — SYS-OD-001 missing direct-sale-source reconciliation queue
+
+| Field | Evidence |
+|---|---|
+| Feature | Reconciliation exception category for missing direct-sale source coverage. |
+| Status | Verified focused backend slice. System remains NOT READY. |
+| Root cause | Direct-sale source completeness was available in planning entitlement evidence, but reconciliation had no actionable queue or summary count for import items where stored availability differs from canonical recalculation and no direct-sale source rows exist. |
+| Implementation | Added `reconciliation.selectors.missing_direct_sale_source()` using `PlanningEntitlementService`; added `GET /api/reconciliation/missing-direct-sale-source/`; added `missing_direct_sale_source` to reconciliation summary. Rows include licence, import item, canonical item, HSN, stored versus canonical availability, direct-sale source status, reason, recommended action, warnings, and source refs. |
+| Database | No model change. `makemigrations --check --dry-run` reported no changes. |
+| Tests | RED tests failed with missing selector/route. GREEN verification: `cd backend && .venv/bin/python -m pytest apps/reconciliation/tests/test_reconciliation.py::MissingDirectSaleSourceQueryTests apps/reconciliation/tests/test_reconciliation.py::SummaryQueryTests -q` → 4 passed, exit 0. Related regression: `cd backend && .venv/bin/python -m pytest apps/reconciliation/tests/test_reconciliation.py -q` → 29 passed, exit 0. |
+| Static/type checks | `cd backend && ruff check apps/reconciliation/selectors.py apps/reconciliation/api/views.py apps/reconciliation/tests/test_reconciliation.py && .venv/bin/python -m flake8 apps/reconciliation/selectors.py apps/reconciliation/api/views.py apps/reconciliation/tests/test_reconciliation.py --select=F821,F822,F823` → passed, exit 0. |
+| Review | Second-pass review found the selector reuses the canonical planning entitlement service and does not infer direct-sale quantities. It is read-only and permission-gated by existing `ReconciliationPermission`. Performance is acceptable for focused correctness but may need batching/caching before large-data acceptance because it evaluates entitlement per import item. |
+| Remaining | Frontend tab/card for the new queue remains to be added; duplicate-source exception reporting, stale cached balance reconciliation workflow, reversals/corrections coverage, and broad acceptance gates remain pending. |
+| Next action | Add the ReconciliationPanel frontend tab/card for `missing-direct-sale-source`, then continue duplicate-source and stale-cache reconciliation coverage. |
+
+## Execution update — 2026-12-04 10:52 IST — ReconciliationPanel missing direct-sale-source frontend workspace
+
+| Field | Evidence |
+|---|---|
+| Feature | Frontend ReconciliationPanel tab/workspace for `GET /api/reconciliation/missing-direct-sale-source/`. |
+| Status | Verified focused frontend integration slice. System remains NOT READY. |
+| Backend contract used | `GET /api/reconciliation/missing-direct-sale-source/`; DRF page envelope `{count,next,previous,results}`; summary field `missing_direct_sale_source`; row fields `exception_type`, optional `id`, `import_item_id`, `license_id`, `license_number`, `sr_number_label`, `canonical_item_id`, `canonical_item_name`, `hsn`, optional `description`, optional `quantity_unit`, `stored_available_quantity`, `canonical_available_quantity`, `stored_available_cif`, `canonical_available_cif`, optional `direct_sale_quantity`, optional `direct_sale_cif`, `direct_sale_source_status`, `reason`, `recommended_action`, `warnings`, `source_transaction_refs`. |
+| Implementation | Added a typed, contract-validating missing direct-sale-source tab with summary count visibility through the existing `StatCard`, paginated queue table, source completeness badges, stored/canonical quantity labels, mathematically valid difference only when both values exist, unknown-value dash placeholders, expandable record details, traceable source refs, permission/error state, retry, loading skeleton, empty state, and real licence/import-item links only when `license_id` is present. No fake resolution actions were added. |
+| Files changed | `frontend/src/pages/ReconciliationPanel.smoke.test.tsx`, `frontend/src/pages/reconciliation/MissingDirectSaleSourceTab.tsx`, `frontend/src/pages/reconciliation/useReconTabQuery.ts`. Note: `MissingDirectSaleSourceTab.tsx` was already untracked in the dirty handoff and remains part of this feature's working tree state. |
+| Tests | RED before implementation: `cd frontend && npm test -- --run src/pages/ReconciliationPanel.smoke.test.tsx` exited 1 with 4 failed and 1 passed because the queue lacked contract labels, details, safe malformed-response handling, and retry. GREEN focused: same command exited 0 with 5 passed. Related frontend regression: `cd frontend && npm test -- --run src/pages/ReconciliationPanel.smoke.test.tsx src/pages/planning-groups/PlanningGroupWorkspace.test.tsx` exited 0 with 8 passed. Backend contract regression: `cd backend && .venv/bin/python -m pytest apps/reconciliation/tests/test_reconciliation.py::MissingDirectSaleSourceQueryTests apps/reconciliation/tests/test_reconciliation.py::SummaryQueryTests -q` exited 0 with 4 passed. |
+| Static/type checks | `cd frontend && npm run typecheck` exited 0. `cd frontend && npm run lint -- src/pages/ReconciliationPanel.tsx src/pages/ReconciliationPanel.smoke.test.tsx src/pages/reconciliation/MissingDirectSaleSourceTab.tsx src/pages/reconciliation/useReconTabQuery.ts` exited 0 with 20 existing warnings and 0 errors. |
+| Review | Self-review found no frontend calculation override, no invented source fields, no client-side full-dataset filters, and no resolution action. Independent reviewer is running for this slice and must be checked before the next SYS-OD-001 backend slice is marked reviewed. |
+| Remaining | Duplicate-source exception reporting, stale cached balance reconciliation workflow, direct-sale reversal/correction lifecycle coverage, full frontend regression, critical Playwright journeys, and full ERP acceptance gates remain pending. |
+| Next action | Continue SYS-OD-001 with duplicate direct-sale source detection. Start from `backend/apps/license/services/balance_calculator.py`, `backend/apps/reconciliation/selectors.py`, `backend/apps/reconciliation/tests/test_reconciliation.py`, and direct-sale trade/allocation models; add RED backend tests before implementing duplicate-source classification. |
+
+<!-- CHECKPOINT:management-command-audit:BEGIN -->
+**Management command audit — IN PROGRESS (2026-12-04)**
+- Verified repo `/Users/drushahardiksottany/PycharmProjects/license-manager` on `feature/v5`; dirty baseline recorded before edits. No reset, clean, stash, push, deploy or production DB action.
+- Discovered 84 project command package files under `backend/apps/**/management/commands`; 83 executable project commands plus private helper `_item_linking.py`. All 83 `manage.py <command> --help` checks exited 0; raw evidence in `docs/audit/.management_command_help_raw.json`.
+- Required docs created/updated: `docs/audit/MANAGEMENT_COMMAND_INVENTORY.md`, `MANAGEMENT_COMMAND_TEST_MATRIX.md`, `MANAGEMENT_COMMAND_CONSOLIDATION.md`, `MANAGEMENT_COMMAND_REMOVAL_REGISTER.md`, `MANAGEMENT_COMMAND_ACCEPTANCE.md`.
+- Consolidation implemented: `compare_sion_planner` and `compare_all_sion_planners` now share `latest_planning_profile_for_norm` and `count_shadow_differences` in `apps/license/services/sion_shadow_comparison.py`; public command names preserved.
+- Tests: SION focused 8 passed; command help registry 83 passed; existing command-focused regression sweep 184 passed.
+- Remaining: fixture-backed execution for commands without direct tests; output/stderr/DB-effect evidence expansion; full backend gate, lint, migration check after further cleanup.
+<!-- CHECKPOINT:management-command-audit:END -->
+
+## Execution update — 2026-12-04 10:57 IST — Missing direct-sale source review fixes
+
+| Field | Evidence |
+|---|---|
+| Scope | Closed independent review findings for the ReconciliationPanel missing-direct-sale-source frontend slice. |
+| Changes | `MissingDirectSaleSourceTab.tsx` now formats Decimal strings with scaled `BigInt` display arithmetic, labels `VERIFIED_SOURCE_ROWS`, and removes the unsupported `item` query parameter from the import-item drilldown link. `ReconciliationPanel.smoke.test.tsx` now covers large precise Decimal values and the supported import-item route. |
+| Review findings resolved | Summary contract expected `duplicate_sources` was already fixed. Decimal precision no longer goes through JavaScript `Number`. Status label support includes `VERIFIED_SOURCE_ROWS`. Import-item navigation now uses the existing licence overview items tab route only. |
+| RED evidence | `cd frontend && npm test -- --run src/pages/ReconciliationPanel.smoke.test.tsx` exited 1 before the fix because the large Decimal value rendered through `Number` and the import-item link still contained the unsupported `item` parameter. |
+| GREEN evidence | `cd frontend && npm test -- --run src/pages/ReconciliationPanel.smoke.test.tsx` exited 0 with 7 passed. `(cd frontend && npm run typecheck)` exited 0. `(cd frontend && npm run lint -- src/pages/ReconciliationPanel.tsx src/pages/ReconciliationPanel.smoke.test.tsx src/pages/reconciliation/MissingDirectSaleSourceTab.tsx src/pages/reconciliation/DuplicateSourcesTab.tsx src/pages/reconciliation/useReconTabQuery.ts)` exited 0 with 20 existing warnings and 0 errors. `(cd backend && TEST_DB_NAME=test_lmanagement_recon_directsale .venv/bin/python -m pytest apps/reconciliation/tests/test_reconciliation.py::DuplicateSourceQueryTests apps/reconciliation/tests/test_reconciliation.py::MissingDirectSaleSourceQueryTests apps/reconciliation/tests/test_reconciliation.py::SummaryQueryTests -q)` exited 0 with 8 passed in 37.91s. |
+| Remaining | ERP remains NOT READY. Continue duplicate-source detection beyond current duplicate trade source reference and duplicate formal invoice/BOE allocation coverage, then stale cached balance reconciliation and SYS-OD-001 closure. |
+| Next action | Inspect current duplicate-source selector/model coverage and add the next RED regression for authoritative source-line/effective-movement/conflicting-relationship duplicates. |
+
+## Execution update — 2026-12-04 11:03 IST — Duplicate source-line detection and stale cached balance workspace
+
+| Field | Evidence |
+|---|---|
+| Scope | Continued SYS-OD-001 closure after the missing direct-sale-source review fixes. |
+| Duplicate-source change | Added deterministic detection for duplicate sale source-line identities using `LicenseTradeLine.transaction_pair_uuid` scoped to sale consumption lines and licence item. Legitimate sale/purchase counterpart lines sharing the same UUID remain unflagged. Existing duplicate source document and duplicate active formal invoice/BOE allocation coverage was preserved. |
+| Stale-cache change | Added a native ReconciliationPanel `Stale Cached Balances` summary card and tab backed by `GET reconciliation/stale-cached-balances/`. The tab displays original, debited, allotted, direct-sale, stored and canonical quantities, discrepancy difference, source completeness, warnings, and a real dry-run button calling `POST reconciliation/reconcile-cached-balance/` with `dry_run: true`. |
+| RED evidence | Duplicate source-line test initially failed with `0 != 1` for the expected missing `DUPLICATE_TRADE_SOURCE_LINE` row. Stale-cache frontend smoke test initially failed because no `Stale Cached Balances` tab existed. |
+| GREEN evidence | `cd backend && TEST_DB_NAME=test_lmanagement_dup_source_line .venv/bin/python -m pytest apps/reconciliation/tests/test_reconciliation.py::DuplicateSourceQueryTests::test_detects_duplicate_sale_source_line_identity apps/reconciliation/tests/test_reconciliation.py::DuplicateSourceQueryTests::test_legitimate_sale_purchase_counterpart_lines_are_not_duplicate_source_lines -q` exited 0 with 2 passed. `cd backend && TEST_DB_NAME=test_lmanagement_dup_source_full .venv/bin/python -m pytest apps/reconciliation/tests/test_reconciliation.py::DuplicateSourceQueryTests -q` exited 0 with 6 passed, with coverage parse warnings from shared `.coverage`. `cd backend && ruff check apps/reconciliation/selectors.py apps/reconciliation/tests/test_reconciliation.py && .venv/bin/python -m flake8 apps/reconciliation/selectors.py apps/reconciliation/tests/test_reconciliation.py --select=F821,F822,F823` exited 0. `cd frontend && npm test -- --run src/pages/ReconciliationPanel.smoke.test.tsx` exited 0 with 8 passed. `(cd frontend && npm run typecheck)` exited 0. `(cd frontend && npm run lint -- src/pages/ReconciliationPanel.tsx src/pages/ReconciliationPanel.smoke.test.tsx src/pages/reconciliation/MissingDirectSaleSourceTab.tsx src/pages/reconciliation/DuplicateSourcesTab.tsx src/pages/reconciliation/StaleCachedBalancesTab.tsx src/pages/reconciliation/useReconTabQuery.ts)` exited 0 with 20 existing warnings and 0 errors. `(cd backend && TEST_DB_NAME=test_lmanagement_stale_cached .venv/bin/python -m pytest apps/reconciliation/tests/test_reconciliation.py::StaleCachedBalanceReconciliationTests apps/reconciliation/tests/test_reconciliation.py::DuplicateSourceQueryTests apps/reconciliation/tests/test_reconciliation.py::SummaryQueryTests -q)` exited 0 with 12 passed in 36.23s. |
+| Files changed in this slice | `backend/apps/reconciliation/selectors.py`, `backend/apps/reconciliation/tests/test_reconciliation.py`, `frontend/src/pages/ReconciliationPanel.tsx`, `frontend/src/pages/ReconciliationPanel.smoke.test.tsx`, `frontend/src/pages/reconciliation/StaleCachedBalancesTab.tsx`, plus durable audit/status docs. |
+| Remaining | ERP remains NOT READY. SYS-OD-001 still needs broader duplicate-source classifications for conflicting source identities and duplicate reversal/correction evidence, apply-action UI with operator reason if required, direct-sale lifecycle coverage across creation/linkage/partial/reversal/correction/BOE/formal allocation, full backend/frontend gates, Playwright journeys, independent review after the new slice, and the remaining ERP acceptance queue. |
+| Next action | Continue with RED backend tests for conflicting source relationships and duplicate reversal/correction source identities in `backend/apps/reconciliation/tests/test_reconciliation.py`, then extend `duplicate_sources()` without classifying by amount/date/product similarity. Resume command: `cd /Users/drushahardiksottany/PycharmProjects/license-manager && git status --short && sed -n '428,540p' backend/apps/reconciliation/selectors.py`. |
+
+## Execution update — 2026-12-04 11:08 IST — SYS-OD-001 duplicate-source and stale cached balance reconciliation
+
+| Field | Evidence |
+|---|---|
+| Feature | ReconciliationPanel missing direct-sale-source UI, duplicate-source exception queue, and stale cached balance reconciliation workflow. |
+| Status | Verified focused slice. System remains NOT READY. |
+| Root cause | SYS-OD-001 had backend direct-sale source completeness evidence, but the operator workspace lacked missing-source UI, duplicate authoritative source detection, and an audited way to compare and correct stale import-item availability caches against the canonical formula. |
+| Implementation | Added ReconciliationPanel cards/tabs for missing direct-sale-source and duplicate-source queues; added read-only `missing_direct_sale_source`, `duplicate_sources`, and `stale_cached_balances` reconciliation selectors and endpoints; added `reconcile-cached-balance` dry-run/apply action using `PlanningEntitlementService` and row-level `select_for_update(of=("self",))`; applied corrections update only derived `available_quantity`/`available_value` and write a `ReconciliationLog` entry. |
+| Database | No model change. No migration generated. |
+| Tests | RED duplicate-source and stale-cache tests failed on missing selectors/routes/summary key before implementation. GREEN verification: `cd backend && .venv/bin/python -m pytest apps/reconciliation/tests/test_reconciliation.py -q --reuse-db` → 40 passed, exit 0. `cd frontend && npm test -- --run src/pages/ReconciliationPanel.smoke.test.tsx src/pages/reconciliation/useReconTabQuery.test.tsx` → 2 files passed, 10 tests passed, exit 0. |
+| Static/type checks | `cd backend && ruff check apps/reconciliation/selectors.py apps/reconciliation/api/views.py apps/reconciliation/tests/test_reconciliation.py` → passed, exit 0. `cd backend && .venv/bin/python -m flake8 apps/reconciliation/selectors.py apps/reconciliation/api/views.py apps/reconciliation/tests/test_reconciliation.py --select=F821,F822,F823` → passed, exit 0. `cd backend && .venv/bin/python manage.py makemigrations --check --dry-run` → no changes detected, exit 0. `cd frontend && npm run typecheck -- --pretty false` → passed, exit 0. `cd frontend && npm run lint -- src/pages/ReconciliationPanel.tsx src/pages/ReconciliationPanel.smoke.test.tsx src/pages/reconciliation/MissingDirectSaleSourceTab.tsx src/pages/reconciliation/DuplicateSourcesTab.tsx src/pages/reconciliation/useReconTabQuery.ts` → exit 0 with 20 existing warnings and 0 errors. |
+| Review | Focused review requested from subagent `01a23f89-82be-75a1-b6a4-4a5ed28a0170`; pending at time of this log update. Local second-pass found no data deletion, no fake UI actions, and no new migration. Minor maintainability note: `ReconciliationPanel.smoke.test.tsx` contains duplicated mock response blocks from the frontend error-state tests and should be cleaned during the next frontend pass. |
+| Remaining | SYS-OD-001 still needs broader direct-sale lifecycle coverage for reversals/corrections and duplicate effective movement prevention beyond current authoritative identifiers, plus frontend stale-cache queue/action surfacing. Full ERP acceptance, ledgers, allotment concurrency, reports/exports, security, performance, and Playwright remain pending. |
+| Next action | Handle code-review findings when available, then continue SYS-OD-001 by adding the stale cached balance queue/action to the ReconciliationPanel UI or proceed to allotment idempotency/concurrency if review requires no changes. |
+
+## Execution update — 2026-12-04 11:12 IST — Review fixes for SYS-OD-001 reconciliation slice
+
+| Field | Evidence |
+|---|---|
+| Scope | Closed focused review findings for duplicate-source detection and stale cached balance reconciliation. |
+| Review findings fixed | Critical: `reconcile-cached-balance` no longer applies corrections when `source_completeness` is `INCOMPLETE`, preserving missing direct-sale source uncertainty. Important: applying a cached-balance correction now requires `LICENSE_MANAGER` in addition to reconciliation write access. Important: duplicate trade source references are grouped by direction, source document number, `from_company_id`, and `to_company_id` to avoid false duplicates across unrelated parties. Important: legacy quantity-comparison rows are no longer suppressed trade-wide when a formal allocation mismatch exists. Important/Minor frontend findings: `StaleCachedBalancesTab` now shows returned dry-run evidence, handles malformed responses safely, and shows a loading skeleton. |
+| Tests | `cd backend && .venv/bin/python -m pytest apps/reconciliation/tests/test_reconciliation.py -q --reuse-db` → 43 passed, exit 0. `cd frontend && npm test -- --run src/pages/ReconciliationPanel.smoke.test.tsx src/pages/reconciliation/useReconTabQuery.test.tsx` → 2 files passed, 12 tests passed, exit 0. |
+| Static/type checks | `cd backend && ruff check apps/reconciliation/selectors.py apps/reconciliation/api/views.py apps/reconciliation/tests/test_reconciliation.py` → passed, exit 0. `cd backend && .venv/bin/python -m flake8 apps/reconciliation/selectors.py apps/reconciliation/api/views.py apps/reconciliation/tests/test_reconciliation.py --select=F821,F822,F823` → passed, exit 0. `cd backend && .venv/bin/python manage.py makemigrations --check --dry-run` → no changes detected, exit 0. `cd frontend && npm run typecheck -- --pretty false` → passed, exit 0. `cd frontend && npm run lint -- src/pages/ReconciliationPanel.tsx src/pages/ReconciliationPanel.smoke.test.tsx src/pages/reconciliation/MissingDirectSaleSourceTab.tsx src/pages/reconciliation/DuplicateSourcesTab.tsx src/pages/reconciliation/StaleCachedBalancesTab.tsx src/pages/reconciliation/useReconTabQuery.ts` → exit 0 with 20 existing warnings and 0 errors. |
+| Review status | Independent review findings from subagent `01a23f89-82be-75a1-b6a4-4a5ed28a0170` were addressed with regression coverage. No known Critical or Important findings remain for this focused slice. |
+| Remaining | ERP remains NOT READY. SYS-OD-001 still needs broader direct-sale lifecycle coverage for reversals/corrections and duplicate effective movement prevention beyond current authoritative identifiers. Remaining master queue includes allotment concurrency/idempotency hardening, CIF and quantity ledgers, full transaction reconciliation, reports/pivots/exports, security, performance, and full acceptance. |
+| Next action | Continue with SYS-OD-001 duplicate reversal/correction source identity tests or move to the next dependency, allotment idempotency/concurrency, starting with RED PostgreSQL-backed concurrent allotment tests. |
+
+
+## CHECKPOINT:item-pivot-mapping-optimization — 2026-12-04
+
+Status: In progress, design/audit checkpoint.
+
+Evidence:
+- Branch verified as `feature/v5`.
+- Dirty worktree preserved. No reset, clean, stash, merge, rebase, push, deploy, or database mutation performed.
+- Read project instructions, business rules, orchestration notes, durable audit docs, and index/code-map entries for Item Pivot, mapping, PlanningGroup, and split optimizer.
+- Created `docs/superpowers/specs/2026-12-04-item-pivot-mapping-optimization-audit.md` with architecture/data-flow map, gaps, business questions, phased plan, and safe independent tasks.
+
+Commands:
+- `git branch --show-current` exit 0, output `feature/v5`.
+- `git status --short` exit 0, heavy pre-existing dirty/untracked state captured in session output.
+- Repository inspection commands using `rg` and targeted file reads exit 0.
+
+Tests:
+- Not run in this checkpoint. The latest user directive requests targeted tests only, and this checkpoint is audit/design without product code changes.
+
+Next exact action:
+- Await owner approval/answers for split policy questions Q1-Q7, then start Phase 1 with RED backend tests for item-centric pivot projection grouped by `canonical_item_id + normalized_sion`.
+- If continuing only independent work before answers, add characterization tests for existing Item Pivot API/frontend shape and policy-validation tests that reject unresolved split policy.
+
+## Execution update — 2026-12-04 — Item Pivot canonical item × normalized SION projection
+
+| Field | Evidence |
+|---|---|
+| Feature | Item Pivot read-only canonical item projection. |
+| Status | Focused backend slice implemented and verified. System remains NOT READY. |
+| Root cause | The reporting projection still collapsed the same canonical Item Name across SIONs in reporting identity mode, producing one row keyed like `canonical_id:`. The new Item Pivot contract requires `canonical_item_id + normalized_sion`. |
+| Implementation | `project_item_summary()` now normalizes SION text by trimming whitespace and uses `(canonical_item_id, normalized_sion)` as the bucket identity for canonical items. Existing null/unmapped identity handling remains separate through the existing no-item-name and unattributed paths. |
+| Files changed | `backend/apps/license/services/item_pivot_item_summary.py`; `backend/apps/license/tests/test_item_pivot_total_summary_identity.py`. Note: `item_pivot_item_summary.py` already had pre-existing dirty edits in the worktree, so this slice's reviewed behavior is the identity-key change and related tests. |
+| Tests | RED: `cd backend && .venv/bin/python -m pytest apps/license/tests/test_item_pivot_total_summary_identity.py::TotalSummaryIdentityTests::test_reporting_projection_keeps_same_master_id_separate_per_normalized_sion -q` exited 1 because the projection returned one row with identity key `canonical_id:`. RED review fix: `cd backend && .venv/bin/python -m pytest apps/license/tests/test_item_pivot_total_summary_identity.py::TotalSummaryIdentityTests::test_reporting_projection_keeps_unresolved_identity_with_usage_visible_as_exception -q` exited 1 because no null exception row was produced. GREEN focused: the two focused tests exited 0 with 2 passed. Related regression: `cd backend && .venv/bin/python -m pytest apps/license/tests/test_item_pivot_total_summary_identity.py apps/license/tests/test_item_pivot_planned_import_item.py apps/license/tests/test_item_pivot_license_numbers.py apps/license/tests/test_description_mapping.py -q` exited 0 with 56 passed. |
+| Static/checks | `cd backend && ruff check apps/license/services/item_pivot_item_summary.py apps/license/tests/test_item_pivot_total_summary_identity.py` exited 0. `cd backend && .venv/bin/python -m flake8 apps/license/services/item_pivot_item_summary.py apps/license/tests/test_item_pivot_total_summary_identity.py --select=F821,F822,F823` exited 0. `cd backend && .venv/bin/python manage.py makemigrations --check --dry-run` exited 0 with `No changes detected`. |
+| Review | Independent reviewer `01a240b2-7dbb-7fc0-b148-97b492778a8c` reported one Important finding: unresolved identities with positive usage could fall back to a display canonical id and hide null/unmapped rows. Fixed by removing that fallback and adding `test_reporting_projection_keeps_unresolved_identity_with_usage_visible_as_exception`. No Critical findings. |
+| Remaining | Frontend item-centric pivot presentation, Excel tab parity, explicit pagination/filter projection contract, exports, canonical mapping consolidation, and policy-dependent optimizer expansion remain incomplete. |
+| Next action | Handle independent review findings, then add the next RED test for Item Pivot export/UI parity or universal search depending on review outcome. |
+
+
+## Execution update — 2026-12-04 — Item Pivot Excel export/UI parity slice
+
+| Field | Evidence |
+|---|---|
+| Feature | Item Pivot By Product / Total Summary export and UI parity for canonical item × normalized SION identity. |
+| Status | Focused slice verified. System remains NOT READY. |
+| Root cause | Export and UI parity were not yet pinned after the backend projection change. The UI displayed the broader `sions` collection ahead of the scoped row `sion`, which made two separate backend rows appear to share `E1, E5`. Excel expiry dates were exported as ISO text cells, and the workbook had no hidden identity metadata for downstream audit of `identity_key`. |
+| Implementation | `ItemPivotReport` now keys summary rows by `identity_key` or canonical item + scoped SION and displays `item.sion` before aggregate `sions`. The Excel matrix export converts expiry dates to date cells with `DD-MM-YYYY` formatting. The Total Summary export now includes hidden `TOTAL_Summary_Identities` metadata rows carrying `identity_key`, canonical item id, SION, item name, HSN codes and licence count. Item Summary metric writer now writes Decimal values instead of converting through float. |
+| Files changed | `backend/apps/license/api/views/item_pivot_excel.py`; `backend/apps/license/api/views/item_pivot_helpers.py`; `backend/apps/license/tests/test_item_pivot_excel_export.py`; `backend/apps/license/tests/test_item_pivot_total_summary_identity.py`; `frontend/src/pages/reports/ItemPivotReport.tsx`; `frontend/src/pages/reports/ItemPivotReport.render.test.tsx`. Note: `test_item_pivot_total_summary_identity.py` and `ItemPivotReport.tsx` already had pre-existing dirty edits in the worktree. |
+| Tests | RED: `cd backend && .venv/bin/python -m pytest apps/license/tests/test_item_pivot_excel_export.py::test_item_pivot_excel_writes_expiry_as_date_cell_with_dd_mm_yyyy_format -q` exited 1 because expiry was text `2027-01-03`. RED: `cd frontend && npm test -- --run src/pages/reports/ItemPivotReport.render.test.tsx -t "renders separate canonical item rows"` exited 1 because rows displayed `E1, E5` and React warned about duplicate key `2`. Review RED: `cd backend && .venv/bin/python -m pytest apps/license/tests/test_item_pivot_total_summary_identity.py::TotalSummaryIdentityTests::test_excel_total_summary_preserves_canonical_item_and_sion_identity_from_api apps/license/tests/test_item_pivot_excel_export.py::test_item_pivot_total_summary_preserves_approved_decimal_precision -q` exited 1 before implementation because `TOTAL_Summary_Identities` did not exist. GREEN focused backend: same two review tests exited 0 with 2 passed. Related backend regression: `cd backend && .venv/bin/python -m pytest apps/license/tests/test_item_pivot_excel_export.py apps/license/tests/test_item_pivot_total_summary_identity.py -q` exited 0 with 29 passed. Related frontend regression: `cd frontend && npm test -- --run src/pages/reports/ItemPivotReport.test.ts src/pages/reports/ItemPivotReport.render.test.tsx src/pages/reports/ItemPivotReport.requests.test.tsx` exited 0 with 3 files passed and 28 tests passed. |
+| Static/checks | `cd backend && ruff check apps/license/api/views/item_pivot_excel.py apps/license/api/views/item_pivot_helpers.py apps/license/tests/test_item_pivot_excel_export.py apps/license/tests/test_item_pivot_total_summary_identity.py` exited 0. `cd backend && .venv/bin/python -m flake8 apps/license/api/views/item_pivot_excel.py apps/license/api/views/item_pivot_helpers.py apps/license/tests/test_item_pivot_excel_export.py apps/license/tests/test_item_pivot_total_summary_identity.py --select=F821,F822,F823` exited 0. `cd backend && .venv/bin/python manage.py makemigrations --check --dry-run` exited 0 with `No changes detected`. `cd frontend && npm run typecheck -- --pretty false` exited 0. `cd frontend && npm run lint -- src/pages/reports/ItemPivotReport.tsx src/pages/reports/ItemPivotReport.render.test.tsx src/pages/reports/ItemPivotReport.test.ts src/pages/reports/ItemPivotReport.requests.test.tsx` exited 0 with 20 existing warnings and 0 errors. |
+| Review | Independent reviewer `01a240be-5477-74d1-a735-83f109d1487d` reported two Important findings and one Minor. Fixed Important hidden identity metadata by adding hidden `TOTAL_Summary_Identities` sheet and tests. Fixed Important Decimal precision risk by writing Decimal values directly in Item Summary metric cells and adding 3dp/2dp export coverage. Fixed Minor by checking date-cell type before calling `.date()` in the test. |
+| Remaining | Item Pivot WPC and By Import Item export contracts need focused parity confirmation after this slice. Canonical mapping consolidation, universal search verification, PlanningGroup/optimizer integration, ledgers, reconciliation, permissions, performance and full acceptance remain incomplete. |
+| Next action | Continue Item Pivot acceptance with focused WPC and By Import Item export/UI parity checks, then canonical mapping tests. |

@@ -6,7 +6,7 @@ from django.core.management import call_command
 from django.test import TestCase, override_settings
 
 from apps.allotment.models import AllotmentItems, AllotmentModel
-from apps.license.models import LicenseExportItemModel
+from apps.license.models import LicenseExportItemModel, LicenseItemPlan, PlanningGroup, PlanningGroupItem
 from apps.license.services.balance_calculator import LicenseBalanceCalculator as LBC
 from apps.license.tests.test_balance_ledger_views import LicenseBalanceLedgerFixtureMixin
 from apps.bill_of_entry.models import OTH_INVOICE_MARKER
@@ -63,6 +63,70 @@ class AutoLinkTests(LicenseBalanceLedgerFixtureMixin, TestCase):
         self.assertEqual(log.after["batch_id"], res["batch_id"])
         self.assertEqual(log.after["match"], "EXACT")
         self.assertIn("SAT-DEF-150 / C-2", log.reason)
+
+    def test_planning_group_plan_allotment_auto_link_preserves_plan_provenance(self):
+        canonical = self.item.items.create(name="Auto-link PG product")
+        group = PlanningGroup.objects.create(
+            name="AUTO LINK PG",
+            planning_mode=PlanningGroup.VALUE_OPTIMIZATION,
+            owner_approved=True,
+        )
+        member = PlanningGroupItem.objects.create(
+            group=group,
+            canonical_item=canonical,
+            priority=1,
+            rate_mode=PlanningGroupItem.FIXED_RATE,
+            rate=D("3.00"),
+        )
+        plan_line = LicenseItemPlan.objects.create(
+            license=self.lic,
+            import_item=self.item,
+            item_name=canonical,
+            planning_group=group,
+            planning_group_item=member,
+            planned_quantity=D("10.000"),
+            planned_cif_fc=D("30.00"),
+            remaining_quantity=D("10.000"),
+            remaining_cif_fc=D("30.00"),
+            allocation_provenance={
+                "planning_group_id": group.pk,
+                "planning_group_item_id": member.pk,
+                "source": "planning_group_confirmation",
+            },
+        )
+        allotment = AllotmentModel.objects.create(company=self.company, item_name="PG", type="AT")
+        allotment_item = AllotmentItems.objects.create(
+            item=self.item,
+            allotment=allotment,
+            cif_fc=D("30.00"),
+            cif_inr=D("2535.00"),
+            qty=D("10.000"),
+            allocation_basis="PLAN",
+            search_mode="PLAN",
+            plan_line=plan_line,
+            planning_target_item=canonical,
+        )
+        boe = self.boe_with([(self.item, D("30.00"), D("10.000"))])
+
+        self.assertEqual(self.bal(), D("40.00"))
+        res = self.apply()
+
+        self.assertEqual(len(res["linked"]), 1)
+        self.assertTrue(boe.allotment.filter(pk=allotment.pk).exists())
+        allotment.refresh_from_db()
+        self.assertTrue(allotment.is_boe)
+        self.assertEqual(self.bal(), D("70.00"))
+        allotment_item.refresh_from_db()
+        self.assertEqual(allotment_item.plan_line_id, plan_line.pk)
+        self.assertEqual(allotment_item.plan_line.planning_group_id, group.pk)
+        self.assertEqual(allotment_item.plan_line.planning_group_item_id, member.pk)
+        log = ReconciliationLog.objects.get(action="AUTO_LINK_ALLOTMENT")
+        item_log = log.after["items"][0]
+        self.assertEqual(item_log["allotment_item_id"], allotment_item.pk)
+        self.assertEqual(item_log["plan_line_id"], plan_line.pk)
+        self.assertEqual(item_log["planning_group_id"], group.pk)
+        self.assertEqual(item_log["planning_group_item_id"], member.pk)
+        self.assertEqual(item_log["planning_target_item_id"], canonical.pk)
 
     def test_multi_item_exact(self):
         a = self.allot([(self.item, D("10.00"), D("1.000")), (self.item2, D("20.00"), D("2.000"))])

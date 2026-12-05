@@ -1,16 +1,12 @@
 """POST /trade/lines/ and /trade/payments/ must persist (models lack created_by)."""
 import pytest
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.core.views.master_view import MasterViewSet
 from apps.trade.models import LicenseTradeLine, LicenseTradePayment
 
 
-@pytest.mark.xfail(
-    strict=True, raises=Exception,
-    reason="SEPARATE defect: LicenseTradePaymentSerializer (trade/api/serializers.py:49) is nested-only "
-           "and exposes no `trade` field, so a standalone POST hits NOT NULL trade_id. Not owned here.",
-)
 @pytest.mark.django_db
 def test_post_payment_creates(authenticated_client, test_trade):
     r = authenticated_client.post(
@@ -19,7 +15,54 @@ def test_post_payment_creates(authenticated_client, test_trade):
         format="json",
     )
     assert r.status_code == 201, r.data
-    assert LicenseTradePayment.objects.filter(note="post-pay", trade=test_trade).exists()
+    assert r.data["trade"] == test_trade.pk
+    payment = LicenseTradePayment.objects.get(note="post-pay", trade=test_trade)
+    assert payment.date == timezone.localdate()
+
+
+@pytest.mark.django_db
+def test_post_payment_without_trade_returns_validation_error(authenticated_client):
+    r = authenticated_client.post(
+        reverse("trade:trade-payment-list"), {"amount": "12.50"}, format="json",
+    )
+    assert r.status_code == 400, r.data
+    assert "trade" in r.data
+
+
+@pytest.mark.django_db
+def test_payment_cannot_move_to_another_trade(authenticated_client, test_trade):
+    other = type(test_trade).objects.create(
+        direction=test_trade.direction,
+        from_company=test_trade.from_company,
+        to_company=test_trade.to_company,
+        invoice_number="OTHER-PAYMENT-TRADE",
+        invoice_date=test_trade.invoice_date,
+    )
+    payment = LicenseTradePayment.objects.create(trade=test_trade, amount="12.50")
+    response = authenticated_client.patch(
+        reverse("trade:trade-payment-detail", args=[payment.pk]),
+        {"trade": other.pk},
+        format="json",
+    )
+    assert response.status_code == 400, response.data
+    payment.refresh_from_db()
+    assert payment.trade_id == test_trade.pk
+
+
+@pytest.mark.django_db
+def test_payment_update_keeps_the_identity_from_its_url(authenticated_client, test_trade):
+    payment = LicenseTradePayment.objects.create(trade=test_trade, amount="12.50", note="original")
+    other = LicenseTradePayment.objects.create(trade=test_trade, amount="14.00", note="other payment")
+    response = authenticated_client.patch(
+        reverse("trade:trade-payment-detail", args=[payment.pk]),
+        {"id": str(other.pk), "note": "correction"},
+        format="json",
+    )
+    assert response.status_code == 200, response.data
+    payment.refresh_from_db()
+    other.refresh_from_db()
+    assert payment.note == "correction"
+    assert other.note == "other payment"
 
 
 @pytest.mark.django_db

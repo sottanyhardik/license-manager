@@ -21,10 +21,11 @@ from __future__ import annotations
 
 import hashlib
 from dataclasses import dataclass
+from typing import Any, cast
 
 from django.apps import apps
-from django.db import transaction
-from django.db.models import Count, Q, Sum
+from django.db import IntegrityError, transaction
+from django.db.models import Count, Model, Q, Sum
 from django.utils import timezone
 
 from apps.core.models import (
@@ -45,11 +46,17 @@ class FinancialInvarianceError(MergeError):
     """Financial snapshot differed after the merge — the transaction was rolled back."""
 
 
+class MergeValidationError(MergeError):
+    def __init__(self, detail):
+        self.detail = detail
+        super().__init__(str(detail))
+
+
 @dataclass(frozen=True)
 class Relation:
     label: str          # "app.Model.field"
     kind: str           # "FK" | "M2M"
-    model: type         # model holding the item column (the through model for M2M)
+    model: type[Model]  # model holding the item column (the through model for M2M)
     column: str         # attname of the item column
     owner_column: str = ""  # M2M only: the other side of the through row
 
@@ -67,7 +74,7 @@ def discover_relations() -> list[Relation]:
                 continue  # norms/self — handled explicitly
             label = f"{model._meta.label}.{f.name}"
             if f.many_to_many:
-                through = f.remote_field.through
+                through = cast(type[Model], f.remote_field.through)
                 item_col = next(x for x in through._meta.fields if getattr(x.remote_field, "model", None) is ItemNameModel)
                 owner_col = next(x for x in through._meta.fields if getattr(x.remote_field, "model", None) is model)
                 out.append(Relation(label, "M2M", through, item_col.attname, owner_col.attname))
@@ -76,7 +83,7 @@ def discover_relations() -> list[Relation]:
     return sorted(out, key=lambda r: r.label)
 
 
-def _table_exists(model) -> bool:
+def _table_exists(model: type[Model]) -> bool:
     from django.db import connection
     return model._meta.db_table in connection.introspection.table_names()
 
@@ -192,6 +199,278 @@ def _diff(before: dict, after: dict) -> list[str]:
     return out
 
 
+def _item_label(item):
+    return {"id": item.pk, "name": item.name}
+
+
+def _api_model_bucket(label: str) -> str:
+    if label == "license.LicenseImportItemsModel.items":
+        return "licence_import_items"
+    if label.startswith("bill_of_entry."):
+        return "boe_items"
+    if label.startswith("allotment."):
+        return "allotment_items"
+    return "other_relationships"
+
+
+_THROUGH_AUDIT_FIELDS = {
+    "id", "created_on", "modified_on", "created_by_id", "modified_by_id",
+    "timestamp", "created_at", "updated_at",
+}
+
+
+def _through_metadata(row, rel: Relation) -> dict:
+    values = {}
+    for field in row._meta.concrete_fields:
+        if field.attname in _THROUGH_AUDIT_FIELDS or field.attname in {rel.column, rel.owner_column}:
+            continue
+        values[field.attname] = getattr(row, field.attname)
+    return values
+
+
+def _row_business_metadata(row, item_column: str) -> dict:
+    values = {}
+    for field in row._meta.concrete_fields:
+        if field.primary_key or field.attname in _THROUGH_AUDIT_FIELDS or field.attname == item_column:
+            continue
+        values[field.attname] = getattr(row, field.attname)
+    return values
+
+
+def _unique_constraints_for_item_column(model, item_column: str):
+    for constraint in model._meta.constraints:
+        fields = tuple(getattr(constraint, "fields", ()) or ())
+        attnames = tuple(model._meta.get_field(field).attname for field in fields)
+        if item_column in attnames:
+            yield constraint.name, attnames
+
+
+def _fk_unique_collision(source_row, target_id: int, rel: Relation):
+    mgr = rel.model._default_manager
+    for constraint_name, fields in _unique_constraints_for_item_column(rel.model, rel.column):
+        lookup = {}
+        for field in fields:
+            lookup[field] = target_id if field == rel.column else getattr(source_row, field)
+        existing = mgr.select_for_update().filter(**lookup).order_by("pk").first()
+        if existing:
+            return constraint_name, fields, existing
+    return None, (), None
+
+
+def _target_sion_unit_value_takes_priority(constraint: str | None, rel: Relation) -> bool:
+    return (
+        constraint == "uniq_unit_value_row_per_item"
+        and rel.model._meta.label == "license.SionPlanningUnitValueRow"
+        and rel.column == "import_item_id"
+    )
+
+
+def _conflict_detail(constraint, rel: Relation, existing, incoming, reason: str) -> dict:
+    existing_meta = _row_business_metadata(existing, rel.column)
+    incoming_meta = _row_business_metadata(incoming, rel.column)
+    differing = sorted(
+        key for key in set(existing_meta) | set(incoming_meta)
+        if existing_meta.get(key) != incoming_meta.get(key)
+    )
+    detail = {
+        "constraint": constraint,
+        "model": rel.model.__name__,
+        "model_label": rel.model._meta.label,
+        "field": rel.column.removesuffix("_id"),
+        "existing_record_id": existing.pk,
+        "incoming_record_id": incoming.pk,
+        "source_id": getattr(incoming, rel.column),
+        "target_id": getattr(existing, rel.column),
+        "conflicting_fields": differing,
+        "reason": reason,
+    }
+    if hasattr(incoming, "rule_id"):
+        detail["rule_id"] = incoming.rule_id
+    if rel.column == "import_item_id" or hasattr(incoming, "import_item_id"):
+        detail["import_item_id"] = getattr(incoming, "import_item_id", None)
+    return detail
+
+
+def _format_api_response(source_label, target_label, models: dict[str, dict[str, Any]]) -> dict:
+    migrated = sum(row["migrated"] for row in models.values())
+    skipped = sum(row["skipped_existing"] for row in models.values())
+    resolved = sum(row.get("unique_constraint_conflicts_resolved", 0) for row in models.values())
+    return {
+        "success": True,
+        "message": "Item Name merged and deleted successfully.",
+        "source": source_label,
+        "target": target_label,
+        "source_deleted": True,
+        "summary": {
+            "records_migrated": migrated,
+            "records_skipped_existing": skipped,
+            "unique_constraint_conflicts_resolved": resolved,
+            "records_requiring_manual_resolution": 0,
+            "relationships_migrated": migrated,
+            "relationships_skipped_existing": skipped,
+            "records_preserved": migrated + skipped,
+        },
+        "models": models,
+        "constraint_details": [
+            {"constraint": detail["constraint"], "model": detail["model"], "action": detail["action"]}
+            for row in models.values()
+            for detail in row.get("constraint_details", [])
+        ],
+        # Backward-compatible aliases for older frontend/tests during rollout.
+        "source_item_name": source_label,
+        "target_item_name": target_label,
+        "licence_import_items_migrated": models["licence_import_items"]["migrated"],
+        "boe_items_migrated": models["boe_items"]["migrated"],
+        "allotment_items_migrated": models["allotment_items"]["migrated"],
+        "other_related_records_migrated": models["other_relationships"]["migrated"],
+    }
+
+
+def execute_api_merge(source_id: int, *, target_item_name_id: int | None, confirm: bool, user=None) -> dict:
+    if confirm is not True:
+        raise MergeValidationError({"confirm": "Explicit final confirmation is required."})
+    if not target_item_name_id:
+        raise MergeValidationError({"target_item_name_id": "Select the target Item Name."})
+    if int(source_id) == int(target_item_name_id):
+        raise MergeValidationError({"detail": "An Item Name cannot be merged into itself."})
+
+    try:
+        with transaction.atomic():
+            locked = {
+                item.pk: item for item in ItemNameModel.objects.select_for_update()
+                .filter(pk__in=[source_id, target_item_name_id]).order_by("pk")
+            }
+            source = locked.get(int(source_id))
+            target = locked.get(int(target_item_name_id))
+            if source is None:
+                raise MergeValidationError({"detail": "Source Item Name does not exist."})
+            if target is None:
+                raise MergeValidationError({"target_item_name_id": "Target Item Name does not exist."})
+            if target.parent_id or not target.is_active or target.is_tombstone:
+                raise MergeValidationError({"target_item_name_id": "Select an active canonical Item Name."})
+            source_label = _item_label(source)
+            target_label = _item_label(target)
+
+            relations = [rel for rel in discover_relations() if _table_exists(rel.model)]
+            conflicts = []
+            for rel in relations:
+                if rel.kind != "M2M":
+                    continue
+                mgr = rel.model._default_manager
+                source_rows = list(mgr.select_for_update().filter(**{rel.column: source.pk}).order_by("pk"))
+                for source_row in source_rows:
+                    owner = getattr(source_row, rel.owner_column)
+                    source_meta = _through_metadata(source_row, rel)
+                    target_rows = list(mgr.select_for_update().filter(**{rel.owner_column: owner, rel.column: target.pk}).order_by("pk"))
+                    for target_row in target_rows:
+                        target_meta = _through_metadata(target_row, rel)
+                        if target_meta != source_meta:
+                            differing = sorted(k for k in set(source_meta) | set(target_meta) if source_meta.get(k) != target_meta.get(k))
+                            conflicts.append({
+                                "model": rel.label.rsplit(".", 1)[0],
+                                "relationship": rel.label.rsplit(".", 1)[1],
+                                "through_model": rel.model._meta.label,
+                                "source_id": source.pk,
+                                "target_id": target.pk,
+                                "source_record_id": source_row.pk,
+                                "target_record_id": target_row.pk,
+                                "conflicting_fields": differing,
+                                "reason": "Existing relationship contains different metadata.",
+                            })
+            if conflicts:
+                raise MergeValidationError({
+                    "success": False,
+                    "error": "MERGE_CONFLICT",
+                    "message": "Item Name merge cannot proceed because conflicting relationship metadata exists.",
+                    "conflicts": conflicts,
+                })
+
+            models: dict[str, dict[str, Any]] = {
+                "licence_import_items": {"migrated": 0, "skipped_existing": 0, "unique_constraint_conflicts_resolved": 0, "constraint_details": []},
+                "boe_items": {"migrated": 0, "skipped_existing": 0, "unique_constraint_conflicts_resolved": 0, "constraint_details": []},
+                "allotment_items": {"migrated": 0, "skipped_existing": 0, "unique_constraint_conflicts_resolved": 0, "constraint_details": []},
+                "other_relationships": {"migrated": 0, "skipped_existing": 0, "unique_constraint_conflicts_resolved": 0, "constraint_details": []},
+            }
+            for rel in relations:
+                mgr = rel.model._default_manager
+                bucket = _api_model_bucket(rel.label)
+                if rel.kind == "FK":
+                    rows = list(mgr.select_for_update().filter(**{rel.column: source.pk}).order_by("pk"))
+                    for row in rows:
+                        constraint, _fields, existing = _fk_unique_collision(row, target.pk, rel)
+                        if existing is not None:
+                            metadata_differs = _row_business_metadata(existing, rel.column) != _row_business_metadata(row, rel.column)
+                            target_priority = _target_sion_unit_value_takes_priority(constraint, rel)
+                            if metadata_differs and not target_priority:
+                                raise MergeValidationError({
+                                    "success": False,
+                                    "error": "MERGE_CONFLICT",
+                                    "message": "Conflicting business values prevent safe merging.",
+                                    "conflicts": [
+                                        _conflict_detail(
+                                            constraint,
+                                            rel,
+                                            existing,
+                                            row,
+                                            "Existing and incoming records contain different business values.",
+                                        )
+                                    ],
+                                })
+                            incoming_record_id = row.pk
+                            row.delete()
+                            models[bucket]["skipped_existing"] += 1
+                            models[bucket]["unique_constraint_conflicts_resolved"] += 1
+                            models[bucket]["constraint_details"].append({
+                                "constraint": constraint,
+                                "model": rel.model.__name__,
+                                "existing_record_id": existing.pk,
+                                "incoming_record_id": incoming_record_id,
+                                "action": (
+                                    "target_sion_unit_value_retained"
+                                    if target_priority else "skipped_equivalent_duplicate"
+                                ),
+                            })
+                            continue
+                        mgr.filter(pk=row.pk).update(**{rel.column: target.pk})
+                        models[bucket]["migrated"] += 1
+                    continue
+
+                source_rows = list(mgr.select_for_update().filter(**{rel.column: source.pk}).order_by("pk"))
+                for source_row in source_rows:
+                    owner = getattr(source_row, rel.owner_column)
+                    source_meta = _through_metadata(source_row, rel)
+                    equivalent_target = None
+                    for target_row in mgr.select_for_update().filter(**{rel.owner_column: owner, rel.column: target.pk}).order_by("pk"):
+                        if _through_metadata(target_row, rel) == source_meta:
+                            equivalent_target = target_row
+                            break
+                    if equivalent_target:
+                        source_row.delete()
+                        models[bucket]["skipped_existing"] += 1
+                    else:
+                        mgr.filter(pk=source_row.pk).update(**{rel.column: target.pk})
+                        models[bucket]["migrated"] += 1
+
+            leftovers = {
+                rel.label: rel.model._default_manager.filter(**{rel.column: source.pk}).count()
+                for rel in relations
+                if rel.model._default_manager.filter(**{rel.column: source.pk}).exists()
+            }
+            if leftovers:
+                raise MergeValidationError({"leftover_references": leftovers})
+
+            try:
+                source.delete()
+            except IntegrityError as exc:
+                raise MergeValidationError({"detail": f"Source Item Name could not be deleted after migration: {exc}"}) from exc
+
+            return _format_api_response(source_label, target_label, models)
+    except MergeValidationError:
+        raise
+    except IntegrityError as exc:
+        raise MergeValidationError({"detail": f"Merge cannot be completed safely: {exc}"}) from exc
+
+
 # ---------------------------------------------------------------- execute
 def _audit(merge, op, rel_label, field, record_pk, prev, new, *, owner="", phase=ItemNameMergeAudit.EXECUTE, detail=None):
     return ItemNameMergeAudit(merge=merge, phase=phase, operation=op, model_label=rel_label, field_name=field,
@@ -241,7 +520,7 @@ def execute(merge_id: int, *, confirm: bool, executed_by: str, allow_reference_m
             audits = []
 
             # 1. Mapping approvals move through the existing versioned path (PROTECT FK, has its own history).
-            approval_model = apps.get_model(APPROVAL_LABEL)
+            approval_model = cast(type[Model], apps.get_model(APPROVAL_LABEL))
             if _table_exists(approval_model):
                 from apps.license.services.product_intelligence.import_item_approval import repoint_for_merge
                 for row in repoint_for_merge(source_ids, canonical.pk, reason=f"item name merge {merge.group_key}"):
@@ -367,7 +646,7 @@ def rollback(merge_id: int, *, confirm: bool, reversed_by: str) -> ItemNameMerge
                 rel = by_label[a.model_label]
                 rel.model._default_manager.get_or_create(**{rel.owner_column: a.owner_pk, rel.column: prev})
             elif a.operation == ItemNameMergeAudit.APPROVAL_REPOINT:
-                approval_model = apps.get_model(APPROVAL_LABEL)
+                approval_model = cast(type[Model], apps.get_model(APPROVAL_LABEL))
                 ap = approval_model.objects.select_for_update().get(pk=a.record_pk)
                 if str(ap.item_id) != new:
                     raise MergeError(f"rollback conflict: mapping approval #{ap.pk} changed since the merge")

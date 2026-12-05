@@ -1,0 +1,3171 @@
+[
+  {
+    "command": "seed_accounting_e2e",
+    "file": "backend/apps/accounting/management/commands/seed_accounting_e2e.py",
+    "app": "accounting",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [],
+    "models": [
+      "CompanyModel",
+      "Group",
+      "LicenseDetailsModel",
+      "LicenseImportItemsModel",
+      "LicenseTrade",
+      "LicenseTradeLine",
+      "User"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "seed_payment_ledger_e2e",
+    "file": "backend/apps/accounting/management/commands/seed_payment_ledger_e2e.py",
+    "app": "accounting",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [],
+    "models": [
+      "BankMatch",
+      "EntityBooks",
+      "Group",
+      "Invoice",
+      "InvoiceLine",
+      "LicenseTrade",
+      "LicenseTradePayment",
+      "Payment",
+      "Settlement",
+      "StatementImport",
+      "StatementLine",
+      "User",
+      "Voucher"
+    ],
+    "call_command": [
+      "seed_browser_2509"
+    ]
+  },
+  {
+    "command": "check_user_roles",
+    "file": "backend/apps/accounts/management/commands/check_user_roles.py",
+    "app": "accounts",
+    "has_command_class": true,
+    "positional_args": [
+      {
+        "names": [
+          "username"
+        ],
+        "kwargs": {
+          "nargs": "?",
+          "help": "Username to inspect or modify. Omit when using --list-roles."
+        }
+      }
+    ],
+    "options": [
+      {
+        "flags": [
+          "--list-roles"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "List every active role and exit."
+        }
+      },
+      {
+        "flags": [
+          "--assign-all"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Assign every active role to the user."
+        }
+      },
+      {
+        "flags": [
+          "--assign-viewers"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Assign every active role whose code contains 'VIEWER'."
+        }
+      },
+      {
+        "flags": [
+          "--assign-managers"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Assign every active role whose code contains 'MANAGER'."
+        }
+      }
+    ],
+    "models": [
+      "Group",
+      "User"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "migrate_auth",
+    "file": "backend/apps/accounts/management/commands/migrate_auth.py",
+    "app": "accounts",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--source-db"
+        ],
+        "kwargs": {
+          "required": true,
+          "metavar": "DSN",
+          "help": "Postgres DSN for the source DB, e.g. \"postgres://u:p@host/db\""
+        }
+      },
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "default": false,
+          "help": "Preview only \u2014 no rows written to the target DB."
+        }
+      },
+      {
+        "flags": [
+          "--batch-size"
+        ],
+        "kwargs": {
+          "type": "int",
+          "default": "DEFAULT_BATCH_SIZE",
+          "metavar": "N",
+          "help": "f'Rows per batch (default: {DEFAULT_BATCH_SIZE}).'"
+        }
+      }
+    ],
+    "models": [
+      "Group",
+      "User"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "repair_user_fk_constraints",
+    "file": "backend/apps/accounts/management/commands/repair_user_fk_constraints.py",
+    "app": "accounts",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show what would be changed without making any DB modifications."
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "sync_superuser_roles",
+    "file": "backend/apps/accounts/management/commands/sync_superuser_roles.py",
+    "app": "accounts",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--database"
+        ],
+        "kwargs": {
+          "default": "default",
+          "help": "Database alias (default: default)."
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "backfill_allocation_status",
+    "file": "backend/apps/allotment/management/commands/backfill_allocation_status.py",
+    "app": "allotment",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [],
+    "models": [
+      "AllotmentItems",
+      "Q"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "update_exchange_rate",
+    "file": "backend/apps/allotment/management/commands/update_exchange_rate.py",
+    "app": "allotment",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--exchange-rate"
+        ],
+        "kwargs": {
+          "type": "float",
+          "default": 89.5,
+          "help": "Exchange rate to set (default: 89.5)"
+        }
+      },
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show what would be updated without actually updating"
+        }
+      },
+      {
+        "flags": [
+          "--filter-company"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "Filter by company name (partial match)"
+        }
+      },
+      {
+        "flags": [
+          "--filter-type"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "Filter by allotment type (e.g., AT, BOE)"
+        }
+      }
+    ],
+    "models": [
+      "AllotmentModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "update_is_boe",
+    "file": "backend/apps/allotment/management/commands/update_is_boe.py",
+    "app": "allotment",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show what would be updated without actually updating"
+        }
+      }
+    ],
+    "models": [
+      "AllotmentModel",
+      "BillOfEntryModel",
+      "Exists",
+      "OuterRef"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "_item_linking",
+    "file": "backend/apps/core/management/commands/_item_linking.py",
+    "app": "core",
+    "has_command_class": false,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show what would be changed without making actual changes"
+        }
+      }
+    ],
+    "models": [
+      "ItemNameModel",
+      "LicenseImportItemsModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "audit_database_integrity",
+    "file": "backend/apps/core/management/commands/audit_database_integrity.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--write-snapshot"
+        ],
+        "kwargs": {
+          "metavar": "PATH",
+          "help": "Write table row counts/checksums to PATH. Does not modify the database."
+        }
+      },
+      {
+        "flags": [
+          "--compare-snapshot"
+        ],
+        "kwargs": {
+          "metavar": "PATH",
+          "help": "Compare current table row counts/checksums with a previous snapshot."
+        }
+      },
+      {
+        "flags": [
+          "--with-checksums"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Hash table contents as well as row counts. Slower, but verifies data equality."
+        }
+      },
+      {
+        "flags": [
+          "--fail-on-extra-columns"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Fail when database tables have columns not present on the Django model."
+        }
+      },
+      {
+        "flags": [
+          "--ignore-table"
+        ],
+        "kwargs": {
+          "action": "append",
+          "default": [],
+          "help": "Table to ignore during snapshot comparison. Can be repeated."
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "audit_item_name_merge",
+    "file": "backend/apps/core/management/commands/audit_item_name_merge.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [],
+    "models": [
+      "ItemNameModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "audit_masters",
+    "file": "backend/apps/core/management/commands/audit_masters.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--out"
+        ],
+        "kwargs": {
+          "default": null,
+          "help": "Write JSON to file (default: stdout)"
+        }
+      },
+      {
+        "flags": [
+          "--server-name"
+        ],
+        "kwargs": {
+          "default": null,
+          "help": "Override hostname label"
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "auto_import_masters",
+    "file": "backend/apps/core/management/commands/auto_import_masters.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--sources"
+        ],
+        "kwargs": {
+          "nargs": "+",
+          "required": true,
+          "help": "Audit JSON files to import from"
+        }
+      },
+      {
+        "flags": [
+          "--failed-out"
+        ],
+        "kwargs": {
+          "default": "failed-imports.csv",
+          "help": "Where to write the failures CSV"
+        }
+      },
+      {
+        "flags": [
+          "--apply"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Actually commit (default: dry-run)"
+        }
+      },
+      {
+        "flags": [
+          "--only-tables"
+        ],
+        "kwargs": {
+          "nargs": "*",
+          "help": "Limit to specific tables (e.g. core.companymodel)"
+        }
+      },
+      {
+        "flags": [
+          "--update-existing"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "When a record matched by unique key exists locally, update its non-key fields from source instead of skipping. Per-table FIELD_OVERRIDES and EXCLUDED_FIELDS are preserved on the local side."
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "cache_stats",
+    "file": "backend/apps/core/management/commands/cache_stats.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--clear"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Clear all cache keys"
+        }
+      },
+      {
+        "flags": [
+          "--pattern"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "Clear cache keys matching pattern (e.g., \"license_*\")"
+        }
+      },
+      {
+        "flags": [
+          "--keys"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "List all cache keys"
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "check_db_structure",
+    "file": "backend/apps/core/management/commands/check_db_structure.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--app"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "Check specific app only"
+        }
+      },
+      {
+        "flags": [
+          "--verbose"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show detailed information"
+        }
+      },
+      {
+        "flags": [
+          "--fix"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Attempt to fix issues by creating missing tables"
+        }
+      },
+      {
+        "flags": [
+          "--show-columns"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show column details for each table"
+        }
+      }
+    ],
+    "models": [],
+    "call_command": [
+      "migrate"
+    ]
+  },
+  {
+    "command": "check_master_quality",
+    "file": "backend/apps/core/management/commands/check_master_quality.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--out"
+        ],
+        "kwargs": {
+          "dest": "out",
+          "default": null,
+          "help": "Write the JSON report to this path (default: stdout)."
+        }
+      },
+      {
+        "flags": [
+          "--limit"
+        ],
+        "kwargs": {
+          "type": "int",
+          "default": 50,
+          "help": "Max example rows to include per issue in the JSON (default 50)."
+        }
+      },
+      {
+        "flags": [
+          "--quarantine"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "DESIGN-ONLY: print the quarantine plan and refuse to execute (quarantining mutates data; run deliberately after backup)."
+        }
+      }
+    ],
+    "models": [
+      "Count"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "clean_duplicate_rowdetails",
+    "file": "backend/apps/core/management/commands/clean_duplicate_rowdetails.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Report rows that would be deleted without deleting them."
+        }
+      }
+    ],
+    "models": [
+      "Count",
+      "RowDetails"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "clean_item_names",
+    "file": "backend/apps/core/management/commands/clean_item_names.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--confirm"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Confirm deletion of all item names. Required to actually delete."
+        }
+      }
+    ],
+    "models": [
+      "ItemNameModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "clearcache",
+    "file": "backend/apps/core/management/commands/clearcache.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "convert_docx_to_pdf",
+    "file": "backend/apps/core/management/commands/convert_docx_to_pdf.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--path"
+        ],
+        "kwargs": {
+          "type": "str",
+          "default": "my_docx_folder",
+          "help": "Folder path containing DOCX files to convert"
+        }
+      },
+      {
+        "flags": [
+          "--keep-docx"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Keep original DOCX files after conversion (do not delete them)"
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "convert_license_table",
+    "file": "backend/apps/core/management/commands/convert_license_table.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--csv"
+        ],
+        "kwargs": {
+          "type": "str",
+          "required": true,
+          "help": "Path to the CSV file containing ledger table rows"
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "diff_masters",
+    "file": "backend/apps/core/management/commands/diff_masters.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--winner"
+        ],
+        "kwargs": {
+          "required": true,
+          "help": "Path to winner server's audit JSON"
+        }
+      },
+      {
+        "flags": [
+          "--others"
+        ],
+        "kwargs": {
+          "nargs": "+",
+          "required": true,
+          "help": "Paths to other servers' audit JSON"
+        }
+      },
+      {
+        "flags": [
+          "--out"
+        ],
+        "kwargs": {
+          "default": "merge-plan.csv",
+          "help": "Output CSV path"
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "export_masters_mds",
+    "file": "backend/apps/core/management/commands/export_masters_mds.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--out"
+        ],
+        "kwargs": {
+          "required": true,
+          "help": "Path to write the JSON export."
+        }
+      }
+    ],
+    "models": [
+      "CompanyModel",
+      "ExchangeRateModel",
+      "HSCodeModel",
+      "HeadSIONNormsModel",
+      "ItemGroupModel",
+      "ItemHeadModel",
+      "ItemNameModel",
+      "NotificationNumber",
+      "PortModel",
+      "ProductDescriptionModel",
+      "SIONExportModel",
+      "SIONImportModel",
+      "SchemeCode",
+      "SionNormClassModel",
+      "SionNormCondition",
+      "SionNormNote",
+      "UnitPriceModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "fetch_detail_bisc",
+    "file": "backend/apps/core/management/commands/fetch_detail_bisc.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "fetch_detail_conf",
+    "file": "backend/apps/core/management/commands/fetch_detail_conf.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "fetch_exchange_rates",
+    "file": "backend/apps/core/management/commands/fetch_exchange_rates.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--quiet"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Suppress per-rate output"
+        }
+      },
+      {
+        "flags": [
+          "--force"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Update existing record for the date if rates differ"
+        }
+      }
+    ],
+    "models": [
+      "ExchangeRateModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "item_name_merge",
+    "file": "backend/apps/core/management/commands/item_name_merge.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [
+      {
+        "names": [
+          "group_key"
+        ],
+        "kwargs": {}
+      }
+    ],
+    "options": [
+      {
+        "flags": [
+          "--decisions"
+        ],
+        "kwargs": {
+          "required": true
+        }
+      },
+      {
+        "flags": [
+          "--approved-by"
+        ],
+        "kwargs": {
+          "required": true
+        }
+      },
+      {
+        "flags": [
+          "--confirm"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Explicit final confirmation (required)"
+        }
+      },
+      {
+        "flags": [
+          "--by"
+        ],
+        "kwargs": {
+          "default": "management command"
+        }
+      }
+    ],
+    "models": [
+      "ItemNameMerge",
+      "ItemNameMergeSource",
+      "ItemNameModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "merge_cardamom_item_names",
+    "file": "backend/apps/core/management/commands/merge_cardamom_item_names.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--apply"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Perform the transactional merge; default is dry-run."
+        }
+      }
+    ],
+    "models": [
+      "ItemNameModel",
+      "LicenseImportItemsModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "merge_item_name_duplicates",
+    "file": "backend/apps/core/management/commands/merge_item_name_duplicates.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--apply"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Perform the transactional merge. Default is dry-run."
+        }
+      }
+    ],
+    "models": [
+      "AllotmentItems",
+      "ItemNameModel",
+      "LicenseExportItemModel",
+      "LicenseImportItemsModel",
+      "LicenseItemPlan",
+      "RowDetails",
+      "SionInputAliasConfig",
+      "SionPlanningOutputMapping",
+      "SionPlanningPercentageRow",
+      "SionPlanningRule",
+      "SionPlanningUnitValueRow"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "merge_masters",
+    "file": "backend/apps/core/management/commands/merge_masters.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--plan"
+        ],
+        "kwargs": {
+          "required": true,
+          "help": "Reviewed CSV from diff_masters"
+        }
+      },
+      {
+        "flags": [
+          "--others"
+        ],
+        "kwargs": {
+          "nargs": "+",
+          "required": true,
+          "help": "Other servers' audit JSON files"
+        }
+      },
+      {
+        "flags": [
+          "--apply"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Actually apply changes (default: dry-run)"
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "merge_norm_suffixed_item_names",
+    "file": "backend/apps/core/management/commands/merge_norm_suffixed_item_names.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--apply"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Perform the transactional merge. Default is dry-run."
+        }
+      }
+    ],
+    "models": [
+      "ItemNameModel",
+      "LicenseImportItemsModel",
+      "SionNormClassModel"
+    ],
+    "call_command": [
+      "verify_item_name_merge"
+    ]
+  },
+  {
+    "command": "rebuild_migrations",
+    "file": "backend/apps/core/management/commands/rebuild_migrations.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--backup"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Create backup of current migration files"
+        }
+      },
+      {
+        "flags": [
+          "--remove-alters"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Remove ALTER/RENAME migration files"
+        }
+      },
+      {
+        "flags": [
+          "--recreate"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Create fresh migrations"
+        }
+      },
+      {
+        "flags": [
+          "--full"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Full rebuild: backup + remove + recreate"
+        }
+      },
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show what would be done without making changes"
+        }
+      },
+      {
+        "flags": [
+          "--apps"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "Comma-separated list of apps to rebuild (default: all)"
+        }
+      }
+    ],
+    "models": [],
+    "call_command": [
+      "makemigrations"
+    ]
+  },
+  {
+    "command": "reconcile_masters",
+    "file": "backend/apps/core/management/commands/reconcile_masters.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--input"
+        ],
+        "kwargs": {
+          "action": "append",
+          "default": [],
+          "metavar": "SERVER=PATH",
+          "help": "A server-labelled audit JSON file, e.g. --input labdhi=audit-labdhi.json. Repeat for each server."
+        }
+      },
+      {
+        "flags": [
+          "--out"
+        ],
+        "kwargs": {
+          "default": null,
+          "help": "Write the JSON reconciliation report to this file (default: stdout report is summary-only)."
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "refresh_materialized_views",
+    "file": "backend/apps/core/management/commands/refresh_materialized_views.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--view"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "Specific view to refresh (license_balance_mv, item_balance_mv, dashboard_stats_mv)"
+        }
+      },
+      {
+        "flags": [
+          "--all"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Refresh all materialized views"
+        }
+      },
+      {
+        "flags": [
+          "--no-concurrent"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Refresh without CONCURRENTLY (locks table but faster)"
+        }
+      },
+      {
+        "flags": [
+          "--stats"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show materialized view statistics"
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "report_fetch",
+    "file": "backend/apps/core/management/commands/report_fetch.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [
+      {
+        "names": [
+          "status"
+        ],
+        "kwargs": {}
+      }
+    ],
+    "options": [],
+    "models": [
+      "LicenseDetailsModel",
+      "Q"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "reset_migration_history",
+    "file": "backend/apps/core/management/commands/reset_migration_history.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show what would change without modifying the database."
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "rqworker",
+    "file": "backend/apps/core/management/commands/rqworker.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [
+      {
+        "names": [
+          "args"
+        ],
+        "kwargs": {
+          "nargs": "*",
+          "type": "str",
+          "help": "The queues to work on, separated by space"
+        }
+      }
+    ],
+    "options": [
+      {
+        "flags": [
+          "--worker-class"
+        ],
+        "kwargs": {
+          "action": "store",
+          "dest": "worker_class",
+          "help": "RQ Worker class to use"
+        }
+      },
+      {
+        "flags": [
+          "--pid"
+        ],
+        "kwargs": {
+          "action": "store",
+          "dest": "pid",
+          "default": null,
+          "help": "PID file to write the worker`s pid into"
+        }
+      },
+      {
+        "flags": [
+          "--burst"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "dest": "burst",
+          "default": false,
+          "help": "Run worker in burst mode"
+        }
+      },
+      {
+        "flags": [
+          "--with-scheduler"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "dest": "with_scheduler",
+          "default": false,
+          "help": "Run worker with scheduler enabled"
+        }
+      },
+      {
+        "flags": [
+          "--name"
+        ],
+        "kwargs": {
+          "action": "store",
+          "dest": "name",
+          "default": null,
+          "help": "Name of the worker"
+        }
+      },
+      {
+        "flags": [
+          "--queue-class"
+        ],
+        "kwargs": {
+          "action": "store",
+          "dest": "queue_class",
+          "help": "Queues class to use"
+        }
+      },
+      {
+        "flags": [
+          "--job-class"
+        ],
+        "kwargs": {
+          "action": "store",
+          "dest": "job_class",
+          "help": "Jobs class to use"
+        }
+      },
+      {
+        "flags": [
+          "--worker-ttl"
+        ],
+        "kwargs": {
+          "action": "store",
+          "type": "int",
+          "dest": "worker_ttl",
+          "default": 420,
+          "help": "Default worker timeout to be used"
+        }
+      },
+      {
+        "flags": [
+          "--sentry-dsn"
+        ],
+        "kwargs": {
+          "action": "store",
+          "default": null,
+          "dest": "sentry-dsn",
+          "help": "Report exceptions to this Sentry DSN"
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "seed_e132_plan_items",
+    "file": "backend/apps/core/management/commands/seed_e132_plan_items.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show what would change without writing."
+        }
+      }
+    ],
+    "models": [
+      "ItemNameModel",
+      "SionNormClassModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "sync_database_schema",
+    "file": "backend/apps/core/management/commands/sync_database_schema.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--app"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "Sync specific app only"
+        }
+      },
+      {
+        "flags": [
+          "--fix"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Generate and apply migrations to fix issues"
+        }
+      },
+      {
+        "flags": [
+          "--show-sql"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show SQL that would be executed"
+        }
+      },
+      {
+        "flags": [
+          "--skip-backup"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Skip database backup (not recommended)"
+        }
+      }
+    ],
+    "models": [],
+    "call_command": [
+      "makemigrations",
+      "migrate",
+      "sqlmigrate"
+    ]
+  },
+  {
+    "command": "sync_from_ge_server",
+    "file": "backend/apps/core/management/commands/sync_from_ge_server.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--full"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Perform full sync (structure + data)"
+        }
+      },
+      {
+        "flags": [
+          "--data-only"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Sync data only (skip structure updates)"
+        }
+      },
+      {
+        "flags": [
+          "--structure-only"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Update database structure only (skip data sync)"
+        }
+      },
+      {
+        "flags": [
+          "--license"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "Sync specific license number"
+        }
+      },
+      {
+        "flags": [
+          "--force"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Force sync even if no changes detected"
+        }
+      },
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show what would be synced without making changes"
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "update_aluminium_foil_items",
+    "file": "backend/apps/core/management/commands/update_aluminium_foil_items.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "update_dgft_descriptions",
+    "file": "backend/apps/core/management/commands/update_dgft_descriptions.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--product-group"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "Fetch only specific product group (e.g., \"Food Products\")"
+        }
+      },
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show what would be updated without making changes"
+        }
+      }
+    ],
+    "models": [
+      "HeadSIONNormsModel",
+      "SIONExportModel",
+      "SionNormClassModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "update_sugar_items",
+    "file": "backend/apps/core/management/commands/update_sugar_items.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "validate_db_fields",
+    "file": "backend/apps/core/management/commands/validate_db_fields.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--app"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "Check specific app only"
+        }
+      },
+      {
+        "flags": [
+          "--detailed"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show detailed field comparison"
+        }
+      },
+      {
+        "flags": [
+          "--fix-suggestions"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show suggestions for fixing issues"
+        }
+      },
+      {
+        "flags": [
+          "--table"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "Check specific table only"
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "verify_item_name_merge",
+    "file": "backend/apps/core/management/commands/verify_item_name_merge.py",
+    "app": "core",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [],
+    "models": [
+      "AllotmentItems",
+      "Count",
+      "ItemNameModel",
+      "LicenseExportItemModel",
+      "LicenseImportItemsModel",
+      "LicenseItemPlan",
+      "RowDetails",
+      "SionInputAliasConfig",
+      "SionPlanningOutputMapping",
+      "SionPlanningPercentageRow",
+      "SionPlanningRule",
+      "SionPlanningUnitValueRow"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "apply_entitlement_targets",
+    "file": "backend/apps/license/management/commands/apply_entitlement_targets.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--license"
+        ],
+        "kwargs": {
+          "required": true,
+          "help": "Exact licence number."
+        }
+      },
+      {
+        "flags": [
+          "--apply"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Persist. Default is dry-run."
+        }
+      },
+      {
+        "flags": [
+          "--link-boe"
+        ],
+        "kwargs": {
+          "action": "append",
+          "default": [],
+          "metavar": "BOE_NUMBER:ALLOTMENT_ID",
+          "help": "Link a BOE to an allotment (repeatable)."
+        }
+      },
+      {
+        "flags": [
+          "--reason"
+        ],
+        "kwargs": {
+          "default": "Owner-approved entitlement target mapping"
+        }
+      }
+    ],
+    "models": [
+      "ActivityLog",
+      "AllotmentItems",
+      "AllotmentModel",
+      "BillOfEntryModel",
+      "ItemNameModel",
+      "LicenseDetailsModel",
+      "ReconciliationLog",
+      "RowDetails"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "audit_cross_surface_reconciliation",
+    "file": "backend/apps/license/management/commands/audit_cross_surface_reconciliation.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--license"
+        ],
+        "kwargs": {
+          "nargs": "+",
+          "help": "Licence numbers (default: every licence with import items)"
+        }
+      },
+      {
+        "flags": [
+          "--limit"
+        ],
+        "kwargs": {
+          "type": "int",
+          "default": 0
+        }
+      },
+      {
+        "flags": [
+          "--chunk"
+        ],
+        "kwargs": {
+          "type": "int",
+          "default": 150
+        }
+      },
+      {
+        "flags": [
+          "--no-pivot"
+        ],
+        "kwargs": {
+          "action": "store_true"
+        }
+      },
+      {
+        "flags": [
+          "--no-item-report"
+        ],
+        "kwargs": {
+          "action": "store_true"
+        }
+      },
+      {
+        "flags": [
+          "--out"
+        ],
+        "kwargs": {
+          "default": ""
+        }
+      }
+    ],
+    "models": [
+      "LicenseDetailsModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "audit_ledger_orphan_documents",
+    "file": "backend/apps/license/management/commands/audit_ledger_orphan_documents.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--job-key"
+        ],
+        "kwargs": {
+          "required": true
+        }
+      },
+      {
+        "flags": [
+          "--output"
+        ],
+        "kwargs": {
+          "required": true,
+          "help": "CSV output path (outside media is recommended)"
+        }
+      }
+    ],
+    "models": [
+      "FileField",
+      "LicenseLedgerPackageJob"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "audit_license_item_plan_lifecycle",
+    "file": "backend/apps/license/management/commands/audit_license_item_plan_lifecycle.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Required acknowledgement; command never writes."
+        }
+      }
+    ],
+    "models": [
+      "Count",
+      "LicenseItemPlan"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "audit_restricted_olive_oil",
+    "file": "backend/apps/license/management/commands/audit_restricted_olive_oil.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [],
+    "models": [
+      "ItemNameModel",
+      "LicenseImportItemsModel",
+      "LicenseItemPlan",
+      "Q",
+      "SionPlanningOutputMapping",
+      "SionPlanningRule"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "backfill_boe_sub_items",
+    "file": "backend/apps/license/management/commands/backfill_boe_sub_items.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--boe-id"
+        ],
+        "kwargs": {
+          "type": "int",
+          "action": "append",
+          "required": true
+        }
+      },
+      {
+        "flags": [
+          "--apply"
+        ],
+        "kwargs": {
+          "action": "store_true"
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "backfill_parent_actual_targets",
+    "file": "backend/apps/license/management/commands/backfill_parent_actual_targets.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--apply"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Persist unambiguous parent mappings."
+        }
+      }
+    ],
+    "models": [
+      "AllotmentModel",
+      "BillOfEntryModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "backfill_planning_actual_targets",
+    "file": "backend/apps/license/management/commands/backfill_planning_actual_targets.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--apply"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Persist deterministic mappings. Default is dry-run."
+        }
+      }
+    ],
+    "models": [
+      "AllotmentItems",
+      "RowDetails",
+      "annotate_and_exclude_hidden"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "compare_all_sion_planners",
+    "file": "backend/apps/license/management/commands/compare_all_sion_planners.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--source"
+        ],
+        "kwargs": {
+          "choices": [
+            "audited",
+            "database"
+          ],
+          "default": "audited"
+        }
+      }
+    ],
+    "models": [
+      "SionPlanningProfile"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "compare_sion_planner",
+    "file": "backend/apps/license/management/commands/compare_sion_planner.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--sion"
+        ],
+        "kwargs": {
+          "required": true,
+          "type": "str.upper",
+          "choices": "SUPPORTED_SHADOW_NORMS"
+        }
+      },
+      {
+        "flags": [
+          "--dataset"
+        ],
+        "kwargs": {
+          "choices": [
+            "golden",
+            "current"
+          ],
+          "default": "golden",
+          "help": "Golden is the immutable captured legacy oracle; current requires a separately reconciled real-data adapter."
+        }
+      },
+      {
+        "flags": [
+          "--source"
+        ],
+        "kwargs": {
+          "choices": [
+            "audited",
+            "database"
+          ],
+          "default": "audited",
+          "help": "Execute audited migration documents or persisted DB profile rows."
+        }
+      }
+    ],
+    "models": [
+      "SionPlanningProfile"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "correct_a3627_active_rules",
+    "file": "backend/apps/license/management/commands/correct_a3627_active_rules.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--apply"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Write the corrected expressions."
+        }
+      },
+      {
+        "flags": [
+          "--backup-dir"
+        ],
+        "kwargs": {
+          "default": "/tmp/sion_rule_backups",
+          "help": "Directory for the JSON backup of the old expressions (written before any change)."
+        }
+      }
+    ],
+    "models": [
+      "SionPlanningRule"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "delete_licenses_by_exporter",
+    "file": "backend/apps/license/management/commands/delete_licenses_by_exporter.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--filter"
+        ],
+        "kwargs": {
+          "type": "str",
+          "required": true,
+          "choices": [
+            "contains",
+            "exclude"
+          ],
+          "help": "Filter type: \"contains\" deletes matching licenses, \"exclude\" keeps only matching licenses"
+        }
+      },
+      {
+        "flags": [
+          "--exporter"
+        ],
+        "kwargs": {
+          "type": "str",
+          "required": true,
+          "help": "Exporter name or pattern to filter by (case-insensitive)"
+        }
+      },
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show what would be deleted without actually deleting"
+        }
+      },
+      {
+        "flags": [
+          "--confirm"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Actually perform the deletion (required to delete data)"
+        }
+      },
+      {
+        "flags": [
+          "--batch-size"
+        ],
+        "kwargs": {
+          "type": "int",
+          "default": 100,
+          "help": "Number of licenses to delete per batch (default: 100, larger is faster)"
+        }
+      },
+      {
+        "flags": [
+          "--disable-signals"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Disable post_save/post_delete signals for faster deletion (recommended for bulk operations)"
+        }
+      }
+    ],
+    "models": [
+      "AllotmentItems",
+      "AllotmentModel",
+      "BillOfEntryModel",
+      "Count",
+      "LicenseDetailsModel",
+      "Q",
+      "RowDetails",
+      "delete_stock",
+      "post_delete",
+      "post_save",
+      "pre_delete",
+      "update_stock"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "evaluate_product_matching",
+    "file": "backend/apps/license/management/commands/evaluate_product_matching.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--sion"
+        ],
+        "kwargs": {
+          "action": "append",
+          "default": [],
+          "help": "SION code(s); repeatable"
+        }
+      },
+      {
+        "flags": [
+          "--sample"
+        ],
+        "kwargs": {
+          "type": "int",
+          "default": 300
+        }
+      },
+      {
+        "flags": [
+          "--seed"
+        ],
+        "kwargs": {
+          "type": "int",
+          "default": 20261118
+        }
+      },
+      {
+        "flags": [
+          "--semantic"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "also score the hybrid (deterministic + MiniLM) mode"
+        }
+      },
+      {
+        "flags": [
+          "--truth"
+        ],
+        "kwargs": {
+          "choices": [
+            "links",
+            "decisions"
+          ],
+          "default": "links"
+        }
+      }
+    ],
+    "models": [
+      "ItemNameModel",
+      "LicenseImportItemsModel",
+      "ProductMatchDecision"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "export_rc12_review",
+    "file": "backend/apps/license/management/commands/export_rc12_review.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [
+      {
+        "names": [
+          "path"
+        ],
+        "kwargs": {
+          "nargs": "?",
+          "default": ""
+        }
+      }
+    ],
+    "options": [],
+    "models": [
+      "Coalesce",
+      "DecimalField",
+      "LicenseDetailsModel",
+      "LicenseExportItemModel",
+      "LicenseImportItemsModel",
+      "OuterRef",
+      "Subquery",
+      "Sum",
+      "Value"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "link_packaging_items",
+    "file": "backend/apps/license/management/commands/link_packaging_items.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Report which import items the packaging rules would match, without writing any changes. Does not create ItemNameModel rows or preview the generic (non-packaging-rule) matcher \u2014 pair with `populate_license_items --dry-run` for that."
+        }
+      },
+      {
+        "flags": [
+          "--clear"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Unlink ALL existing ItemNameModel links on these licences' import items first, then reclassify from scratch. Without this flag, only import items with NO existing item links are (re)classified \u2014 matching bulk_auto_link_license_items' normal behaviour."
+        }
+      },
+      {
+        "flags": [
+          "--norm"
+        ],
+        "kwargs": {
+          "dest": "norm_class",
+          "help": "Limit to licences carrying this SION norm class (e.g. E1, PP, COMMON)."
+        }
+      },
+      {
+        "flags": [
+          "--license"
+        ],
+        "kwargs": {
+          "dest": "license_number",
+          "help": "Limit to a single licence by license_number (for testing)."
+        }
+      }
+    ],
+    "models": [
+      "Count",
+      "LicenseDetailsModel",
+      "LicenseImportItemsModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "migrate_purchase_status_np_to_mi",
+    "file": "backend/apps/license/management/commands/migrate_purchase_status_np_to_mi.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show what would change without writing anything."
+        }
+      },
+      {
+        "flags": [
+          "--confirm"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Required to actually apply the migration when not in --dry-run."
+        }
+      }
+    ],
+    "models": [
+      "Count",
+      "LicenseDetailsModel",
+      "PurchaseStatus"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "migrate_sion_planners_to_db",
+    "file": "backend/apps/license/management/commands/migrate_sion_planners_to_db.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--sion"
+        ],
+        "kwargs": {
+          "action": "append",
+          "choices": "sorted(ALL_CONFIGS)"
+        }
+      },
+      {
+        "flags": [
+          "--apply"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Write configuration; default is dry-run."
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "parse_existing_license_copies",
+    "file": "backend/apps/license/management/commands/parse_existing_license_copies.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--list"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show licence status (copy exists, blanks, norm) \u2014 no changes made"
+        }
+      },
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show what would be changed without saving anything"
+        }
+      },
+      {
+        "flags": [
+          "--license-number"
+        ],
+        "kwargs": {
+          "type": "str",
+          "default": null,
+          "help": "Restrict to a single licence number"
+        }
+      },
+      {
+        "flags": [
+          "--norm-desc-only"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Only run Pass 2 (norm\u2192description update, no PDF parsing)"
+        }
+      },
+      {
+        "flags": [
+          "--parse-only"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Only run Pass 1 (PDF parsing, skip norm\u2192description update)"
+        }
+      }
+    ],
+    "models": [
+      "CompanyModel",
+      "HSCodeModel",
+      "LicenseDetailsModel",
+      "LicenseDocumentModel",
+      "LicenseImportItemsModel",
+      "PortModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "plan_norms",
+    "file": "backend/apps/license/management/commands/plan_norms.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [
+      {
+        "names": [
+          "norms_class"
+        ],
+        "kwargs": {
+          "nargs": "?",
+          "type": "str.upper",
+          "help": "Backward-compatible selected SION (for example E1)."
+        }
+      }
+    ],
+    "options": [
+      {
+        "flags": [
+          "--sion"
+        ],
+        "kwargs": {
+          "dest": "sion_code",
+          "type": "str.upper",
+          "metavar": "SION",
+          "help": "Selected SION (for example E1)."
+        }
+      },
+      {
+        "flags": [
+          "--license"
+        ],
+        "kwargs": {
+          "dest": "license_number",
+          "metavar": "LICENSE_NUMBER",
+          "help": "Optionally restrict planning to one license number."
+        }
+      },
+      {
+        "flags": [
+          "--new"
+        ],
+        "kwargs": {
+          "dest": "mode",
+          "action": "store_const",
+          "const": "NEW",
+          "help": "Plan only canonical identities that are not already planned (default)."
+        }
+      },
+      {
+        "flags": [
+          "--all"
+        ],
+        "kwargs": {
+          "dest": "mode",
+          "action": "store_const",
+          "const": "ALL",
+          "help": "Force reprocess the full eligible universe for this SION."
+        }
+      },
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Preview through the canonical service without writing plans."
+        }
+      }
+    ],
+    "models": [
+      "LicenseDetailsModel",
+      "SionNormClassModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "populate_license_items",
+    "file": "backend/apps/license/management/commands/populate_license_items.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Do not write any changes; just report what would be updated."
+        }
+      },
+      {
+        "flags": [
+          "--clear"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Clear all existing items before populating."
+        }
+      },
+      {
+        "flags": [
+          "--batch-size"
+        ],
+        "kwargs": {
+          "type": "int",
+          "default": 1000,
+          "help": "Number of matching import-item links to insert per batch (default: 1000)."
+        }
+      }
+    ],
+    "models": [
+      "ItemNameModel",
+      "LicenseImportItemsModel",
+      "Q",
+      "SionNormClassModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "product_intelligence",
+    "file": "backend/apps/license/management/commands/product_intelligence.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [
+      {
+        "names": [
+          "action"
+        ],
+        "kwargs": {
+          "choices": [
+            "inventory",
+            "dataset",
+            "status",
+            "promote",
+            "rollback"
+          ]
+        }
+      },
+      {
+        "names": [
+          "version"
+        ],
+        "kwargs": {
+          "nargs": "?"
+        }
+      }
+    ],
+    "options": [
+      {
+        "flags": [
+          "--train"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Train + evaluate a candidate after building the dataset"
+        }
+      }
+    ],
+    "models": [
+      "ProductIntelModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "product_matching_model",
+    "file": "backend/apps/license/management/commands/product_matching_model.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--status"
+        ],
+        "kwargs": {
+          "action": "store_true"
+        }
+      },
+      {
+        "flags": [
+          "--download"
+        ],
+        "kwargs": {
+          "action": "store_true"
+        }
+      },
+      {
+        "flags": [
+          "--benchmark"
+        ],
+        "kwargs": {
+          "action": "store_true"
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "reconcile_item_pivot",
+    "file": "backend/apps/license/management/commands/reconcile_item_pivot.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--sion"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "SION norm (E1, E5, E132, etc.)"
+        }
+      },
+      {
+        "flags": [
+          "--item"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "Item name filter (optional)"
+        }
+      },
+      {
+        "flags": [
+          "--license"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "License number filter (optional)"
+        }
+      }
+    ],
+    "models": [
+      "LicenseDetailsModel",
+      "LicenseImportItemsModel",
+      "LicenseItemPlan",
+      "Prefetch"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "reconcile_license",
+    "file": "backend/apps/license/management/commands/reconcile_license.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [
+      {
+        "names": [
+          "license_number"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "License number to reconcile (e.g., 0310833996)"
+        }
+      }
+    ],
+    "options": [],
+    "models": [
+      "IncentiveLicense",
+      "LicenseDetailsModel",
+      "LicenseTrade"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "repair_license_subtables",
+    "file": "backend/apps/license/management/commands/repair_license_subtables.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show the schema/data repair plan without making changes."
+        }
+      },
+      {
+        "flags": [
+          "--confirm"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Apply the schema/data repair. Required unless --dry-run is used."
+        }
+      }
+    ],
+    "models": [
+      "LicenseBalance",
+      "LicenseDetailsModel",
+      "LicenseFlags",
+      "LicenseNotes",
+      "LicenseOwnership",
+      "NotificationNumber",
+      "SchemeCode"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "resync_local_to_server",
+    "file": "backend/apps/license/management/commands/resync_local_to_server.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--server"
+        ],
+        "kwargs": {
+          "type": "str",
+          "default": null,
+          "help": "Target server URL. Defaults to SERVER_BASE_URL env or https://license-manager.duckdns.org."
+        }
+      },
+      {
+        "flags": [
+          "--licenses"
+        ],
+        "kwargs": {
+          "type": "str",
+          "default": null,
+          "help": "Comma-separated specific license numbers to push."
+        }
+      },
+      {
+        "flags": [
+          "--since"
+        ],
+        "kwargs": {
+          "type": "str",
+          "default": null,
+          "help": "ISO date (YYYY-MM-DD). Push licenses with last_ownership_fetch on/after this date. Default: today."
+        }
+      },
+      {
+        "flags": [
+          "--limit"
+        ],
+        "kwargs": {
+          "type": "int",
+          "default": null,
+          "help": "Max number of licenses to push."
+        }
+      },
+      {
+        "flags": [
+          "--batch-size"
+        ],
+        "kwargs": {
+          "type": "int",
+          "default": "BATCH_SIZE",
+          "help": "f'Batch size for bulk POST (default: {BATCH_SIZE}).'"
+        }
+      },
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Build payloads and report counts without authenticating or POSTing."
+        }
+      }
+    ],
+    "models": [
+      "LicenseDetailsModel",
+      "LicenseOwnership",
+      "LicenseTransferModel",
+      "Prefetch"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "seed_browser_2509",
+    "file": "backend/apps/license/management/commands/seed_browser_2509.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [],
+    "models": [
+      "AllotmentItems",
+      "AllotmentModel",
+      "BillOfEntryModel",
+      "CompanyModel",
+      "Group",
+      "HeadSIONNormsModel",
+      "ItemNameModel",
+      "LicenseBalance",
+      "LicenseDetailsModel",
+      "LicenseExportItemModel",
+      "LicenseImportItemsModel",
+      "LicenseItemPlan",
+      "LicensePurchase",
+      "LicenseReplanRequest",
+      "LicenseTrade",
+      "LicenseTradeLine",
+      "NotificationNumber",
+      "PortModel",
+      "PurchaseStatus",
+      "SchemeCode",
+      "SionNormClassModel",
+      "SionPlanningAction",
+      "SionPlanningProfile",
+      "SionPlanningRule"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "sync_licenses",
+    "file": "backend/apps/license/management/commands/sync_licenses.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--license"
+        ],
+        "kwargs": {
+          "dest": "license_number",
+          "help": "Limit to a specific license_number (exact match)."
+        }
+      },
+      {
+        "flags": [
+          "--no-items"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Skip import item balance recalculation."
+        }
+      },
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Do not write any changes; just report what would be updated."
+        }
+      },
+      {
+        "flags": [
+          "--batch-size"
+        ],
+        "kwargs": {
+          "type": "int",
+          "default": 100,
+          "help": "Number of licenses to process in each batch (default: 100)."
+        }
+      }
+    ],
+    "models": [
+      "AllotmentItems",
+      "LicenseBalance",
+      "LicenseDetailsModel",
+      "LicenseFlags",
+      "LicenseImportItemsModel",
+      "RowDetails",
+      "Sum"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "test_ledger_api",
+    "file": "backend/apps/license/management/commands/test_ledger_api.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [
+      {
+        "names": [
+          "license_number"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "License number to test (e.g., 0310833996)"
+        }
+      }
+    ],
+    "options": [],
+    "models": [
+      "LicenseDetailsModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "update_balance_cif",
+    "file": "backend/apps/license/management/commands/update_balance_cif.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--batch-size"
+        ],
+        "kwargs": {
+          "type": "int",
+          "default": 100,
+          "help": "Number of licenses to process in each batch (default: 100)"
+        }
+      },
+      {
+        "flags": [
+          "--license-number"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "Update only a specific license by license number"
+        }
+      },
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Calculate and report changes without saving them."
+        }
+      }
+    ],
+    "models": [
+      "LicenseBalance",
+      "LicenseDetailsModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "update_license_expiry",
+    "file": "backend/apps/license/management/commands/update_license_expiry.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [
+      {
+        "names": [
+          "csv_file"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "Path to CSV file with license_number and license_expiry_date columns"
+        }
+      }
+    ],
+    "options": [
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Show what would be updated without actually updating"
+        }
+      }
+    ],
+    "models": [
+      "LicenseDetailsModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "update_license_ownership",
+    "file": "backend/apps/license/management/commands/update_license_ownership.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--local-only"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Only update local database, do not sync to server"
+        }
+      },
+      {
+        "flags": [
+          "--limit"
+        ],
+        "kwargs": {
+          "type": "int",
+          "default": null,
+          "help": "Limit number of licenses to process"
+        }
+      },
+      {
+        "flags": [
+          "--skip-errors"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Continue processing even if network errors occur"
+        }
+      },
+      {
+        "flags": [
+          "--retry-count"
+        ],
+        "kwargs": {
+          "type": "int",
+          "default": 3,
+          "help": "Number of retries for failed API calls (default: 3)"
+        }
+      },
+      {
+        "flags": [
+          "--proxy"
+        ],
+        "kwargs": {
+          "type": "str",
+          "default": null,
+          "help": "Proxy URL for DGFT API (e.g., http://proxy:8080 or socks5://127.0.0.1:1080)"
+        }
+      },
+      {
+        "flags": [
+          "--licenses"
+        ],
+        "kwargs": {
+          "type": "str",
+          "default": null,
+          "help": "Comma-separated list of specific license numbers to process"
+        }
+      },
+      {
+        "flags": [
+          "--server"
+        ],
+        "kwargs": {
+          "type": "str",
+          "default": null,
+          "help": "Server URL to sync to (e.g., https://license-manager.duckdns.org, http://139.59.92.226, http://165.232.185.220)"
+        }
+      },
+      {
+        "flags": [
+          "--iec"
+        ],
+        "kwargs": {
+          "type": "str",
+          "default": "LACPS9967D",
+          "help": "Default IEC number to use for licenses without exporter (default: LACPS9967D)"
+        }
+      },
+      {
+        "flags": [
+          "--fetch-all"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Fetch ALL licenses including expired ones (by default only fetches non-expired licenses)"
+        }
+      },
+      {
+        "flags": [
+          "--order"
+        ],
+        "kwargs": {
+          "type": "str",
+          "choices": [
+            "asc",
+            "desc"
+          ],
+          "default": null,
+          "help": "Order licenses by expiry date: asc (soonest first) or desc (latest first, default)"
+        }
+      },
+      {
+        "flags": [
+          "--expired"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "default": false,
+          "help": "Only process expired DFIA licenses (license_expiry_date <= today)"
+        }
+      }
+    ],
+    "models": [
+      "CompanyModel",
+      "F",
+      "LicenseDetailsModel",
+      "LicenseOwnership",
+      "LicenseTransferModel",
+      "Q",
+      "TruncDate"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "upload_dfia_copies",
+    "file": "backend/apps/license/management/commands/upload_dfia_copies.py",
+    "app": "license",
+    "has_command_class": true,
+    "positional_args": [
+      {
+        "names": [
+          "folder_path"
+        ],
+        "kwargs": {
+          "type": "str",
+          "help": "Path to the folder containing DFIA copy PDF files"
+        }
+      }
+    ],
+    "options": [
+      {
+        "flags": [
+          "--dry-run"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Run without making any changes (test mode)"
+        }
+      },
+      {
+        "flags": [
+          "--confirm"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Confirm replacement of existing LICENSE COPY documents"
+        }
+      }
+    ],
+    "models": [
+      "LicenseDetailsModel",
+      "LicenseDocumentModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "auto_link_allotments",
+    "file": "backend/apps/reconciliation/management/commands/auto_link_allotments.py",
+    "app": "reconciliation",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--license-ids"
+        ],
+        "kwargs": {
+          "help": "Comma-separated licence ids"
+        }
+      },
+      {
+        "flags": [
+          "--all"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "All licences"
+        }
+      },
+      {
+        "flags": [
+          "--apply"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Perform the links (default: dry run)"
+        }
+      },
+      {
+        "flags": [
+          "--reverse"
+        ],
+        "kwargs": {
+          "metavar": "BATCH_ID",
+          "help": "Reverse a previous batch"
+        }
+      },
+      {
+        "flags": [
+          "--csv"
+        ],
+        "kwargs": {
+          "metavar": "PATH",
+          "help": "Write exact + review rows to CSV"
+        }
+      }
+    ],
+    "models": [],
+    "call_command": []
+  },
+  {
+    "command": "backfill_boe_allocations",
+    "file": "backend/apps/reconciliation/management/commands/backfill_boe_allocations.py",
+    "app": "reconciliation",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--apply"
+        ],
+        "kwargs": {
+          "action": "store_true",
+          "help": "Actually create allocations. Without this flag, nothing is written."
+        }
+      }
+    ],
+    "models": [
+      "LicenseTrade"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "check_allocation_health",
+    "file": "backend/apps/reconciliation/management/commands/check_allocation_health.py",
+    "app": "reconciliation",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [],
+    "models": [
+      "Coalesce",
+      "Count",
+      "DecimalField",
+      "InvoiceBOEAllocation",
+      "LicenseTrade",
+      "Sum",
+      "Value"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "refresh_item_cif_adjustments",
+    "file": "backend/apps/reconciliation/management/commands/refresh_item_cif_adjustments.py",
+    "app": "reconciliation",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [
+      {
+        "flags": [
+          "--license-ids"
+        ],
+        "kwargs": {
+          "default": ""
+        }
+      },
+      {
+        "flags": [
+          "--all"
+        ],
+        "kwargs": {
+          "action": "store_true"
+        }
+      },
+      {
+        "flags": [
+          "--apply"
+        ],
+        "kwargs": {
+          "action": "store_true"
+        }
+      }
+    ],
+    "models": [
+      "LicenseDetailsModel"
+    ],
+    "call_command": []
+  },
+  {
+    "command": "backfill_final_party_classifications",
+    "file": "backend/apps/trade/management/commands/backfill_final_party_classifications.py",
+    "app": "trade",
+    "has_command_class": true,
+    "positional_args": [],
+    "options": [],
+    "models": [],
+    "call_command": []
+  }
+]

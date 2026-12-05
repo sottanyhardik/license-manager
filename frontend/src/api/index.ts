@@ -5,6 +5,7 @@
 export * as allotmentApi from './allotmentApi';
 export * as masterApi from './masterApi';
 export * as licenseApi from './licenseApi';
+export * as planningGroupApi from './planningGroupApi';
 export * as boeApi from './boeApi';
 export * as mdsApi from './mdsApi';
 

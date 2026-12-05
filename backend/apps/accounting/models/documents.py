@@ -132,12 +132,19 @@ class Payment(AuditModel):
         help_text="Existing trade payment this document accounts for (linked, never recreated).",
     )
     narration = models.TextField(blank=True)
+    idempotency_key = models.UUIDField(null=True, blank=True, editable=False)
+    request_fingerprint = models.CharField(max_length=64, blank=True, editable=False)
 
     class Meta:
         ordering = ["-date", "-id"]
         constraints = [
             models.CheckConstraint(condition=models.Q(amount__gt=0), name="acct_payment_positive"),
             models.CheckConstraint(condition=models.Q(tds_amount__gte=0), name="acct_payment_tds_non_negative"),
+            models.UniqueConstraint(
+                fields=["entity", "idempotency_key"],
+                condition=models.Q(idempotency_key__isnull=False),
+                name="acct_unique_payment_request",
+            ),
         ]
         indexes = [models.Index(fields=["entity", "party", "status"]), models.Index(fields=["reference"])]
 

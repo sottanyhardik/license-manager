@@ -54,6 +54,13 @@ export const routes: RouteConfig[] = [
         icon: "file-earmark-text",
     },
     {
+        path: "/planning-groups",
+        label: "Planning Groups",
+        component: "PlanningGroupWorkspace",
+        protected: false,
+        icon: "diagram-3",
+    },
+    {
         path: "/allotments",
         label: "Allotments",
         component: "AllotmentPage",

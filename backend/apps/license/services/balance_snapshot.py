@@ -169,8 +169,11 @@ def get_snapshot_bulk(license_ids) -> Dict[int, Dict[str, Any]]:
     opening_map = LicenseBalanceCalculator.calculate_opening_balance_for_licenses(
         ids, purchase_credit_map=purchase_credit_map
     )
-    financial_map = LicenseBalanceCalculator.calculate_financial_balance_for_licenses(ids)
-    sale_debit_map = LicenseBalanceCalculator.calculate_trade_for_licenses(ids)
+    financial_components = {}
+    financial_map = LicenseBalanceCalculator.calculate_financial_balance_for_licenses(
+        ids, components=financial_components, purchase_credit_map=purchase_credit_map,
+    )
+    sale_debit_map = financial_components.get("trade", {})
     # The literal, hidden-inclusive Customs figure — the ONE that always
     # matches `build_customs_ledger`'s own running total exactly (see
     # `calculate_customs_balance`'s docstring). NOT `balance_map` above

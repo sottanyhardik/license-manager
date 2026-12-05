@@ -21,6 +21,7 @@ from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
+from rest_framework import serializers, status
 
 from apps.accounts.permissions import ReconciliationPermission
 from apps.bill_of_entry.models import BillOfEntryModel
@@ -31,6 +32,7 @@ from apps.trade.services.trade_service import stamp_boe_invoice_from_trade
 
 from .. import selectors as reconciliation_queries
 from ..models import ReconciliationLog, ReconciliationNote
+from ..services.cached_balance import reconcile_cached_balance
 from .serializers import _serialize_log
 
 
@@ -86,6 +88,18 @@ class ReconciliationViewSet(viewsets.ViewSet):
     @action(detail=False, methods=["get"], url_path="duplicate-debits")
     def duplicate_debits(self, request):
         return self._paginate(request, reconciliation_queries.duplicate_debits())
+
+    @action(detail=False, methods=["get"], url_path="missing-direct-sale-source")
+    def missing_direct_sale_source(self, request):
+        return self._paginate(request, reconciliation_queries.missing_direct_sale_source())
+
+    @action(detail=False, methods=["get"], url_path="duplicate-sources")
+    def duplicate_sources(self, request):
+        return self._paginate(request, reconciliation_queries.duplicate_sources())
+
+    @action(detail=False, methods=["get"], url_path="stale-cached-balances")
+    def stale_cached_balances(self, request):
+        return self._paginate(request, reconciliation_queries.stale_cached_balances())
 
     @action(detail=False, methods=["get"], url_path="duplicate-boes")
     def duplicate_boes(self, request):
@@ -253,6 +267,30 @@ class ReconciliationViewSet(viewsets.ViewSet):
             )
 
         return Response({"id": note_obj.id, "status": note_obj.status, "reason": note_obj.reason})
+
+    @action(detail=False, methods=["post"], url_path="reconcile-cached-balance")
+    def reconcile_cached_balance(self, request):
+        raw_item_id = request.data.get("import_item_id")
+        if not raw_item_id:
+            return Response({"detail": "import_item_id is required."}, status=status.HTTP_400_BAD_REQUEST)
+        dry_run = request.data.get("dry_run", True) is not False
+        if not dry_run and not (request.user.is_superuser or request.user.has_any_role(["LICENSE_MANAGER"])):
+            return Response(
+                {"detail": "Applying cached balance reconciliation requires LICENSE_MANAGER."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        try:
+            import_item_id = serializers.IntegerField(min_value=1).run_validation(raw_item_id)
+        except serializers.ValidationError as exc:
+            return Response({"import_item_id": exc.detail}, status=status.HTTP_400_BAD_REQUEST)
+        reason = str(request.data.get("reason") or "Cached balance reconciliation").strip()
+        result = reconcile_cached_balance(import_item_id, dry_run=dry_run, reason=reason, user=_actor(request))
+        if not dry_run and result["source_completeness"] == "INCOMPLETE":
+            return Response(
+                {"detail": "Cannot apply cached balance reconciliation while direct-sale source coverage is incomplete.", **result},
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(result)
 
     @action(detail=False, methods=["post"], url_path="recalculate")
     def recalculate(self, request):

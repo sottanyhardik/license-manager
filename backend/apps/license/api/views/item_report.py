@@ -160,6 +160,7 @@ class ItemReportView(APIView):
         product_description = request.GET.get('product_description')  # Product description search
         hsn_code = request.GET.get('hsn_code')  # HSN code search
         norms = request.GET.get('norms')  # Comma-separated SION norm classes
+        unmapped_items = request.GET.get('unmapped_items') == '1'
         notification_numbers = request.GET.get('notification_numbers')  # Comma-separated notification numbers
         expiry_date_from = request.GET.get('expiry_date_from')  # YYYY-MM-DD
         expiry_date_to = request.GET.get('expiry_date_to')      # YYYY-MM-DD
@@ -186,6 +187,7 @@ class ItemReportView(APIView):
                 item_names, company_ids, exclude_company_ids, min_balance, min_avail_qty, license_status,
                 is_restricted, purchase_status, product_description, hsn_code, norms, notification_numbers,
                 expiry_date_from, expiry_date_to, planning_status=planning_status, license_numbers=license_numbers,
+                unmapped_items=unmapped_items,
                 wpc=wpc, list_only=list_only, search=request.GET.get("search", "").strip(), rule=rule,
             )
             if wpc:
@@ -207,7 +209,7 @@ class ItemReportView(APIView):
 
         return JsonResponse(apply_report_page(report_data, "items", pagination), safe=False)
 
-    def generate_report(self, item_names=None, company_ids=None, exclude_company_ids=None, min_balance=200, min_avail_qty=0, license_status='active', is_restricted=None, purchase_status=None, product_description=None, hsn_code=None, norms=None, notification_numbers=None, expiry_date_from=None, expiry_date_to=None, planning_status='all', license_numbers=None, wpc=False, list_only=False, search="", rule=None):
+    def generate_report(self, item_names=None, company_ids=None, exclude_company_ids=None, min_balance=200, min_avail_qty=0, license_status='active', is_restricted=None, purchase_status=None, product_description=None, hsn_code=None, norms=None, notification_numbers=None, expiry_date_from=None, expiry_date_to=None, planning_status='all', license_numbers=None, unmapped_items=False, wpc=False, list_only=False, search="", rule=None):
         """
         Generate item report with all license import items.
 
@@ -301,6 +303,10 @@ class ItemReportView(APIView):
             items = items.filter(Exists(LicenseImportItemsModel.items.through.objects.filter(
                 licenseimportitemsmodel_id=OuterRef('pk'), itemnamemodel_id__in=item_name_ids,
             )))
+        if unmapped_items:
+            items = items.exclude(Exists(LicenseImportItemsModel.items.through.objects.filter(
+                licenseimportitemsmodel_id=OuterRef('pk'),
+            )))
 
         # Filter by purchase_status if specified
         if purchase_status:
@@ -361,14 +367,14 @@ class ItemReportView(APIView):
             ]
         list_credits = LicenseBalanceCalculator.calculate_credit_for_licenses(
             {item.license_id for item in item_list},
-        ) if list_only else None
+        ) if list_only or wpc else None
         available_value_by_item = item_available_value_map(
             item_list, financial_balances=live_balance_by_license, credit_by_license=list_credits,
         )
         item_list = [item for item in item_list if available_value_by_item.get(item.id, Decimal('0')) >= minimum_cif]
         list_debit_qty = ItemBalanceCalculator.calculate_debited_quantity_for_items(
             [item.id for item in item_list],
-        ) if list_only else None
+        ) if list_only or wpc else None
         available_quantity_by_item = item_available_qty_map(item_list, debited_quantities=list_debit_qty)
         if min_avail_qty:
             minimum_qty = Decimal(str(min_avail_qty))
@@ -439,7 +445,7 @@ class ItemReportView(APIView):
             item_list, live_balance_by_license,
             {(licence, item): data['planned_cif'] for licence, entries in plan_cache_by_license.items() for item, data in entries.items()},
             values=available_value_by_item, quantities=available_quantity_by_item, credits=list_credits, debit_qty=list_debit_qty,
-        ) if list_only else {}
+        ) if list_only or wpc else {}
 
         # Build report data
         from apps.license.services.plan_grouping import plan_group_key
@@ -515,7 +521,11 @@ class ItemReportView(APIView):
                 # Item Report table edits item names per raw row.
                 'group_key': plan_group_key(item),
                 # Additive: planning status of this row (see planned_item_ids above).
-                **({'license_planned_cif': str(license_planned_cif.get(item.license_id, Decimal('0')))}
+                **({
+                    **list_financials[item.pk],
+                    'total_cif': list_credits.get(item.license_id, license_planned_cif.get(item.license_id, Decimal('0'))),
+                    'license_planned_cif': str(license_planned_cif.get(item.license_id, Decimal('0'))),
+                }
                    if wpc else {}),
             })
 

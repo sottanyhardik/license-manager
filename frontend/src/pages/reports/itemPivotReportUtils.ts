@@ -23,6 +23,23 @@ export function buildItemPivotReportPath({ format, normClass, selectedCompanies 
     return `reports/item-pivot/?${params.toString()}`;
 }
 
+const ITEM_REPORT_BASE_FILTERS = {
+    min_balance: "200",
+    min_avail_qty: "0",
+    license_status: "active",
+    purchase_status: "G2,HF,GE,MI,SM,GO,CO,UNASSIGNED",
+    planning_status: "planned",
+};
+
+export function buildItemPivotItemReportUrl({ canonicalItemId, sion }: { canonicalItemId?: number | null; itemName?: string | null; sion?: string | null }): string {
+    const params = new URLSearchParams(ITEM_REPORT_BASE_FILTERS);
+    if (canonicalItemId != null) params.set("item_names", String(canonicalItemId));
+    else params.set("unmapped_items", "1");
+    const norm = String(sion ?? "").trim();
+    if (norm) params.set("norms", norm);
+    return `/reports/item-report?${params.toString()}`;
+}
+
 // Heading of the all-notification total section. Every norm uses this same text.
 export const TOTAL_SUMMARY_TITLE = "TOTAL SUMMARY — ALL NOTIFICATIONS";
 
@@ -40,9 +57,12 @@ export function itemFieldLabels(item: any): string[] {
     return [...ITEM_FIELD_LABELS.slice(0, 10), 'UNIT PRICE', ...ITEM_FIELD_LABELS.slice(10)];
 }
 
-// A field column is hidden for an item block when every licence cell and the item total for it are null or 0.
-// HSN CODE and DESCRIPTION are identity columns and always show.
-export const ALWAYS_SHOWN_ITEM_FIELDS = ['hsn_code', 'description'];
+// Core quantity/CIF columns stay visible even when zero so the pivot, Excel export, and reference screenshots share
+// the same business shape. Optional diagnostic columns still hide when empty.
+export const ALWAYS_SHOWN_ITEM_FIELDS = [
+    'hsn_code', 'description', 'total_qty', 'allotted_qty', 'allotted_cif',
+    'debited_qty', 'boe_used_cif', 'balance_qty', 'plan_qty', 'planned_cif',
+];
 
 export function hasPivotValue(value: unknown): boolean {
     return value != null && value !== '' && Number(value) !== 0;
@@ -51,17 +71,19 @@ export function hasPivotValue(value: unknown): boolean {
 export function visibleItemFields(item: any, group: any): { key: string; label: string }[] {
     const keys = itemFieldKeys(item);
     const labels = itemFieldLabels(item);
-    const total = group.totals?.items?.[item.key];
+    const total = group.totals?.items?.[item.key] ?? {};
+    const cells = group.licenses.map((license: any) => license.items?.[item.key] ?? {});
     return keys
         .map((key, index) => ({ key, label: labels[index] }))
-        .filter(({ key }) => ALWAYS_SHOWN_ITEM_FIELDS.includes(key)
-            || hasPivotValue(total?.[key])
-            || group.licenses.some((license: any) => hasPivotValue(license.items?.[item.key]?.[key])));
+        .filter(({ key }) => key === 'hsn_code' || key === 'description'
+            || (ALWAYS_SHOWN_ITEM_FIELDS.includes(key) && (key in total || cells.some((cell: any) => key in cell)))
+            || hasPivotValue(total[key])
+            || cells.some((cell: any) => hasPivotValue(cell[key])));
 }
 
 export function itemSummaryName(row: { item_name?: string | null; canonical_item_id?: number | null }): string {
     if (row.canonical_item_id != null) return row.item_name || '—';
-    return row.item_name === 'NOT ATTRIBUTED (TARGET MISSING)' ? row.item_name : 'Unmapped Item';
+    return 'Unmapped Item';
 }
 
 // One Item Summary row per matrix item, read from the same totals the matrix shows above it.

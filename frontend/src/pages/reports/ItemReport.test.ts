@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
 
 import { buildItemReportPath } from "./reportPaths";
+import { exportColumns } from "./itemReport/licenceItemTableData";
 import { normalizeFilterValues, normalizeReportNumber } from "./itemReport/reportQueryString";
 
 describe("ItemReport helpers", () => {
+    it("licence item export columns match the 13-column report contract", () => {
+        expect(exportColumns.map(([header]) => header)).toEqual([
+            "SR NO", "DFIA NO", "EXPIRY DT", "TOTAL CIF", "BALANCE CIF", "HSN CODE",
+            "DESCRIPTION", "TOTAL QTY", "DEBITED QTY", "DEBITED CIF", "BALANCE QTY",
+            "UNIT PRICE", "PLANNED CIF",
+        ]);
+    });
+
     it("builds encoded item report URLs from active filters", () => {
         const url = buildItemReportPath({
             format: "excel",

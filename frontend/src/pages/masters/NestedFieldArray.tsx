@@ -377,7 +377,8 @@ export default function NestedFieldArray({
             const formatLabel = (opt) => {
                 // Special handling for license items - show license number, serial number, and description
                 if (endpoint.includes("license-items")) {
-                    return opt.label || `${opt.license_number || ''} - S.No.${opt.serial_number || ''} - ${opt.description || ''}`.trim();
+                    const identity = opt.label || `${opt.license_number || ''} - S.No.${opt.serial_number || ''}`.trim();
+                    return opt.description ? `${identity} · ${opt.description}` : identity;
                 }
 
                 // Special handling for hs_code - show hs_code field

@@ -26,8 +26,9 @@ export type ReportFilterValues = {
     selectedNotifications?: unknown[];
     expiryDateFrom?: unknown;
     expiryDateTo?: unknown;
-    /** Item Report only: "all" (default, not sent) | "planned" | "unplanned" — filtered server-side. */
+    /** Item Report only: "all" | "planned" | "unplanned". Omitted values use the API default. */
     planningStatus?: unknown;
+    unmappedItems?: unknown;
     /** Item Report only: comma / whitespace separated licence numbers, sent as `license_numbers`. */
     licenseNumbers?: unknown;
 };
@@ -81,6 +82,7 @@ export function reportQueryString({
     expiryDateTo,
     planningStatus,
     licenseNumbers,
+    unmappedItems,
 }: ReportQueryOptions): string {
     // Use _format (underscore prefix) so DRF's ?format= content-negotiation
     // interceptor does not reject 'excel' as an unknown format.
@@ -113,8 +115,9 @@ export function reportQueryString({
     if (notifications.length > 0) params.set("notification_numbers", notifications.join(","));
     if (expiryFrom) params.set("expiry_date_from", expiryFrom);
     if (expiryTo) params.set("expiry_date_to", expiryTo);
-    const planning = String(planningStatus ?? "all").trim();
-    if (planning === "planned" || planning === "unplanned") params.set("planning_status", planning);
+    const planning = planningStatus == null ? "" : String(planningStatus).trim();
+    if (planning === "all" || planning === "planned" || planning === "unplanned") params.set("planning_status", planning);
+    if (String(unmappedItems ?? "").trim() === "1") params.set("unmapped_items", "1");
 
     const licences = parseLicenseNumbers(licenseNumbers);
     if (licences.length > 0) params.set("license_numbers", licences.join(","));

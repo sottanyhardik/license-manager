@@ -18,8 +18,9 @@ from django.test import TestCase
 
 from apps.allotment.models import AllotmentItems, AllotmentModel
 from apps.core.constants import DEC_0
-from apps.license.services.balance_calculator import LicenseBalanceCalculator
-from apps.reconciliation.models import BOEAllotmentAllocation, InvoiceBOEAllocation
+from apps.license.models import LicenseItemPlan, PlanningGroup, PlanningGroupItem
+from apps.license.services.balance_calculator import ItemBalanceCalculator, LicenseBalanceCalculator
+from apps.reconciliation.models import BOEAllotmentAllocation, InvoiceBOEAllocation, ReconciliationLog
 from apps.reconciliation.services import allocation_service
 from apps.reconciliation.tests.test_reconciliation import ReconciliationFixtureMixin
 
@@ -50,6 +51,113 @@ class AllotmentFixtureMixin:
 # ---------------------------------------------------------------------------
 
 class InvoiceBOEAllocationTests(ReconciliationFixtureMixin, TestCase):
+
+    def test_sys_od_002_planning_group_lifecycle_uses_greater_boe_quantity_once(self):
+        company = self.make_company()
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        item.quantity = Decimal("200.000")
+        item.available_quantity = Decimal("200.000")
+        item.save(update_fields=["quantity", "available_quantity"])
+        canonical = item.items.create(name="SYS OD 002 product")
+        group = PlanningGroup.objects.create(
+            name="SYS OD 002 PG",
+            planning_mode=PlanningGroup.VALUE_OPTIMIZATION,
+            owner_approved=True,
+        )
+        member = PlanningGroupItem.objects.create(
+            group=group,
+            canonical_item=canonical,
+            priority=1,
+            rate_mode=PlanningGroupItem.FIXED_RATE,
+            rate=Decimal("3.00"),
+        )
+        plan_line = LicenseItemPlan.objects.create(
+            license=license_obj,
+            import_item=item,
+            item_name=canonical,
+            planning_group=group,
+            planning_group_item=member,
+            planned_quantity=Decimal("100.000"),
+            planned_cif_fc=Decimal("300.00"),
+            remaining_quantity=Decimal("100.000"),
+            remaining_cif_fc=Decimal("300.00"),
+        )
+        allotment = AllotmentModel.objects.create(company=company, item_name="SYS OD 002 allotment")
+        allotment_item = AllotmentItems.objects.create(
+            allotment=allotment,
+            item=item,
+            qty=Decimal("100.000"),
+            cif_fc=Decimal("300.00"),
+            cif_inr=Decimal("300.00") * EXC,
+            allocation_basis="PLAN",
+            search_mode="PLAN",
+            plan_line=plan_line,
+            planning_target_item=canonical,
+        )
+        boe = self.make_boe(company)
+        row = self.make_debit_row(boe, item, cif_fc=Decimal("300.00"), qty=Decimal("100.000"))
+        trade = self.make_sale_trade(company)
+        trade_line = self.make_trade_line(
+            trade, item, cif_fc=Decimal("300.00"), qty_kg=Decimal("30.0000"),
+        )
+
+        allocation_service.create_boe_allotment_allocation(
+            row, allotment_item, qty=Decimal("100.000"), cif_fc=Decimal("300.00"),
+            cif_inr=Decimal("300.00") * EXC, user=None,
+        )
+        invoice_allocation = allocation_service.create_invoice_boe_allocation(
+            trade_line, row, qty=Decimal("30.0000"), cif_fc=Decimal("300.00"),
+            cif_inr=Decimal("300.00") * EXC, user=None, notes="SYS-OD-002 mismatch",
+        )
+
+        item.refresh_from_db()
+        self.assertEqual(ItemBalanceCalculator.calculate_available_quantity(item), Decimal("100.000"))
+        self.assertEqual(LicenseBalanceCalculator.calculate_allotment(license_obj), DEC_0)
+        trade_line.refresh_from_db()
+        row.refresh_from_db()
+        self.assertEqual(trade_line.qty_kg, Decimal("30.0000"))
+        self.assertEqual(row.qty, Decimal("100.000"))
+        self.assertEqual(invoice_allocation.allocated_qty, Decimal("30.0000"))
+        log = ReconciliationLog.objects.filter(
+            action=ReconciliationLog.ACTION_ALLOCATE,
+            after__type="InvoiceBOEAllocation",
+        ).latest("id")
+        self.assertEqual(log.after["invoice_qty"], "30.0000")
+        self.assertEqual(log.after["boe_qty"], "100.000")
+        self.assertEqual(log.after["consumption_qty"], "100.000")
+        self.assertEqual(log.after["quantity_source"], "BOE_GREATER_THAN_INVOICE")
+        self.assertTrue(log.after["quantity_mismatch"])
+
+    def test_sys_od_002_zero_invoice_quantity_falls_back_to_boe_quantity(self):
+        company = self.make_company()
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        item.quantity = Decimal("200.000")
+        item.available_quantity = Decimal("200.000")
+        item.save(update_fields=["quantity", "available_quantity"])
+        boe = self.make_boe(company)
+        row = self.make_debit_row(boe, item, cif_fc=Decimal("300.00"), qty=Decimal("100.000"))
+        trade = self.make_sale_trade(company)
+        trade_line = self.make_trade_line(
+            trade, item, cif_fc=Decimal("300.00"), qty_kg=Decimal("0.0000"),
+        )
+
+        allocation_service.create_invoice_boe_allocation(
+            trade_line, row, qty=Decimal("0.0000"), cif_fc=Decimal("300.00"),
+            cif_inr=Decimal("300.00") * EXC, user=None, notes="SYS-OD-002 zero invoice",
+        )
+
+        self.assertEqual(ItemBalanceCalculator.calculate_available_quantity(item), Decimal("100.000"))
+        log = ReconciliationLog.objects.get(
+            action=ReconciliationLog.ACTION_ALLOCATE,
+            after__type="InvoiceBOEAllocation",
+        )
+        self.assertEqual(log.after["invoice_qty"], "0.0000")
+        self.assertEqual(log.after["boe_qty"], "100.000")
+        self.assertEqual(log.after["consumption_qty"], "100.000")
+        self.assertEqual(log.after["quantity_source"], "BOE_FALLBACK")
+        self.assertTrue(log.after["quantity_mismatch"])
 
     def test_one_invoice_line_split_across_many_boe_rows(self):
         """One LicenseTradeLine's cif_fc split across two RowDetails rows on
@@ -411,6 +519,67 @@ class BOEAllotmentAllocationTests(ReconciliationFixtureMixin, AllotmentFixtureMi
         # unmatched remainder (700) at once — it is no longer reserved.
         self.assertEqual(LicenseBalanceCalculator.calculate_allotment(license_obj), DEC_0)
 
+    def test_planning_group_allotment_allocation_snapshot_preserves_plan_provenance(self):
+        company = self.make_company()
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        canonical = item.items.create(name="Formal BOE PG product")
+        group = PlanningGroup.objects.create(
+            name="FORMAL BOE PG",
+            planning_mode=PlanningGroup.VALUE_OPTIMIZATION,
+            owner_approved=True,
+        )
+        member = PlanningGroupItem.objects.create(
+            group=group,
+            canonical_item=canonical,
+            priority=1,
+            rate_mode=PlanningGroupItem.FIXED_RATE,
+            rate=Decimal("3.00"),
+        )
+        plan_line = LicenseItemPlan.objects.create(
+            license=license_obj,
+            import_item=item,
+            item_name=canonical,
+            planning_group=group,
+            planning_group_item=member,
+            planned_quantity=Decimal("10.000"),
+            planned_cif_fc=Decimal("30.00"),
+            remaining_quantity=Decimal("10.000"),
+            remaining_cif_fc=Decimal("30.00"),
+            allocation_provenance={
+                "planning_group_id": group.pk,
+                "planning_group_item_id": member.pk,
+                "source": "planning_group_confirmation",
+            },
+        )
+        boe = self.make_boe(company)
+        row = self.make_debit_row(boe, item, cif_fc=Decimal("30.00"), qty=Decimal("10.000"))
+        allotment = AllotmentModel.objects.create(company=company, item_name="SYS OD 002 allotment")
+        allotment_item = AllotmentItems.objects.create(
+            item=item,
+            allotment=allotment,
+            cif_fc=Decimal("30.00"),
+            cif_inr=Decimal("30.00") * EXC,
+            qty=Decimal("10.000"),
+            allocation_basis="PLAN",
+            search_mode="PLAN",
+            plan_line=plan_line,
+            planning_target_item=canonical,
+        )
+
+        allocation = allocation_service.create_boe_allotment_allocation(
+            row, allotment_item, qty=Decimal("10.000"), cif_fc=Decimal("30.00"),
+            cif_inr=Decimal("30.00") * EXC, user=None, notes="formal plan allocation",
+        )
+
+        self.assertEqual(allocation.allotment_item_id, allotment_item.pk)
+        self.assertEqual(LicenseBalanceCalculator.calculate_allotment(license_obj), DEC_0)
+        log = ReconciliationLog.objects.get(action=ReconciliationLog.ACTION_ALLOCATE)
+        self.assertEqual(log.after["plan_line_id"], plan_line.pk)
+        self.assertEqual(log.after["planning_target_item_id"], canonical.pk)
+        self.assertEqual(log.after["planning_group_id"], group.pk)
+        self.assertEqual(log.after["planning_group_item_id"], member.pk)
+
     def test_over_allocation_rejected_exceeds_allotment_item_remaining(self):
         company = self.make_company()
         item_license = self.make_license(company)
@@ -468,7 +637,7 @@ class BOEAllotmentAllocationTests(ReconciliationFixtureMixin, AllotmentFixtureMi
         item = self.make_item(item_license, 1)
         boe = self.make_boe(company)
         row = self.make_debit_row(boe, item, cif_fc=Decimal("1000.00"))
-        allotment = self.make_allotment(company)
+        allotment = AllotmentModel.objects.create(company=company, item_name="SYS OD 002 allotment")
         allotment_item = AllotmentItems.objects.create(
             item=None,
             allotment=allotment,

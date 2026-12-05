@@ -92,7 +92,7 @@ export default function ActiveFilters({
               {onRemove && (
                 <button
                   onClick={() => onRemove(filter.key)}
-                  className="ml-1 inline-flex items-center rounded hover:bg-black/10 dark:hover:bg-white/10 p-0.5"
+                  className="ml-1 inline-flex min-h-7 min-w-7 items-center justify-center rounded hover:bg-black/10 dark:hover:bg-white/10 p-0.5"
                   title={`Remove ${filter.label} filter`}
                   aria-label={`Remove ${filter.label} filter`}
                 >
@@ -107,7 +107,7 @@ export default function ActiveFilters({
             variant="ghost"
             size="sm"
             onClick={onClearAll}
-            className="h-8 px-3 text-xs"
+            className="min-h-10 px-3 text-xs"
             title="Clear all filters"
           >
             <XCircle className="size-4 mr-1.5" aria-hidden="true" />
@@ -141,7 +141,7 @@ export default function ActiveFilters({
             variant="outline"
             size="sm"
             onClick={onClearAll}
-            className="h-8 px-3 text-xs"
+            className="min-h-10 px-3 text-xs"
             title="Clear all filters"
           >
             <XCircle className="size-4 mr-1.5" aria-hidden="true" />
@@ -163,7 +163,7 @@ export default function ActiveFilters({
             {onRemove && (
               <button
                 onClick={() => onRemove(filter.key)}
-                className="ml-1.5 inline-flex items-center rounded hover:bg-muted p-1"
+                className="ml-1.5 inline-flex min-h-8 min-w-8 items-center justify-center rounded hover:bg-muted p-1"
                 title={`Remove ${filter.label} filter`}
                 aria-label={`Remove ${filter.label} filter: ${filter.value}`}
               >

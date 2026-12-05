@@ -200,6 +200,16 @@ class LicenseItemPlan(AuditModel):
     )
     planning_rule_version = models.PositiveIntegerField(null=True, blank=True)
     planning_rule_priority = models.PositiveIntegerField(null=True, blank=True)
+    planning_group = models.ForeignKey(
+        "license.PlanningGroup", on_delete=models.PROTECT,
+        related_name="generated_plan_lines", null=True, blank=True,
+        help_text="Owner-configured planning group that produced this line, when applicable.",
+    )
+    planning_group_item = models.ForeignKey(
+        "license.PlanningGroupItem", on_delete=models.PROTECT,
+        related_name="generated_plan_lines", null=True, blank=True,
+        help_text="Canonical product membership that produced this line, when applicable.",
+    )
     allocation_provenance = models.JSONField(default=dict, blank=True)
     # Lifecycle state is explicit.  An allocation route must never infer an
     # active plan from its target item, a positive quantity, or a stale cache.
@@ -246,6 +256,279 @@ class LicenseItemPlan(AuditModel):
 
     def __str__(self) -> str:
         return f"Plan item={self.import_item_id}: qty={self.planned_quantity} cif_fc={self.planned_cif_fc}"
+
+
+class PlanningGroup(AuditModel):
+    """Owner-configurable commercial planning group.
+
+    The group connects canonical ItemNameModel products for planning without
+    merging product identities. Actual licence import items, allotments and BOE
+    rows continue to carry their original product and source references.
+    """
+
+    QUANTITY_SPLIT = "QUANTITY_SPLIT"
+    VALUE_OPTIMIZATION = "VALUE_OPTIMIZATION"
+    PRIORITY_BASED_QUANTITY = "PRIORITY_BASED_QUANTITY"
+    FIXED_RATE_SPLIT = "FIXED_RATE_SPLIT"
+    FLEXIBLE_RATE_SPLIT = "FLEXIBLE_RATE_SPLIT"
+    PLANNING_MODE_CHOICES = (
+        (QUANTITY_SPLIT, "Quantity split"),
+        (VALUE_OPTIMIZATION, "Value optimization"),
+        (PRIORITY_BASED_QUANTITY, "Priority based quantity"),
+        (FIXED_RATE_SPLIT, "Fixed rate split"),
+        (FLEXIBLE_RATE_SPLIT, "Flexible rate split"),
+    )
+
+    FIXED_RATE = "FIXED"
+    FLEXIBLE_RATE = "FLEXIBLE"
+    MIXED_RATE = "MIXED"
+    RATE_MODE_CHOICES = (
+        (FIXED_RATE, "Fixed"),
+        (FLEXIBLE_RATE, "Flexible"),
+        (MIXED_RATE, "Mixed"),
+    )
+
+    name = models.CharField(max_length=255, unique=True)
+    description = models.TextField(blank=True, default="")
+    planning_mode = models.CharField(max_length=40, choices=PLANNING_MODE_CHOICES, db_index=True)
+    priority = models.PositiveIntegerField(default=100, db_index=True)
+    rate_mode = models.CharField(max_length=20, choices=RATE_MODE_CHOICES, default=MIXED_RATE)
+    split_percentage = models.DecimalField(
+        max_digits=5, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(DEC_0), MaxValueValidator(Decimal("100"))],
+    )
+    min_rate = models.DecimalField(
+        max_digits=15, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(DEC_0)],
+    )
+    max_rate = models.DecimalField(
+        max_digits=15, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(DEC_0)],
+    )
+    effective_from = models.DateField(null=True, blank=True)
+    effective_to = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    owner_approved = models.BooleanField(default=False, db_index=True)
+    policy = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ("priority", "name")
+        indexes = [
+            models.Index(fields=("is_active", "priority")),
+            models.Index(fields=("planning_mode", "is_active")),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(planning_mode__in=[
+                    "QUANTITY_SPLIT", "VALUE_OPTIMIZATION", "PRIORITY_BASED_QUANTITY",
+                    "FIXED_RATE_SPLIT", "FLEXIBLE_RATE_SPLIT",
+                ]),
+                name="planning_group_mode_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(rate_mode__in=["FIXED", "FLEXIBLE", "MIXED"]),
+                name="planning_group_rate_mode_valid",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(priority__gte=1), name="planning_group_priority_gte_1",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(split_percentage__isnull=True)
+                | (models.Q(split_percentage__gte=0) & models.Q(split_percentage__lte=100)),
+                name="planning_group_split_pct_0_100",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(min_rate__isnull=True) | models.Q(min_rate__gte=0),
+                name="planning_group_min_rate_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(max_rate__isnull=True) | models.Q(max_rate__gte=0),
+                name="planning_group_max_rate_nonnegative",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.planning_mode == self.QUANTITY_SPLIT and self.split_percentage is None:
+            raise ValidationError({"split_percentage": "Quantity split planning requires a split percentage."})
+        if self.planning_mode == self.FIXED_RATE_SPLIT and (
+            self.min_rate is None or self.max_rate is None or self.min_rate != self.max_rate
+        ):
+            raise ValidationError({"min_rate": "Fixed rate split requires a fixed rate."})
+        if self.planning_mode == self.FLEXIBLE_RATE_SPLIT and (self.min_rate is None or self.max_rate is None):
+            raise ValidationError({"min_rate": "Flexible rate split requires minimum and maximum rates."})
+        if self.min_rate is not None and self.max_rate is not None and self.min_rate > self.max_rate:
+            raise ValidationError({"min_rate": "Flexible minimum rate cannot exceed maximum rate."})
+        if self.effective_from and self.effective_to and self.effective_from > self.effective_to:
+            raise ValidationError({"effective_to": "Effective-to date must be on or after effective-from date."})
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.planning_mode})"
+
+
+class PlanningGroupItem(AuditModel):
+    """Canonical product membership inside an owner-configured planning group."""
+
+    FIXED_RATE = PlanningGroup.FIXED_RATE
+    FLEXIBLE_RATE = PlanningGroup.FLEXIBLE_RATE
+    INHERIT_RATE = "INHERIT"
+    RATE_MODE_CHOICES = (
+        (INHERIT_RATE, "Inherit group"),
+        (FIXED_RATE, "Fixed"),
+        (FLEXIBLE_RATE, "Flexible"),
+    )
+
+    group = models.ForeignKey(PlanningGroup, on_delete=models.PROTECT, related_name="items")
+    canonical_item = models.ForeignKey(
+        "core.ItemNameModel", on_delete=models.PROTECT, related_name="planning_group_memberships",
+    )
+    priority = models.PositiveIntegerField(default=100, db_index=True)
+    split_percentage = models.DecimalField(
+        max_digits=5, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(DEC_0), MaxValueValidator(Decimal("100"))],
+    )
+    rate_mode = models.CharField(max_length=20, choices=RATE_MODE_CHOICES, default=INHERIT_RATE)
+    rate = models.DecimalField(
+        max_digits=15, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(DEC_0)],
+    )
+    min_rate = models.DecimalField(
+        max_digits=15, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(DEC_0)],
+    )
+    max_rate = models.DecimalField(
+        max_digits=15, decimal_places=2, null=True, blank=True,
+        validators=[MinValueValidator(DEC_0)],
+    )
+    is_active = models.BooleanField(default=True, db_index=True)
+    policy = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ("group_id", "priority", "canonical_item__name")
+        indexes = [
+            models.Index(fields=("group", "is_active", "priority")),
+            models.Index(fields=("canonical_item", "is_active")),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(rate_mode__in=["INHERIT", "FIXED", "FLEXIBLE"]),
+                name="planning_group_item_rate_mode_valid",
+            ),
+            models.UniqueConstraint(
+                fields=("group", "canonical_item"),
+                condition=models.Q(is_active=True),
+                name="uniq_active_planning_group_item",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(priority__gte=1), name="planning_group_item_priority_gte_1",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(split_percentage__isnull=True)
+                | (models.Q(split_percentage__gte=0) & models.Q(split_percentage__lte=100)),
+                name="planning_group_item_split_pct_0_100",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(rate__isnull=True) | models.Q(rate__gte=0),
+                name="planning_group_item_rate_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(min_rate__isnull=True) | models.Q(min_rate__gte=0),
+                name="planning_group_item_min_rate_nonnegative",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(max_rate__isnull=True) | models.Q(max_rate__gte=0),
+                name="planning_group_item_max_rate_nonnegative",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.rate_mode == self.FIXED_RATE and self.rate is None:
+            raise ValidationError({"rate": "Fixed rate membership requires a rate."})
+        if self.rate is not None and self.rate <= DEC_0:
+            raise ValidationError({"rate": "Membership rate must be positive."})
+        if self.rate_mode == self.FLEXIBLE_RATE and (self.min_rate is None or self.max_rate is None):
+            raise ValidationError({"min_rate": "Flexible rate membership requires minimum and maximum rates."})
+        if self.min_rate is not None and self.max_rate is not None and self.min_rate > self.max_rate:
+            raise ValidationError({"min_rate": "Flexible minimum rate cannot exceed maximum rate."})
+
+    def __str__(self) -> str:
+        return f"{self.group_id}: {self.canonical_item_id}"
+
+
+class PlanningGroupVersion(AuditModel):
+    """Append-only audit history for owner planning-group configuration."""
+
+    CREATE = "CREATE"
+    REVISE = "REVISE"
+    ACTIVATE = "ACTIVATE"
+    DEACTIVATE = "DEACTIVATE"
+    ACTION_CHOICES = (
+        (CREATE, "Create"),
+        (REVISE, "Revise"),
+        (ACTIVATE, "Activate"),
+        (DEACTIVATE, "Deactivate"),
+    )
+
+    group = models.ForeignKey(PlanningGroup, on_delete=models.PROTECT, related_name="versions")
+    version = models.PositiveIntegerField()
+    action = models.CharField(max_length=20, choices=ACTION_CHOICES)
+    previous_snapshot = models.JSONField(default=dict, blank=True)
+    new_snapshot = models.JSONField(default=dict, blank=True)
+    reason = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ("group_id", "-version", "-pk")
+        constraints = [
+            models.UniqueConstraint(fields=("group", "version"), name="uniq_planning_group_version"),
+            models.CheckConstraint(
+                condition=models.Q(version__gte=1), name="planning_group_version_gte_1",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.group_id} v{self.version} {self.action}"
+
+    def save(self, *args, **kwargs):
+        if self.pk and type(self).objects.filter(pk=self.pk).exists():
+            raise ValidationError("Planning group versions are append-only and cannot be updated.")
+        super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError("Planning group versions are append-only and cannot be deleted.")
+
+
+class PlanningGroupConfirmation(AuditModel):
+    """Idempotency and audit envelope for PlanningGroup plan confirmation."""
+
+    STATUS_COMPLETED = "COMPLETED"
+    STATUS_FAILED = "FAILED"
+    STATUS_CHOICES = (
+        (STATUS_COMPLETED, "Completed"),
+        (STATUS_FAILED, "Failed"),
+    )
+
+    group = models.ForeignKey(
+        "license.PlanningGroup", on_delete=models.PROTECT, related_name="confirmations"
+    )
+    idempotency_key = models.CharField(max_length=128)
+    request_fingerprint = models.CharField(max_length=64)
+    preview_fingerprint = models.CharField(max_length=64, blank=True, default="")
+    status = models.CharField(max_length=16, choices=STATUS_CHOICES, default=STATUS_COMPLETED)
+    response_payload = models.JSONField(default=dict)
+    plan_line_ids = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ("-created_on", "-pk")
+        constraints = [
+            models.UniqueConstraint(fields=("group", "idempotency_key"), name="uniq_planning_group_confirm_key"),
+        ]
+        indexes = [
+            models.Index(fields=("group", "request_fingerprint")),
+        ]
+
+    def __str__(self):
+        return f"{self.group_id}:{self.idempotency_key}"
 
 
 class SionPlanningRule(AuditModel):
@@ -706,3 +989,457 @@ class SionPlanningRun(AuditModel):
             raise ValidationError({"profile_version": "Profile version must match at run creation."})
         if self.completed_at and not self.started_at:
             raise ValidationError({"completed_at": "A completed run requires started_at."})
+
+
+ALLOCATION_METHOD_CHOICES = (
+    ("SINGLE_TARGET", "Single target"),
+    ("MULTI_TARGET", "Multi target"),
+    ("SIMULTANEOUS_QTY_CIF_ALLOCATION", "Simultaneous quantity/CIF allocation"),
+    ("PERCENTAGE_SPLIT", "Percentage split"),
+    ("VALUE_SPLIT", "Value split"),
+    ("PRIORITY_WATERFALL", "Priority waterfall"),
+    ("PROPORTIONAL_DISTRIBUTION", "Proportional distribution"),
+    ("SOURCE_PRIORITY_DISTRIBUTION", "Source priority distribution"),
+    ("MANUAL_DISTRIBUTION", "Manual distribution"),
+    ("CAPPED_UNIT_PRICE_ALLOCATION", "Capped unit-price allocation"),
+)
+
+PERCENTAGE_BASIS_CHOICES = (
+    ("INITIAL_TOTAL_IMPORT_QUANTITY", "Initial total import quantity"),
+    ("INITIAL_ELIGIBLE_QUANTITY", "Initial eligible quantity"),
+    ("AVAILABLE_QUANTITY", "Available quantity"),
+    ("INITIAL_TOTAL_IMPORT_CIF", "Initial total import CIF"),
+    ("AVAILABLE_BALANCE_CIF", "Available balance CIF"),
+    ("CONFIGURED_VALUE_BASIS", "Configured value basis"),
+)
+
+SHORTFALL_BEHAVIOUR_CHOICES = (
+    ("KEEP_UNALLOCATED", "Keep unallocated"),
+    ("REDISTRIBUTE_TO_SELECTED_TARGET", "Redistribute to selected target"),
+    ("CARRY_FORWARD_TO_NEXT_RULE", "Carry forward to next rule"),
+    ("MANUAL_REVIEW", "Manual review"),
+)
+
+GROUP_DISTRIBUTION_CHOICES = (
+    ("PROPORTIONAL_TO_INITIAL_QUANTITY", "Proportional to initial quantity"),
+    ("PROPORTIONAL_TO_INITIAL_CIF", "Proportional to initial CIF"),
+    ("SOURCE_PRIORITY", "Source priority"),
+    ("MANUAL_QUANTITY", "Manual quantity"),
+    ("MANUAL_PERCENTAGE", "Manual percentage"),
+    ("APPROVED_CUSTOM_DISTRIBUTION_METHOD", "Approved custom distribution method"),
+)
+
+
+class ImportItemGroup(AuditModel):
+    """Logical import-item group scoped to a licence and optional SION norm."""
+
+    license = models.ForeignKey(
+        "license.LicenseDetailsModel", on_delete=models.PROTECT,
+        related_name="allocation_import_item_groups",
+    )
+    sion = models.ForeignKey(
+        "core.SionNormClassModel", on_delete=models.PROTECT,
+        related_name="allocation_import_item_groups", null=True, blank=True,
+    )
+    name = models.CharField(max_length=255)
+    description = models.TextField(blank=True, default="")
+    distribution_method = models.CharField(
+        max_length=50,
+        choices=GROUP_DISTRIBUTION_CHOICES,
+        default="PROPORTIONAL_TO_INITIAL_QUANTITY",
+    )
+    priority = models.PositiveIntegerField(default=100, db_index=True)
+    allocation_percentage = models.DecimalField(
+        max_digits=7, decimal_places=4, null=True, blank=True,
+        validators=[MinValueValidator(DEC_0), MaxValueValidator(Decimal("100"))],
+    )
+    rate = models.DecimalField(max_digits=20, decimal_places=8, null=True, blank=True, validators=[MinValueValidator(DEC_0)])
+    max_rate = models.DecimalField(max_digits=20, decimal_places=8, null=True, blank=True, validators=[MinValueValidator(DEC_0)])
+    quantity_capacity = models.DecimalField(max_digits=15, decimal_places=3, null=True, blank=True, validators=[MinValueValidator(DEC_000)])
+    cif_capacity = models.DecimalField(max_digits=15, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(DEC_0)])
+    effective_from = models.DateField(null=True, blank=True)
+    effective_to = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+    config = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ("license_id", "priority", "name")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("license", "name"),
+                condition=models.Q(is_active=True),
+                name="uniq_active_import_item_group_name_per_license",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(priority__gte=1),
+                name="import_item_group_priority_gte_1",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("license", "is_active", "priority")),
+            models.Index(fields=("sion", "is_active")),
+        ]
+
+    def clean(self):
+        super().clean()
+        _validate_planning_json(self.config, "Import item group config")
+        if self.effective_from and self.effective_to and self.effective_from > self.effective_to:
+            raise ValidationError({"effective_to": "Effective-to date must be on or after effective-from date."})
+
+    def __str__(self):
+        return f"{self.license_id}: {self.name}"
+
+
+class ImportItemGroupMember(AuditModel):
+    """Membership preserves the original import item identity."""
+
+    group = models.ForeignKey(ImportItemGroup, on_delete=models.CASCADE, related_name="members")
+    import_item = models.ForeignKey(
+        "license.LicenseImportItemsModel", on_delete=models.PROTECT,
+        related_name="allocation_group_memberships",
+    )
+    priority = models.PositiveIntegerField(default=100)
+    manual_quantity = models.DecimalField(max_digits=15, decimal_places=3, null=True, blank=True, validators=[MinValueValidator(DEC_000)])
+    manual_percentage = models.DecimalField(max_digits=7, decimal_places=4, null=True, blank=True, validators=[MinValueValidator(DEC_0), MaxValueValidator(Decimal("100"))])
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        ordering = ("group_id", "priority", "import_item_id")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("group", "import_item"),
+                condition=models.Q(is_active=True),
+                name="uniq_active_import_item_group_member",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        if self.group_id and self.import_item_id and self.group.license_id != self.import_item.license_id:
+            raise ValidationError({"import_item": "Group members must belong to the same licence as the group."})
+
+
+class LicenceAllocationConfiguration(AuditModel):
+    """Editable draft and immutable published allocation configuration."""
+
+    STATUS_DRAFT = "DRAFT"
+    STATUS_PUBLISHED = "PUBLISHED"
+    STATUS_ARCHIVED = "ARCHIVED"
+    STATUS_CHOICES = (
+        (STATUS_DRAFT, "Draft"),
+        (STATUS_PUBLISHED, "Published"),
+        (STATUS_ARCHIVED, "Archived"),
+    )
+
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    license = models.ForeignKey(
+        "license.LicenseDetailsModel", on_delete=models.PROTECT,
+        related_name="allocation_configurations",
+    )
+    sion = models.ForeignKey(
+        "core.SionNormClassModel", on_delete=models.PROTECT,
+        related_name="allocation_configurations", null=True, blank=True,
+    )
+    name = models.CharField(max_length=255)
+    description = models.TextField(blank=True, default="")
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default=STATUS_DRAFT, db_index=True)
+    version = models.PositiveIntegerField(default=1)
+    published_at = models.DateTimeField(null=True, blank=True)
+    published_by = models.ForeignKey(
+        "accounts.User", on_delete=models.SET_NULL,
+        related_name="published_allocation_configurations", null=True, blank=True,
+    )
+    allocation_method = models.CharField(max_length=50, choices=ALLOCATION_METHOD_CHOICES, default="PERCENTAGE_SPLIT")
+    percentage_basis = models.CharField(max_length=50, choices=PERCENTAGE_BASIS_CHOICES, default="INITIAL_TOTAL_IMPORT_QUANTITY")
+    shortfall_behaviour = models.CharField(max_length=50, choices=SHORTFALL_BEHAVIOUR_CHOICES, default="KEEP_UNALLOCATED")
+    config = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ("license_id", "-version", "-created_on")
+        constraints = [
+            models.UniqueConstraint(fields=("license", "name", "version"), name="uniq_license_allocation_config_version"),
+            models.UniqueConstraint(
+                fields=("license", "name"),
+                condition=models.Q(status="DRAFT"),
+                name="uniq_draft_license_allocation_config_name",
+            ),
+            models.UniqueConstraint(
+                fields=("license", "name"),
+                condition=models.Q(status="PUBLISHED"),
+                name="uniq_published_license_allocation_config_name",
+            ),
+            models.CheckConstraint(condition=models.Q(version__gte=1), name="license_allocation_config_version_gte_1"),
+        ]
+        indexes = [
+            models.Index(fields=("license", "status")),
+            models.Index(fields=("sion", "status")),
+        ]
+
+    def clean(self):
+        super().clean()
+        _validate_planning_json(self.config, "Allocation configuration")
+        if self.status == self.STATUS_PUBLISHED and not self.published_at:
+            raise ValidationError({"published_at": "A published configuration requires a publication timestamp."})
+
+    def save(self, *args, **kwargs):
+        if self.pk:
+            previous = type(self).objects.filter(pk=self.pk).values("status").first()
+            if previous and previous["status"] == self.STATUS_PUBLISHED:
+                raise ValidationError("Published allocation configurations are immutable. Create a new draft.")
+        super().save(*args, **kwargs)
+
+    def __str__(self):
+        return f"{self.license_id}: {self.name} v{self.version}"
+
+
+class AllocationTarget(AuditModel):
+    """Configured target bucket for an allocation configuration."""
+
+    configuration = models.ForeignKey(
+        LicenceAllocationConfiguration, on_delete=models.CASCADE, related_name="targets",
+    )
+    target_item = models.ForeignKey(
+        "core.ItemNameModel", on_delete=models.PROTECT,
+        related_name="allocation_targets", null=True, blank=True,
+    )
+    target_group = models.ForeignKey(
+        ImportItemGroup, on_delete=models.PROTECT,
+        related_name="allocation_targets", null=True, blank=True,
+    )
+    name = models.CharField(max_length=255)
+    priority = models.PositiveIntegerField(default=100)
+    percentage = models.DecimalField(max_digits=7, decimal_places=4, null=True, blank=True, validators=[MinValueValidator(DEC_0), MaxValueValidator(Decimal("100"))])
+    unit_price = models.DecimalField(max_digits=20, decimal_places=8, null=True, blank=True, validators=[MinValueValidator(DEC_0)])
+    min_rate = models.DecimalField(max_digits=20, decimal_places=8, null=True, blank=True, validators=[MinValueValidator(DEC_0)])
+    max_rate = models.DecimalField(max_digits=20, decimal_places=8, null=True, blank=True, validators=[MinValueValidator(DEC_0)])
+    quantity_capacity = models.DecimalField(max_digits=15, decimal_places=3, null=True, blank=True, validators=[MinValueValidator(DEC_000)])
+    cif_capacity = models.DecimalField(max_digits=15, decimal_places=2, null=True, blank=True, validators=[MinValueValidator(DEC_0)])
+    is_active = models.BooleanField(default=True, db_index=True)
+    config = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ("configuration_id", "priority", "name")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("configuration", "name"),
+                condition=models.Q(is_active=True),
+                name="uniq_active_allocation_target_name",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(target_item__isnull=False) | models.Q(target_group__isnull=False),
+                name="allocation_target_has_item_or_group",
+            ),
+        ]
+
+    def clean(self):
+        super().clean()
+        _validate_planning_json(self.config, "Allocation target config")
+        if self.min_rate is not None and self.max_rate is not None and self.min_rate > self.max_rate:
+            raise ValidationError({"min_rate": "Minimum rate cannot exceed maximum rate."})
+
+
+class AllocationPriceBand(AuditModel):
+    """Explicit price band for unit-price allocation configurations."""
+
+    configuration = models.ForeignKey(
+        LicenceAllocationConfiguration, on_delete=models.CASCADE, related_name="price_bands",
+    )
+    name = models.CharField(max_length=255)
+    priority = models.PositiveIntegerField(default=100)
+    minimum = models.DecimalField(max_digits=20, decimal_places=8, null=True, blank=True, validators=[MinValueValidator(DEC_0)])
+    maximum = models.DecimalField(max_digits=20, decimal_places=8, null=True, blank=True, validators=[MinValueValidator(DEC_0)])
+    include_minimum = models.BooleanField(default=True)
+    include_maximum = models.BooleanField(default=False)
+    target_rate = models.DecimalField(max_digits=20, decimal_places=8, null=True, blank=True, validators=[MinValueValidator(DEC_0)])
+    max_rate = models.DecimalField(max_digits=20, decimal_places=8, null=True, blank=True, validators=[MinValueValidator(DEC_0)])
+    config = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ("configuration_id", "priority", "pk")
+        constraints = [
+            models.UniqueConstraint(fields=("configuration", "name"), name="uniq_allocation_price_band_name"),
+        ]
+
+    def clean(self):
+        super().clean()
+        _validate_planning_json(self.config, "Allocation price band config")
+        if self.minimum is not None and self.maximum is not None and self.minimum >= self.maximum:
+            raise ValidationError({"maximum": "Band maximum must be greater than minimum."})
+
+
+class AllocationRun(AuditModel):
+    """Immutable run envelope for simulation or committed allocation output."""
+
+    STATUS_CHOICES = (
+        ("PENDING", "Pending"),
+        ("RUNNING", "Running"),
+        ("COMPLETED", "Completed"),
+        ("FAILED", "Failed"),
+        ("SIMULATION", "Simulation"),
+    )
+    uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    configuration = models.ForeignKey(
+        LicenceAllocationConfiguration, on_delete=models.PROTECT,
+        related_name="runs",
+    )
+    license = models.ForeignKey(
+        "license.LicenseDetailsModel", on_delete=models.PROTECT,
+        related_name="allocation_runs",
+    )
+    sion = models.ForeignKey(
+        "core.SionNormClassModel", on_delete=models.PROTECT,
+        related_name="allocation_runs", null=True, blank=True,
+    )
+    configuration_version = models.PositiveIntegerField()
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="PENDING", db_index=True)
+    is_simulation = models.BooleanField(default=False, db_index=True)
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    input_snapshot = models.JSONField(default=dict)
+    configuration_snapshot = models.JSONField(default=dict)
+    result_summary = models.JSONField(default=dict, blank=True)
+    error_message = models.TextField(blank=True, default="")
+
+    class Meta:
+        ordering = ("-created_on", "-pk")
+        indexes = [
+            models.Index(fields=("license", "status", "created_on")),
+            models.Index(fields=("configuration", "configuration_version")),
+        ]
+
+    def clean(self):
+        super().clean()
+        _validate_planning_json(self.input_snapshot, "Allocation input snapshot")
+        _validate_planning_json(self.configuration_snapshot, "Allocation configuration snapshot")
+        _validate_planning_json(self.result_summary, "Allocation result summary")
+        if self.configuration_id:
+            if self.license_id and self.configuration.license_id != self.license_id:
+                raise ValidationError({"license": "Run licence must match the configuration licence."})
+            if self.configuration_version != self.configuration.version:
+                raise ValidationError({"configuration_version": "Run version must match the configuration version."})
+
+
+class AllocationDetail(AuditModel):
+    """Persisted source-to-target allocation result."""
+
+    run = models.ForeignKey(AllocationRun, on_delete=models.PROTECT, related_name="details")
+    source_import_item = models.ForeignKey(
+        "license.LicenseImportItemsModel", on_delete=models.PROTECT,
+        related_name="allocation_source_details",
+    )
+    source_group = models.ForeignKey(
+        ImportItemGroup, on_delete=models.PROTECT,
+        related_name="allocation_source_details", null=True, blank=True,
+    )
+    target = models.ForeignKey(
+        AllocationTarget, on_delete=models.PROTECT,
+        related_name="allocation_details", null=True, blank=True,
+    )
+    target_item = models.ForeignKey(
+        "core.ItemNameModel", on_delete=models.PROTECT,
+        related_name="allocation_detail_targets", null=True, blank=True,
+    )
+    rule_reference = models.CharField(max_length=120, blank=True, default="")
+    quantity = models.DecimalField(max_digits=15, decimal_places=3, validators=[MinValueValidator(DEC_000)])
+    cif = models.DecimalField(max_digits=15, decimal_places=2, validators=[MinValueValidator(DEC_0)])
+    actual_rate = models.DecimalField(max_digits=20, decimal_places=8, validators=[MinValueValidator(DEC_0)])
+    unallocated_quantity = models.DecimalField(max_digits=15, decimal_places=3, default=DEC_000, validators=[MinValueValidator(DEC_000)])
+    unallocated_cif = models.DecimalField(max_digits=15, decimal_places=2, default=DEC_0, validators=[MinValueValidator(DEC_0)])
+    source_transaction = models.CharField(max_length=255, blank=True, default="")
+    boe_item_id = models.PositiveBigIntegerField(null=True, blank=True, db_index=True)
+    metadata = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ("run_id", "source_import_item_id", "target_id", "pk")
+        constraints = [
+            models.UniqueConstraint(
+                fields=("run", "source_import_item", "target", "rule_reference", "source_transaction"),
+                name="uniq_allocation_detail_source_target_rule",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("source_import_item", "run")),
+            models.Index(fields=("target_item", "run")),
+        ]
+
+    def clean(self):
+        super().clean()
+        _validate_planning_json(self.metadata, "Allocation detail metadata")
+
+
+class AllocationDetailBoeUtilisation(AuditModel):
+    """Traceable BOE consumption of a committed allocation detail.
+
+    This is provenance for universal allocation runs. It does not replace the
+    existing BOE debit or allotment reconciliation ledgers, which remain the
+    accounting authority.
+    """
+
+    allocation_detail = models.ForeignKey(
+        AllocationDetail,
+        on_delete=models.PROTECT,
+        related_name="boe_utilisations",
+    )
+    boe_item = models.ForeignKey(
+        "bill_of_entry.RowDetails",
+        on_delete=models.SET_NULL,
+        related_name="allocation_detail_utilisations",
+        null=True,
+        blank=True,
+    )
+    boe_item_snapshot_id = models.PositiveBigIntegerField(db_index=True)
+    plan_line = models.ForeignKey(
+        "license.LicenseItemPlan",
+        on_delete=models.PROTECT,
+        related_name="boe_utilisations",
+    )
+    source_import_item = models.ForeignKey(
+        "license.LicenseImportItemsModel",
+        on_delete=models.PROTECT,
+        related_name="allocation_detail_boe_utilisations",
+    )
+    target_item = models.ForeignKey(
+        "core.ItemNameModel",
+        on_delete=models.PROTECT,
+        related_name="allocation_detail_boe_utilisations",
+        null=True,
+        blank=True,
+    )
+    utilised_quantity = models.DecimalField(
+        max_digits=15,
+        decimal_places=3,
+        validators=[MinValueValidator(DEC_000)],
+    )
+    utilised_cif = models.DecimalField(
+        max_digits=15,
+        decimal_places=3,
+        validators=[MinValueValidator(DEC_0)],
+    )
+    metadata = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        ordering = ("allocation_detail_id", "boe_item_id", "pk")
+        constraints = [
+            models.UniqueConstraint(fields=("allocation_detail", "boe_item_snapshot_id"), name="uniq_allocation_detail_boe_item"),
+            models.UniqueConstraint(fields=("boe_item_snapshot_id",), name="uniq_boe_item_allocation_detail_utilisation"),
+            models.CheckConstraint(
+                condition=models.Q(utilised_quantity__gte=0) & models.Q(utilised_cif__gte=0),
+                name="allocation_detail_boe_util_nonnegative",
+            ),
+        ]
+        indexes = [
+            models.Index(fields=("source_import_item", "target_item")),
+            models.Index(fields=("plan_line",)),
+        ]
+
+    def clean(self):
+        super().clean()
+        _validate_planning_json(self.metadata, "Allocation detail BOE utilisation metadata")
+        if self.allocation_detail_id:
+            if self.source_import_item_id and self.allocation_detail.source_import_item_id != self.source_import_item_id:
+                raise ValidationError({"source_import_item": "BOE utilisation source item must match the allocation detail source item."})
+            if self.target_item_id and self.allocation_detail.target_item_id != self.target_item_id:
+                raise ValidationError({"target_item": "BOE utilisation target item must match the allocation detail target item."})
+
+    def __str__(self):
+        return f"AllocationDetailBoeUtilisation detail={self.allocation_detail_id} boe_item={self.boe_item_id}"

@@ -3,6 +3,7 @@
 from decimal import Decimal
 
 from django.db import transaction
+from django.utils import timezone
 from rest_framework import serializers
 
 from ..models import (
@@ -58,6 +59,24 @@ class LicenseTradePaymentSerializer(serializers.ModelSerializer):
     class Meta:
         model = LicenseTradePayment
         fields = ('id', 'date', 'amount', 'note')
+
+
+class StandaloneTradePaymentSerializer(LicenseTradePaymentSerializer):
+    """Standalone writes identify the owning trade in the request."""
+    id = serializers.CharField(read_only=True)
+    date = serializers.DateField(default=serializers.CreateOnlyDefault(timezone.localdate))
+    trade = serializers.PrimaryKeyRelatedField(queryset=LicenseTrade.objects.all(), required=False)
+
+    class Meta(LicenseTradePaymentSerializer.Meta):
+        fields = (*LicenseTradePaymentSerializer.Meta.fields, 'trade')
+
+    def validate(self, attrs):
+        trade = attrs.get('trade')
+        if self.instance is None and trade is None:
+            raise serializers.ValidationError({'trade': 'This field is required.'})
+        if self.instance is not None and trade is not None and trade.pk != self.instance.trade_id:
+            raise serializers.ValidationError({'trade': 'A payment cannot be moved to another trade.'})
+        return attrs
 
 
 def validate_amount_override(attrs, instance=None):

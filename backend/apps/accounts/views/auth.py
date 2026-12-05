@@ -5,6 +5,7 @@ from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.exceptions import TokenError
+from rest_framework_simplejwt.settings import api_settings
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core.middleware import log_login, log_logout
@@ -48,7 +49,11 @@ class LogoutView(APIView):
         if not token:
             return Response({"detail": "refresh token required"}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            RefreshToken(token).blacklist()
+            refresh = RefreshToken(token)
+            owner_id = getattr(request.user, api_settings.USER_ID_FIELD)
+            if str(refresh.get(api_settings.USER_ID_CLAIM)) != str(owner_id):
+                raise TokenError("Refresh token belongs to another user.")
+            refresh.blacklist()
         except TokenError:
             return Response({"detail": "invalid token"}, status=status.HTTP_400_BAD_REQUEST)
         log_logout(request.user, request)

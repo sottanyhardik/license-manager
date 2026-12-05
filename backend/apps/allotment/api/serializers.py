@@ -74,6 +74,18 @@ class AllotmentItemSerializer(OperationalProductRowMixin, serializers.ModelSeria
     condition_type = serializers.SerializerMethodField()
     approved_item_names = serializers.SerializerMethodField()
     id = serializers.IntegerField(required=False)
+    plan_line = serializers.PrimaryKeyRelatedField(read_only=True, allow_null=True)
+    planning_group_id = serializers.IntegerField(source='plan_line.planning_group_id', read_only=True, allow_null=True)
+    planning_group_item_id = serializers.IntegerField(source='plan_line.planning_group_item_id', read_only=True, allow_null=True)
+    allocation_detail_id = serializers.IntegerField(
+        source='plan_line.allocation_provenance.allocation_detail_id', read_only=True, allow_null=True,
+    )
+    allocation_run_id = serializers.IntegerField(
+        source='plan_line.allocation_provenance.allocation_run_id', read_only=True, allow_null=True,
+    )
+    source_group_id = serializers.IntegerField(
+        source='plan_line.allocation_provenance.source_group_id', read_only=True, allow_null=True,
+    )
 
     # Planning options from the related import item — all LicenseItemPlan rows split
     # across this item, each with its own remaining availability after allocations.
@@ -160,7 +172,8 @@ class AllotmentItemSerializer(OperationalProductRowMixin, serializers.ModelSeria
             'approved_item_names',
             'id', 'item', 'allotment', 'cif_inr', 'cif_fc', 'qty', 'is_boe',
             'search_mode', 'allocation_basis', 'planning_target_item', 'planning_sion_key',
-            'effective_unit_price',
+            'plan_line', 'planning_group_id', 'planning_group_item_id', 'effective_unit_price',
+            'allocation_detail_id', 'allocation_run_id', 'source_group_id',
             'serial_number', 'ledger', 'product_description', 'hs_code', 'license_number', 'license_id',
             'dfia_port', 'dfia_quantity', 'dfia_usd', 'license_date', 'exporter', 'license_expiry', 'registration_number',
             'registration_date', 'notification_number', 'file_number', 'port_code',

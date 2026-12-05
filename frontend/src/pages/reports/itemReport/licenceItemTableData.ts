@@ -9,14 +9,21 @@ export const itemMetrics = [
     ["PLANNED CIF", "planned_cif", 100],
 ] as const;
 
-export const columns = [
+export const exportColumns = [
     ["SR NO", 72], ["DFIA NO", 160, "license_number"],
     ["EXPIRY DT", 120, "license_expiry_date"], ["TOTAL CIF", 135], ["BALANCE CIF", 135],
-    ["HSN CODE", 106], ["DESCRIPTION", 300], ["ITEM NAME", 280],
+    ["HSN CODE", 106], ["DESCRIPTION", 300],
     ...itemMetrics.map(([label]) => [label, 130] as const),
 ] as const;
 
+export const columns = [
+    ...exportColumns.slice(0, 7),
+    ["ITEM NAME", 280],
+    ...exportColumns.slice(7),
+] as const;
+
 export const frozenColumnCount = 5;
+export const isExportNumericColumn = (index: number) => index === 0 || index === 3 || index === 4 || index >= 7;
 export const isNumericColumn = (index: number) => index === 0 || index === 3 || index === 4 || index >= 8;
 
 export function licenceItemTotals(groups: LicenceItemRow[][]) {

@@ -9,14 +9,14 @@ export default function ExpiringLicenses() {
             daysLabel="Days from today"
             defaultDays={30}
             helpText={(days) => `Licenses expiring between today and ${days} days from now`}
-            endpoint={(days) => `reports/expiring-licenses/?format=excel&days=${days}`}
+            endpoint={(days, licenseType) => `reports/expiring-licenses/?format=excel&days=${days}&license_type=${licenseType}`}
             filename={() => buildExportFilename("expiring-licenses", "xlsx")}
             features={[
                 "Separate sheets for each SION norm",
                 "Items grouped by FK with merged serial numbers",
                 "Condition notes displayed below items",
                 "Item-wise summary per norm",
-                "Filtered by purchase status (GE, MI, IP, SM)",
+                "Explicit licence type filter: All, DFIA only, or MITC only",
                 "Excludes licenses with balance < 100",
             ]}
         />

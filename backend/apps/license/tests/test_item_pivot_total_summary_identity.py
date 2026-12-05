@@ -26,10 +26,10 @@ from apps.license.models import (
     LicenseDetailsModel, LicenseExportItemModel, LicenseImportItemsModel, LicenseItemPlan, ProductIdentificationConfirmation,
 )
 from apps.license.services.item_pivot_item_summary import NO_ITEM_NAME_CATEGORY, project_item_summary
-from apps.license.services.item_pivot_mapping_identity import ReportingIdentities
+from apps.license.services.item_pivot_mapping_identity import ReportingIdentities, SourceNames
 from apps.license.services.item_pivot_service import UNATTRIBUTED_CATEGORY
 from apps.license.services.product_intelligence import import_item_approval
-from apps.license.views.item_pivot_report import ItemPivotReportView
+from apps.license.api.views.item_pivot_report import ItemPivotReportView
 
 METRICS = (("total_qty", "adjusted_total_qty"), ("allotted_qty", "allotted_qty"), ("allotted_cif", "allotted_cif"),
            ("boe_used_qty", "debited_qty"), ("boe_used_cif", "boe_used_cif"), ("planned_qty", "effective_planned_qty"),
@@ -85,7 +85,7 @@ class TotalSummaryIdentityTests(TestCase):
         row.items.set(names)
         return row
 
-    def report(self, sion_norm="E1", **filters):
+    def report(self, sion_norm: str | None = "E1", **filters):
         data = ItemPivotReportView().generate_report(min_balance=-10 ** 9, license_status="all", sion_norm=sion_norm, **filters)
         ours = {self.l1.pk, self.l2.pk, self.l3.pk}
         groups = [g for g in data["notification_groups"] if {r["license_id"] for r in g["licenses"]} & ours]
@@ -143,22 +143,100 @@ class TotalSummaryIdentityTests(TestCase):
         projection = project_item_summary([{"license_id": 1, "items": {"SUGAR:E1": cell("E1", "10"), "SUGAR:E5": cell("E5", "4")}}])
         assert sorted((r["sion"], r["total_qty"]) for r in projection["item_summary"]) == [("E1", "10.000"), ("E5", "4.000")]
 
+
+
+    def test_reporting_projection_keeps_unresolved_identity_with_usage_visible_as_exception(self):
+        reporting_identities = ReportingIdentities(
+            names={self.pp.pk: self.pp.name},
+            sources={self.pp_src.pk: SourceNames(frozenset(), False, "ambiguous_item_name")},
+        )
+        projection = project_item_summary([
+            {"license_id": self.l1.pk, "license_number": self.l1.license_number, "items": {
+                "PP:E1": {
+                    "canonical_item_id": self.pp.pk, "item_name": self.pp.name, "sion": "E1",
+                    "total_qty": "0", "adjusted_total_qty": "0", "debited_qty": "2",
+                    "allotted_qty": "0", "billed_qty": "0", "boe_used_cif": "20.00",
+                    "allotted_cif": "0", "billed_cif": "0", "hsn_codes": ["00123456"],
+                    "identity_sources": [{
+                        "import_item_id": self.pp_src.pk, "serial_number": self.pp_src.serial_number,
+                        "hsn_code": "00123456", "description": self.pp_src.description, "unit": "KG",
+                    }],
+                },
+            }}
+        ], reporting_identities=reporting_identities)
+
+        rows = projection["item_summary"]
+        exception = next(row for row in rows if row["canonical_item_id"] is None)
+
+        assert exception["item_name"] == NO_ITEM_NAME_CATEGORY
+        assert exception["identity_key"] == "no_item_name:E1"
+        assert exception["source_records"][0]["reason"] == "ambiguous_item_name"
+        assert exception["source_records"][0]["hsn_code"] == "00123456"
+        assert Decimal(exception["boe_used_cif"]) == Decimal("20.00")
+        assert not [row for row in rows if row["canonical_item_id"] == self.pp.pk]
+
+    def test_reporting_projection_keeps_same_master_id_separate_per_normalized_sion(self):
+        reporting_identities = ReportingIdentities(
+            names={self.pp.pk: self.pp.name},
+            sources={self.pp_src.pk: SourceNames(frozenset({self.pp.pk}), True)},
+        )
+
+        def cell(sion, qty):
+            return {
+                "canonical_item_id": self.pp.pk, "item_name": self.pp.name, "sion": sion,
+                "total_qty": qty, "adjusted_total_qty": qty, "debited_qty": "0",
+                "allotted_qty": "0", "billed_qty": "0", "boe_used_cif": "0",
+                "allotted_cif": "0", "billed_cif": "0", "hsn_codes": ["00123456"],
+                "identity_sources": [{"import_item_id": self.pp_src.pk, "hsn_code": "00123456", "unit": "KG"}],
+            }
+
+        projection = project_item_summary([
+            {"license_id": self.l1.pk, "license_number": self.l1.license_number, "items": {
+                "PP:E1": cell(" E1 ", "10"),
+                "PP:E5": cell("E5", "4"),
+            }}
+        ], reporting_identities=reporting_identities)
+
+        rows = sorted(
+            (row["canonical_item_id"], row["sion"], row["identity_key"], row["hsn_codes"], Decimal(row["total_qty"]))
+            for row in projection["item_summary"]
+            if row["canonical_item_id"] == self.pp.pk
+        )
+        assert rows == [
+            (self.pp.pk, "E1", f"{self.pp.pk}:E1", ["00123456"], Decimal("10.000")),
+            (self.pp.pk, "E5", f"{self.pp.pk}:E5", ["00123456"], Decimal("4.000")),
+        ]
+
     def test_item_pivot_uses_one_master_id_across_sions_licences_and_hsns(self):
         other_norm = self.pp.sion_norm_class
         LicenseExportItemModel.objects.filter(license=self.l3).update(norm_class=other_norm)
         additional_hsn, _ = HSCodeModel.objects.get_or_create(hs_code="39023000")
         LicenseImportItemsModel.objects.filter(pk=self.pp_src3.pk).update(hs_code=additional_hsn)
         data, _groups = self.report(sion_norm=None)
-        matches = [row for row in data["grand_total"]["item_summary"] if row["canonical_item_id"] == self.pp.pk]
-        assert len(matches) == 1
-        row = matches[0]
-        assert row["item_name"] == self.pp.name
-        assert row["sions"] == [other_norm.norm_class, self.sion.norm_class]
-        assert row["hsn_codes"] == [self.hsn.hs_code, additional_hsn.hs_code]
-        assert row["license_count"] == 3
-        assert Decimal(row["total_qty"]) == Decimal("1700")
-        assert Decimal(row["planned_cif"]) == Decimal("500")
-        assert Decimal(row["boe_used_cif"]) == Decimal("250")
+        matches = sorted(
+            [row for row in data["grand_total"]["item_summary"] if row["canonical_item_id"] == self.pp.pk],
+            key=lambda row: row["sion"],
+        )
+        assert len(matches) == 2
+        by_sion = {row["sion"]: row for row in matches}
+
+        e1 = by_sion[self.sion.norm_class]
+        assert e1["item_name"] == self.pp.name
+        assert e1["identity_key"] == f"{self.pp.pk}:{self.sion.norm_class}"
+        assert e1["hsn_codes"] == [self.hsn.hs_code]
+        assert e1["license_count"] == 2
+        assert Decimal(e1["total_qty"]) == Decimal("1500")
+        assert Decimal(e1["planned_cif"]) == Decimal("500")
+        assert Decimal(e1["boe_used_cif"]) == Decimal("250")
+
+        other = by_sion[other_norm.norm_class]
+        assert other["item_name"] == self.pp.name
+        assert other["identity_key"] == f"{self.pp.pk}:{other_norm.norm_class}"
+        assert other["hsn_codes"] == [additional_hsn.hs_code]
+        assert other["license_count"] == 1
+        assert Decimal(other["total_qty"]) == Decimal("200")
+        assert Decimal(other["planned_cif"]) == Decimal("0")
+        assert Decimal(other["boe_used_cif"]) == Decimal("0")
         assert data["grand_total"]["summary_check"]["consistent"]
 
     def test_approved_master_name_relabels_a_stale_plan_without_changing_financial_amounts(self):
@@ -208,6 +286,74 @@ class TotalSummaryIdentityTests(TestCase):
         assert exact_name.name in exported_names
         assert f"7 · {exact_name.name}" not in exported_names
         assert any(str(name).casefold() == "unmapped items" for name in exported_names)
+
+    def test_rutile_and_rutile_35_stay_separate_without_an_approved_alias(self):
+        rutile_norm, _ = SionNormClassModel.objects.get_or_create(
+            norm_class="A3627",
+            defaults={"head_norm": self.sion.head_norm, "is_active": True},
+        )
+        rutile = ItemNameModel.objects.create(name="RUTILE TEST")
+        rutile_35 = ItemNameModel.objects.create(name="RUTILE 3.5 TEST")
+        rutile.norms.add(rutile_norm)
+        rutile_35.norms.add(rutile_norm)
+        lic = self.licence("RUTILE-SEP-001", "RUTILE")
+        LicenseExportItemModel.objects.filter(license=lic).update(norm_class=rutile_norm)
+        first = self.item(lic, 1, "RUTILE GRADE", "100", "1000", names=[rutile], hsn=self.hsn)
+        second = self.item(lic, 2, "RUTILE 3.5 GRADE", "50", "500", names=[rutile_35], hsn=self.hsn)
+
+        data, _groups = self.report(sion_norm="A3627", license_numbers=[lic.license_number])
+        row = next(
+            row for group in data["notification_groups"] for row in group["licenses"]
+            if row["license_id"] == lic.pk
+        )
+
+        cells_by_identity = {
+            tuple(part["canonical_item_id"] for part in cell.get("identity_parts", [])): cell
+            for cell in row["items"].values()
+        }
+        assert (rutile.pk,) in cells_by_identity
+        assert (rutile_35.pk,) in cells_by_identity
+        assert cells_by_identity[(rutile.pk,)] is not cells_by_identity[(rutile_35.pk,)]
+        assert Decimal(cells_by_identity[(rutile.pk,)]["total_qty"]) == first.quantity
+        assert Decimal(cells_by_identity[(rutile_35.pk,)]["total_qty"]) == second.quantity
+
+    def test_walnut_debit_follows_exact_import_item_not_shared_canonical_name(self):
+        food = ItemNameModel.objects.create(name="WALNUT FOOD")
+        fibre = ItemNameModel.objects.create(name="WALNUT FIBRE")
+        food.norms.add(self.sion)
+        fibre.norms.add(self.sion)
+        lic = self.licence("WALNUT-001", "WALNUT")
+        kernel = self.item(lic, 1, "WALNUT KERNEL 0802", "1000", "1000", names=[food], hsn=self.nut_hsn)
+        shell = self.item(lic, 2, "WALNUT SHELL FIBRE DIETARY 0802", "1000", "1000", names=[fibre], hsn=self.nut_hsn)
+        boe = BillOfEntryModel.objects.create(
+            company=self.company,
+            bill_of_entry_number="WALNUT-BOE",
+            bill_of_entry_date=date.today(),
+            exchange_rate=Decimal("80"),
+            product_name="Walnut Kernel",
+            planning_target_item=food,
+            planning_mapping_status="MAPPED_EXPLICIT",
+        )
+        RowDetails.objects.create(
+            bill_of_entry=boe,
+            sr_number=kernel,
+            transaction_type=DEBIT,
+            qty=Decimal("1000"),
+            cif_fc=Decimal("1000"),
+            cif_inr=Decimal("80000"),
+        )
+
+        data, _groups = self.report(sion_norm="E1", license_numbers=[lic.license_number])
+        rows = self.rows(data["grand_total"])
+
+        assert Decimal(rows[(food.pk, food.name)]["boe_used_cif"]) == Decimal("1000.00")
+        assert Decimal(rows[(fibre.pk, fibre.name)]["boe_used_cif"]) == Decimal("0.00")
+        assert Decimal(rows[(food.pk, food.name)]["boe_used_qty"]) == Decimal("1000.000")
+        assert Decimal(rows[(fibre.pk, fibre.name)]["boe_used_qty"]) == Decimal("0.000")
+        assert shell.pk not in {
+            source["import_item_id"]
+            for source in rows[(food.pk, food.name)]["import_items"]
+        }
 
     def test_category_like_description_and_plan_target_do_not_guess_a_missing_mapping(self):
         source = self.item(self.l1, 6, self.pp.name, "65", "325", names=[])
@@ -279,6 +425,79 @@ class TotalSummaryIdentityTests(TestCase):
         assert Decimal(engine_cell["allotted_cif"]) == Decimal("24")
         assert after["global_summary"] == before["global_summary"]
         assert after["grand_total"]["summary_check"]["consistent"]
+
+    def test_excel_total_summary_preserves_canonical_item_and_sion_identity_from_api(self):
+        other_norm = self.pp.sion_norm_class
+        LicenseExportItemModel.objects.filter(license=self.l3).update(norm_class=other_norm)
+        leading_hsn, _ = HSCodeModel.objects.get_or_create(hs_code="00123456")
+        LicenseImportItemsModel.objects.filter(pk=self.pp_src3.pk).update(hs_code=leading_hsn)
+
+        data, _groups = self.report(sion_norm=None)
+        api_rows = {row["identity_key"]: row for row in data["grand_total"]["item_summary"]}
+        expected_keys = {f"{self.pp.pk}:E1", f"{self.pp.pk}:{other_norm.norm_class}", "no_item_name:E1"}
+        assert expected_keys <= set(api_rows)
+
+        response = ItemPivotReportView().export_to_excel_streaming(
+            min_balance=-10 ** 9, license_status="all", sion_norm=None,
+        )
+        workbook = openpyxl.load_workbook(io.BytesIO(b"".join(response.streaming_content)), data_only=True)
+        sheet = workbook["TOTAL_Summary"]
+        identity_sheet = workbook["TOTAL_Summary_Identities"]
+        assert identity_sheet.sheet_state == "hidden"
+        identity_rows = [[cell.value for cell in row] for row in identity_sheet.iter_rows(min_row=2)]
+        identity_lookup = {str(row[0]): row for row in identity_rows if row[0] is not None}
+        assert identity_lookup[api_rows[f"{self.pp.pk}:E1"]["identity_key"]][:5] == [
+            api_rows[f"{self.pp.pk}:E1"]["identity_key"], self.pp.pk, "E1", self.pp.name, "39021000",
+        ]
+        assert identity_lookup[api_rows[f"{self.pp.pk}:{other_norm.norm_class}"]["identity_key"]][:5] == [
+            api_rows[f"{self.pp.pk}:{other_norm.norm_class}"]["identity_key"], self.pp.pk, other_norm.norm_class, self.pp.name, "00123456",
+        ]
+        assert identity_lookup[api_rows["no_item_name:E1"]["identity_key"]][:5] == [
+            api_rows["no_item_name:E1"]["identity_key"], None, "E1", NO_ITEM_NAME_CATEGORY, "08029900, 39021000",
+        ]
+
+        headers = [cell.value for cell in sheet[1]]
+        body = [[cell for cell in row] for row in sheet.iter_rows(min_row=2) if row[0].value not in (None, "")]
+
+        exported = {}
+        saw_unmapped_heading = False
+        for cells in body:
+            if cells[0].value == "Unmapped Items":
+                saw_unmapped_heading = True
+                continue
+            if cells[0].value == "SUBTOTAL":
+                continue
+            row_key = f"{cells[0].value}:{cells[1].value}"
+            exported[row_key] = cells
+
+        expected_export_keys = {
+            f"{api_rows[f'{self.pp.pk}:E1']['item_name']}:E1",
+            f"{api_rows[f'{self.pp.pk}:{other_norm.norm_class}']['item_name']}:{other_norm.norm_class}",
+            f"{api_rows['no_item_name:E1']['item_name']}:E1",
+        }
+        assert expected_export_keys <= set(exported)
+        assert saw_unmapped_heading
+
+        for key in expected_keys:
+            api = api_rows[key]
+            cells = exported[f"{api['item_name']}:{api['sion']}"]
+            assert cells[0].value == api["item_name"]
+            assert cells[1].value == api["sion"]
+            assert cells[2].value == ", ".join(api["hsn_codes"])
+            assert cells[2].data_type == "s"
+            for field in ("total_qty", "boe_used_qty", "boe_used_cif", "balance_qty", "planned_qty", "planned_cif"):
+                column = headers.index({
+                    "total_qty": "TOTAL QTY",
+                    "boe_used_qty": "DEBITED QTY",
+                    "boe_used_cif": "DEBITED CIF",
+                    "balance_qty": "BALANCE QTY",
+                    "planned_qty": "PLAN QTY",
+                    "planned_cif": "PLANNED CIF",
+                }[field])
+                assert cells[column].data_type == "n"
+                assert Decimal(str(cells[column].value)) == Decimal(api[field])
+
+        assert exported[f"{self.pp.name}:{other_norm.norm_class}"][2].value == "00123456"
 
     def test_boe_counted_once_and_excel_matches_the_screen(self):
         data, groups = self.report()

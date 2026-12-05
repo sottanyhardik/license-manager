@@ -26,8 +26,23 @@ documentation → completion report. For small, low-risk changes, record the roo
 acceptance condition, scoped edits, and test evidence in the existing task record. Architectural,
 financial, security, database and data-integrity changes require a written design and approval.
 
-The first workflow exercise reproduced POSIX syntax failure and an absent SPA artifact,
-recorded both causes, scoped the changes to the gate and CI, and obtained an independent
+The pilot reproduced the POSIX syntax failure, simulated a missing SPA artifact in
+Django, recorded both causes, scoped the changes to the gate and CI, and obtained an independent
 DevOps review. Dash, ShellCheck, YAML artifact wiring and actual Django template lookup from
 the Vite build verified locally. Hosted artifact transfer remains open. Review accepted the
 fix and identified the frontend-to-backend dependency as a trade-off.
+
+
+## 2026-12-02 repository integration update
+
+Pinned upstream Superpowers reference snapshot: `.claude/reference/superpowers/` at commit `22f0b463e7a5e579904dd6211a520321035526f7`. Official harness plugin installation remains a Claude/Codex/Cursor/etc. marketplace action and was not executed from this repository shell.
+
+Added or extended 25 project-specific skills under `.claude/skills/` with `metadata.superpowers_integration: true`. They complement existing project skills and agents instead of replacing them. The active workflow remains `CLAUDE.md` + `/orchestrate` + `.claude/rules/` + project quality gates.
+
+New documents:
+
+- `docs/engineering/SUPERPOWERS_AUDIT.md`
+- `docs/engineering/SUPERPOWERS_COMPATIBILITY.md`
+- `docs/engineering/SUPERPOWERS_IMPLEMENTATION.md`
+- `docs/engineering/SUPERPOWERS_SKILLS_CATALOG.md`
+- `docs/engineering/SUPERPOWERS_AGENT_WORKFLOW.md`

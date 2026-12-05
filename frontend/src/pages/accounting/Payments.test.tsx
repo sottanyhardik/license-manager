@@ -97,6 +97,19 @@ describe("Record payment / receipt", () => {
         expect(body.amount).toBe("494032.00");
     });
 
+    it("retains the same request identity when retrying a manual receipt", async () => {
+        post.mockRejectedValueOnce(new Error("Connection lost"));
+        const user = await openForm();
+        await user.selectOptions(screen.getByRole("combobox", { name: /Bank \/ cash/ }), "3");
+        await user.click(screen.getByRole("checkbox", { name: "Settle LML/0030" }));
+        const first = await postAndConfirm(user);
+        expect(first.idempotency_key).toMatch(/^[a-f\d-]{36}$/i);
+        await waitFor(() => expect(screen.getByRole("button", { name: "Post receipt" })).toBeEnabled());
+        await postAndConfirm(user);
+        await waitFor(() => expect(post).toHaveBeenCalledTimes(2));
+        expect(post.mock.calls[1][1]).toMatchObject({ idempotency_key: first.idempotency_key });
+    });
+
     it("picking a bank transaction fills bank, date, amount and UTR and is sent for matching", async () => {
         const user = await openForm();
         await user.click(screen.getByRole("button", { name: "Pick bank transaction" }));

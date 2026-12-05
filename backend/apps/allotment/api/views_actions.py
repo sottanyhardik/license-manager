@@ -1,4 +1,6 @@
 # allotment/views_actions.py
+import hashlib
+import json
 import logging
 from decimal import Decimal, InvalidOperation, ROUND_UP
 
@@ -13,12 +15,13 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.viewsets import ViewSet
 
 from apps.accounts.permissions import AllotmentPermission
-from apps.allotment.models import AllotmentModel, AllotmentItems
+from apps.allotment.models import AllotmentActionRequest, AllotmentModel, AllotmentItems
 from apps.core.utils.exceptions import api_error, _safe_int
 from apps.allotment.api.serializers import AllotmentSerializer
 from apps.license.models import LicenseImportItemsModel
 from apps.license.serializers import LicenseImportItemSerializer
 from apps.license.services.effective_cif_mode import effective_source_row_cif_available
+from apps.license.services.plan_enforcement import is_committed_allocation_plan
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +38,10 @@ class SearchMode:
 class AllocationBasis:
     PLAN = "PLAN"
     ACTUAL = "ACTUAL"
+
+
+def _has_extra_decimal_places(value: Decimal, places: Decimal) -> bool:
+    return value != value.quantize(places)
 
 
 
@@ -652,15 +659,17 @@ class AllotmentActionViewSet(ViewSet):
                 ),
                 None,
             )
-            row.update(self._position_payload(
-                actual_qty=item.available_quantity,
-                actual_cif=effective_actual_cif,
-                required_qty=requirement_qty,
-                required_cif=requirement_cif,
-                unit_price=allotment.unit_value_per_unit,
-                plan=active_target_plan,
-                item_name=row.get('description'),
-            ))
+            position_payload = {
+                "actual_qty": item.available_quantity,
+                "actual_cif": effective_actual_cif,
+                "required_qty": requirement_qty,
+                "required_cif": requirement_cif,
+                "unit_price": allotment.unit_value_per_unit,
+                "item_name": row.get('description'),
+            }
+            if active_target_plan is not None:
+                position_payload["plan"] = active_target_plan
+            row.update(self._position_payload(**position_payload))
 
         # A candidate is useful only when both independent ACTUAL caps can
         # still debit.  This deliberately happens server-side after the live
@@ -844,14 +853,8 @@ class AllotmentActionViewSet(ViewSet):
                 queryset = queryset.filter(item_name_id__in=item_name_list)
 
         if requested_sion:
-            queryset = queryset.filter(
-                Q(norm_parent__norm__norm_class=requested_sion)
-                | Q(norm_parent__isnull=True, import_item__confirmed_norm_parent__norm__norm_class=requested_sion)
-                | Q(
-                    norm_parent__isnull=True, import_item__confirmed_norm_parent__isnull=True,
-                    import_item__license__export_license__norm_class__norm_class=requested_sion,
-                )
-            ).distinct()
+            from apps.license.services.plan_lifecycle import plan_sion_scope
+            queryset = queryset.filter(plan_sion_scope(requested_sion)).distinct()
 
         # Planned Item Name filter — the new filter this Plan-mode branch
         # exists for: narrows to plan lines tagged with one of the selected
@@ -934,7 +937,8 @@ class AllotmentActionViewSet(ViewSet):
         candidate_pairs = []
         for plan in eligible_plans:
             for source in source_groups.get((plan.import_item.license_id, plan_group_key(plan.import_item)), []):
-                if (plan.pk in current_norm_children or plan.item_name_id in child_target_ids) and source.id != plan.import_item_id:
+                source_specific = is_committed_allocation_plan(plan) or plan.pk in current_norm_children or plan.item_name_id in child_target_ids
+                if source_specific and source.id != plan.import_item_id:
                     continue
                 if source.id == plan.import_item_id:
                     source = plan.import_item
@@ -1026,8 +1030,8 @@ class AllotmentActionViewSet(ViewSet):
             row['display_plan_cif'] = str(remaining_cif)
             row['max_allotment_qty'] = str(max(remaining_qty, Decimal('0.000')))
             row['max_allotment_cif'] = str(max(remaining_cif, Decimal('0.00')))
-            row['row_max_allotment_qty'] = str(min(max(remaining_qty, Decimal('0.000')), Decimal(str(plan.import_item.available_quantity or 0))))
-            row['row_max_allotment_cif'] = str(min(max(remaining_cif, Decimal('0.00')), Decimal(str(available_value_map.get(plan.import_item_id) or 0))))
+            row['row_max_allotment_qty'] = str(min(remaining_qty, Decimal(str(source.available_quantity or 0))))
+            row['row_max_allotment_cif'] = str(min(remaining_cif, Decimal(str(available_value_map.get(source.id) or 0))))
             row['can_create_allotment'] = remaining_qty > 0 and remaining_cif > 0
             row['reason_code'] = None if row['can_create_allotment'] else 'NO_PLANNED_BALANCE'
             row['message'] = None if row['can_create_allotment'] else f'No planned quantity or value is available for {row["planned_item_name"] or row["description"]}.'
@@ -1095,6 +1099,18 @@ class AllotmentActionViewSet(ViewSet):
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )
 
+
+    @staticmethod
+    def _allocation_request_fingerprint(data) -> str:
+        payload = json.dumps(data, sort_keys=True, default=str, separators=(",", ":"))
+        return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+    @staticmethod
+    def _idempotency_key(request) -> str:
+        body_key = request.data.get("idempotency_key") if isinstance(request.data, dict) else ""
+        key = request.headers.get("Idempotency-Key") or body_key
+        return str(key or "").strip()[:128]
+
     @transaction.atomic
     def _allocate_items_atomic(self, request, pk=None):
         """
@@ -1123,6 +1139,24 @@ class AllotmentActionViewSet(ViewSet):
         # reading balances so allocations against distinct licence items
         # serialize instead of both spending the same remaining budget.
         allotment = get_object_or_404(AllotmentModel.objects.select_for_update(), pk=pk)
+        idempotency_key = self._idempotency_key(request)
+        idempotency_record = None
+        if idempotency_key:
+            request_fingerprint = self._allocation_request_fingerprint(request.data)
+            idempotency_record, created = AllotmentActionRequest.objects.select_for_update().get_or_create(
+                allotment=allotment,
+                action=AllotmentActionRequest.ACTION_ALLOCATE_ITEMS,
+                idempotency_key=idempotency_key,
+                defaults={"request_fingerprint": request_fingerprint},
+            )
+            if not created:
+                if idempotency_record.request_fingerprint != request_fingerprint:
+                    return Response({
+                        "code": "IDEMPOTENCY_KEY_CONFLICT",
+                        "error": "The idempotency key was already used with a different allocation request.",
+                    }, status=status.HTTP_409_CONFLICT)
+                if idempotency_record.response_status:
+                    return Response(idempotency_record.response_payload, status=idempotency_record.response_status)
         # Never rely on a candidate response or cached model property from a
         # prior request.  This locked read is the replay/concurrency gate.
         committed = AllotmentItems.objects.filter(allotment_id=allotment.id).aggregate(
@@ -1190,6 +1224,13 @@ class AllotmentActionViewSet(ViewSet):
                     'item_id': item_id,
                     'code': 'INVALID_ALLOCATION_AMOUNT',
                     'error': 'Quantity and CIF values must be valid numbers.',
+                })
+                continue
+            if _has_extra_decimal_places(cif_fc, Decimal("0.01")):
+                errors.append({
+                    'item_id': item_id,
+                    'code': 'INVALID_ALLOTMENT_AMOUNT',
+                    'error': 'CIF value must be provided to two decimal places.',
                 })
                 continue
 
@@ -1275,7 +1316,11 @@ class AllotmentActionViewSet(ViewSet):
                             and not (line.allocation_provenance or {}).get("item_name_review")
                             and (
                                 line.import_item_id == license_item.id
-                                or (not line.item_name.parent_id and line.pk not in scoped_children)
+                                or (
+                                    not is_committed_allocation_plan(line)
+                                    and not line.item_name.parent_id
+                                    and line.pk not in scoped_children
+                                )
                             )
                         ]
                         if len(candidates) != 1:
@@ -1284,6 +1329,8 @@ class AllotmentActionViewSet(ViewSet):
                         selected_child_id = scoped_children.get(locked_plan_line.pk)
                         if selected_child_id:
                             selected_norm_code = locked_plan_line.import_item.confirmed_norm_parent.norm.norm_class
+                        elif is_committed_allocation_plan(locked_plan_line):
+                            selected_norm_code = (locked_plan_line.allocation_provenance or {}).get("sion_code") or ""
                     except LicenseItemPlan.DoesNotExist:
                         errors.append({'item_id': item_id, 'code': 'NO_PLANNED_BALANCE',
                                        'error': 'No active plan is available for the selected item.',
@@ -1434,9 +1481,9 @@ class AllotmentActionViewSet(ViewSet):
                 # D-C (owner 2026-11-20): items in a %-condition pool are also
                 # capped by the remaining pool value and the (non-negative)
                 # licence balance, in both override-on and override-off modes.
-                from apps.license.services.condition_pool import _parse_pct, remaining_for_condition
+                from apps.license.services.condition_pool import parse_condition_percentage, remaining_for_condition
                 pool_condition = (license_item.condition_type or '').strip()
-                pool_pct = _parse_pct(pool_condition)
+                pool_pct = parse_condition_percentage(pool_condition)
                 if pool_pct is not None and pool_pct > 0:
                     pool_remaining = remaining_for_condition(license_item.license, pool_condition)
                     if pool_remaining is not None and cif_fc > pool_remaining:
@@ -1501,15 +1548,23 @@ class AllotmentActionViewSet(ViewSet):
                 # FK and silently reassign historical usage.
                 if allocation_basis == DebitBasis.PLAN:
                     existing_query = existing_query.filter(
+                        allocation_basis=DebitBasis.PLAN,
                         planning_target_item_id=locked_plan_line.item_name_id,
                     )
                 else:
-                    existing_query = existing_query.filter(plan_line__isnull=True, child_membership__isnull=True)
+                    existing_query = existing_query.filter(
+                        allocation_basis=DebitBasis.ACTUAL, plan_line__isnull=True, child_membership__isnull=True,
+                    )
                 existing = existing_query.first()
 
                 if existing and allocation_basis == DebitBasis.PLAN and (
                     (existing.child_membership_id and existing.child_membership_id != selected_child_id)
                     or (selected_child_id and existing.planning_sion_key and existing.planning_sion_key != selected_norm_code)
+                    or (
+                        existing.plan_line_id != locked_plan_line.pk
+                        and (is_committed_allocation_plan(locked_plan_line)
+                             or (existing.plan_line_id and is_committed_allocation_plan(existing.plan_line)))
+                    )
                 ):
                     errors.append({
                         'item_id': item_id,
@@ -1520,18 +1575,21 @@ class AllotmentActionViewSet(ViewSet):
 
                 if existing:
                     # Item already exists - amend by adding to existing quantities
+                    allotment_item = existing
                     existing.qty += qty
                     existing.cif_fc += cif_fc
                     existing.cif_inr += cif_inr
                     existing.allocation_basis = allocation_basis
                     existing.search_mode = search_mode
                     existing.planning_target_item_id = locked_plan_line.item_name_id if allocation_basis == DebitBasis.PLAN else None
+                    if selected_norm_code:
+                        existing.planning_sion_key = selected_norm_code
                     if selected_child_id:
                         existing.child_membership_id = selected_child_id
-                        existing.planning_sion_key = selected_norm_code
-                    # Do not write the legacy plan FK.  It is nullable solely
-                    # so historic data survives the staged schema migration.
-                    existing.plan_line = None
+                    # Persist the server-resolved plan row as provenance. Runtime
+                    # validation still resolves from stable business dimensions,
+                    # so stale client plan IDs cannot select historical rows.
+                    existing.plan_line = locked_plan_line if allocation_basis == DebitBasis.PLAN else None
                     existing.effective_unit_price = unit_price
                     existing._inline_allocation_replan = True
                     # A signal/database failure must roll back only this
@@ -1540,26 +1598,40 @@ class AllotmentActionViewSet(ViewSet):
                     # the useful validation error into an HTTP 500.
                     with transaction.atomic():
                         existing.save()
-                    allotment_item = existing
                 else:
                     # Create new allotment item
+                    allotment_item = AllotmentItems(
+                        allotment=allotment,
+                        item=license_item,
+                        qty=qty,
+                        cif_fc=cif_fc,
+                        cif_inr=cif_inr,
+                        is_boe=False,
+                        allocation_basis=allocation_basis,
+                        search_mode=search_mode,
+                        planning_target_item_id=locked_plan_line.item_name_id if allocation_basis == DebitBasis.PLAN else None,
+                        child_membership_id=selected_child_id,
+                        planning_sion_key=selected_norm_code,
+                        plan_line=locked_plan_line if allocation_basis == DebitBasis.PLAN else None,
+                        effective_unit_price=unit_price,
+                    )
+                    allotment_item._inline_allocation_replan = True
                     with transaction.atomic():
-                        allotment_item = AllotmentItems(
-                            allotment=allotment,
-                            item=license_item,
-                            qty=qty,
-                            cif_fc=cif_fc,
-                            cif_inr=cif_inr,
-                            is_boe=False,
-                            allocation_basis=allocation_basis,
-                            search_mode=search_mode,
-                            planning_target_item_id=locked_plan_line.item_name_id if allocation_basis == DebitBasis.PLAN else None,
-                            child_membership_id=selected_child_id,
-                            planning_sion_key=selected_norm_code,
-                            effective_unit_price=unit_price,
-                        )
-                        allotment_item._inline_allocation_replan = True
                         allotment_item.save()
+
+                if locked_plan_line and is_committed_allocation_plan(locked_plan_line):
+                    from apps.license.services.balance_calculator import LicenseBalanceCalculator
+
+                    active_reservation = LicenseBalanceCalculator.get_allotment_rows_bulk(
+                        [license_item.license_id], match_committed_plan=True,
+                    ).filter(pk=allotment_item.pk, contributed_qty__gt=0, contributed__gt=0).exists()
+                    if not active_reservation:
+                        errors.append({
+                            'item_id': item_id,
+                            'code': 'ALLOTMENT_RESERVATION_ALREADY_CONSUMED',
+                            'error': 'This allotment reservation has been released or used by a bill of entry. Use another allotment.',
+                        })
+                        continue
 
                 created_items.append({
                     'id': allotment_item.id,
@@ -1567,8 +1639,19 @@ class AllotmentActionViewSet(ViewSet):
                     'license_number': license_item.license.license_number,
                     'qty': str(qty),
                     'cif_fc': str(cif_fc),
-                    'cif_inr': str(cif_inr)
+                    'cif_inr': str(cif_inr),
+                    'plan_line_id': locked_plan_line.pk if locked_plan_line else None,
+                    'planning_target_item_id': locked_plan_line.item_name_id if locked_plan_line else None,
+                    'planning_group_id': locked_plan_line.planning_group_id if locked_plan_line else None,
+                    'planning_group_item_id': locked_plan_line.planning_group_item_id if locked_plan_line else None,
                 })
+                if locked_plan_line and is_committed_allocation_plan(locked_plan_line):
+                    provenance = locked_plan_line.allocation_provenance
+                    created_items[-1].update({
+                        'allocation_detail_id': provenance.get('allocation_detail_id'),
+                        'allocation_run_id': provenance.get('allocation_run_id'),
+                        'source_group_id': provenance.get('source_group_id'),
+                    })
                 touched_source_item_ids.add(license_item.id)
                 touched_license_ids.add(license_item.license_id)
                 remaining_requirement_qty = max(remaining_requirement_qty - qty, Decimal('0.000'))
@@ -1648,12 +1731,18 @@ class AllotmentActionViewSet(ViewSet):
                 )
                 replan_license_task.run(replan_request.pk)
 
-        return Response({
+        response_payload = {
             'success': len(created_items),
             'created_items': created_items,
             'errors': errors,
-            'allotment': allotment_data  # Include updated allotment with new balanced_quantity
-        }, status=status.HTTP_201_CREATED if created_items else status.HTTP_400_BAD_REQUEST)
+            'allotment': allotment_data,
+        }
+        response_status = status.HTTP_201_CREATED if created_items else status.HTTP_400_BAD_REQUEST
+        if idempotency_record is not None:
+            idempotency_record.response_payload = response_payload
+            idempotency_record.response_status = response_status
+            idempotency_record.save(update_fields=["response_payload", "response_status", "modified_on"])
+        return Response(response_payload, status=response_status)
 
     @action(detail=True, methods=['delete'], url_path='delete-item/(?P<item_id>[^/.]+)')
     @transaction.atomic
@@ -1673,6 +1762,7 @@ class AllotmentActionViewSet(ViewSet):
         stale "already allotted" totals mid-delete.
         """
         try:
+            get_object_or_404(AllotmentModel.objects.select_for_update(), pk=pk)
             allotment_item = get_object_or_404(
                 AllotmentItems,
                 id=item_id,
@@ -1689,6 +1779,9 @@ class AllotmentActionViewSet(ViewSet):
             source_item = None
             if allotment_item.item_id:
                 source_item = LicenseImportItemsModel.objects.select_for_update().get(id=allotment_item.item_id)
+            if allotment_item.plan_line_id and is_committed_allocation_plan(allotment_item.plan_line):
+                from apps.license.models import LicenseItemPlan
+                LicenseItemPlan.objects.select_for_update().get(pk=allotment_item.plan_line_id)
 
             # Delete the allotment item (signals will handle updating available quantity)
             # The explicit inline replan below owns this mutation's planning

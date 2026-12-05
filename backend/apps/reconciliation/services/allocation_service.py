@@ -415,12 +415,39 @@ def reverse_invoice_boe_allocation(allocation, user, reason):
     return allocation
 
 
+def _linked_quantity_evidence(allocation) -> dict:
+    invoice_qty = to_decimal(allocation.trade_line.qty_kg, DEC_0)
+    boe_qty = to_decimal(allocation.row_details.qty, DEC_0)
+    valid_invoice = invoice_qty > DEC_0
+    valid_boe = boe_qty > DEC_0
+    if valid_invoice and valid_boe:
+        consumption_qty = invoice_qty if invoice_qty >= boe_qty else boe_qty
+        quantity_source = "INVOICE_GREATER_THAN_BOE" if invoice_qty >= boe_qty else "BOE_GREATER_THAN_INVOICE"
+    elif valid_invoice:
+        consumption_qty = invoice_qty
+        quantity_source = "INVOICE_ONLY"
+    elif valid_boe:
+        consumption_qty = boe_qty
+        quantity_source = "BOE_FALLBACK"
+    else:
+        consumption_qty = DEC_0
+        quantity_source = "NO_VALID_QUANTITY"
+    return {
+        "invoice_qty": str(invoice_qty),
+        "boe_qty": str(boe_qty),
+        "consumption_qty": str(consumption_qty),
+        "quantity_source": quantity_source,
+        "quantity_mismatch": valid_invoice and valid_boe and invoice_qty != boe_qty or (not valid_invoice and valid_boe),
+    }
+
+
 def _invoice_allocation_snapshot(allocation) -> dict:
     return {
         "type": "InvoiceBOEAllocation",
         "allocation_id": allocation.id,
         "trade_line_id": allocation.trade_line_id,
         "row_details_id": allocation.row_details_id,
+        **_linked_quantity_evidence(allocation),
         "allocated_qty": str(allocation.allocated_qty),
         "allocated_cif_fc": str(allocation.allocated_cif_fc),
         "allocated_cif_inr": str(allocation.allocated_cif_inr),
@@ -611,11 +638,17 @@ def reverse_boe_allotment_allocation(allocation, user, reason):
 
 
 def _allotment_allocation_snapshot(allocation) -> dict:
+    allotment_item = allocation.allotment_item
+    plan_line = getattr(allotment_item, "plan_line", None)
     return {
         "type": "BOEAllotmentAllocation",
         "allocation_id": allocation.id,
         "row_details_id": allocation.row_details_id,
         "allotment_item_id": allocation.allotment_item_id,
+        "plan_line_id": getattr(allotment_item, "plan_line_id", None),
+        "planning_target_item_id": getattr(allotment_item, "planning_target_item_id", None),
+        "planning_group_id": getattr(plan_line, "planning_group_id", None),
+        "planning_group_item_id": getattr(plan_line, "planning_group_item_id", None),
         "allocated_qty": str(allocation.allocated_qty),
         "allocated_cif_fc": str(allocation.allocated_cif_fc),
         "allocated_cif_inr": str(allocation.allocated_cif_inr),

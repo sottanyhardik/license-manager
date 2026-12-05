@@ -3,6 +3,7 @@ from django.core.exceptions import ObjectDoesNotExist
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import action
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
@@ -121,6 +122,12 @@ class BillOfEntryViewSet(BaseBillOfEntryViewSet):
     """BOE ViewSet with custom filtering, invoice tracking, and business operations."""
 
     permission_classes = [BillOfEntryPermission]
+    def perform_destroy(self, instance):
+        try:
+            super().perform_destroy(instance)
+        except DjangoValidationError as exc:
+            raise ValidationError({"detail": exc.messages}) from exc
+
     ordering = ["-bill_of_entry_date", "-bill_of_entry_number"]
     filterset_class = BOEFilterSet
     filter_backends = [CombinedFilterBackend, EnhancedSearchFilter, AdvancedOrderingFilter]

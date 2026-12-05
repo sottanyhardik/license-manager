@@ -55,6 +55,26 @@ type TradeGroup =
 
 const EMPTY_LIST: any[] = [];
 
+function itemNameMergeErrorLines(err: unknown): string[] {
+    const body = (err as { response?: { data?: unknown } })?.response?.data;
+    const lines: string[] = [];
+    const collect = (value: unknown, label?: string) => {
+        if (typeof value === "string" && value) {
+            lines.push(label ? `${label}: ${value}` : value);
+            return;
+        }
+        if (Array.isArray(value)) {
+            value.forEach(item => collect(item, label));
+            return;
+        }
+        if (value && typeof value === "object") {
+            Object.entries(value as Record<string, unknown>).forEach(([key, nested]) => collect(nested, key));
+        }
+    };
+    collect(body);
+    return lines.length > 0 ? lines : ["Failed to merge Item Name"];
+}
+
 /**
  * Nested child collections (e.g. SION class -> export/import norms) arrive as an object keyed by
  * child field. A list here is column/field definitions (e.g. exchange rates' read-only "Active"),
@@ -755,6 +775,74 @@ export default function MasterList() {
         preview_token: string;
     } | null>(null);
     const [deletingChild, setDeletingChild] = useState(false);
+    const [itemNameMergeDelete, setItemNameMergeDelete] = useState<any | null>(null);
+    const [itemNameMergeTargetId, setItemNameMergeTargetId] = useState("");
+    const [itemNameMergeSearch, setItemNameMergeSearch] = useState("");
+    const [itemNameMerging, setItemNameMerging] = useState(false);
+    const [itemNameMergeErrors, setItemNameMergeErrors] = useState<string[]>([]);
+
+    const {
+        data: itemNameTargetResponse,
+        isFetching: itemNameTargetsLoading,
+        isError: itemNameTargetsError,
+    } = useQuery({
+        queryKey: ['item-name-merge-targets', itemNameMergeSearch],
+        queryFn: async ({ signal }) => {
+            const { data: response } = await api.get('masters/item-names/', {
+                params: {
+                    search: itemNameMergeSearch,
+                    page_size: 50,
+                    top_level: 'true',
+                    is_active: 'true',
+                },
+                signal,
+            });
+            return response;
+        },
+        enabled: Boolean(itemNameMergeDelete),
+        placeholderData: (prev) => prev,
+    });
+
+    const itemNameMergeOptions = useMemo(() => {
+        const search = itemNameMergeSearch.trim().toLowerCase();
+        const rows = itemNameTargetResponse?.results ?? itemNameTargetResponse ?? [];
+        return (Array.isArray(rows) ? rows : [])
+            .filter(row => row.id !== itemNameMergeDelete?.id)
+            .filter(row => !search || String(row.name ?? "").toLowerCase().includes(search))
+            .slice(0, 100);
+    }, [itemNameTargetResponse, itemNameMergeDelete, itemNameMergeSearch]);
+    const itemNameMergeTarget = itemNameMergeOptions.find(row => String(row.id) === itemNameMergeTargetId)
+        ?? (data as any[]).find(row => String(row.id) === itemNameMergeTargetId);
+
+    const closeItemNameMergeDelete = () => {
+        setItemNameMergeDelete(null);
+        setItemNameMergeTargetId("");
+        setItemNameMergeSearch("");
+        setItemNameMergeErrors([]);
+    };
+
+    const confirmItemNameMergeDelete = async () => {
+        if (!itemNameMergeDelete || !itemNameMergeTargetId || itemNameMerging) return;
+        setItemNameMerging(true);
+        try {
+            const response = await api.post(`masters/item-names/${itemNameMergeDelete.id}/merge/`, {
+                target_item_name_id: Number(itemNameMergeTargetId),
+                confirm: true,
+            });
+            const summary = response.data?.summary;
+            const suffix = summary ? ` Migrated ${summary.relationships_migrated}; skipped ${summary.relationships_skipped_existing}.` : "";
+            toast.success(`Item Name merged and deleted.${suffix}`);
+            closeItemNameMergeDelete();
+            invalidateList();
+            if (hasInlineRecords && String(openRecord) === String(itemNameMergeDelete.id)) {
+                navigate({ pathname: recordBasePath, search: location.search });
+            }
+        } catch (err) {
+            setItemNameMergeErrors(itemNameMergeErrorLines(err));
+        } finally {
+            setItemNameMerging(false);
+        }
+    };
 
     const confirmChildDeletion = async (choice: "map_to_parent" | "unmap") => {
         if (!childDeletion || deletingChild) return;
@@ -778,6 +866,13 @@ export default function MasterList() {
     };
 
     const handleDelete = async (item) => {
+        if (entityName === 'item-names' && !item.parent) {
+            setItemNameMergeDelete(item);
+            setItemNameMergeTargetId("");
+            setItemNameMergeSearch("");
+            setItemNameMergeErrors([]);
+            return;
+        }
         if (entityName === 'item-names' && item.parent) {
             try {
                 const {data} = await api.get(`masters/item-names/${item.id}/deletion-preview/`);
@@ -1748,6 +1843,83 @@ export default function MasterList() {
 
             {/* Confirmation Dialog */}
             {confirmDialog}
+            {itemNameMergeDelete && <Dialog open onOpenChange={open => {
+                if (!open && !itemNameMerging) closeItemNameMergeDelete();
+            }}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>Merge &amp; Delete Item Name</DialogTitle>
+                        <DialogDescription>
+                            Select the Item Name into which you want to merge all records associated with this Item Name.
+                        </DialogDescription>
+                    </DialogHeader>
+                    <div className="space-y-3">
+                        <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
+                            <div className="text-muted-foreground">Source Item Name</div>
+                            <div className="font-medium">{itemNameMergeDelete.name}</div>
+                            <div className="text-xs text-muted-foreground">ID {itemNameMergeDelete.id}</div>
+                        </div>
+                        <label className="block text-sm">
+                            <span className="mb-1 block text-muted-foreground">Search target Item Name</span>
+                            <input
+                                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                value={itemNameMergeSearch}
+                                onChange={event => setItemNameMergeSearch(event.target.value)}
+                                placeholder="Search Item Names"
+                            />
+                        </label>
+                        <label className="block text-sm">
+                            <span className="mb-1 block text-muted-foreground">Target Item Name</span>
+                            <select
+                                className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                                value={itemNameMergeTargetId}
+                                onChange={event => setItemNameMergeTargetId(event.target.value)}
+                                disabled={itemNameTargetsLoading || itemNameTargetsError}
+                            >
+                                <option value="">Select target</option>
+                                {itemNameMergeOptions.map(row => (
+                                    <option key={row.id} value={row.id}>{row.name} (ID {row.id})</option>
+                                ))}
+                            </select>
+                        </label>
+                        {itemNameTargetsLoading && <p className="text-sm text-muted-foreground">Loading Item Names...</p>}
+                        {itemNameTargetsError && <p className="text-sm text-destructive">Could not load Item Names.</p>}
+                        {!itemNameTargetsLoading && !itemNameTargetsError && itemNameMergeOptions.length === 0 && (
+                            <p className="text-sm text-muted-foreground">No target Item Names found.</p>
+                        )}
+                        {itemNameMergeTarget && (
+                            <div className="rounded-md border border-border bg-muted/40 p-3 text-sm">
+                                <div className="font-medium">Confirmation summary</div>
+                                <div>Source: {itemNameMergeDelete.name}</div>
+                                <div>Target: {itemNameMergeTarget.name}</div>
+                            </div>
+                        )}
+                        <p className="text-sm text-destructive">
+                            All records and relationships associated with the source Item Name will be transferred to the selected target. The source Item Name will then be permanently deleted.
+                        </p>
+                        {itemNameMergeErrors.length > 0 && (
+                            <div role="alert" className="rounded-md border border-destructive/40 bg-destructive/10 p-3 text-sm text-destructive">
+                                <div className="font-medium">Merge failed</div>
+                                <ul className="mt-1 list-disc space-y-1 pl-5">
+                                    {itemNameMergeErrors.map((message, index) => (
+                                        <li key={`${message}-${index}`}>{message}</li>
+                                    ))}
+                                </ul>
+                            </div>
+                        )}
+                    </div>
+                    <DialogFooter>
+                        <Button variant="outline" disabled={itemNameMerging} onClick={closeItemNameMergeDelete}>Cancel</Button>
+                        <Button
+                            variant="destructive"
+                            disabled={itemNameMerging || !itemNameMergeTargetId}
+                            onClick={() => void confirmItemNameMergeDelete()}
+                        >
+                            {itemNameMerging ? "Merging..." : "Merge & Delete"}
+                        </Button>
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>}
             {childDeletion && <Dialog open onOpenChange={open => {
                 if (!open && !deletingChild) setChildDeletion(null);
             }}>

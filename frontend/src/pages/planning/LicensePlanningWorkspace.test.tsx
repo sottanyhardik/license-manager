@@ -7,11 +7,13 @@ import type { ReactNode } from "react";
 import LicensePlanningWorkspace from "./LicensePlanningWorkspace";
 import { planningPath } from "./planningPath";
 import * as rulesApi from "@/api/planningRuleApi";
+import * as allocationApi from "@/api/allocationConfigurationApi";
 import { AuthContext } from "@/context/AuthContext";
 import type { AuthContextValue } from "@/types";
 
 vi.mock("@/api/axios", () => ({ default: { get: vi.fn().mockResolvedValue({ data: [] }) } }));
 vi.mock("@/api/planningRuleApi", () => ({ fetchSionPlanningRules: vi.fn(), createSionPlanningRule: vi.fn(), updateSionPlanningRule: vi.fn(), deleteSionPlanningRule: vi.fn(), searchSionImportItems: vi.fn(), fetchSionImportItem: vi.fn(), testSionPlanningRule: vi.fn(), previewSavedSionRules: vi.fn(), planSavedSionRules: vi.fn(), reorderSionPlanningRules: vi.fn(), previewScopedSionPlan: vi.fn(), saveScopedSionPlan: vi.fn(), fetchSionNormSummaries: vi.fn(), fetchSionNormConfiguration: vi.fn() }));
+vi.mock("@/api/allocationConfigurationApi", () => ({ fetchAllocationConfigurations: vi.fn(), createAllocationConfiguration: vi.fn(), updateAllocationConfiguration: vi.fn(), publishAllocationConfiguration: vi.fn(), simulateAllocationConfiguration: vi.fn() }));
 
 const summary = (id: number, norm_class: string, extra: Partial<rulesApi.SionNormSummary> = {}): rulesApi.SionNormSummary => ({ id, norm_class, description: `${norm_class} norm`, is_active: true, active_rule_count: 0, split_rule_count: 0, rule_version_count: 0, max_rule_version: null, last_updated: null, profile_version: null, profile_action_count: 0, registry_rule_count: 0, registry_action_count: 0, registry_split_count: 0, has_entitlement_profile: false, ...extra });
 const norms = [summary(6, "E1"), summary(7, "E5", { active_rule_count: 1, max_rule_version: 1 }), summary(5, "E126", { is_active: false, registry_rule_count: 4, registry_action_count: 7, registry_split_count: 1, has_entitlement_profile: true })];
@@ -60,6 +62,11 @@ describe("SION planning workspace", () => {
     vi.mocked(rulesApi.updateSionPlanningRule).mockResolvedValue(rule);
     vi.mocked(rulesApi.testSionPlanningRule).mockResolvedValue(preview);
     vi.mocked(rulesApi.previewSavedSionRules).mockResolvedValue(preview);
+    vi.mocked(allocationApi.fetchAllocationConfigurations).mockResolvedValue([]);
+    vi.mocked(allocationApi.createAllocationConfiguration).mockImplementation(async (payload) => ({ ...payload, id: 501, status: "DRAFT", version: 1 }));
+    vi.mocked(allocationApi.updateAllocationConfiguration).mockImplementation(async (id, payload) => ({ id, license: 7, sion: 7, name: "Updated", allocation_method: "PERCENTAGE_SPLIT", percentage_basis: "INITIAL_TOTAL_IMPORT_QUANTITY", shortfall_behaviour: "KEEP_UNALLOCATED", targets: [], price_bands: [], ...payload }));
+    vi.mocked(allocationApi.publishAllocationConfiguration).mockImplementation(async (id) => ({ id, license: 7, sion: 7, name: "Published", status: "PUBLISHED", version: 1, allocation_method: "PERCENTAGE_SPLIT", percentage_basis: "INITIAL_TOTAL_IMPORT_QUANTITY", shortfall_behaviour: "KEEP_UNALLOCATED", targets: [], price_bands: [] }));
+    vi.mocked(allocationApi.simulateAllocationConfiguration).mockResolvedValue({ configuration: 501, configuration_version: 1, is_simulation: true, details: [{ source_id: "sim", target_id: "target", quantity: "40.000", cif: "60.00", actual_rate: "1.500000", priority: 1, metadata: { name: "Target A" } }], unallocated_quantity: "60.000", unallocated_cif: "240.00", reconciliation: { quantity_difference: "0.000", cif_difference: "0.00" }, warnings: [] });
   });
   it("preserves optional license context in the route", () => expect(planningPath(42, "/licenses")).toBe("/planning?license_id=42&origin=%2Flicenses"));
 
@@ -97,7 +104,33 @@ describe("SION planning workspace", () => {
     expect(screen.getByText("Total 100%")).toBeInTheDocument();
     // Tabs are configuration-driven: E126 has split + mapping, no DB history.
     const tabs = screen.getAllByRole("tab").map((t) => t.textContent);
-    expect(tabs).toEqual(["Overview", "Rules (0)", "Split Configuration", "Product Mapping", "Validation"]);
+    expect(tabs).toEqual(["Overview", "Rules (0)", "Allocation", "Split Configuration", "Product Mapping", "Reconciliation", "Validation"]);
+  });
+
+
+  it("renders the allocation tab inside the unified Planning workspace", async () => {
+    renderWorkspace("/planning?sion=E5&license_id=7&view=allocation");
+    expect(await screen.findByRole("tab", { name: "Allocation" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByLabelText("Generic allocation designer")).toBeInTheDocument();
+    expect(allocationApi.fetchAllocationConfigurations).toHaveBeenCalledWith({ sion: 7, license: 7 });
+  });
+
+  it("allows searching for a licence when allocation has no licence context", async () => {
+    renderWorkspace("/planning?sion=E5&view=allocation");
+    expect(await screen.findByRole("tab", { name: "Allocation" })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("combobox", { name: "Allocation licence" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "New configuration" })).toBeDisabled();
+  });
+
+  it("requires a mapped target and lets users edit price bands", async () => {
+    renderWorkspace("/planning?sion=E5&license_id=7&view=allocation");
+    await userEvent.click(await screen.findByRole("button", { name: "New configuration" }));
+    expect(screen.getByRole("combobox", { name: "Target 1 reporting item" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save draft" })).toBeDisabled();
+    await userEvent.click(screen.getByRole("button", { name: "Add band" }));
+    const band = screen.getByRole("group", { name: "Price band 1" });
+    await userEvent.type(within(band).getByLabelText("Minimum price"), "4.2");
+    expect(within(band).getByLabelText("Minimum price")).toHaveValue("4.2");
   });
 
   it("hides the split tab for a norm without split configuration", async () => {

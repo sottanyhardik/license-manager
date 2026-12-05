@@ -46,9 +46,9 @@ export type DrilldownLicence = {
         import_item_id: number; serial_number: number | null; description: string; hs_code: string;
         norm: string; unit: string; total_qty: string | null; total_cif: string | null;
     }[];
-    boes: { boe_id: number; bill_of_entry_number: string; date: string | null; row_id: number; qty: string | null; cif: string | null; share?: string | null }[];
-    allotments: { allotment_id: number; reference: string; row_id: number; qty: string | null; cif: string | null; outstanding: string | null }[];
-    invoices: { invoice_id: number; invoice_number: string; date: string | null; line_id: number; qty: string | null; cif: string | null; share?: string | null }[];
+    boes: { boe_id: number; bill_of_entry_number: string; date: string | null; row_id: number; import_item_id?: number | null; qty: string | null; cif: string | null; share?: string | null }[];
+    allotments: { allotment_id: number; reference: string; row_id: number; import_item_id?: number | null; qty: string | null; cif: string | null; outstanding: boolean }[];
+    invoices: { invoice_id: number; invoice_number: string; date: string | null; line_id: number; import_item_id?: number | null; qty: string | null; cif: string | null; share?: string | null }[];
     debited_qty: string | null;
     debited_cif: string | null;
     allotted_qty: string | null;

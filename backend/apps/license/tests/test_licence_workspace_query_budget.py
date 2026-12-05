@@ -177,6 +177,10 @@ class ListEndpointBudgets(_Base):
         # Proves: allotment list is flat (annotations + two prefetches).
         self._list_budget("/api/allotments/?is_boe=all&type=AT&is_allotted=all&page_size=50", 5, 5)
 
+    def test_allotment_list_accepts_explicit_false_boe_and_all_allotted_filter(self):
+        self.make_licence(SMALL, self.company, self.other)
+        self.count("/api/allotments/?page=1&page_size=25&type=AT&is_boe=False&is_allotted=all")
+
     def test_allotment_list_default_filters_budget(self):
         # Proves: default filters (is_boe=false, type=AT, is_allotted=true) stay flat.
         self._list_budget("/api/allotments/?page_size=50", 5, 5)

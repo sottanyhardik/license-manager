@@ -18,8 +18,8 @@ from decimal import Decimal
 from django.test import TestCase
 from rest_framework.test import APIClient
 
-from apps.core.models import HeadSIONNormsModel, SionNormClassModel
-from apps.license.models import LicenseExportItemModel, LicenseImportItemsModel
+from apps.core.models import HeadSIONNormsModel, ItemNameModel, SionNormClassModel
+from apps.license.models import LicenseDetailsModel, LicenseExportItemModel, LicenseImportItemsModel
 from apps.license.tests.test_balance_ledger_views import LicenseBalanceLedgerFixtureMixin
 
 
@@ -41,6 +41,63 @@ class ExportItemPartialUpdateTests(LicenseBalanceLedgerFixtureMixin, TestCase):
         )
         defaults.update(overrides)
         return LicenseExportItemModel.objects.create(**defaults)
+
+    def test_create_licence_with_nested_export_item_name(self):
+        name = ItemNameModel.objects.create(name="Finished assembly")
+        norm = self.make_norm_class()
+        response = self.client.post(
+            "/api/licenses/",
+            {
+                "license_number": "EXP-ITEM-FK-001",
+                "export_license": [{
+                    "description": "Finished assembly",
+                    "net_quantity": "42.00",
+                    "item": name.id,
+                    "norm_class": norm.id,
+                }],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 201, response.data)
+        export = LicenseExportItemModel.objects.get(license_id=response.data["id"])
+        self.assertEqual(export.item_id, name.id)
+        self.assertEqual(export.norm_class_id, norm.id)
+        self.assertEqual(response.data["export_license"][0]["item"], name.id)
+
+    def test_invalid_export_item_name_does_not_create_licence(self):
+        response = self.client.post(
+            "/api/licenses/",
+            {
+                "license_number": "EXP-ITEM-FK-INVALID",
+                "export_license": [{
+                    "description": "Unmapped export",
+                    "net_quantity": "42.00",
+                    "item": 999999,
+                }],
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400, response.data)
+        self.assertIn("item", response.data["export_license"][0])
+        self.assertFalse(LicenseDetailsModel.objects.filter(license_number="EXP-ITEM-FK-INVALID").exists())
+
+    def test_multipart_update_keeps_export_item_identity(self):
+        licence = self.make_license(self.make_company())
+        export = self.make_export_item(licence, description="Existing assembly")
+        name = ItemNameModel.objects.create(name="Updated assembly")
+        response = self.client.patch(
+            f"/api/licenses/{licence.id}/",
+            {"export_license[0].id": str(export.id), "export_license[0].item": str(name.id)},
+            format="multipart",
+        )
+
+        self.assertEqual(response.status_code, 200, response.data)
+        export.refresh_from_db()
+        self.assertEqual(export.item_id, name.id)
+        self.assertEqual(export.description, "Existing assembly")
+        self.assertEqual(licence.export_license.count(), 1)
 
     def test_update_sion_norm_without_touching_other_export_fields(self):
         """The exact real-world payload shape the Overview page's inline

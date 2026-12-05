@@ -123,8 +123,16 @@ def _on_row(sender, instance, raw=False, **kwargs):
 @receiver(post_save, sender="license.LicenseImportItemsModel", dispatch_uid="dec50_audit_import_item_save")
 @_safe
 def _on_import_item(sender, instance, raw=False, **kwargs):
-    if not raw:
-        mark_licences([instance.license_id])
+    if raw:
+        return
+    update_fields = kwargs.get("update_fields")
+    balance_cache_fields = {
+        "available_quantity", "debited_quantity", "allotted_quantity",
+        "allotted_value", "debited_value", "available_value",
+    }
+    if update_fields is not None and set(update_fields).issubset(balance_cache_fields):
+        return
+    mark_licences([instance.license_id])
 
 
 @receiver(post_save, sender="allotment.AllotmentItems", dispatch_uid="dec50_audit_allotment_item_save")

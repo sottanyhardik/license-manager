@@ -3,6 +3,7 @@ import uuid
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.test import TestCase
+from django.urls import reverse
 from rest_framework import status
 from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
@@ -10,6 +11,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from apps.accounts.permissions import CompanyPermission
 from apps.core.models import CompanyModel, HSCodeModel, ItemNameModel, PortModel
 from apps.core.serializers.models import CompanySerializer
+from apps.license.models import LicenceAllocationConfiguration, LicenseDetailsModel
 
 
 User = get_user_model()
@@ -33,6 +35,22 @@ class LicenseActionAuthorizationTests(TestCase):
         )
 
         self.assertEqual(response.status_code, status.HTTP_403_FORBIDDEN)
+
+    def test_license_viewer_cannot_publish_an_allocation_draft(self):
+        user = User.objects.create_user(username="allocation-draft-viewer")
+        user.groups.add(Group.objects.get_or_create(name="LICENSE_VIEWER")[0])
+        licence = LicenseDetailsModel.objects.create(license_number="AUTH-ALLOCATION-001")
+        configuration = LicenceAllocationConfiguration.objects.create(license=licence, name="Protected draft")
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(user).access_token}")
+
+        detail_url = reverse("license:allocation-configurations-detail", args=[configuration.pk])
+        publish_url = reverse("license:allocation-configurations-publish", args=[configuration.pk])
+        self.assertEqual(client.get(detail_url).status_code, status.HTTP_200_OK)
+        self.assertEqual(client.post(publish_url, {}, format="json").status_code, status.HTTP_403_FORBIDDEN)
+        configuration.refresh_from_db()
+        self.assertEqual(configuration.status, LicenceAllocationConfiguration.STATUS_DRAFT)
+        self.assertIsNone(configuration.published_at)
 
 
 class MasterDataAuthorizationTests(TestCase):

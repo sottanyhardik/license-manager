@@ -1,5 +1,6 @@
 from pathlib import Path
 from datetime import date
+from types import SimpleNamespace
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
@@ -123,6 +124,35 @@ def test_async_ledger_upload_dispatches_the_registered_worker_task(monkeypatch):
     assert response.status_code == status.HTTP_202_ACCEPTED
     assert len(dispatched) == 2
     assert all(queue == "celery" for _, queue in dispatched)
+
+
+@pytest.mark.parametrize("failed_index", [0, 1])
+def test_async_ledger_upload_keeps_trackable_tasks_when_a_dispatch_fails(monkeypatch, failed_index):
+    path = LEDGER_FIXTURE_DIR / "L1.csv"
+    uploaded_file = SimpleUploadedFile("L1.csv", path.read_bytes(), content_type="text/csv")
+    attempted_licences = []
+
+    def dispatch(*, args, queue):
+        licence = args[0]["lic_no"]
+        attempted_licences.append(licence)
+        if len(attempted_licences) - 1 == failed_index:
+            raise RuntimeError("broker connection details")
+        return SimpleNamespace(id="accepted-task")
+
+    monkeypatch.setattr(process_single_license_task, "apply_async", dispatch)
+
+    response = LedgerUploadView()._handle_async([uploaded_file], 50 * 1024 * 1024)
+
+    assert response.status_code == status.HTTP_202_ACCEPTED
+    assert len(attempted_licences) == 2
+    assert response.data["file_tasks"] == [{
+        "file": "L1.csv", "total": 1,
+        "tasks": [{"task_id": "accepted-task", "license": attempted_licences[1 - failed_index]}],
+    }]
+    assert response.data["errors"] == [{
+        "file": "L1.csv",
+        "error": f"Could not queue licence {attempted_licences[failed_index]}.",
+    }]
 
 
 @pytest.mark.django_db

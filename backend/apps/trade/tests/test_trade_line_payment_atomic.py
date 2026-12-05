@@ -51,8 +51,6 @@ def test_destroy_rolls_back_on_failure(test_trade):
 
 @pytest.mark.django_db
 def test_payment_api_update_and_delete_success_path_unchanged(authenticated_client, test_trade):
-    # NOTE: POST is not exercised: pre-existing bug, perform_create injects
-    # created_by which LicenseTradePayment does not have (unchanged by this batch).
     pay = LicenseTradePayment.objects.create(trade=test_trade, amount=Decimal("10.50"), note="ok")
     url = reverse("trade:trade-payment-detail", args=[pay.pk])
     r = authenticated_client.patch(url, {"note": "changed"}, format="json")

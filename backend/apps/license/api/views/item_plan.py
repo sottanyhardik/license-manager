@@ -105,7 +105,7 @@ class LicenseItemPlanViewSet(viewsets.ModelViewSet):
         LicenseItemPlan.objects
         .select_related(
             "import_item", "import_item__license", "item_name", "license",
-            "planning_rule", "modified_by",
+            "planning_rule", "planning_group", "planning_group_item", "planning_group_item__canonical_item", "modified_by",
         )
         .order_by("pk")
     )
@@ -174,6 +174,8 @@ class LicenseItemPlanViewSet(viewsets.ModelViewSet):
         relation remains intact.
         """
         instance = self.get_object()
+        if (instance.allocation_provenance or {}).get("strategy") == "UNIVERSAL_ALLOCATION":
+            raise PermissionDenied("Committed allocation plan lines are immutable.")
         from apps.allotment.models import AllotmentItems
 
         if instance.child_membership_id or AllotmentItems.objects.filter(plan_line=instance).exists():

@@ -131,7 +131,7 @@ describe("Item Report — licence-wise views", () => {
         expect(within(list).queryByText("Palm kernel oil shipment")).not.toBeInTheDocument();
         expect(calls("/drilldown/")).toHaveLength(0);
         await user.click(screen.getByRole("button", { name: "Show licence references" }));
-        expect(await screen.findByText(/BOE-7788/)).toBeInTheDocument();
+        expect(await screen.findByText(/BOE-7788/)).toHaveTextContent("BOE-7788 (01-02-2026) · Qty 120.125 · CIF 600.00 · Import item #3");
         expect(screen.getByText(/INV-2026-9/)).toBeInTheDocument();
         expect(new URL(calls("/drilldown/")[0], "http://x").searchParams.get("key")).toBe(PKO.key);
     });

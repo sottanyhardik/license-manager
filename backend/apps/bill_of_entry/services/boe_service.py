@@ -12,6 +12,7 @@ import logging
 from decimal import ROUND_HALF_EVEN, Decimal
 from typing import Any
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.db.models import ProtectedError
 from rest_framework.exceptions import ValidationError
@@ -697,7 +698,15 @@ def merge_boe(target_boe, source_boe_id: int, *, user=None) -> dict[str, Any]:
                 survivor.allotment.add(*removed_allotment_ids)
 
             # Frees the (number, date) constraint; skipped rows cascade-delete.
-            removed.delete()
+            try:
+                removed.delete()
+            except DjangoValidationError as exc:
+                raise ValueError("; ".join(exc.messages)) from exc
+
+        try:
+            _sync_allocation_utilisations(survivor.pk, bound_only=True)
+        except DjangoValidationError as exc:
+            raise ValueError("; ".join(exc.messages)) from exc
 
         survivor.port_id = port_id
         survivor.save(update_fields=["port"])
@@ -1310,12 +1319,25 @@ def save_boe_with_rows(*, instance=None, validated_data, item_rows=None, allotme
         else:
             if user_pk is not None:
                 validated_data.setdefault('modified_by', user)
-            boe = _update_boe(instance, validated_data, item_rows, allotments)
+            try:
+                boe = _update_boe(instance, validated_data, item_rows, allotments)
+            except DjangoValidationError as exc:
+                raise ValidationError({"item_details": exc.messages}) from exc
 
         from apps.license.services.item_group_attribution import attribute_boe_documents
 
         attribute_boe_documents([boe.pk], apply=True)
+        try:
+            _sync_allocation_utilisations(boe.pk)
+        except DjangoValidationError as exc:
+            raise ValidationError({"item_details": exc.messages}) from exc
         return boe
+
+
+def _sync_allocation_utilisations(boe_id, *, bound_only=False):
+    from apps.license.services.allocation_boe_utilisation import sync_boe_allocation_utilisations
+
+    return sync_boe_allocation_utilisations(boe_id, bound_only=bound_only)
 
 
 def _create_boe(validated_data, item_rows, allotments):
@@ -1340,7 +1362,12 @@ def _create_boe(validated_data, item_rows, allotments):
             allotment.is_boe = True
             allotment.save()
 
+    row_keys = set()
     for item_data in item_rows:
+        key = (_item_pk(item_data.get("sr_number")), item_data.get("transaction_type", DEBIT))
+        if key in row_keys:
+            raise ValidationError({"item_details": "Duplicate source import item and transaction type."})
+        row_keys.add(key)
         RowDetails.objects.create(bill_of_entry=boe, **item_data)
     return boe
 

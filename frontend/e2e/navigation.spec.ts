@@ -40,8 +40,19 @@ async function mockShell(page: Page) {
   }, user);
   await page.route((url) => url.pathname.startsWith("/api/"), async (route) => {
     const pathname = new URL(route.request().url()).pathname;
-    const body = pathname.endsWith("/auth/me/") ? user : { results: [], count: 0 };
-    await route.fulfill({ contentType: "application/json", body: JSON.stringify(body) });
+    if (pathname.endsWith("/auth/me/")) {
+      await route.fulfill({ json: user });
+      return;
+    }
+    if (pathname === "/api/reports/item-report/products/") {
+      await route.fulfill({ json: { products: [], items: [], reconciliation: { reconciled: true, metrics: {} } } });
+      return;
+    }
+    if (/^\/api\/reports\/(item|planned)-report\/$/.test(pathname)) {
+      await route.fulfill({ json: { items: [], total_items: 0 } });
+      return;
+    }
+    await route.fulfill({ json: { results: [], count: 0 } });
   });
 }
 

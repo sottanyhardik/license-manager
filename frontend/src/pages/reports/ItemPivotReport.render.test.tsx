@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import api from "../../api/axios";
@@ -528,6 +529,11 @@ const ITEM_SUMMARY_OLIVE = {
     total_qty: "50.00", allotted_qty: "0.00", allotted_cif: "0.00", boe_used_qty: "0.00", boe_used_cif: "0.00",
     balance_qty: "50.00", unit_price: null, planned_qty: "0.00", planned_cif: "0.00",
 };
+const ITEM_SUMMARY_TITANIUM = {
+    canonical_item_id: 3, item_name: "TITANIUM DIOXIDE", sion: "A3627", hsn_codes: ["32061110"], license_count: 3,
+    total_qty: "10.00", allotted_qty: "0.00", allotted_cif: "0.00", boe_used_qty: "0.00", boe_used_cif: "0.00",
+    balance_qty: "10.00", unit_price: null, planned_qty: "0.00", planned_cif: "0.00",
+};
 const ITEM_SUMMARY_PAYLOAD = {
     ...REPORT_DATA,
     groups: [{
@@ -563,18 +569,80 @@ describe("ItemPivotReport — Item Summary table for non-C969 norms", () => {
         expect(screen.queryByText("EXCEPTIONS")).not.toBeInTheDocument();
         expect(screen.queryByText("AVG PRICE")).not.toBeInTheDocument();
 
-        // A calculated zero shows as 0.00 and a missing value (no unit price) as "—" — never a blank cell that could hide
+        // A calculated zero uses the column's precision and a missing price uses "—".
         // real transactions; the subtotal's unit price is RUTILE's, the only priced row.
         const bodyRows = Array.from(table.querySelectorAll("tbody tr, tfoot tr")).map((tr) => Array.from(tr.querySelectorAll("td")).map((td) => td.textContent));
         expect(bodyRows).toEqual([
-            ["RUTILE", "A3627", "32061190", "25", "1,000.00", "0.00", "0.00", "200.00", "300.00", "800.00", "1.60", "100.00", "160.00"],
-            ["OLIVE OIL", "E1, E5", "15091000, 15099090", "2", "50.00", "0.00", "0.00", "0.00", "0.00", "50.00", "—", "0.00", "0.00"],
-            ["SUBTOTAL", "1,050.00", "0.00", "0.00", "200.00", "300.00", "850.00", "1.60", "100.00", "160.00"],
+            ["RUTILE", "A3627", "32061190", "25", "1,000.000", "0.000", "0.00", "200.000", "300.00", "800.000", "1.60", "100.000", "160.00"],
+            ["OLIVE OIL", "E1", "15091000, 15099090", "2", "50.000", "0.000", "0.00", "0.000", "0.00", "50.000", "—", "0.000", "0.00"],
+            ["SUBTOTAL", "1,050.000", "0.000", "0.00", "200.000", "300.00", "850.000", "1.60", "100.000", "160.00"],
         ]);
     });
 });
 
 describe("ItemPivotReport — canonical Item Summary across report views", () => {
+    it("displays the canonical matrix date and signed CIF with the workbook precision", async () => {
+        const group = ITEM_SUMMARY_PAYLOAD.groups[0];
+        const totals = { items: {}, total_cif: "250000", debited_cif: "425000.12",
+            allotted_cif: "0", planned_cif: "0", balance_cif: "-175000.12" };
+        mockApi({ ...ITEM_SUMMARY_PAYLOAD, groups: [{
+            ...group, license_count: 1, totals,
+            licenses: [{ license_id: 1, license_number: "COMMITTED-LICENCE", expiry_date: "2027-06-03", ...totals }],
+        }] });
+
+        render(<MemoryRouter><ItemPivotReport /></MemoryRouter>);
+        fireEvent.click((await screen.findAllByRole("button", { name: /E1/ }))[0]);
+        fireEvent.click(await screen.findByRole("button", { name: "Notification NOTIF-1 · Global Exim (1)" }));
+        const licenceRow = screen.getByRole("link", { name: "COMMITTED-LICENCE" }).closest("tr")!;
+        expect(within(licenceRow).getByText("03-06-2027")).toBeInTheDocument();
+        expect(within(licenceRow).getByText("-1,75,000.12")).toBeInTheDocument();
+    });
+
+    it("shows every mapped product plus Unmapped Items and hides technical drilldowns", async () => {
+        const unmapped = { ...ITEM_SUMMARY_OLIVE, canonical_item_id: null, item_name: "NOT ATTRIBUTED (TARGET MISSING)", source_records: [{ reason: "target_missing" }] };
+        const rutile = { ...ITEM_SUMMARY_RUTILE, import_items: [{ import_item_id: 1, license_id: 10, license_number: "3411007772", serial_number: 1, description: "Rutile", hsn_code: "32061190" }] };
+        const rows = [
+            rutile,
+            ITEM_SUMMARY_TITANIUM,
+            { ...ITEM_SUMMARY_TITANIUM, canonical_item_id: 4, item_name: "PP" },
+            { ...ITEM_SUMMARY_TITANIUM, canonical_item_id: 5, item_name: "SODA ASH" },
+            { ...ITEM_SUMMARY_TITANIUM, canonical_item_id: 6, item_name: "ALUMINIUM OXIDE" },
+            ITEM_SUMMARY_OLIVE,
+            unmapped,
+        ];
+        mockApi({ ...ITEM_SUMMARY_PAYLOAD, grand_total: { ...ITEM_SUMMARY_PAYLOAD.grand_total, item_summary: rows } });
+
+        render(<ItemPivotReport />);
+        fireEvent.click((await screen.findAllByRole("button", { name: /E1/ }))[0]);
+
+        const summary = (await screen.findByText("TOTAL SUMMARY — ALL NOTIFICATIONS")).closest("div.mt-4") as HTMLElement;
+        const rowNames = Array.from(summary.querySelectorAll("tbody tr td:first-child")).map((td) => td.textContent);
+        expect(rowNames).toEqual(["RUTILE", "TITANIUM DIOXIDE", "PP", "SODA ASH", "ALUMINIUM OXIDE", "OLIVE OIL", "Unmapped Item"]);
+        expect(within(summary).getByRole("rowgroup", { name: "Unmapped Items" })).toBeInTheDocument();
+        expect(within(summary).queryByText(/Attribution exceptions/)).not.toBeInTheDocument();
+        expect(within(summary).queryByText(/Licence import items/)).not.toBeInTheDocument();
+    });
+
+    it("renders separate canonical item rows by each normalized SION returned by the backend", async () => {
+        const e1 = { ...ITEM_SUMMARY_OLIVE, canonical_item_id: 2, item_name: "OLIVE OIL", sion: "E1", sions: ["E1", "E5"], total_qty: "50.00", balance_qty: "50.00" };
+        const e5 = { ...ITEM_SUMMARY_OLIVE, canonical_item_id: 2, item_name: "OLIVE OIL", sion: "E5", sions: ["E1", "E5"], hsn_codes: ["00150990"], total_qty: "175000.125", balance_qty: "175000.125" };
+        mockApi({ ...ITEM_SUMMARY_PAYLOAD, grand_total: {
+            ...ITEM_SUMMARY_PAYLOAD.grand_total,
+            item_summary: [e1, e5],
+            item_summary_totals: { ...ITEM_SUMMARY_PAYLOAD.grand_total.item_summary_totals, total_qty: "175050.125", balance_qty: "175050.125" },
+        } });
+
+        render(<ItemPivotReport />);
+        fireEvent.click((await screen.findAllByRole("button", { name: /E1/ }))[0]);
+
+        const summary = (await screen.findByText("TOTAL SUMMARY — ALL NOTIFICATIONS")).closest("div.mt-4") as HTMLElement;
+        const rows = within(summary).getAllByRole("link", { name: "OLIVE OIL" }).map((link) => link.closest("tr")!);
+        expect(rows).toHaveLength(2);
+        expect(within(rows[0]).getByRole("link", { name: "E1" })).toBeInTheDocument();
+        expect(within(rows[1]).getByRole("link", { name: "E5" })).toBeInTheDocument();
+        expect(within(rows[1]).getAllByText("1,75,000.125")).toHaveLength(2);
+    });
+
     it("shows exact canonical names and a separate Unmapped Items section", async () => {
         const unmapped = { ...ITEM_SUMMARY_OLIVE, canonical_item_id: null, item_name: "Fruit juice stock", product_category: "FRUIT JUICE" };
         mockApi({ ...ITEM_SUMMARY_PAYLOAD, grand_total: {
@@ -587,7 +655,7 @@ describe("ItemPivotReport — canonical Item Summary across report views", () =>
         const summary = (await screen.findByText("TOTAL SUMMARY — ALL NOTIFICATIONS")).closest("div.mt-4") as HTMLElement;
         const unmappedGroup = within(summary).getByRole("rowgroup", { name: "Unmapped Items" });
         expect(within(unmappedGroup).getByText("Unmapped Item")).toBeInTheDocument();
-        expect(within(summary).getByText("OLIVE OIL", { exact: true })).toBeInTheDocument();
+        expect(within(summary).getByRole("link", { name: "OLIVE OIL" })).toBeInTheDocument();
         expect(within(summary).queryByText("FRUIT JUICE")).not.toBeInTheDocument();
         expect(within(summary).queryByText("Fruit juice stock")).not.toBeInTheDocument();
     });
@@ -606,12 +674,12 @@ describe("ItemPivotReport — canonical Item Summary across report views", () =>
         render(<ItemPivotReport />);
         fireEvent.click((await screen.findAllByRole("button", { name: /C969/ }))[0]);
 
-        expect(await screen.findByText("OLIVE OIL", { exact: true })).toBeInTheDocument();
+        expect(await screen.findByText("TOTAL SUMMARY — ALL NOTIFICATIONS")).toBeInTheDocument();
         expect(screen.getByRole("heading", { name: "C969 Entitlement by Category" })).toBeInTheDocument();
         expect(screen.getByText("AIR FILTER", { exact: true })).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Notification NOTIF-1 · Global Exim (0)" }));
         expect(await screen.findByRole("heading", { name: "Item Summary — Notification NOTIF-1 · Global Exim" })).toBeInTheDocument();
-        expect(screen.getByText("OLIVE OIL", { exact: true })).toBeInTheDocument();
+        expect(screen.getAllByRole("link", { name: "OLIVE OIL" }).length).toBeGreaterThan(0);
         expect(screen.getByRole("heading", { name: "C969 Entitlement by Category" })).toBeInTheDocument();
         expect(screen.getByText("AIR FILTER", { exact: true })).toBeInTheDocument();
     });

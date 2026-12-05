@@ -1,0 +1,82 @@
+Created input file: /Users/drushahardiksottany/PycharmProjects/license-manager/udin_list.txt
+Add genuine UDINs to this file and run again.
+No genuine UDINs available to verify.
+
+DGFT UDIN VERIFICATION STARTED
+UDINs loaded: 1
+Maximum checks: 1000
+Endpoint: https://www.dgft.gov.in/CP/downloadfileservlet/download?UDIN=
+
+####################################################################################################
+CHECK 1/1
+UDIN: UDIN00451863AM26
+[FULL URL] https://www.dgft.gov.in/CP/downloadfileservlet/download?UDIN=VURJTjAwNDUxODYzQU0yNg%3D%3D
+
+====================================================================================================
+[REQUEST URL] https://www.dgft.gov.in/CP/downloadfileservlet/download?UDIN=VURJTjAwNDUxODYzQU0yNg%3D%3D
+[HTTP STATUS] 200
+[FINAL URL] https://www.dgft.gov.in/CP/downloadfileservlet/download?UDIN=VURJTjAwNDUxODYzQU0yNg%3D%3D
+[TIME] 0.26 seconds
+[CONTENT TYPE] text/html;charset=utf-8
+[SIZE] 23342 bytes
+[RESULT] HTTP SUCCESS
+[VERIFICATION STATUS] Valid
+[DOWNLOAD URL] https://www.dgft.gov.in/CP/downloadfileservlet/downloadfileservlet/download?isDownload=true&UDIN=MTE5NTkyNTh-VURJTjAwNDUxODYzQU0yNg==
+[ISSUE DATE] 
+[DOCUMENT TYPE] 
+[ISSUING OFFICE] Export House Status Valid Until Bank Details Bank Name Branch Name Report generated on 05/12/2026 13:13:40 by 125.20.138.162
+
+====================================================================================================
+VERIFICATION FINISHED
+Total processed: 1
+Valid documents: 1
+CSV: /Users/drushahardiksottany/PycharmProjects/license-manager/dgft_udin_results/verification_results.csv
+Excel: /Users/drushahardiksottany/PycharmProjects/license-manager/dgft_udin_results/verification_results.xlsx
+Log: /Users/drushahardiksottany/PycharmProjects/license-manager/dgft_udin_results/request_log.txt
+Generated candidates: 1001
+First: UDIN00534604AM26
+Last: UDIN00535604AM26
+Created source file: /Users/drushahardiksottany/PycharmProjects/license-manager/publicly_sourced_udins.txt
+
+DGFT VERIFICATION STARTED
+Generated candidates: 1001
+Publicly sourced UDINs: 0
+Eligible for verification: 0
+
+========== COMPLETE ==========
+Verified: 0
+Valid: 0
+Excel: /Users/drushahardiksottany/PycharmProjects/license-manager/dgft_udin_results/verification_results.xlsx
+CSV: /Users/drushahardiksottany/PycharmProjects/license-manager/dgft_udin_results/verification_results.csv
+Log: /Users/drushahardiksottany/PycharmProjects/license-manager/dgft_udin_results/request_log.txt
+
+DGFT VERIFICATION STARTED
+Generated candidates: 1001
+Range start: UDIN00534604AM26
+Range end: UDIN00535604AM26
+Candidate count: 1001
+
+Testing known UDIN against DGFT
+
+TEST UDIN: UDIN00534604AM26
+
+====================================================================================================
+[FULL REQUEST URL] https://www.dgft.gov.in/CP/downloadfileservlet/download?UDIN=VURJTjAwNTM0NjA0QU0yNg%3D%3D
+[HTTP STATUS] 200
+[FINAL URL] https://www.dgft.gov.in/CP/downloadfileservlet/download?UDIN=VURJTjAwNTM0NjA0QU0yNg%3D%3D
+[RESPONSE TIME] 0.17 seconds
+[CONTENT TYPE] text/html;charset=utf-8
+[RESPONSE SIZE] 23339 bytes
+[VERIFICATION STATUS] Valid
+[DOWNLOAD URL] https://www.dgft.gov.in/CP/downloadfileservlet/downloadfileservlet/download?isDownload=true&UDIN=MTg4MjM2MzR-VURJTjAwNTM0NjA0QU0yNg==
+[ISSUE DATE] 
+[DOCUMENT TYPE] 
+[ISSUING OFFICE] Export House Status Valid Until Bank Details Bank Name Branch Name Report generated on 05/12/2026 13:17:21 by 125.20.138.162
+
+========== FINISHED ==========
+Candidates generated: 1001
+UDINs tested: 1
+Excel: /Users/drushahardiksottany/PycharmProjects/license-manager/dgft_udin_results/verification_results.xlsx
+CSV: /Users/drushahardiksottany/PycharmProjects/license-manager/dgft_udin_results/verification_results.csv
+Log: /Users/drushahardiksottany/PycharmProjects/license-manager/dgft_udin_results/request_log.txt
+Candidates: /Users/drushahardiksottany/PycharmProjects/license-manager/dgft_udin_results/udin_candidates.txt

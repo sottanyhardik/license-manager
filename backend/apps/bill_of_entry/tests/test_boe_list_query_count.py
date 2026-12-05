@@ -9,6 +9,8 @@ from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
 
 from apps.reconciliation.tests.test_reconciliation import ReconciliationFixtureMixin
+from apps.license.models import LicenseExportItemModel
+from apps.license.services.effective_cif_mode import effective_source_row_cif_available
 
 
 class BoeListQueryCountTests(ReconciliationFixtureMixin, TestCase):
@@ -44,6 +46,65 @@ class BoeListQueryCountTests(ReconciliationFixtureMixin, TestCase):
         self.assertEqual(item_by_id, [], "sr_number must be prefetched, not fetched per row")
         license_by_id = [s for s in sqls if s.startswith('SELECT "license_licensedetailsmodel"') and 'WHERE "license_licensedetailsmodel"."id" =' in s]
         self.assertEqual(license_by_id, [], "license must be prefetched, not fetched per row")
+
+
+    def test_individual_item_cif_mode_batches_source_row_balances(self):
+        self.license.individual_item_cif_override = True
+        self.license.save(update_fields=["individual_item_cif_override"])
+        from decimal import Decimal
+
+        self.item.cif_fc = Decimal("1000.00")
+        self.item.save(update_fields=["cif_fc"])
+        items = [self.item]
+        for serial in range(2, 7):
+            item = self.make_item(self.license, serial)
+            item.cif_fc = Decimal("1000.00")
+            item.save(update_fields=["cif_fc"])
+            items.append(item)
+        for item in items:
+            boe = self.make_boe(self.company, port=self.port)
+            self.make_debit_row(boe, item, Decimal("10.00"))
+
+        sqls, results = self._capture()
+        self.assertEqual(len(results), 6)
+        rowdetail_balance_queries = [
+            s for s in sqls
+            if 'FROM "bill_of_entry_rowdetails"' in s
+            and '"bill_of_entry_rowdetails"."sr_number_id" IN' in s
+        ]
+        self.assertLessEqual(
+            len(rowdetail_balance_queries),
+            2,
+            "individual-item authoritative CIF balances must be batched, not calculated once per BOE row",
+        )
+
+
+    def test_individual_item_cif_batch_value_matches_authoritative_helper_with_license_cap(self):
+        self.license.individual_item_cif_override = True
+        self.license.save(update_fields=["individual_item_cif_override"])
+        from decimal import Decimal
+
+        self.item.cif_fc = Decimal("1000.00")
+        self.item.save(update_fields=["cif_fc"])
+        LicenseExportItemModel.objects.create(
+            license=self.license,
+            description="Export cap",
+            net_quantity=Decimal("1.00"),
+            cif_fc=Decimal("50.00"),
+        )
+        boe = self.make_boe(self.company, port=self.port)
+        self.make_debit_row(boe, self.item, Decimal("0.00"))
+
+        _, results = self._capture()
+        expected = effective_source_row_cif_available(
+            licence=self.license,
+            item=self.item,
+            legacy_available=lambda: Decimal(str(self.item.available_value_calculated or 0)),
+        )
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["item_details"][0]["authoritative_available_cif"], str(expected))
+        self.assertEqual(str(expected), "50.00")
 
     def test_totals_values_match_row_sums(self):
         self._make(3)

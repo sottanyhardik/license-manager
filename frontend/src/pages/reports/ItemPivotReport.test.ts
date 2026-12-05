@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildItemPivotReportPath, itemSummaryName, itemSummaryRowsFromMatrix, itemSummarySubtotal, toFiniteNumber, visibleItemFields } from "./itemPivotReportUtils";
+import { buildItemPivotItemReportUrl, buildItemPivotReportPath, itemSummaryName, itemSummaryRowsFromMatrix, itemSummarySubtotal, toFiniteNumber, visibleItemFields } from "./itemPivotReportUtils";
 
 describe("ItemPivotReport helpers", () => {
     it("builds encoded item-pivot report URLs from active filters", () => {
@@ -43,6 +43,15 @@ describe("ItemPivotReport helpers", () => {
         expect(toFiniteNumber("not-a-number", 3)).toBe(3);
         expect(toFiniteNumber(Number.POSITIVE_INFINITY, 2)).toBe(2);
     });
+
+    it("builds Item Report drill-through URLs with preserved base filters and canonical product/norm filters", () => {
+        expect(buildItemPivotItemReportUrl({ canonicalItemId: 7, itemName: "RUTILE", sion: "A3627" })).toBe(
+            "/reports/item-report?min_balance=200&min_avail_qty=0&license_status=active&purchase_status=G2%2CHF%2CGE%2CMI%2CSM%2CGO%2CCO%2CUNASSIGNED&planning_status=planned&item_names=7&norms=A3627",
+        );
+        expect(buildItemPivotItemReportUrl({ canonicalItemId: null, itemName: "Unmapped Item", sion: "A3627" })).toBe(
+            "/reports/item-report?min_balance=200&min_avail_qty=0&license_status=active&purchase_status=G2%2CHF%2CGE%2CMI%2CSM%2CGO%2CCO%2CUNASSIGNED&planning_status=planned&unmapped_items=1&norms=A3627",
+        );
+    });
 });
 
 describe("ItemPivotReport empty field columns", () => {
@@ -53,7 +62,15 @@ describe("ItemPivotReport empty field columns", () => {
     const item = { key: "FRUIT", product_category: "FRUIT" };
     const keysOf = (group: any) => visibleItemFields(item, group).map(({ key }) => key);
 
-    it("keeps HSN CODE and DESCRIPTION even when they carry no value", () => {
+    it("keeps the reference quantity and CIF columns even when they carry no value", () => {
+        const zeroPosition = {
+            total_qty: 0, allotted_qty: 0, allotted_cif: 0, debited_qty: 0, boe_used_cif: 0,
+            balance_qty: 0, plan_qty: 0, planned_cif: 0,
+        };
+        expect(keysOf(groupWith([zeroPosition], {}))).toEqual([
+            "hsn_code", "description", "total_qty", "allotted_qty", "allotted_cif",
+            "debited_qty", "boe_used_cif", "balance_qty", "plan_qty", "planned_cif",
+        ]);
         expect(keysOf(groupWith([{}], {}))).toEqual(["hsn_code", "description"]);
     });
 
@@ -131,8 +148,8 @@ describe("Item Summary names", () => {
         expect(itemSummaryRowsFromMatrix(group)[0].item_name).toBe("Unmapped Item");
     });
 
-    it("preserves the canonical name and the explicit unattributed usage label", () => {
+    it("preserves the canonical name and simplifies unattributed usage labels", () => {
         expect(itemSummaryName({ canonical_item_id: 7, item_name: "Some Item" })).toBe("Some Item");
-        expect(itemSummaryName({ canonical_item_id: null, item_name: "NOT ATTRIBUTED (TARGET MISSING)" })).toBe("NOT ATTRIBUTED (TARGET MISSING)");
+        expect(itemSummaryName({ canonical_item_id: null, item_name: "NOT ATTRIBUTED (TARGET MISSING)" })).toBe("Unmapped Item");
     });
 });

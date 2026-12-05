@@ -72,17 +72,27 @@ const LicenseDownloadRequestDetail = lazyLoadWithRetry(() => import("../pages/Li
 const BoeDetailPage = lazy(() => import("../pages/bill-of-entry/BoeDetailPage"));
 
 const LicensePlanningWorkspace = lazy(() => import("../pages/planning/LicensePlanningWorkspace"));
+const PlanningGroupWorkspace = lazy(() => import("../pages/planning-groups/PlanningGroupWorkspace"));
 const PDFViewer = lazy(() => import("../pages/PDFViewer"));
 
-function OpenLicenceInList() {
-    const { id } = useParams<{ id: string }>();
+
+function NormDesignerRedirect() {
     const location = useLocation();
     const params = new URLSearchParams(location.search);
-    const requested = params.get("tab");
+    params.set("view", "rules");
+    return <Navigate to={{ pathname: "/planning", search: params.toString(), hash: location.hash }} replace />;
+}
+
+function OpenLicenceInList() {
+    const { id, section } = useParams<{ id: string; section?: string }>();
+    const location = useLocation();
+    const params = new URLSearchParams(location.search);
+    const requested = params.get("tab") || section;
     params.delete("tab");
-    const tab = requested === "planning" || requested === "plan" ? "plan"
+    const tab = requested === "planning" || requested === "plan" || requested === "allocations" || requested === "allocation-rules" ? "plan"
         : requested === "items" || requested === "import-item" ? "import-item"
         : requested === "boes" || requested === "allotments" ? "boe-allotment"
+        : requested === "reconciliation" ? "reconciliation"
         : requested === "transactions" || requested === "invoice-ledger" ? "invoices" : "overview";
     const summary = useLicenseOverviewSummary(id);
     if (summary.isPending) return <PageLoader />;
@@ -161,6 +171,11 @@ export default function AppRoutes() {
                 <Route path="/planning" element={
                     <ProtectedRoute requiredRole={ROLES.LICENSE_MANAGER}>
                         <AdminLayout><LicensePlanningWorkspace /></AdminLayout>
+                    </ProtectedRoute>
+                } />
+                <Route path="/planning-groups" element={
+                    <ProtectedRoute requiredRole={ROLES.LICENSE_MANAGER}>
+                        <AdminLayout><PlanningGroupWorkspace /></AdminLayout>
                     </ProtectedRoute>
                 } />
 
@@ -309,7 +324,7 @@ export default function AppRoutes() {
                     </ProtectedRoute>
                 } />
 
-                {["/licenses/:id", "/licenses/:id/overview", "/licenses/:id/balance"].map((path) => (
+                {["/licenses/:id", "/licenses/:id/overview", "/licenses/:id/balance", "/licenses/:id/workspace", "/licenses/:id/workspace/:section"].map((path) => (
                     <Route key={path} path={path} element={
                         <ProtectedRoute requiredAnyRole={LICENSE_ROLES}>
                             <OpenLicenceInList />
@@ -340,6 +355,11 @@ export default function AppRoutes() {
                 <Route path="/masters" element={
                     <ProtectedRoute>
                         <AdminLayout><MastersHub /></AdminLayout>
+                    </ProtectedRoute>
+                } />
+                <Route path="/masters/norm-designer" element={
+                    <ProtectedRoute requiredRole={ROLES.LICENSE_MANAGER}>
+                        <NormDesignerRedirect />
                     </ProtectedRoute>
                 } />
                 {/* One route for the list and `/masters/:entity/:id` (record opened inline in its row), so moving

@@ -20,8 +20,16 @@ from rest_framework.test import APIClient
 from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.allotment.models import AllotmentModel, AllotmentItems
+from apps.bill_of_entry.models import BillOfEntryModel
 from apps.core.models import CompanyModel, ItemNameModel
-from apps.license.models import LicenseDetailsModel, LicenseExportItemModel, LicenseImportItemsModel, LicenseItemPlan
+from apps.license.models import (
+    LicenseDetailsModel,
+    LicenseExportItemModel,
+    LicenseImportItemsModel,
+    LicenseItemPlan,
+    PlanningGroup,
+    PlanningGroupItem,
+)
 from apps.license.services.plan_enforcement import plan_line_status_for
 
 User = get_user_model()
@@ -456,11 +464,47 @@ class TestPlanLineLedgerResidual:
         assert plan_line_status_for(veg_oil_split["pko_line"])["remaining_quantity"] == Decimal("40")
         assert plan_line_status_for(veg_oil_split["cheese_line"])["remaining_quantity"] == Decimal("60")
 
-    def test_stale_plan_line_id_is_rejected_without_raw_availability_fallback(
+    def test_stale_plan_line_id_is_ignored_and_current_plan_target_is_used(
         self, allotment_client, allotment_obj, veg_oil_split,
     ):
-        # A nonexistent legacy projection id cannot influence resolution; a
-        # target without a current plan is rejected instead.
+        stale_line = LicenseItemPlan.objects.create(
+            license=veg_oil_split["license"],
+            import_item=veg_oil_split["import_item"],
+            item_name=veg_oil_split["cheese_line"].item_name,
+            planned_quantity=Decimal("999.000"),
+            planned_cif_fc=Decimal("999.00"),
+            remaining_quantity=Decimal("999.000"),
+            remaining_cif_fc=Decimal("999.00"),
+            is_active=False,
+            is_cancelled=True,
+        )
+
+        resp = allotment_client.post(
+            f"/api/allotment-actions/{allotment_obj.id}/allocate-items/",
+            {
+                "allocations": [{
+                    "item_id": veg_oil_split["import_item"].id,
+                    "qty": "5",
+                    "cif_fc": "9.00",
+                    "plan_line_id": stale_line.pk,
+                    "planning_target_item_id": veg_oil_split["pko_line"].item_name_id,
+                    "allocation_basis": "PLAN",
+                    "search_mode": "PLAN",
+                }],
+            },
+            format="json",
+        )
+
+        assert resp.status_code == 201, resp.data
+        created = AllotmentItems.objects.get(id=resp.data["created_items"][0]["id"])
+        assert created.plan_line_id == veg_oil_split["pko_line"].pk
+        assert created.plan_line_id != stale_line.pk
+        assert created.planning_target_item_id == veg_oil_split["pko_line"].item_name_id
+        assert plan_line_status_for(stale_line)["used_quantity"] == Decimal("0.000")
+
+    def test_unknown_planning_target_is_rejected_without_raw_availability_fallback(
+        self, allotment_client, allotment_obj, veg_oil_split,
+    ):
         resp = allotment_client.post(
             f"/api/allotment-actions/{allotment_obj.id}/allocate-items/",
             {"allocations": [{"item_id": veg_oil_split["import_item"].id, "qty": "5", "cif_fc": "9.00",
@@ -470,6 +514,96 @@ class TestPlanLineLedgerResidual:
         assert resp.status_code == 400, resp.data
         assert resp.data["success"] == 0
         assert resp.data["errors"][0]["code"] == "NO_PLANNED_BALANCE"
+
+    def test_allotment_item_serializer_keeps_plan_line_read_only(self):
+        from apps.allotment.api.serializers import AllotmentItemSerializer
+
+        serializer = AllotmentItemSerializer()
+
+        assert serializer.fields["plan_line"].read_only is True
+
+    def test_planning_group_confirmed_plan_allocation_retains_plan_provenance(
+        self, allotment_client, allotment_obj, veg_oil_split,
+    ):
+        group = PlanningGroup.objects.create(
+            name="ALLOTMENT PG PROVENANCE",
+            planning_mode=PlanningGroup.VALUE_OPTIMIZATION,
+            owner_approved=True,
+        )
+        member = PlanningGroupItem.objects.create(
+            group=group,
+            canonical_item=veg_oil_split["pko_line"].item_name,
+            priority=1,
+            rate_mode=PlanningGroupItem.FIXED_RATE,
+            rate=Decimal("1.80"),
+        )
+        plan_line = veg_oil_split["pko_line"]
+        plan_line.planning_group = group
+        plan_line.planning_group_item = member
+        plan_line.allocation_provenance = {
+            "planning_group_id": group.pk,
+            "planning_group_item_id": member.pk,
+            "source": "planning_group_confirmation",
+        }
+        plan_line.save(update_fields=["planning_group", "planning_group_item", "allocation_provenance"])
+
+        response = _allocate(
+            allotment_client,
+            allotment_obj,
+            veg_oil_split["import_item"].id,
+            "20.000",
+            "36.00",
+            plan_line_id=plan_line.id,
+        )
+
+        assert response.status_code == 201, response.data
+        created = response.data["created_items"][0]
+        assert created["plan_line_id"] == plan_line.pk
+        assert created["planning_group_id"] == group.pk
+        assert created["planning_group_item_id"] == member.pk
+        assert created["planning_target_item_id"] == plan_line.item_name_id
+        detail = response.data["allotment"]["allotment_details"][0]
+        assert detail["plan_line"] == plan_line.pk
+        assert detail["planning_group_id"] == group.pk
+        assert detail["planning_group_item_id"] == member.pk
+        allocation = AllotmentItems.objects.get(allotment=allotment_obj, item=veg_oil_split["import_item"])
+        assert allocation.plan_line_id == plan_line.pk
+        assert allocation.planning_target_item_id == plan_line.item_name_id
+        assert allocation.plan_line.planning_group_id == group.pk
+        assert allocation.plan_line.planning_group_item_id == member.pk
+        residual = plan_line_status_for(plan_line)
+        assert residual["used_quantity"] == Decimal("20.000")
+        assert residual["remaining_quantity"] == Decimal("20")
+        assert residual["used_cif_fc"] == Decimal("36.00")
+        assert residual["remaining_cif_fc"] == Decimal("36.00")
+
+    def test_boe_linked_allotment_still_consumes_plan_line_once(
+        self, allotment_client, allotment_obj, veg_oil_split,
+    ):
+        created = AllotmentItems.objects.create(
+            allotment=allotment_obj,
+            item=veg_oil_split["import_item"],
+            plan_line=veg_oil_split["pko_line"],
+            planning_target_item=veg_oil_split["pko_line"].item_name,
+            allocation_basis="PLAN",
+            search_mode="PLAN",
+            qty=Decimal("20.000"),
+            cif_fc=Decimal("36.00"),
+        )
+        boe = BillOfEntryModel.objects.create(
+            company=allotment_obj.company,
+            bill_of_entry_number="PLANLINK001",
+            bill_of_entry_date=date.today(),
+        )
+        boe.allotment.add(allotment_obj)
+
+        residual = plan_line_status_for(veg_oil_split["pko_line"])
+
+        assert created.pk
+        assert residual["used_quantity"] == Decimal("20.000")
+        assert residual["remaining_quantity"] == Decimal("20")
+        assert residual["used_cif_fc"] == Decimal("36.00")
+        assert residual["remaining_cif_fc"] == Decimal("36.00")
 
     def test_deleting_ledger_debit_restores_the_same_plan_line(
         self, allotment_client, allotment_obj, veg_oil_split,

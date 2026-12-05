@@ -852,9 +852,19 @@ class LicenseDetailsSerializer(LicenseWriteMixin, serializers.ModelSerializer):
 
         if 'export_license' in data and data['export_license']:
             export_errors = []
-            for index, item in enumerate(data['export_license']):
+            item_name_field = LicenseExportItemSerializer().fields['item']
+            for item in data['export_license']:
                 item_errors = {}
-                is_existing = _nested_item_id(item) in existing_export_ids
+                item_id = _nested_item_id(item)
+                is_existing = item_id in existing_export_ids
+                if is_existing:
+                    item['id'] = item_id
+
+                if 'item' in item:
+                    try:
+                        item['item'] = item_name_field.run_validation(item['item'])
+                    except ValidationError as exc:
+                        item_errors['item'] = exc.detail
 
                 # HS Code is not required for export items (can be blank)
                 # Removed: if not item.get('hs_code'):

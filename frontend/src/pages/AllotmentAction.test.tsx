@@ -124,6 +124,20 @@ describe("AllotmentAction canonical paired Max", () => {
 
     afterEach(() => vi.clearAllMocks());
 
+    it("reuses a reservation command key when the same draft is retried after a lost response", async () => {
+        mockedPost.mockRejectedValueOnce(new Error("Network Error"));
+        renderScreen();
+        await screen.findByPlaceholderText("Qty");
+        fireEvent.click(screen.getAllByRole("button", { name: "Max" })[0]);
+        fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+        await screen.findByText("Network Error");
+        fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+        await waitFor(() => expect(mockedPost).toHaveBeenCalledTimes(2));
+        const firstKey = mockedPost.mock.calls[0][2]?.headers?.["Idempotency-Key"];
+        expect(firstKey).toEqual(expect.any(String));
+        expect(mockedPost.mock.calls[1][2]?.headers?.["Idempotency-Key"]).toBe(firstKey);
+    });
+
     it("uses the API's atomic Qty/CIF pair on repeated Max clicks and persists that exact pair", async () => {
         renderScreen();
 
@@ -150,7 +164,7 @@ describe("AllotmentAction canonical paired Max", () => {
                 allocation_basis: "PLAN",
                 planning_target_item_id: "216",
             })],
-        });
+        }, { headers: { "Idempotency-Key": expect.any(String) } });
     });
 
     it("updates Value from Qty and clamps both fields to the server Max pair", async () => {

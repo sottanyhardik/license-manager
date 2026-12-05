@@ -33,7 +33,21 @@ describe("ActiveLicenses", () => {
 
         await waitFor(() => {
             expect(mockedOpenAuthedFile).toHaveBeenCalledWith(
-                "reports/active-licenses/?format=excel&days=45",
+                "reports/active-licenses/?format=excel&days=45&license_type=all",
+                expect.stringMatching(/^active-licenses_\d{4}-\d{2}-\d{2}\.xlsx$/),
+            );
+        });
+    });
+
+    it("includes the selected licence type in the active-license export URL", async () => {
+        render(<ActiveLicenses />, { wrapper: MemoryRouter });
+
+        fireEvent.change(screen.getByLabelText("Licence type"), { target: { value: "mitc" } });
+        fireEvent.click(screen.getByRole("button", { name: /download excel report/i }));
+
+        await waitFor(() => {
+            expect(mockedOpenAuthedFile).toHaveBeenCalledWith(
+                "reports/active-licenses/?format=excel&days=30&license_type=mitc",
                 expect.stringMatching(/^active-licenses_\d{4}-\d{2}-\d{2}\.xlsx$/),
             );
         });

@@ -33,7 +33,7 @@ const ALL = [row(1, 10, true), row(2, 10, false), row(3, 11, false)];
 const COUNTS = { all: 3, planned: 1, unplanned: 2 };
 
 function reportFor(url: string) {
-    const status = new URLSearchParams(url.split("?")[1]).get("planning_status") ?? "all";
+    const status = new URLSearchParams(url.split("?")[1]).get("planning_status") ?? "planned";
     const items = status === "planned" ? ALL.filter((r) => r.is_planned) : status === "unplanned" ? [] : ALL;
     return { report_date: "2026-11-20", total_items: items.length, planning_status: status, planning_counts: COUNTS, items };
 }
@@ -51,17 +51,18 @@ beforeEach(() => {
 });
 
 describe("Item Report — Planning Status", () => {
-    it("loads ALL items by default without an item-name or search query, with backend counts", async () => {
+    it("loads planned items by default without an item-name or search query, with backend counts", async () => {
         render(<MemoryRouter><ItemReport /></MemoryRouter>);
         await userEvent.click(screen.getByRole("tab", { name: "By import item" }));
         await waitFor(() => expect(lastCall()).toContain("format=json"));
-        expect(lastCall()).not.toContain("planning_status");
+        expect(lastCall()).toContain("planning_status=planned");
         expect(await screen.findByText("Item 1")).toBeInTheDocument();
-        expect(screen.getByText("Item 2")).toBeInTheDocument();
+        expect(screen.queryByText("Item 2")).not.toBeInTheDocument();
         const select = screen.getByRole("combobox", { name: "Planning Status" });
-        expect(within(select).getByRole("option", { name: "All Items (3)" })).toBeInTheDocument();
-        expect(within(select).getByRole("option", { name: "Planned (1)" })).toBeInTheDocument();
-        expect(within(select).getByRole("option", { name: "Unplanned (2)" })).toBeInTheDocument();
+        expect(select).toHaveValue("planned");
+        expect(within(select).getByRole("option", { name: "Planned only (1)" })).toBeInTheDocument();
+        expect(within(select).getByRole("option", { name: "All licences (3)" })).toBeInTheDocument();
+        expect(within(select).getByRole("option", { name: "Unplanned only (2)" })).toBeInTheDocument();
         expect(screen.queryByText("Select Filters to View Report")).not.toBeInTheDocument();
     });
 
@@ -78,15 +79,15 @@ describe("Item Report — Planning Status", () => {
         expect(select).toHaveValue("planned");
         await user.selectOptions(select, "unplanned");
         expect(await screen.findByText("No unplanned items match the current filters", {}, { timeout: 3000 })).toBeInTheDocument();
-        expect(lastCall()).toContain("planning_status=unplanned");
+        await waitFor(() => expect(lastCall()).toContain("planning_status=unplanned"));
     });
 });
 
 describe("planning_status query parameter", () => {
-    it("is sent only for planned / unplanned and never by the Planned Report by default", () => {
+    it("sends explicit Item Report status and omits it for Planned Report", () => {
         expect(buildItemReportPath({ format: "json", planningStatus: "planned" })).toContain("planning_status=planned");
         expect(buildItemReportPath({ format: "excel", planningStatus: "unplanned" })).toContain("planning_status=unplanned");
-        expect(buildItemReportPath({ format: "json", planningStatus: "all" })).not.toContain("planning_status");
+        expect(buildItemReportPath({ format: "json", planningStatus: "all" })).toContain("planning_status=all");
         expect(buildItemReportPath({ format: "json" })).not.toContain("planning_status");
         expect(buildPlannedReportPath({ format: "json", planningStatus: "all" })).not.toContain("planning_status");
     });

@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
 from django.test import TestCase
 from django.urls import reverse
 
@@ -223,6 +224,477 @@ class DuplicateDebitsQueryTests(ReconciliationFixtureMixin, TestCase):
         self.assertFalse(any(r["trade_id"] == trade.id for r in rows))
 
 
+class DuplicateSourceQueryTests(ReconciliationFixtureMixin, TestCase):
+    def test_detects_duplicate_sale_invoice_source_reference(self):
+        company = self.make_company()
+        buyer = self.make_company("Buyer Co")
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        source_reference = f"SRC-DUP-{uuid.uuid4().int % 999999:06d}"
+        trade_a = LicenseTrade.objects.create(
+            direction=LicenseTrade.DIR_SALE,
+            from_company=company,
+            to_company=buyer,
+            invoice_number=f"INV-DUP-A-{uuid.uuid4().int % 999999:06d}",
+            invoice_date=datetime.now().date(),
+            source_document_number=source_reference,
+        )
+        trade_b = LicenseTrade.objects.create(
+            direction=LicenseTrade.DIR_SALE,
+            from_company=company,
+            to_company=buyer,
+            invoice_number=f"INV-DUP-B-{uuid.uuid4().int % 999999:06d}",
+            invoice_date=trade_a.invoice_date,
+            source_document_number=source_reference,
+        )
+        self.make_trade_line(trade_a, item, cif_fc=Decimal("100.00"), qty_kg=Decimal("10.0000"))
+        self.make_trade_line(trade_b, item, cif_fc=Decimal("100.00"), qty_kg=Decimal("10.0000"))
+
+        rows = reconciliation_queries.duplicate_sources()
+
+        matching = [row for row in rows if row["duplicate_type"] == "DUPLICATE_TRADE_SOURCE_REFERENCE" and source_reference in row["source_reference"]]
+        self.assertEqual(len(matching), 1)
+        self.assertEqual(set(matching[0]["source_ids"]), {trade_a.id, trade_b.id})
+        self.assertEqual(matching[0]["canonical_source_id"], trade_a.id)
+        self.assertIn("source_document_number", matching[0]["evidence"])
+
+    def test_similar_sales_with_distinct_invoice_references_are_not_duplicate_sources(self):
+        company = self.make_company()
+        buyer = self.make_company("Buyer Co")
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        trade_a = LicenseTrade.objects.create(
+            direction=LicenseTrade.DIR_SALE,
+            from_company=company,
+            to_company=buyer,
+            invoice_number=f"INV-A-{uuid.uuid4().int % 999999:06d}",
+            invoice_date=datetime.now().date(),
+        )
+        trade_b = LicenseTrade.objects.create(
+            direction=LicenseTrade.DIR_SALE,
+            from_company=company,
+            to_company=buyer,
+            invoice_number=f"INV-B-{uuid.uuid4().int % 999999:06d}",
+            invoice_date=trade_a.invoice_date,
+        )
+        self.make_trade_line(trade_a, item, cif_fc=Decimal("100.00"), qty_kg=Decimal("10.0000"))
+        self.make_trade_line(trade_b, item, cif_fc=Decimal("100.00"), qty_kg=Decimal("10.0000"))
+
+        rows = reconciliation_queries.duplicate_sources()
+
+        duplicate_trade_ids = {source_id for row in rows for source_id in row.get("source_ids", [])}
+        self.assertNotIn(trade_a.id, duplicate_trade_ids)
+        self.assertNotIn(trade_b.id, duplicate_trade_ids)
+
+
+    def test_same_source_document_number_for_different_parties_is_not_duplicate(self):
+        company_a = self.make_company("Seller A")
+        company_b = self.make_company("Seller B")
+        buyer_a = self.make_company("Buyer A")
+        buyer_b = self.make_company("Buyer B")
+        source_reference = f"SRC-SHARED-{uuid.uuid4().int % 999999:06d}"
+        trade_a = LicenseTrade.objects.create(
+            direction=LicenseTrade.DIR_SALE,
+            from_company=company_a,
+            to_company=buyer_a,
+            invoice_number=f"INV-SHARED-A-{uuid.uuid4().int % 999999:06d}",
+            invoice_date=datetime.now().date(),
+            source_document_number=source_reference,
+        )
+        trade_b = LicenseTrade.objects.create(
+            direction=LicenseTrade.DIR_SALE,
+            from_company=company_b,
+            to_company=buyer_b,
+            invoice_number=f"INV-SHARED-B-{uuid.uuid4().int % 999999:06d}",
+            invoice_date=trade_a.invoice_date,
+            source_document_number=source_reference,
+        )
+
+        rows = reconciliation_queries.duplicate_sources()
+
+        duplicate_trade_ids = {source_id for row in rows for source_id in row.get("source_ids", [])}
+        self.assertNotIn(trade_a.id, duplicate_trade_ids)
+        self.assertNotIn(trade_b.id, duplicate_trade_ids)
+
+    def test_detects_duplicate_sale_source_line_identity(self):
+        company = self.make_company()
+        buyer = self.make_company("Buyer Co")
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        source_line_uuid = uuid.uuid4()
+        trade_a = LicenseTrade.objects.create(
+            direction=LicenseTrade.DIR_SALE,
+            from_company=company,
+            to_company=buyer,
+            invoice_number=f"INV-LINE-A-{uuid.uuid4().int % 999999:06d}",
+            invoice_date=datetime.now().date(),
+        )
+        trade_b = LicenseTrade.objects.create(
+            direction=LicenseTrade.DIR_SALE,
+            from_company=company,
+            to_company=buyer,
+            invoice_number=f"INV-LINE-B-{uuid.uuid4().int % 999999:06d}",
+            invoice_date=trade_a.invoice_date,
+        )
+        line_a = self.make_trade_line(trade_a, item, cif_fc=Decimal("100.00"), qty_kg=Decimal("10.0000"))
+        line_b = self.make_trade_line(trade_b, item, cif_fc=Decimal("100.00"), qty_kg=Decimal("10.0000"))
+        LicenseTradeLine.objects.filter(pk__in=[line_a.pk, line_b.pk]).update(transaction_pair_uuid=source_line_uuid)
+
+        rows = reconciliation_queries.duplicate_sources()
+
+        matching = [row for row in rows if row["duplicate_type"] == "DUPLICATE_TRADE_SOURCE_LINE" and str(source_line_uuid) in row["source_reference"]]
+        self.assertEqual(len(matching), 1)
+        self.assertEqual(set(matching[0]["source_ids"]), {line_a.id, line_b.id})
+        self.assertEqual(matching[0]["canonical_source_id"], line_a.id)
+        self.assertIn("transaction_pair_uuid", matching[0]["evidence"])
+
+    def test_legitimate_sale_purchase_counterpart_lines_are_not_duplicate_source_lines(self):
+        company = self.make_company()
+        buyer = self.make_company("Buyer Co")
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        source_line_uuid = uuid.uuid4()
+        sale = LicenseTrade.objects.create(
+            direction=LicenseTrade.DIR_SALE,
+            from_company=company,
+            to_company=buyer,
+            invoice_number=f"INV-LINE-SALE-{uuid.uuid4().int % 999999:06d}",
+            invoice_date=datetime.now().date(),
+        )
+        purchase = LicenseTrade.objects.create(
+            direction=LicenseTrade.DIR_PURCHASE,
+            from_company=company,
+            to_company=buyer,
+            invoice_number=f"INV-LINE-PURCHASE-{uuid.uuid4().int % 999999:06d}",
+            invoice_date=sale.invoice_date,
+        )
+        sale_line = self.make_trade_line(sale, item, cif_fc=Decimal("100.00"), qty_kg=Decimal("10.0000"))
+        purchase_line = self.make_trade_line(purchase, item, cif_fc=Decimal("100.00"), qty_kg=Decimal("10.0000"))
+        sale_line.counterpart_line = purchase_line
+        sale_line.transaction_pair_uuid = source_line_uuid
+        sale_line.save(update_fields=["counterpart_line", "transaction_pair_uuid"])
+        purchase_line.counterpart_line = sale_line
+        purchase_line.transaction_pair_uuid = source_line_uuid
+        purchase_line.save(update_fields=["counterpart_line", "transaction_pair_uuid"])
+
+        rows = reconciliation_queries.duplicate_sources()
+
+        matching = [row for row in rows if row["duplicate_type"] == "DUPLICATE_TRADE_SOURCE_LINE" and str(source_line_uuid) in row["source_reference"]]
+        self.assertEqual(matching, [])
+
+    def test_detects_duplicate_active_formal_invoice_boe_allocation_rows(self):
+        company = self.make_company()
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        boe = self.make_boe(company)
+        row = self.make_debit_row(boe, item, cif_fc=Decimal("100.00"), qty=Decimal("10.000"))
+        trade = self.make_sale_trade(company)
+        line = self.make_trade_line(trade, item, cif_fc=Decimal("100.00"), qty_kg=Decimal("10.0000"))
+        first = InvoiceBOEAllocation.objects.create(
+            trade_line=line,
+            row_details=row,
+            allocated_qty=Decimal("10.0000"),
+            allocated_cif_fc=Decimal("100.000"),
+            allocated_cif_inr=Decimal("8450.000"),
+            status=InvoiceBOEAllocation.STATUS_ACTIVE,
+            is_current=True,
+        )
+        second = InvoiceBOEAllocation.objects.create(
+            trade_line=line,
+            row_details=row,
+            allocated_qty=Decimal("10.0000"),
+            allocated_cif_fc=Decimal("100.000"),
+            allocated_cif_inr=Decimal("8450.000"),
+            status=InvoiceBOEAllocation.STATUS_ACTIVE,
+            is_current=True,
+        )
+
+        rows = reconciliation_queries.duplicate_sources()
+
+        matching = [row for row in rows if row["duplicate_type"] == "DUPLICATE_FORMAL_INVOICE_BOE_ALLOCATION"]
+        self.assertEqual(len(matching), 1)
+        self.assertEqual(set(matching[0]["source_ids"]), {first.id, second.id})
+        self.assertEqual(matching[0]["canonical_source_id"], first.id)
+        self.assertIn("trade_line_id", matching[0]["evidence"])
+
+    def test_duplicate_sources_api_and_summary_expose_count(self):
+        company = self.make_company()
+        buyer = self.make_company("Buyer Co")
+        source_reference = f"SRC-DUP-API-{uuid.uuid4().int % 999999:06d}"
+        LicenseTrade.objects.create(
+            direction=LicenseTrade.DIR_SALE,
+            from_company=company,
+            to_company=buyer,
+            invoice_number=f"INV-DUP-API-A-{uuid.uuid4().int % 999999:06d}",
+            invoice_date=datetime.now().date(),
+            source_document_number=source_reference,
+        )
+        LicenseTrade.objects.create(
+            direction=LicenseTrade.DIR_SALE,
+            from_company=company,
+            to_company=buyer,
+            invoice_number=f"INV-DUP-API-B-{uuid.uuid4().int % 999999:06d}",
+            invoice_date=datetime.now().date(),
+            source_document_number=source_reference,
+        )
+        user = User.objects.create_user(username="recon-duplicate-source-api", is_superuser=True)
+        client = APIClient()
+        client.force_authenticate(user)
+
+        detail = client.get(reverse("reconciliation:reconciliation-duplicate-sources"))
+        summary = client.get(reverse("reconciliation:reconciliation-summary"))
+
+        self.assertEqual(detail.status_code, 200, detail.json())
+        rows = detail.json().get("results", detail.json())
+        self.assertTrue(any(row["duplicate_type"] == "DUPLICATE_TRADE_SOURCE_REFERENCE" for row in rows))
+        self.assertEqual(summary.status_code, 200, summary.json())
+        self.assertGreaterEqual(summary.json()["duplicate_sources"], 1)
+
+
+class MissingDirectSaleSourceQueryTests(ReconciliationFixtureMixin, TestCase):
+    def test_detects_import_item_with_missing_direct_sale_source_coverage(self):
+        company = self.make_company()
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        item.quantity = Decimal("100.000")
+        item.available_quantity = Decimal("90.000")
+        item.cif_fc = Decimal("1000.00")
+        item.available_value = Decimal("900.00")
+        item.save(update_fields=["quantity", "available_quantity", "cif_fc", "available_value"])
+
+        rows = reconciliation_queries.missing_direct_sale_source()
+
+        matching = [row for row in rows if row["import_item_id"] == item.id]
+        self.assertEqual(len(matching), 1)
+        self.assertEqual(matching[0]["exception_type"], "MISSING_DIRECT_SALE_SOURCE")
+        self.assertEqual(matching[0]["direct_sale_source_status"], "INCOMPLETE")
+        self.assertEqual(matching[0]["license_number"], license_obj.license_number)
+        self.assertEqual(matching[0]["stored_available_quantity"], Decimal("90.000"))
+        self.assertEqual(matching[0]["canonical_available_quantity"], Decimal("100.000"))
+
+    def test_excludes_verified_zero_direct_sale_source_items(self):
+        company = self.make_company()
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+
+        rows = reconciliation_queries.missing_direct_sale_source()
+
+        self.assertFalse(any(row["import_item_id"] == item.id for row in rows))
+
+    def test_missing_direct_sale_source_api_and_summary_expose_count(self):
+        company = self.make_company()
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        item.quantity = Decimal("100.000")
+        item.available_quantity = Decimal("90.000")
+        item.cif_fc = Decimal("1000.00")
+        item.available_value = Decimal("900.00")
+        item.save(update_fields=["quantity", "available_quantity", "cif_fc", "available_value"])
+        user = User.objects.create_user(username="recon-missing-direct-sale-api", is_superuser=True)
+        client = APIClient()
+        client.force_authenticate(user)
+
+        detail = client.get(reverse("reconciliation:reconciliation-missing-direct-sale-source"))
+        summary = client.get(reverse("reconciliation:reconciliation-summary"))
+
+        self.assertEqual(detail.status_code, 200, detail.json())
+        rows = detail.json().get("results", detail.json())
+        self.assertTrue(any(row["import_item_id"] == item.id for row in rows))
+        self.assertEqual(summary.status_code, 200, summary.json())
+        self.assertGreaterEqual(summary.json()["missing_direct_sale_source"], 1)
+
+
+class StaleCachedBalanceReconciliationTests(ReconciliationFixtureMixin, TestCase):
+    def test_detects_stale_cached_available_quantity_with_formula_components(self):
+        company = self.make_company()
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        item.quantity = Decimal("100.000")
+        item.debited_quantity = Decimal("10.000")
+        item.allotted_quantity = Decimal("5.000")
+        item.available_quantity = Decimal("90.000")
+        item.cif_fc = Decimal("1000.00")
+        item.debited_value = Decimal("100.00")
+        item.allotted_value = Decimal("50.00")
+        item.available_value = Decimal("900.00")
+        item.save(update_fields=[
+            "quantity", "debited_quantity", "allotted_quantity", "available_quantity",
+            "cif_fc", "debited_value", "allotted_value", "available_value",
+        ])
+
+        rows = reconciliation_queries.stale_cached_balances()
+
+        matching = [row for row in rows if row["import_item_id"] == item.id]
+        self.assertEqual(len(matching), 1)
+        row = matching[0]
+        self.assertEqual(row["exception_type"], "STALE_CACHED_BALANCE")
+        self.assertEqual(row["stored_available_quantity"], Decimal("90.000"))
+        self.assertEqual(row["canonical_available_quantity"], Decimal("85.000"))
+        self.assertEqual(row["original_quantity"], Decimal("100.000"))
+        self.assertEqual(row["verified_debited_quantity"], Decimal("10.000"))
+        self.assertEqual(row["outstanding_allotted_quantity"], Decimal("5.000"))
+        self.assertEqual(row["verified_direct_sale_quantity"], Decimal("0.000"))
+        self.assertEqual(row["source_completeness"], "INCOMPLETE")
+        self.assertIn("stored_available_quantity", row["discrepancies"])
+        self.assertIn("No direct-sale source rows prove whether the stale cache is direct-sale consumption or a cache error.", row["warnings"])
+
+    def test_excludes_items_whose_cached_available_quantity_matches_canonical_formula(self):
+        company = self.make_company()
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        item.quantity = Decimal("100.000")
+        item.debited_quantity = Decimal("10.000")
+        item.allotted_quantity = Decimal("5.000")
+        item.available_quantity = Decimal("85.000")
+        item.cif_fc = Decimal("1000.00")
+        item.debited_value = Decimal("100.00")
+        item.allotted_value = Decimal("50.00")
+        item.available_value = Decimal("850.00")
+        item.save(update_fields=[
+            "quantity", "debited_quantity", "allotted_quantity", "available_quantity",
+            "cif_fc", "debited_value", "allotted_value", "available_value",
+        ])
+
+        rows = reconciliation_queries.stale_cached_balances()
+
+        self.assertFalse(any(row["import_item_id"] == item.id for row in rows))
+
+    def test_stale_cached_balance_api_and_summary_expose_count(self):
+        company = self.make_company()
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        item.quantity = Decimal("100.000")
+        item.debited_quantity = Decimal("10.000")
+        item.available_quantity = Decimal("99.000")
+        item.cif_fc = Decimal("1000.00")
+        item.debited_value = Decimal("100.00")
+        item.available_value = Decimal("999.00")
+        item.save(update_fields=["quantity", "debited_quantity", "available_quantity", "cif_fc", "debited_value", "available_value"])
+        user = User.objects.create_user(username="recon-stale-api", is_superuser=True)
+        client = APIClient()
+        client.force_authenticate(user)
+
+        detail = client.get(reverse("reconciliation:reconciliation-stale-cached-balances"))
+        summary = client.get(reverse("reconciliation:reconciliation-summary"))
+
+        self.assertEqual(detail.status_code, 200, detail.json())
+        rows = detail.json().get("results", detail.json())
+        self.assertTrue(any(row["import_item_id"] == item.id for row in rows))
+        self.assertEqual(summary.status_code, 200, summary.json())
+        self.assertGreaterEqual(summary.json()["stale_cached_balances"], 1)
+
+    def test_recalculate_cached_balance_dry_run_does_not_mutate_or_log(self):
+        company = self.make_company()
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        item.quantity = Decimal("100.000")
+        item.debited_quantity = Decimal("10.000")
+        item.available_quantity = Decimal("99.000")
+        item.cif_fc = Decimal("1000.00")
+        item.debited_value = Decimal("100.00")
+        item.available_value = Decimal("999.00")
+        item.save(update_fields=["quantity", "debited_quantity", "available_quantity", "cif_fc", "debited_value", "available_value"])
+        user = User.objects.create_user(username="recon-stale-dry-run", is_superuser=True)
+        client = APIClient()
+        client.force_authenticate(user)
+
+        response = client.post(reverse("reconciliation:reconciliation-reconcile-cached-balance"), {"import_item_id": item.id, "dry_run": True}, format="json")
+
+        self.assertEqual(response.status_code, 200, response.json())
+        item.refresh_from_db()
+        self.assertEqual(item.available_quantity, Decimal("99.000"))
+        self.assertFalse(ReconciliationLog.objects.filter(license_item=item, action=ReconciliationLog.ACTION_RECALCULATE).exists())
+        self.assertTrue(response.json()["dry_run"])
+        self.assertEqual(Decimal(response.json()["after"]["available_quantity"]), Decimal("90.000"))
+
+    def test_recalculate_cached_balance_rejects_apply_when_direct_sale_source_incomplete(self):
+        company = self.make_company()
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        item.quantity = Decimal("100.000")
+        item.debited_quantity = Decimal("10.000")
+        item.available_quantity = Decimal("99.000")
+        item.cif_fc = Decimal("1000.00")
+        item.debited_value = Decimal("100.00")
+        item.available_value = Decimal("999.00")
+        item.save(update_fields=["quantity", "debited_quantity", "available_quantity", "cif_fc", "debited_value", "available_value"])
+        user = User.objects.create_user(username="recon-stale-apply-incomplete", is_superuser=True)
+        client = APIClient()
+        client.force_authenticate(user)
+
+        response = client.post(reverse("reconciliation:reconciliation-reconcile-cached-balance"), {"import_item_id": item.id, "dry_run": False, "reason": "operator reconciliation"}, format="json")
+
+        self.assertEqual(response.status_code, 409, response.json())
+        item.refresh_from_db()
+        self.assertEqual(item.available_quantity, Decimal("99.000"))
+        self.assertFalse(ReconciliationLog.objects.filter(license_item=item, action=ReconciliationLog.ACTION_RECALCULATE).exists())
+
+    def test_recalculate_cached_balance_rejects_invalid_import_item_id(self):
+        client = APIClient()
+        client.force_authenticate(User.objects.create_user(username="recon-invalid-item", is_superuser=True))
+
+        response = client.post(
+            reverse("reconciliation:reconciliation-reconcile-cached-balance"),
+            {"import_item_id": "invalid", "dry_run": False},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400, response.json())
+        self.assertIn("import_item_id", response.json())
+
+    def test_recalculate_cached_balance_apply_requires_license_manager_role(self):
+        company = self.make_company()
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        trade = self.make_sale_trade(company)
+        self.make_trade_line(trade, item, cif_fc=Decimal("100.00"), qty_kg=Decimal("10.0000"))
+        LicenseImportItemsModel.objects.filter(pk=item.pk).update(
+            quantity=Decimal("100.000"),
+            available_quantity=Decimal("99.000"),
+            cif_fc=Decimal("1000.00"),
+            available_value=Decimal("999.00"),
+        )
+        item.refresh_from_db()
+        user = User.objects.create_user(username="recon-stale-no-license")
+        user.groups.add(Group.objects.get_or_create(name="TRADE_MANAGER")[0], Group.objects.get_or_create(name="BOE_MANAGER")[0])
+        client = APIClient()
+        client.force_authenticate(user)
+
+        response = client.post(reverse("reconciliation:reconciliation-reconcile-cached-balance"), {"import_item_id": item.id, "dry_run": False}, format="json")
+
+        self.assertEqual(response.status_code, 403, response.json())
+        item.refresh_from_db()
+        self.assertEqual(item.available_quantity, Decimal("99.000"))
+
+    def test_recalculate_cached_balance_updates_complete_source_cache_with_audit_log(self):
+        company = self.make_company()
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        trade = self.make_sale_trade(company)
+        self.make_trade_line(trade, item, cif_fc=Decimal("100.00"), qty_kg=Decimal("10.0000"))
+        LicenseImportItemsModel.objects.filter(pk=item.pk).update(
+            quantity=Decimal("100.000"),
+            available_quantity=Decimal("99.000"),
+            cif_fc=Decimal("1000.00"),
+            available_value=Decimal("999.00"),
+        )
+        item.refresh_from_db()
+        user = User.objects.create_user(username="recon-stale-apply", is_superuser=True)
+        client = APIClient()
+        client.force_authenticate(user)
+
+        response = client.post(reverse("reconciliation:reconciliation-reconcile-cached-balance"), {"import_item_id": item.id, "dry_run": False, "reason": "operator reconciliation"}, format="json")
+
+        self.assertEqual(response.status_code, 200, response.json())
+        item.refresh_from_db()
+        self.assertEqual(item.available_quantity, Decimal("90.000"))
+        self.assertEqual(item.available_value, Decimal("900.00"))
+        log = ReconciliationLog.objects.get(license_item=item, action=ReconciliationLog.ACTION_RECALCULATE)
+        self.assertEqual(log.reason, "operator reconciliation")
+        self.assertEqual(log.before["available_quantity"], "99.000")
+        self.assertEqual(log.after["available_quantity"], "90.000")
+
+
 class CifComparisonQueryTests(ReconciliationFixtureMixin, TestCase):
     def test_flags_mismatch_beyond_tolerance(self):
         company = self.make_company()
@@ -255,6 +727,76 @@ class CifComparisonQueryTests(ReconciliationFixtureMixin, TestCase):
         rows = reconciliation_queries.cif_comparison()
 
         self.assertFalse(any(r["trade_id"] == trade.id for r in rows))
+
+
+class QtyComparisonQueryTests(ReconciliationFixtureMixin, TestCase):
+    def test_formal_invoice_boe_allocation_reports_greater_valid_quantity_evidence(self):
+        company = self.make_company()
+        license_obj = self.make_license(company)
+        item = self.make_item(license_obj, 1)
+        boe = self.make_boe(company)
+        row = self.make_debit_row(boe, item, cif_fc=Decimal("300.00"), qty=Decimal("100.000"))
+        trade = self.make_sale_trade(company)
+        trade_line = self.make_trade_line(
+            trade,
+            item,
+            cif_fc=Decimal("300.00"),
+            qty_kg=Decimal("30.0000"),
+        )
+        create_invoice_boe_allocation(
+            trade_line=trade_line,
+            row_details=row,
+            qty=Decimal("30.0000"),
+            cif_fc=Decimal("300.00"),
+            cif_inr=Decimal("300.00") * Decimal("84.5"),
+            user=None,
+        )
+
+        rows = reconciliation_queries.qty_comparison()
+
+        matching = [r for r in rows if r["trade_id"] == trade.id]
+        self.assertEqual(len(matching), 1)
+        self.assertEqual(matching[0]["invoice_total"], Decimal("30.0000"))
+        self.assertEqual(matching[0]["boe_total"], Decimal("100.000"))
+        self.assertEqual(matching[0]["consumption_total"], Decimal("100.000"))
+        self.assertEqual(matching[0]["quantity_source"], "BOE_GREATER_THAN_INVOICE")
+        self.assertTrue(matching[0]["quantity_mismatch"])
+        trade_line.refresh_from_db()
+        row.refresh_from_db()
+        self.assertEqual(trade_line.qty_kg, Decimal("30.0000"))
+        self.assertEqual(row.qty, Decimal("100.000"))
+
+    def test_formal_quantity_rows_do_not_hide_unrelated_legacy_quantity_mismatches(self):
+        company = self.make_company()
+        license_obj = self.make_license(company)
+        formal_item = self.make_item(license_obj, 1)
+        formal_boe = self.make_boe(company)
+        formal_row = self.make_debit_row(formal_boe, formal_item, cif_fc=Decimal("300.00"), qty=Decimal("100.000"))
+        formal_trade = self.make_sale_trade(company)
+        formal_line = self.make_trade_line(
+            formal_trade, formal_item, cif_fc=Decimal("300.00"), qty_kg=Decimal("30.0000"),
+        )
+        create_invoice_boe_allocation(
+            trade_line=formal_line,
+            row_details=formal_row,
+            qty=Decimal("30.0000"),
+            cif_fc=Decimal("300.00"),
+            cif_inr=Decimal("300.00") * Decimal("84.5"),
+            user=None,
+        )
+        legacy_item = self.make_item(license_obj, 2)
+        legacy_boe = self.make_boe(company)
+        self.make_debit_row(legacy_boe, legacy_item, cif_fc=Decimal("200.00"), qty=Decimal("80.000"))
+        legacy_trade = self.make_sale_trade(company, boes=[legacy_boe])
+        self.make_trade_line(legacy_trade, legacy_item, cif_fc=Decimal("200.00"), qty_kg=Decimal("50.0000"))
+
+        rows = reconciliation_queries.qty_comparison()
+
+        self.assertTrue(any(r["trade_id"] == formal_trade.id for r in rows))
+        legacy_match = [r for r in rows if r["trade_id"] == legacy_trade.id]
+        self.assertEqual(len(legacy_match), 1)
+        self.assertEqual(legacy_match[0]["consumption_total"], Decimal("80.000"))
+        self.assertEqual(legacy_match[0]["quantity_source"], "BOE_GREATER_THAN_INVOICE")
 
 
 class MultiBoeMultiInvoiceQueryTests(ReconciliationFixtureMixin, TestCase):
@@ -335,7 +877,8 @@ class SummaryQueryTests(ReconciliationFixtureMixin, TestCase):
         result = reconciliation_queries.summary()
         expected_keys = {
             "total_boe", "total_import_invoices", "matched", "unmatched_boe",
-            "unmatched_invoice", "duplicate_debits", "cif_difference",
+            "unmatched_invoice", "duplicate_debits", "missing_direct_sale_source",
+            "duplicate_sources", "stale_cached_balances", "cif_difference",
         }
         self.assertEqual(set(result.keys()), expected_keys)
 

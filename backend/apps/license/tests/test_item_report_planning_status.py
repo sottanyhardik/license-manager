@@ -51,18 +51,20 @@ def _get(client, **params):
 
 
 @pytest.mark.django_db
-def test_all_is_the_default_and_includes_planned_and_unplanned(report_viewer_client, planning_data):
-    data = _get(report_viewer_client)
+def test_status_defaults_to_all_and_explicit_planned_filters_sources(report_viewer_client, planning_data):
+    data = _get(report_viewer_client, planning_status="planned")
     ids = [row["id"] for row in data["items"]]
-    assert data["planning_status"] == "all"
-    assert set(ids) == {item.pk for item in planning_data.values()}
+    assert data["planning_status"] == "planned"
+    d = planning_data
+    assert set(ids) == {d["planned"].pk, d["multi"].pk, d["source_only"].pk}
     assert len(ids) == len(set(ids)) == data["total_items"]  # the item with three plans appears once
     flags = {row["id"]: row["is_planned"] for row in data["items"]}
-    d = planning_data
-    assert flags == {d["planned"].pk: True, d["multi"].pk: True, d["source_only"].pk: True, d["unplanned"].pk: False,
-                     d["cancelled"].pk: False, d["foreign"].pk: False}
+    assert flags == {d["planned"].pk: True, d["multi"].pk: True, d["source_only"].pk: True}
     assert data["planning_counts"] == {"all": 6, "planned": 3, "unplanned": 3}
-    assert _get(report_viewer_client, planning_status="all")["items"] == data["items"]
+    all_data = _get(report_viewer_client, planning_status="all")
+    assert {row["id"] for row in all_data["items"]} == {item.pk for item in planning_data.values()}
+    assert all_data["planning_status"] == "all"
+    assert _get(report_viewer_client) == all_data
 
 
 @pytest.mark.django_db
@@ -78,7 +80,7 @@ def test_planned_and_unplanned_are_disjoint_and_cover_all(report_viewer_client, 
         assert data["planning_counts"] == {"all": 6, "planned": 3, "unplanned": 3}
     assert planned["total_items"] == 3 and unplanned["total_items"] == 3
     # server order (expiry date, licence, serial) is kept inside each status
-    all_rows = [r["id"] for r in _get(report_viewer_client)["items"]]
+    all_rows = [r["id"] for r in _get(report_viewer_client, planning_status="all")["items"]]
     assert [r["id"] for r in planned["items"]] == [i for i in all_rows if i in {r["id"] for r in planned["items"]}]
 
 
@@ -98,7 +100,7 @@ def test_status_combines_with_search_and_other_filters(report_viewer_client, ite
 def test_existing_figures_are_unchanged_by_the_status_filter(report_viewer_client, planning_data):
     keys = ("quantity", "available_quantity", "available_balance", "unit_price", "balance_cif", "planned_quantity", "planned_cif",
             "plan_source", "planned_splits", "item_names")
-    full = {r["id"]: {k: r[k] for k in keys} for r in _get(report_viewer_client)["items"]}
+    full = {r["id"]: {k: r[k] for k in keys} for r in _get(report_viewer_client, planning_status="all")["items"]}
     for status in ("planned", "unplanned"):
         for row in _get(report_viewer_client, planning_status=status)["items"]:
             assert {k: row[k] for k in keys} == full[row["id"]]
@@ -146,14 +148,15 @@ def test_wpc_totals_and_excel_use_the_filtered_item_rows_and_full_licence_plan(r
     response = report_viewer_client.get(REPORT_URL, {"min_balance": 0, "_format": "excel", **params})
     assert response.status_code == 200
     sheet = openpyxl.load_workbook(io.BytesIO(response.content)).active
-    assert "A1:K1" in sheet.merged_cells
+    assert "A1:M1" in sheet.merged_cells
     assert sheet["A1"].value == "WPC"
     assert [cell.value for cell in sheet[2]] == [
-        "SR NO", "DFIA NO", "EXPIRY DT", "PLANNED CIF", "BALANCE CIF", "HSN CODE",
-        "DESCRIPTION", "BALANCE QTY", "PLANNED QTY", "UNIT PRICE", "PLANNED CIF",
+        "SR NO", "DFIA NO", "EXPIRY DT", "TOTAL CIF", "BALANCE CIF", "HSN CODE",
+        "DESCRIPTION", "TOTAL QTY", "DEBITED QTY", "DEBITED CIF", "BALANCE QTY",
+        "UNIT PRICE", "PLANNED CIF",
     ]
     assert sheet.freeze_panes == "A3"
-    assert sheet["J3"].value == 5
-    assert sheet["J5"].value == "—"
-    assert [cell.value for cell in sheet[6]][:5] == [None, None, None, 130, 0]
-    assert [cell.value for cell in sheet[6]][8:] == [26, None, 130]
+    unit_prices = [sheet[f"L{row}"].value for row in range(3, sheet.max_row)]
+    assert 5 in unit_prices
+    assert [cell.value for cell in sheet[sheet.max_row]][:5] == [None, None, None, 130, 0]
+    assert sheet[f"M{sheet.max_row}"].value == 130

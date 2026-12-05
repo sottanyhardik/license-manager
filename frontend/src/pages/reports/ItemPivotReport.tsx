@@ -23,7 +23,7 @@ import { parseLicenseNumbers } from "./itemPivotFilterHelpers";
 import C969EntitlementTable, { C969GroupSummary } from "./C969EntitlementTable";
 import { openAuthedFile } from "../../utils/documentDownload";
 import { usePurchaseStatusOptions } from "../../hooks/useMasterOptions";
-import { buildItemPivotReportPath, itemSummaryName, itemSummarySubtotal, toFiniteNumber, visibleItemFields, TOTAL_SUMMARY_TITLE, type ItemPivotPathOptions } from "./itemPivotReportUtils";
+import { buildItemPivotItemReportUrl, buildItemPivotReportPath, itemSummaryName, itemSummarySubtotal, toFiniteNumber, visibleItemFields, TOTAL_SUMMARY_TITLE, type ItemPivotPathOptions } from "./itemPivotReportUtils";
 
 // Default Purchase Status selection on first load — Global Exim, MITC,
 // Conversion (matches the bulk License Balance report's default filter).
@@ -208,9 +208,7 @@ function pivotNumber(value: unknown, digits: number) {
     if (value == null || value === '') return '—';
     const n = Number(value);
     if (!Number.isFinite(n)) return '—';
-    // Backend positions are normalized; retain this final display guard so a
-    // malformed response can never present a negative business balance.
-    return Math.max(n, 0).toLocaleString('en-IN', {minimumFractionDigits: digits, maximumFractionDigits: digits});
+    return n.toLocaleString('en-IN', {minimumFractionDigits: digits, maximumFractionDigits: digits});
 }
 
 /** A stale response must never turn serialized decimal zero into an issue. */
@@ -237,7 +235,7 @@ function PivotTotalCells({ group }: { group: any }) {
 const ITEM_SUMMARY_QUANTITY_COLUMNS = [['total_qty', 'TOTAL QTY'], ['allotted_qty', 'ALLOTTED QTY'], ['allotted_cif', 'ALLOTTED CIF'], ['boe_used_qty', 'DEBITED QTY'], ['boe_used_cif', 'DEBITED CIF'], ['balance_qty', 'BALANCE QTY'], ['unit_price', 'UNIT PRICE']];
 const ITEM_SUMMARY_PLAN_COLUMNS = [['planned_qty', 'PLAN QTY'], ['planned_cif', 'PLANNED CIF']];
 // Missing values read "—"; a calculated zero (or a negative value) is shown as the number — a blank cell never hides data.
-const itemSummaryValue = (value: unknown) => (value === null || value === undefined || value === '' || !Number.isFinite(Number(value)) ? '—' : pivotNumber(value, 2));
+const itemSummaryValue = (value: unknown, key: string) => pivotNumber(value, key.endsWith("_qty") ? 3 : 2);
 
 /** Total Summary population and consistency (backend `summary_check`): which notifications' licences it sums, and whether
  * it equals the sum of the notification Item Summaries on every metric. */
@@ -311,59 +309,25 @@ function ItemSummaryTable({ group }: { group: any }) {
     const columns = [...ITEM_SUMMARY_QUANTITY_COLUMNS, ...ITEM_SUMMARY_PLAN_COLUMNS];
     const cellClass = 'border p-2 text-right tabular-nums';
     const renderRow = (item: ItemSummaryRow, index: number) => (
-        <tr key={item.identity_key ?? item.canonical_item_id ?? index} className="hover:bg-muted/30">
+        <tr key={item.identity_key ?? `${item.canonical_item_id ?? "unmapped"}:${item.sion ?? index}`} className="hover:bg-muted/30">
             <td className="border p-2 font-semibold">
-                {itemSummaryName(item)}
-                {!!item.import_items?.length && (
-                    <details className="mt-1 text-xs font-normal">
-                        <summary className="cursor-pointer">Licence import items ({item.import_items.length})</summary>
-                        <ul className="space-y-1 py-1">
-                            {item.import_items.map((source) => (
-                                <li key={source.import_item_id}>
-                                    <Link to={`/licenses/${source.license_id}/overview`} className="text-primary underline">{source.license_number}</Link>
-                                    {' · '}{source.serial_number} · {source.description} · {source.hsn_code || '—'}
-                                </li>
-                            ))}
-                        </ul>
-                    </details>
-                )}
-                {!!item.planning_splits?.length && (
-                    <details className="mt-1 text-xs font-normal">
-                        <summary className="cursor-pointer">Planning splits ({item.planning_splits.length})</summary>
-                        <ul className="space-y-2 py-1">
-                            {item.planning_splits.map((split) => (
-                                <li key={split.id}>
-                                    <div>{split.name} · {split.license_number}</div>
-                                    <div>Planned {pivotNumber(split.planned_quantity, 3)} · Allotted {pivotNumber(split.allotment_quantity, 3)} · BOE {pivotNumber(split.boe_quantity, 3)}</div>
-                                    {!!split.boe_descriptions.length && <div className="text-muted-foreground">{split.boe_descriptions.join(', ')}</div>}
-                                </li>
-                            ))}
-                        </ul>
-                    </details>
-                )}
-                {!!item.source_records?.length && (
-                    <details className="mt-1 text-xs font-normal">
-                        <summary className="cursor-pointer">Attribution exceptions ({item.source_records.length})</summary>
-                        <ul className="space-y-2 py-1">
-                            {item.source_records.map((record, index) => (
-                                <li key={index}>
-                                    <div>{[record.license_number, record.reference, record.transaction_description || record.description, record.hsn_code].filter(Boolean).join(' · ')}</div>
-                                    <div className="text-muted-foreground">
-                                        {record.reason?.replace(/_/g, ' ')}
-                                        {record.qty != null && ` · Qty ${pivotNumber(record.qty, 3)}`}
-                                        {record.cif_fc != null && ` · CIF ${pivotNumber(record.cif_fc, 2)}`}
-                                    </div>
-                                </li>
-                            ))}
-                        </ul>
-                    </details>
-                )}
+                <a className="text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                   href={buildItemPivotItemReportUrl({ canonicalItemId: item.canonical_item_id, itemName: itemSummaryName(item), sion: item.sion })}
+                   target="_blank" rel="noreferrer">
+                    {itemSummaryName(item)}
+                </a>
                 {item.mixed_units && <div className="text-[11px] font-normal text-muted-foreground">Mixed units · {item.units?.join(', ')}</div>}
             </td>
-            <td className="border p-2 text-center">{item.sions?.join(', ') || item.sion || '—'}</td>
+            <td className="border p-2 text-center">
+                {item.sion ? (
+                    <a className="text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                       href={buildItemPivotItemReportUrl({ canonicalItemId: item.canonical_item_id, itemName: itemSummaryName(item), sion: item.sion })}
+                       target="_blank" rel="noreferrer">{item.sion}</a>
+                ) : item.sions?.join(', ') || '—'}
+            </td>
             <td className="border p-2">{item.hsn_codes?.join(', ') || '—'}</td>
             <td className="border p-2 text-right">{item.license_count}</td>
-            {columns.map(([key]) => <td key={key} className={cellClass}>{itemSummaryValue(item[key])}</td>)}
+            {columns.map(([key]) => <td key={key} className={cellClass}>{itemSummaryValue(item[key], key)}</td>)}
         </tr>
     );
 
@@ -392,7 +356,7 @@ function ItemSummaryTable({ group }: { group: any }) {
                     <tfoot>
                         <tr className="bg-muted font-bold">
                             <td colSpan={4} className="border p-2">SUBTOTAL</td>
-                            {columns.map(([key]) => <td key={key} className={cellClass}>{itemSummaryValue(subtotal[key])}</td>)}
+                            {columns.map(([key]) => <td key={key} className={cellClass}>{itemSummaryValue(subtotal[key], key)}</td>)}
                         </tr>
                     </tfoot>
                 </table>
@@ -493,7 +457,7 @@ function CanonicalPivot({ groups, onCondition, onTransfer, onReplan, onIssue, se
                             return <td key={`${item.key}-${key}`} className={cn('border p-2', ['total_qty','allotted_qty','allotted_cif','debited_qty','boe_used_cif','billed_qty','billed_cif','balance_qty','unit_price','restriction_value','plan_qty','planned_cif'].includes(key) && 'text-right', (key === 'debited_qty' || key === 'boe_used_cif') && 'text-orange-700', key === 'allotted_cif' && 'text-blue-700', (key === 'billed_qty' || key === 'billed_cif') && 'text-purple-700', key === 'balance_qty' && 'text-green-700')} style={bg}>{display}</td>;
                         });
                     });
-                    return <tr key={license.license_id} className={cn('align-middle hover:bg-muted/40', license.issue_count && 'border-l-4 border-l-red-600')}><td className="sticky left-0 z-10 border bg-background p-2 text-right">{index + 1}</td><td className="dfia-sticky-cell sticky z-20 border bg-background p-2" style={{left: 58, pointerEvents: 'auto'}}><Link to={`/licenses/${license.license_id}/overview`} className="font-semibold text-primary underline hover:text-primary/80 focus-visible:outline focus-visible:outline-2">{license.license_number}</Link>{license.highest_issue && <Badge variant="destructive" className="ml-1 text-[10px]">{license.highest_issue.replace('_', ' ')}</Badge>}<div className="mt-1 flex flex-col gap-1 text-[11px]">{license.condition_available ? <button type="button" onClick={(event) => { event.stopPropagation(); onCondition(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-warning-text)', backgroundColor: 'var(--tb-warning-soft)', border: '1px solid var(--tb-warning-border, #FAC9A8)'}}><FileText className="size-3.5" aria-hidden="true" />Condition</button> : <button type="button" disabled title="No condition sheet is available" style={{...ACTION_PILL_BASE, opacity: .5}}>Condition</button>}{license.transfer_available ? <button type="button" onClick={(event) => { event.stopPropagation(); onTransfer(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-info-text)', backgroundColor: 'var(--tb-info-soft)', border: '1px solid var(--tb-info-border, #BBD4ED)'}}><ArrowLeftRight className="size-3.5" aria-hidden="true" />Transfer</button> : <button type="button" disabled title="No transfer status is available" style={{...ACTION_PILL_BASE, opacity: .5}}>Transfer</button>}<button type="button" onClick={(event) => { event.stopPropagation(); onReplan(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-brand-active)', backgroundColor: 'var(--tb-brand-50)', border: '1px solid var(--tb-brand-100)'}}><Target className="size-3.5" aria-hidden="true" />Re Plan me</button></div></td><td className="border p-2 whitespace-nowrap">{license.expiry_date || '—'}</td><td className="border p-2 min-w-48 whitespace-normal">{license.exporter || '—'}</td>{['total_cif','debited_cif','allotted_cif','planned_cif','balance_cif'].map(key => <td key={key} className={cn('border p-2 text-right whitespace-nowrap', key === 'debited_cif' && 'text-orange-700', key === 'allotted_cif' && 'text-blue-700', key === 'balance_cif' && 'text-green-700')}>{pivotNumber(license[key], 2)}</td>)}<td className="border p-2 text-center">{license.issue_count ? <button type="button" onClick={() => onIssue(license)}><Badge variant="destructive">{license.issue_count} Issues</Badge></button> : <Badge variant="secondary" className="text-green-700">OK</Badge>}</td>{pivotCells}</tr>;
+                    return <tr key={license.license_id} className={cn('align-middle hover:bg-muted/40', license.issue_count && 'border-l-4 border-l-red-600')}><td className="sticky left-0 z-10 border bg-background p-2 text-right">{index + 1}</td><td className="dfia-sticky-cell sticky z-20 border bg-background p-2" style={{left: 58, pointerEvents: 'auto'}}><Link to={`/licenses/${license.license_id}/overview`} className="font-semibold text-primary underline hover:text-primary/80 focus-visible:outline focus-visible:outline-2">{license.license_number}</Link>{license.highest_issue && <Badge variant="destructive" className="ml-1 text-[10px]">{license.highest_issue.replace('_', ' ')}</Badge>}<div className="mt-1 flex flex-col gap-1 text-[11px]">{license.condition_available ? <button type="button" onClick={(event) => { event.stopPropagation(); onCondition(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-warning-text)', backgroundColor: 'var(--tb-warning-soft)', border: '1px solid var(--tb-warning-border, #FAC9A8)'}}><FileText className="size-3.5" aria-hidden="true" />Condition</button> : <button type="button" disabled title="No condition sheet is available" style={{...ACTION_PILL_BASE, opacity: .5}}>Condition</button>}{license.transfer_available ? <button type="button" onClick={(event) => { event.stopPropagation(); onTransfer(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-info-text)', backgroundColor: 'var(--tb-info-soft)', border: '1px solid var(--tb-info-border, #BBD4ED)'}}><ArrowLeftRight className="size-3.5" aria-hidden="true" />Transfer</button> : <button type="button" disabled title="No transfer status is available" style={{...ACTION_PILL_BASE, opacity: .5}}>Transfer</button>}<button type="button" onClick={(event) => { event.stopPropagation(); onReplan(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-brand-active)', backgroundColor: 'var(--tb-brand-50)', border: '1px solid var(--tb-brand-100)'}}><Target className="size-3.5" aria-hidden="true" />Re Plan me</button></div></td><td className="border p-2 whitespace-nowrap">{formatDate(license.expiry_date) || '—'}</td><td className="border p-2 min-w-48 whitespace-normal">{license.exporter || '—'}</td>{['total_cif','debited_cif','allotted_cif','planned_cif','balance_cif'].map(key => <td key={key} className={cn('border p-2 text-right whitespace-nowrap', key === 'debited_cif' && 'text-orange-700', key === 'allotted_cif' && 'text-blue-700', key === 'balance_cif' && 'text-green-700')}>{pivotNumber(license[key], 2)}</td>)}<td className="border p-2 text-center">{license.issue_count ? <button type="button" onClick={() => onIssue(license)}><Badge variant="destructive">{license.issue_count} Issues</Badge></button> : <Badge variant="secondary" className="text-green-700">OK</Badge>}</td>{pivotCells}</tr>;
                 })}<tr className="border-t-4 border-double border-slate-400 bg-slate-200 font-bold"><td className="sticky left-0 z-10 border bg-slate-200 p-2 text-right" colSpan={2}>TOTAL — {group.license_count} LICENCES</td><td className="border bg-slate-200 p-2">—</td><td className="border bg-slate-200 p-2">—</td>{['total_cif','debited_cif','allotted_cif','planned_cif','balance_cif'].map(key => <td key={key} className="border bg-slate-200 p-2 text-right whitespace-nowrap">{pivotNumber(group.totals?.[key], 2)}</td>)}<td className="border bg-slate-200 p-2">{group.issue_license_count || 'OK'}</td><PivotTotalCells group={group} /></tr></tbody></table></div></CardContent>
         </Card> : null})}
     </div>;

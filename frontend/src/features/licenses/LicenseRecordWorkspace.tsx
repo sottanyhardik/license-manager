@@ -11,6 +11,7 @@ import ImportItemTab from "./tabs/ImportItemTab";
 import BoeAllotmentTab from "./tabs/BoeAllotmentTab";
 import InvoicesTab from "./tabs/InvoicesTab";
 import ReconciliationTab from "./tabs/ReconciliationTab";
+import AllocationRulesTab from "./tabs/AllocationRulesTab";
 import { useLicenceLedger } from "./useLicenceLedger";
 
 // The one licence form (same fields, validation, API and permissions as /licenses/:id/edit), embedded in the
@@ -66,7 +67,10 @@ function PlanningTab({ licenseId }: { licenseId: number }) {
         }
     }, [queryClient, licenseId]);
 
-    return <LicenseOverviewContent licenseId={licenseId} activeTab="planning" mode="embedded" onSaved={onSaved} />;
+    return <>
+        <AllocationRulesTab licenseId={licenseId} />
+        <LicenseOverviewContent licenseId={licenseId} activeTab="planning" mode="embedded" onSaved={onSaved} />
+    </>;
 }
 
 /**
@@ -115,7 +119,7 @@ export default function LicenseRecordWorkspace({
 
     const tabs: DetailTab[] = [
         { id: "overview", label: "Overview", render: () => <OverviewTab licenseId={licenseId} /> },
-        { id: "import-item", label: "Import Items", render: () => <ImportItemTab licenseId={licenseId} /> },
+        { id: "import-item", label: "Import Items", render: () => <ImportItemTab licenseId={licenseId} canWrite={canWrite} /> },
         { id: "boe-allotment", label: "BOE & Allotment", render: () => <BoeAllotmentTab licenseId={licenseId} /> },
         { id: "invoices", label: "Invoices", render: () => <InvoicesTab licenseId={licenseId} /> },
         { id: "plan", label: "Planning", visible: canWrite, render: () => <PlanningTab licenseId={licenseId} /> },

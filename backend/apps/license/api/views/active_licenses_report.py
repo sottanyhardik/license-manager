@@ -25,6 +25,9 @@ from apps.core.reports.export_naming import build_export_filename
 from apps.core.reports.renderers import ExcelPassthroughRenderer
 from apps.license.models import LicenseDetailsModel
 
+MITC_PURCHASE_STATUS_CODE = "MI"
+ACTIVE_REPORT_PURCHASE_STATUS_CODES = [GE, MI, IP, SM, MITC_PURCHASE_STATUS_CODE]
+
 def _safe_int(value, default):
     try:
         return int(value)
@@ -53,9 +56,10 @@ class ActiveLicensesReportView(APIView):
         days = _safe_int(request.GET.get('days'), 30)
         output_format = request.GET.get('format', 'json').lower()
         sion_norm = request.GET.get('sion_norm', None)
+        license_type = request.GET.get('license_type', 'all')
 
         try:
-            report_data = self.generate_report(days, sion_norm)
+            report_data = self.generate_report(days, sion_norm, license_type)
         except Exception as e:
             return JsonResponse({
                 'error': str(e)
@@ -66,7 +70,7 @@ class ActiveLicensesReportView(APIView):
         else:
             return JsonResponse(report_data, safe=False)
 
-    def generate_report(self, days: int = 30, sion_norm: str = None) -> Dict[str, Any]:
+    def generate_report(self, days: int = 30, sion_norm: str = None, license_type: str = "all") -> Dict[str, Any]:
         """
         Generate active licenses report.
         Shows all active licenses with expiry from (today - N days) to the furthest future date.
@@ -87,12 +91,18 @@ class ActiveLicensesReportView(APIView):
         licenses_query = LicenseDetailsModel.objects.filter(
             license_expiry_date__gte=start_date,
             flags__is_active=True,
-            purchase_status__code__in=[GE, MI, IP, SM]
+            purchase_status__code__in=ACTIVE_REPORT_PURCHASE_STATUS_CODES
         ).select_related('exporter', 'port').prefetch_related(
             'export_license__norm_class',
             'import_license__items',
             'import_license__hs_code'
         )
+
+        license_type_filter = (license_type or "all").lower()
+        if license_type_filter == "mitc":
+            licenses_query = licenses_query.filter(purchase_status__code=MITC_PURCHASE_STATUS_CODE)
+        elif license_type_filter == "dfia":
+            licenses_query = licenses_query.exclude(purchase_status__code=MITC_PURCHASE_STATUS_CODE)
 
         # Filter by SION norm if provided
         if sion_norm:

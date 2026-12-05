@@ -90,12 +90,15 @@ class LicenseItemPlanSerializer(serializers.ModelSerializer):
     item_name = serializers.PrimaryKeyRelatedField(
         queryset=ItemNameModel.objects.all(), required=False, allow_null=True
     )
+    allocation_provenance = serializers.JSONField(read_only=True)
     item_name_label = serializers.CharField(source="item_name.name", read_only=True)
     norm_parent_id = serializers.IntegerField(read_only=True)
     child_membership_id = serializers.IntegerField(read_only=True)
     item_name_review_required = serializers.SerializerMethodField()
     planning_item_id = serializers.IntegerField(source="item_name_id", read_only=True)
     planning_item_name = serializers.CharField(source="item_name.name", read_only=True)
+    planning_group_name = serializers.CharField(source="planning_group.name", read_only=True)
+    planning_group_item_name = serializers.CharField(source="planning_group_item.canonical_item.name", read_only=True)
     item_description = serializers.CharField(source="import_item.description", read_only=True)
     serial_number = serializers.IntegerField(source="import_item.serial_number", read_only=True)
     item_available_quantity = serializers.DecimalField(
@@ -442,8 +445,11 @@ class LicenseItemPlanSerializer(serializers.ModelSerializer):
     class Meta:
         model = LicenseItemPlan
         fields = [
+            "allocation_provenance",
             "id", "import_item", "item_name", "item_name_label",
-            "planning_item_id", "planning_item_name", "license", "norm_parent_id", "child_membership_id", "item_name_review_required",
+            "planning_item_id", "planning_item_name", "planning_group", "planning_group_item",
+            "planning_group_name", "planning_group_item_name",
+            "license", "norm_parent_id", "child_membership_id", "item_name_review_required",
             "planned_quantity", "unit_price", "planned_cif_fc", "planned_cif_inr", "note",
             "item_description", "serial_number", "license_number",
             "item_available_quantity", "item_total_quantity", "actual_item_available_qty",

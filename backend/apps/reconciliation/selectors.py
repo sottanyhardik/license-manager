@@ -28,7 +28,7 @@ seeing hidden BOEs exactly as before. Do NOT "fix" that in a future PR.
 from __future__ import annotations
 
 from collections import defaultdict
-from decimal import Decimal
+from decimal import Decimal, ROUND_HALF_UP
 from itertools import combinations
 
 from django.conf import settings
@@ -36,8 +36,10 @@ from django.db.models import Count, DecimalField, Q, Sum, Value
 from django.db.models.functions import Coalesce
 
 from apps.bill_of_entry.models import BillOfEntryModel, RowDetails
-from apps.core.constants import DEBIT, DEC_0
+from apps.core.constants import DEBIT, DEC_0, DEC_000
 from apps.trade.models import LicenseTrade, LicenseTradeLine
+from apps.license.services.planning_entitlement import PlanningEntitlementService
+from apps.license.models import LicenseImportItemsModel
 
 # Every direction the trade form treats as "BOE-eligible" — i.e. everything
 # except PURCHASE (see frontend/src/pages/TradeForm.tsx's
@@ -57,6 +59,22 @@ NON_PURCHASE_TRADE_LINE_DIRECTIONS = ~Q(trade__direction=LicenseTrade.DIR_PURCHA
 # `from_company`; for every other direction (SALE / COMMISSION_SALE), "us"
 # is `from_company` and the counterparty is `to_company`.
 _BUYER_SIDE_DIRECTIONS = {LicenseTrade.DIR_PURCHASE, LicenseTrade.DIR_COMMISSION_PURCHASE}
+
+
+QTY_PLACES = Decimal("0.001")
+CIF_PLACES = Decimal("0.01")
+
+
+def _qty(value) -> Decimal:
+    if value is None:
+        value = DEC_000
+    return Decimal(str(value)).quantize(QTY_PLACES, rounding=ROUND_HALF_UP)
+
+
+def _cif(value) -> Decimal:
+    if value is None:
+        value = DEC_0
+    return Decimal(str(value)).quantize(CIF_PLACES, rounding=ROUND_HALF_UP)
 
 
 def _counterparty_name(trade: LicenseTrade) -> str | None:
@@ -255,6 +273,280 @@ def duplicate_debits() -> list[dict]:
     return results
 
 
+
+# ---------------------------------------------------------------------------
+# 3b. Missing direct-sale source coverage
+# ---------------------------------------------------------------------------
+
+def missing_direct_sale_source() -> list[dict]:
+    """Import items whose stored availability implies direct-sale coverage but no source rows prove it."""
+    service = PlanningEntitlementService()
+    rows = (
+        LicenseImportItemsModel.objects
+        .select_related("license", "hs_code")
+        .prefetch_related("items")
+        .order_by("license__license_number", "serial_number", "id")
+    )
+    results: list[dict] = []
+    for item in rows:
+        entitlement = service.for_import_item(item)
+        if entitlement.direct_sale_source_status != "INCOMPLETE":
+            continue
+        results.append({
+            "exception_type": "MISSING_DIRECT_SALE_SOURCE",
+            "import_item_id": item.id,
+            "license_id": item.license_id,
+            "license_number": entitlement.license_number,
+            "sr_number_label": _sr_number_label(item),
+            "canonical_item_id": entitlement.canonical_item_id,
+            "canonical_item_name": entitlement.canonical_item_name,
+            "hsn": entitlement.hsn,
+            "description": entitlement.original_description,
+            "stored_available_quantity": item.available_quantity or DEC_0,
+            "canonical_available_quantity": entitlement.available_quantity,
+            "stored_available_cif": item.available_value or DEC_0,
+            "canonical_available_cif": entitlement.available_cif,
+            "direct_sale_quantity": entitlement.direct_sale_quantity,
+            "direct_sale_cif": entitlement.direct_sale_cif,
+            "direct_sale_source_status": entitlement.direct_sale_source_status,
+            "reason": "Stored availability differs from canonical recalculation but no traceable direct-sale source rows exist.",
+            "recommended_action": "Link or import the authoritative direct-sale source, or reconcile the stale stored balance.",
+            "warnings": list(entitlement.warnings),
+            "source_transaction_refs": entitlement.source_transaction_refs,
+        })
+    return results
+
+
+# ---------------------------------------------------------------------------
+# 3c. Stale cached import-item availability
+# ---------------------------------------------------------------------------
+
+def _planned_not_committed_totals(item: LicenseImportItemsModel) -> tuple[Decimal, Decimal]:
+    from apps.license.models import LicenseItemPlan
+
+    totals = LicenseItemPlan.objects.filter(
+        import_item=item,
+        is_active=True,
+        is_deleted=False,
+    ).aggregate(
+        quantity=Coalesce(Sum("remaining_quantity"), Sum("planned_quantity"), Value(DEC_000), output_field=DecimalField()),
+        cif=Coalesce(Sum("remaining_cif_fc"), Sum("planned_cif_fc"), Value(DEC_0), output_field=DecimalField()),
+    )
+    return _qty(totals["quantity"]), _cif(totals["cif"])
+
+
+def cached_balance_reconciliation_snapshot(item: LicenseImportItemsModel) -> dict:
+    """Stored cache versus canonical SYS-OD-001 balance for one import item."""
+    entitlement = PlanningEntitlementService().for_import_item(item)
+    stored_available_quantity = _qty(item.available_quantity)
+    stored_available_cif = _cif(item.available_value)
+    planned_quantity, planned_cif = _planned_not_committed_totals(item)
+    discrepancies: dict[str, dict[str, Decimal]] = {}
+    if stored_available_quantity != entitlement.available_quantity:
+        discrepancies["stored_available_quantity"] = {
+            "stored": stored_available_quantity,
+            "canonical": entitlement.available_quantity,
+            "difference": entitlement.available_quantity - stored_available_quantity,
+        }
+    if stored_available_cif != entitlement.available_cif:
+        discrepancies["stored_available_cif"] = {
+            "stored": stored_available_cif,
+            "canonical": entitlement.available_cif,
+            "difference": entitlement.available_cif - stored_available_cif,
+        }
+    warnings = list(entitlement.warnings)
+    if entitlement.direct_sale_source_status == "INCOMPLETE":
+        warnings.append("No direct-sale source rows prove whether the stale cache is direct-sale consumption or a cache error.")
+    return {
+        "exception_type": "STALE_CACHED_BALANCE",
+        "import_item_id": item.id,
+        "license_id": item.license_id,
+        "license_number": entitlement.license_number,
+        "sr_number_label": _sr_number_label(item),
+        "canonical_item_id": entitlement.canonical_item_id,
+        "canonical_item_name": entitlement.canonical_item_name,
+        "hsn": entitlement.hsn,
+        "original_quantity": entitlement.total_quantity,
+        "original_cif": entitlement.total_cif,
+        "stored_available_quantity": stored_available_quantity,
+        "canonical_available_quantity": entitlement.available_quantity,
+        "stored_available_cif": stored_available_cif,
+        "canonical_available_cif": entitlement.available_cif,
+        "verified_debited_quantity": entitlement.debited_quantity,
+        "verified_debited_cif": entitlement.debited_cif,
+        "outstanding_allotted_quantity": entitlement.outstanding_allotted_quantity,
+        "outstanding_allotted_cif": entitlement.outstanding_allotted_cif,
+        "verified_direct_sale_quantity": entitlement.direct_sale_quantity,
+        "verified_direct_sale_cif": entitlement.direct_sale_cif,
+        "direct_sale_source_status": entitlement.direct_sale_source_status,
+        "source_completeness": entitlement.direct_sale_source_status,
+        "planned_not_committed_quantity": planned_quantity,
+        "planned_not_committed_cif": planned_cif,
+        "unlinked_or_unresolved_quantity": DEC_000 if entitlement.direct_sale_source_status != "INCOMPLETE" else abs(entitlement.available_quantity - stored_available_quantity),
+        "unlinked_or_unresolved_cif": DEC_0 if entitlement.direct_sale_source_status != "INCOMPLETE" else abs(entitlement.available_cif - stored_available_cif),
+        "discrepancies": discrepancies,
+        "warnings": warnings,
+        "source_transaction_refs": entitlement.source_transaction_refs,
+        "formula": "max(0, qty - debited_qty - outstanding_allotted_qty - direct_sale_qty)",
+        "recommended_action": "Run dry-run reconciliation, verify source completeness, then apply audited recalculation if the canonical snapshot is accepted.",
+    }
+
+
+def stale_cached_balances() -> list[dict]:
+    rows = (
+        LicenseImportItemsModel.objects
+        .select_related("license", "hs_code")
+        .prefetch_related("items")
+        .order_by("license__license_number", "serial_number", "id")
+    )
+    results = []
+    for item in rows:
+        snapshot = cached_balance_reconciliation_snapshot(item)
+        if snapshot["discrepancies"]:
+            results.append(snapshot)
+    return results
+
+
+# ---------------------------------------------------------------------------
+# 3c. Duplicate source identity exceptions
+# ---------------------------------------------------------------------------
+
+def _duplicate_group_row(*, duplicate_type: str, source_reference: str, source_ids: list[int], canonical_source_id: int, evidence: dict, reason: str, recommended_action: str) -> dict:
+    return {
+        "exception_type": "DUPLICATE_SOURCE",
+        "duplicate_type": duplicate_type,
+        "source_reference": source_reference,
+        "source_ids": source_ids,
+        "canonical_source_id": canonical_source_id,
+        "evidence": evidence,
+        "reason": reason,
+        "recommended_action": recommended_action,
+        "status": "REVIEW_REQUIRED",
+    }
+
+
+def duplicate_sources() -> list[dict]:
+    """Duplicate authoritative source identities that could double-consume.
+
+    This is stricter than amount/date similarity: rows are grouped only by
+    explicit source identifiers or exact formal allocation identity. It is
+    read-only and selects the earliest row id as the canonical candidate for
+    operator review without deleting or mutating historical rows.
+    """
+    from apps.reconciliation.models import InvoiceBOEAllocation
+
+    results: list[dict] = []
+
+    source_ref_rows = (
+        LicenseTrade.objects
+        .filter(source_document_number__gt="")
+        .values("direction", "source_document_number", "from_company_id", "to_company_id")
+        .annotate(row_count=Count("id"))
+        .filter(row_count__gt=1)
+        .order_by("source_document_number", "direction")
+    )
+    for group in source_ref_rows:
+        trades = list(
+            LicenseTrade.objects
+            .filter(
+                direction=group["direction"],
+                source_document_number=group["source_document_number"],
+                from_company_id=group["from_company_id"],
+                to_company_id=group["to_company_id"],
+            )
+            .order_by("id")
+            .values("id", "invoice_number", "invoice_date", "from_company_id", "to_company_id")
+        )
+        source_ids = [row["id"] for row in trades]
+        results.append(_duplicate_group_row(
+            duplicate_type="DUPLICATE_TRADE_SOURCE_REFERENCE",
+            source_reference=f'{group["direction"]}:{group["source_document_number"]}:from:{group["from_company_id"]}:to:{group["to_company_id"]}',
+            source_ids=source_ids,
+            canonical_source_id=source_ids[0],
+            evidence={
+                "source_document_number": group["source_document_number"],
+                "direction": group["direction"],
+                "from_company_id": group["from_company_id"],
+                "to_company_id": group["to_company_id"],
+                "trades": trades,
+            },
+            reason="Multiple trade records carry the same authoritative source document reference.",
+            recommended_action="Review the duplicate trade source group and keep one canonical consumption record; reverse or correct duplicates through audited actions.",
+        ))
+
+    source_line_groups = (
+        LicenseTradeLine.objects
+        .filter(transaction_pair_uuid__isnull=False, trade__direction=LicenseTrade.DIR_SALE)
+        .values("transaction_pair_uuid", "sr_number_id")
+        .annotate(row_count=Count("id"))
+        .filter(row_count__gt=1)
+        .order_by("transaction_pair_uuid", "sr_number_id")
+    )
+    for group in source_line_groups:
+        lines = list(
+            LicenseTradeLine.objects
+            .filter(
+                transaction_pair_uuid=group["transaction_pair_uuid"],
+                sr_number_id=group["sr_number_id"],
+                trade__direction=LicenseTrade.DIR_SALE,
+            )
+            .select_related("trade")
+            .order_by("id")
+            .values("id", "trade_id", "trade__invoice_number", "sr_number_id", "qty_kg", "cif_fc")
+        )
+        source_ids = [row["id"] for row in lines]
+        results.append(_duplicate_group_row(
+            duplicate_type="DUPLICATE_TRADE_SOURCE_LINE",
+            source_reference=f'transaction_pair_uuid:{group["transaction_pair_uuid"]}:sr_number:{group["sr_number_id"]}',
+            source_ids=source_ids,
+            canonical_source_id=source_ids[0],
+            evidence={
+                "transaction_pair_uuid": str(group["transaction_pair_uuid"]),
+                "sr_number_id": group["sr_number_id"],
+                "lines": lines,
+            },
+            reason="Multiple sale lines carry the same authoritative source-line identity for the same licence item.",
+            recommended_action="Review the duplicate sale source-line group and reverse or correct duplicate consumption through audited actions.",
+        ))
+
+    allocation_groups = (
+        InvoiceBOEAllocation.objects
+        .filter(status=InvoiceBOEAllocation.STATUS_ACTIVE, is_current=True)
+        .values("trade_line_id", "row_details_id")
+        .annotate(row_count=Count("id"))
+        .filter(row_count__gt=1)
+        .order_by("trade_line_id", "row_details_id")
+    )
+    for group in allocation_groups:
+        allocations = list(
+            InvoiceBOEAllocation.objects
+            .filter(
+                status=InvoiceBOEAllocation.STATUS_ACTIVE,
+                is_current=True,
+                trade_line_id=group["trade_line_id"],
+                row_details_id=group["row_details_id"],
+            )
+            .order_by("id")
+            .values("id", "allocated_qty", "allocated_cif_fc", "allocated_cif_inr")
+        )
+        source_ids = [row["id"] for row in allocations]
+        results.append(_duplicate_group_row(
+            duplicate_type="DUPLICATE_FORMAL_INVOICE_BOE_ALLOCATION",
+            source_reference=f'trade_line:{group["trade_line_id"]}:row_details:{group["row_details_id"]}',
+            source_ids=source_ids,
+            canonical_source_id=source_ids[0],
+            evidence={
+                "trade_line_id": group["trade_line_id"],
+                "row_details_id": group["row_details_id"],
+                "allocations": allocations,
+            },
+            reason="More than one active current formal invoice/BOE allocation exists for the same source line pair.",
+            recommended_action="Review the allocation ledger and reverse duplicate current rows without deleting historical evidence.",
+        ))
+
+    return results
+
+
 # ---------------------------------------------------------------------------
 # 4. Duplicate BOEs (literal duplicate documents)
 # ---------------------------------------------------------------------------
@@ -392,12 +684,72 @@ def cif_comparison() -> list[dict]:
     )
 
 
+def _quantity_evidence(invoice_qty: Decimal, boe_qty: Decimal) -> dict:
+    valid_invoice = invoice_qty > DEC_0
+    valid_boe = boe_qty > DEC_0
+    if valid_invoice and valid_boe:
+        consumption_qty = max(invoice_qty, boe_qty)
+        quantity_source = "INVOICE_GREATER_THAN_BOE" if invoice_qty >= boe_qty else "BOE_GREATER_THAN_INVOICE"
+    elif valid_invoice:
+        consumption_qty = invoice_qty
+        quantity_source = "INVOICE_ONLY"
+    elif valid_boe:
+        consumption_qty = boe_qty
+        quantity_source = "BOE_FALLBACK"
+    else:
+        consumption_qty = DEC_0
+        quantity_source = "NO_VALID_QUANTITY"
+    return {
+        "consumption_total": consumption_qty,
+        "quantity_source": quantity_source,
+        "quantity_mismatch": (valid_invoice and valid_boe and invoice_qty != boe_qty) or (not valid_invoice and valid_boe),
+    }
+
+
+def _formal_qty_comparison() -> list[dict]:
+    from apps.reconciliation.models import InvoiceBOEAllocation
+
+    allocations = (
+        InvoiceBOEAllocation.objects
+        .filter(status=InvoiceBOEAllocation.STATUS_ACTIVE, is_current=True)
+        .select_related("trade_line__trade", "row_details__bill_of_entry")
+        .order_by("trade_line__trade_id", "id")
+    )
+    rows = []
+    for allocation in allocations:
+        invoice_qty = allocation.trade_line.qty_kg or DEC_0
+        boe_qty = allocation.row_details.qty or DEC_0
+        difference = invoice_qty - boe_qty
+        if abs(difference) <= settings.RECONCILIATION_QTY_TOLERANCE:
+            continue
+        trade = allocation.trade_line.trade
+        boe = allocation.row_details.bill_of_entry
+        rows.append({
+            "trade_id": trade.id,
+            "trade_line_id": allocation.trade_line_id,
+            "allocation_id": allocation.id,
+            "invoice_number": trade.invoice_number,
+            "boe_numbers": [boe.bill_of_entry_number],
+            "row_details_id": allocation.row_details_id,
+            "invoice_total": invoice_qty,
+            "boe_total": boe_qty,
+            "difference": difference,
+            **_quantity_evidence(invoice_qty, boe_qty),
+        })
+    return rows
+
+
 def qty_comparison() -> list[dict]:
     """Invoice quantity vs linked-BOE debit quantity, flagged beyond `RECONCILIATION_QTY_TOLERANCE`."""
-    return _linked_trade_comparison(
+    legacy_rows = _linked_trade_comparison(
         trade_field="qty_kg", boe_field="qty",
         tolerance=settings.RECONCILIATION_QTY_TOLERANCE,
     )
+    formal_rows = _formal_qty_comparison()
+    return formal_rows + [
+        {**row, **_quantity_evidence(row["invoice_total"], row["boe_total"])}
+        for row in legacy_rows
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -469,6 +821,9 @@ def summary() -> dict:
     )
 
     missing_boe_rows = missing_boe()
+    missing_direct_sale_source_rows = missing_direct_sale_source()
+    duplicate_source_rows = duplicate_sources()
+    stale_cached_balance_rows = stale_cached_balances()
     unmatched_invoice = len({row["trade_id"] for row in missing_boe_rows})
     unmatched_boe = len(missing_invoice())
 
@@ -481,5 +836,8 @@ def summary() -> dict:
         "unmatched_boe": unmatched_boe,
         "unmatched_invoice": unmatched_invoice,
         "duplicate_debits": len(dup_debit_rows),
+        "missing_direct_sale_source": len(missing_direct_sale_source_rows),
+        "duplicate_sources": len(duplicate_source_rows),
+        "stale_cached_balances": len(stale_cached_balance_rows),
         "cif_difference": cif_difference,
     }

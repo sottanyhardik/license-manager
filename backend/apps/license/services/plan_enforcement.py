@@ -19,7 +19,7 @@ from django.db import transaction
 from django.db.models import DecimalField, Q, Sum, Value
 from django.db.models.functions import Coalesce
 
-from apps.core.constants import DEC_0, DEC_000
+from apps.core.constants import DEBIT, DEC_0, DEC_000
 
 # Match calculate_balance.py's "allotted" filter exactly.
 _ALLOTTED_FILTER = Q(
@@ -27,10 +27,77 @@ _ALLOTTED_FILTER = Q(
     allotment__type="AT",
 )
 
+# Split-planning consumption treats a confirmed allotment as spent even after a
+# linked BOE records customs actuals. Keep this separate from the legacy
+# available-CIF allotment filter above, where BOE-linked allotments are netted
+# by the customs actual ledger.
+_PLAN_CONSUMPTION_FILTER = Q(allotment__type="AT")
+
 # A plan is allocatable only while it is its current lifecycle version.
 # Every consumer of original/used/remaining capacity must share this exact
 # predicate; otherwise historical rows affect enforcement but not the UI.
 _CURRENT_PLAN_FILTER = Q(is_active=True, is_deleted=False, is_cancelled=False)
+_COMMITTED_ALLOCATION_PLAN = Q(allocation_provenance__strategy="UNIVERSAL_ALLOCATION")
+_LEGACY_PLAN = Q(allocation_provenance__strategy__isnull=True) | ~_COMMITTED_ALLOCATION_PLAN
+_LEGACY_PLAN_DEBIT = (
+    Q(plan_line__allocation_provenance__strategy__isnull=True)
+    | ~Q(plan_line__allocation_provenance__strategy="UNIVERSAL_ALLOCATION")
+)
+
+
+def is_committed_allocation_plan(plan_line) -> bool:
+    return (plan_line.allocation_provenance or {}).get("strategy") == "UNIVERSAL_ALLOCATION"
+
+
+def _line_status(plan_line, used_qty, used_cif) -> dict:
+    original_qty = Decimal(str(plan_line.planned_quantity or DEC_000))
+    original_cif = Decimal(str(plan_line.planned_cif_fc or DEC_0))
+    return {
+        "original_quantity": original_qty,
+        "used_quantity": used_qty,
+        "remaining_quantity": max(DEC_000, original_qty - used_qty),
+        "original_cif_fc": original_cif,
+        "used_cif_fc": used_cif,
+        "remaining_cif_fc": max(DEC_0, original_cif - used_cif),
+    }
+
+
+def _committed_plan_statuses(plan_lines) -> dict[int, dict]:
+    from apps.license.models import AllocationDetailBoeUtilisation
+    from apps.license.services.balance_calculator import LicenseBalanceCalculator
+
+    ids = [line.pk for line in plan_lines]
+    if not ids:
+        return {}
+    # The balance engine owns reservation release, including the approved
+    # treatment of short BOEs and formal reconciliation links.
+    allotments = LicenseBalanceCalculator.get_allotment_rows_bulk(
+        {line.license_id for line in plan_lines}, match_committed_plan=True,
+    )
+    reservations = {
+        row["plan_line_id"]: (row["qty"], row["cif"])
+        for row in allotments.filter(
+            plan_line_id__in=ids, allocation_basis="PLAN",
+        ).order_by().values("plan_line_id").annotate(qty=Sum("contributed_qty"), cif=Sum("contributed"))
+    }
+    debits = {
+        row["plan_line_id"]: (row["qty"], row["cif"])
+        for row in AllocationDetailBoeUtilisation.objects.filter(
+            plan_line_id__in=ids, boe_item__transaction_type=DEBIT,
+        ).order_by().values("plan_line_id").annotate(qty=Sum("boe_item__qty"), cif=Sum("boe_item__cif_fc"))
+    }
+    result = {}
+    for line in plan_lines:
+        allotted_qty, allotted_cif = reservations.get(line.pk, (DEC_000, DEC_0))
+        boe_qty, boe_cif = debits.get(line.pk, (DEC_000, DEC_0))
+        result[line.pk] = {
+            **_line_status(line, allotted_qty + boe_qty, allotted_cif + boe_cif),
+            "allotted_quantity": allotted_qty,
+            "allotted_cif_fc": allotted_cif,
+            "boe_quantity": boe_qty,
+            "boe_cif_fc": boe_cif,
+        }
+    return result
 
 
 def _item_pk(item):
@@ -107,6 +174,8 @@ def plan_line_status_for(plan_line) -> dict | None:
     """
     if plan_line is None or not getattr(plan_line, "pk", None):
         return None
+    if is_committed_allocation_plan(plan_line):
+        return _committed_plan_statuses([plan_line])[plan_line.pk]
 
     from apps.allotment.models import AllotmentItems
 
@@ -124,7 +193,8 @@ def plan_line_status_for(plan_line) -> dict | None:
     if current_child_id:
         scoped_debits |= Q(child_membership__isnull=True)
     used = AllotmentItems.objects.filter(
-        _ALLOTTED_FILTER,
+        _PLAN_CONSUMPTION_FILTER,
+        _LEGACY_PLAN_DEBIT,
         scoped_debits,
         item_id__in=source_ids,
         planning_target_item_id=plan_line.item_name_id,
@@ -133,18 +203,7 @@ def plan_line_status_for(plan_line) -> dict | None:
         q=Coalesce(Sum("qty"), Value(DEC_000), output_field=DecimalField()),
         v=Coalesce(Sum("cif_fc"), Value(DEC_0), output_field=DecimalField()),
     )
-    original_qty = Decimal(str(plan_line.planned_quantity or DEC_000))
-    original_cif = Decimal(str(plan_line.planned_cif_fc or DEC_0))
-    used_qty = used["q"] or DEC_000
-    used_cif = used["v"] or DEC_0
-    return {
-        "original_quantity": original_qty,
-        "used_quantity": used_qty,
-        "remaining_quantity": max(DEC_000, original_qty - used_qty),
-        "original_cif_fc": original_cif,
-        "used_cif_fc": used_cif,
-        "remaining_cif_fc": max(DEC_0, original_cif - used_cif),
-    }
+    return _line_status(plan_line, used["q"] or DEC_000, used["v"] or DEC_0)
 
 
 def plan_line_status_for_many(plan_lines, *, child_target_ids=None, current_norm_child_ids=None) -> dict[int, dict]:
@@ -154,10 +213,11 @@ def plan_line_status_for_many(plan_lines, *, child_target_ids=None, current_norm
     the singleton helper here: that performs a group lookup and aggregate for
     each line, turning one page into an N+1 query pattern.
     """
-    plan_lines = list(plan_lines)
-    ids = [line.pk for line in plan_lines if getattr(line, "pk", None)]
-    if not ids:
-        return {}
+    plan_lines = [line for line in plan_lines if getattr(line, "pk", None)]
+    result = _committed_plan_statuses([line for line in plan_lines if is_committed_allocation_plan(line)])
+    plan_lines = [line for line in plan_lines if line.pk not in result]
+    if not plan_lines:
+        return result
     from apps.allotment.models import AllotmentItems
     from apps.core.models import ItemNameModel
     from apps.license.models import LicenseImportItemsModel
@@ -180,9 +240,11 @@ def plan_line_status_for_many(plan_lines, *, child_target_ids=None, current_norm
             pk__in=target_ids, parent_id__isnull=False,
         ).values_list("pk", flat=True))
     debits = AllotmentItems.objects.filter(
-        _ALLOTTED_FILTER, allocation_basis="PLAN", item_id__in=item_ids,
+        _PLAN_CONSUMPTION_FILTER, _LEGACY_PLAN_DEBIT, allocation_basis="PLAN", item_id__in=item_ids,
         planning_target_item_id__in=target_ids,
-    ).values("item_id", "planning_target_item_id", "child_membership_id").annotate(
+    ).values(
+        "item_id", "planning_target_item_id", "child_membership_id",
+    ).annotate(
         q=Coalesce(Sum("qty"), Value(DEC_000), output_field=DecimalField()),
         v=Coalesce(Sum("cif_fc"), Value(DEC_0), output_field=DecimalField()),
     )
@@ -192,10 +254,7 @@ def plan_line_status_for_many(plan_lines, *, child_target_ids=None, current_norm
         )
         for row in debits
     }
-    result = {}
     for line in plan_lines:
-        if not line.pk:
-            continue
         current_child_id = current_norm_child_ids.get(line.pk)
         child_id = line.child_membership_id or current_child_id
         group_ids = (
@@ -210,12 +269,7 @@ def plan_line_status_for_many(plan_lines, *, child_target_ids=None, current_norm
         ]
         used_qty = sum((qty for qty, _ in line_debits), DEC_000)
         used_cif = sum((cif for _, cif in line_debits), DEC_0)
-        original_qty = Decimal(str(line.planned_quantity or DEC_000))
-        original_cif = Decimal(str(line.planned_cif_fc or DEC_0))
-        result[line.pk] = {"original_quantity": original_qty, "used_quantity": used_qty,
-                           "remaining_quantity": max(DEC_000, original_qty - used_qty),
-                           "original_cif_fc": original_cif, "used_cif_fc": used_cif,
-                           "remaining_cif_fc": max(DEC_0, original_cif - used_cif)}
+        result[line.pk] = _line_status(line, used_qty, used_cif)
     return result
 
 
@@ -291,6 +345,10 @@ def save_plan_lines_for_license(license_obj, lines, *, delete_existing=True) -> 
 
     lines = list(lines)  # Convert to list to be able to iterate multiple times and check length
 
+    all_plans = LicenseItemPlan.objects.filter(license=license_obj)
+    committed_source_ids = set(all_plans.filter(
+        _CURRENT_PLAN_FILTER, _COMMITTED_ALLOCATION_PLAN,
+    ).values_list("import_item_id", flat=True))
     items_by_id = {it.id: it for it in license_obj.import_license.all()}
     baseline_cache: dict[int, tuple[Decimal, Decimal]] = {}
 
@@ -308,11 +366,9 @@ def save_plan_lines_for_license(license_obj, lines, *, delete_existing=True) -> 
 
         if manual_norm_planning_license_ids([license_obj.pk]):
             raise ManualNormPlanningRequired(MANUAL_NORM_PLANNING_MESSAGE)
-        # `plan_line` is a nullable, migration-compatibility FK with SET_NULL.
-        # It is never read as allocation authority.  Consequently no plan row
-        # may be retained merely because a historic transaction once pointed at
-        # it: plans are calculated projections, not business records.
-        LicenseItemPlan.objects.select_for_update().filter(license=license_obj).delete()
+        # Legacy projections can be replaced. Committed lines carry durable
+        # BOE and allotment provenance and survive recalculation.
+        all_plans.filter(_LEGACY_PLAN).delete()
 
     # A calculated projection can encounter the same source/target/price line
     # through more than one planner branch.  It is the *same ceiling*, not a
@@ -320,6 +376,8 @@ def save_plan_lines_for_license(license_obj, lines, *, delete_existing=True) -> 
     # never double its quantity/CIF while consolidating duplicate output.
     consolidated = {}
     for index, ln in enumerate(lines):
+        if ln.get("import_item") in committed_source_ids:
+            continue
         key = (
             ln.get("import_item"), ln.get("item_name"),
             str(ln.get("unit_price", 0) or 0),

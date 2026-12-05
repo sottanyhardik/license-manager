@@ -125,11 +125,10 @@ test.describe("allotments workspace visual", () => {
     await expect(region.getByRole("button", { name: "Allotment", exact: true })).toBeVisible();
     await shot(page, testInfo.outputPath("02-allotment-overview.png"));
 
-    await region.getByRole("tab", { name: "Allocation" }).click();
-    await expect(region.getByRole("region", { name: "Allocation records" })).toBeVisible();
+    await region.getByRole("tab", { name: /Allotted Licences/ }).click();
+    await expect(region.getByRole("table", { name: "Allotted licences" })).toBeVisible();
     await shot(page, testInfo.outputPath("03-allotment-allocation.png"));
 
-    await region.getByRole("tab", { name: /Allotted Licences/ }).click();
     const allotted = region.getByRole("table", { name: "Allotted licences" });
     await expect(allotted.getByRole("link").first()).toBeVisible();
     await expect(allotted.getByText("…")).toHaveCount(0);
@@ -151,7 +150,7 @@ test.describe("allotments workspace visual", () => {
     expect(blocked).toEqual([]);
   });
 
-  test("BOE-linked allotment shows its BOE tab", async ({ page }, testInfo) => {
+  test("BOE-linked allotment shows linked BOEs from overview", async ({ page }, testInfo) => {
     const boe = listRows.find((r) => r.is_boe && data.boes[String(r.id)]);
     test.skip(!boe, "fixture has no BOE-linked allotment");
     const errors = watchConsole(page);
@@ -160,7 +159,7 @@ test.describe("allotments workspace visual", () => {
     await page.goto("/allotments", { waitUntil: "networkidle" });
     await page.getByRole("button", { name: `Expand allotment #${boe!.id}`, exact: true }).click();
     const region = page.getByRole("region", { name: `Allotment #${boe!.id} details` });
-    await region.getByRole("tab", { name: "BOE" }).click();
+    await region.getByRole("button", { name: "View linked BOEs" }).click();
     await expect(region.getByRole("table")).toBeVisible();
     await shot(page, testInfo.outputPath("06-allotment-boe.png"));
     expect(errors).toEqual([]);

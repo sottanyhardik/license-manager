@@ -75,6 +75,10 @@ class RowDetailsSerializer(OperationalProductRowMixin, serializers.ModelSerializ
         return self.context.get("approved_products_by_source", {}).get(obj.sr_number_id, [])
 
     def get_authoritative_available_cif(self, obj):
+        batch_map = self.context.get('authoritative_available_cif_by_source')
+        if batch_map is not None and obj.sr_number_id in batch_map:
+            return str(batch_map[obj.sr_number_id])
+
         item = obj.sr_number
         return str(effective_source_row_cif_available(
             licence=item.license,
@@ -174,6 +178,61 @@ class BillOfEntrySerializer(OperationalProductDocumentMixin, serializers.ModelSe
     include_approved_products_on_list = False
 
     item_details = RowDetailsSerializer(many=True, read_only=False, required=False)
+
+    def prepare_approved_products(self, documents):
+        super().prepare_approved_products(documents)
+        self.prepare_authoritative_available_cif(documents)
+
+    def prepare_authoritative_available_cif(self, documents):
+        request = self.context.get('request')
+        if request is not None and request.method not in {'GET', 'HEAD'}:
+            return
+
+        source_ids = {
+            row.sr_number_id
+            for document in documents
+            for row in document.item_details.all()
+            if row.sr_number_id
+        }
+        if not source_ids:
+            self.context['authoritative_available_cif_by_source'] = {}
+            return
+
+        from apps.license.models import LicenseImportItemsModel
+        from apps.license.services.balance_calculator import ItemBalanceCalculator, LicenseBalanceCalculator
+
+        sources = {
+            item.pk: item
+            for item in LicenseImportItemsModel.objects
+            .filter(pk__in=source_ids)
+            .select_related('license')
+        }
+        license_ids = list({item.license_id for item in sources.values() if item.license_id})
+        financial_balances = LicenseBalanceCalculator.calculate_financial_balance_for_licenses(license_ids)
+        individual_items = []
+        result = {}
+        for item in sources.values():
+            licence = item.license
+            licence_balance = Decimal(str(financial_balances.get(item.license_id, 0)))
+            if licence_balance < 0:
+                licence_balance = Decimal('0')
+            setattr(licence, '_effective_cif_license_balance', licence_balance)
+            setattr(licence, '_item_cap_licence_balance', licence_balance)
+            if resolve_effective_cif_mode(licence) == INDIVIDUAL_ITEM:
+                individual_items.append(item)
+            else:
+                result[item.id] = licence_balance
+
+        individual_balances = ItemBalanceCalculator.calculate_item_attributed_balances_for_items(individual_items)
+        for item in individual_items:
+            item_balance = max(individual_balances.get(item.id, Decimal('0')), Decimal('0'))
+            licence_balance = getattr(item.license, '_item_cap_licence_balance', None)
+            if licence_balance is None:
+                licence_balance = Decimal(str(financial_balances.get(item.license_id, 0)))
+                if licence_balance < 0:
+                    licence_balance = Decimal('0')
+            result[item.id] = min(item_balance, licence_balance)
+        self.context['authoritative_available_cif_by_source'] = result
 
     # Read-only computed fields
     total_inr = serializers.DecimalField(

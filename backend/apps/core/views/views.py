@@ -460,7 +460,7 @@ class ItemNameMasterViewSet(MasterViewSet):
         if instance.sub_items.exists():
             raise ValidationError({"detail": "This Item Name has sub-items."})
         if not instance.parent_id:
-            return super().perform_destroy(instance)
+            raise ValidationError({"detail": "Use the Item Name merge workflow to delete a canonical Item Name."})
 
         from apps.license.services.item_name_retirement import retire_child
 
@@ -479,6 +479,24 @@ class ItemNameMasterViewSet(MasterViewSet):
         serializer.is_valid(raise_exception=True)
         serializer.validated_data["is_tombstone"] = True
         self.perform_update(serializer)
+
+    @action(detail=True, methods=["post"], url_path="merge")
+    def merge(self, request, **kwargs):
+        from apps.core.services.item_name_merge import MergeValidationError, execute_api_merge
+
+        source = self.get_object()
+        try:
+            result = execute_api_merge(
+                source.pk,
+                target_item_name_id=request.data.get("target_item_name_id"),
+                confirm=request.data.get("confirm") is True,
+                user=request.user,
+            )
+        except MergeValidationError as exc:
+            if isinstance(exc.detail, dict) and exc.detail.get("error") == "MERGE_CONFLICT":
+                return Response(exc.detail, status=400)
+            raise ValidationError(exc.detail) from exc
+        return Response(result)
 
 
 ItemNameViewSet = ItemNameMasterViewSet.create_viewset(

@@ -24,6 +24,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rest_framework.test import APIClient
 
 from apps.allotment.models import AllotmentItems, AllotmentModel
+from apps.bill_of_entry.models import BillOfEntryModel
 from apps.core.models import CompanyModel, ItemNameModel
 from apps.license.models import LicenseDetailsModel, LicenseExportItemModel, LicenseImportItemsModel, LicenseItemPlan
 
@@ -38,7 +39,7 @@ def live_actual_cif(monkeypatch):
     up that unrelated ledger."""
     monkeypatch.setattr(
         "apps.license.services.condition_pool.available_value_bulk_map",
-        lambda items: {item.id: Decimal("1000000.00") for item in items},
+        lambda items, **_kwargs: {item.id: Decimal("1000000.00") for item in items},
     )
 
 
@@ -284,6 +285,46 @@ class TestPlanModeSplitRows:
         )
         assert rejected.status_code == 400, rejected.data
         assert rejected.data["errors"][0]["code"] == "NO_PLANNED_BALANCE"
+
+
+    def test_boe_linked_plan_allotment_remains_consumed_in_candidate_grid(
+        self, allotment_client, allotment_obj, veg_oil_split,
+    ):
+        AllotmentItems.objects.create(
+            allotment=allotment_obj,
+            item=veg_oil_split["import_item"],
+            plan_line=veg_oil_split["pko_line"],
+            allocation_basis="PLAN",
+            search_mode="PLAN",
+            planning_target_item=veg_oil_split["pko_line"].item_name,
+            qty=Decimal("20.000"),
+            cif_fc=Decimal("36.00"),
+        )
+        boe = BillOfEntryModel.objects.create(
+            company=allotment_obj.company,
+            bill_of_entry_number="PLANMODELINK001",
+            bill_of_entry_date=date.today(),
+        )
+        boe.allotment.add(allotment_obj)
+
+        resp = _get_available_licenses(allotment_client, allotment_obj, debit_based_on="plan")
+
+        assert resp.status_code == 200, resp.data
+        rows = [
+            row for row in resp.data["available_items"]
+            if row.get("planning_target_item_id") == veg_oil_split["pko_line"].item_name_id
+        ]
+        assert len(rows) == 1
+        row = rows[0]
+        assert Decimal(row["available_quantity"]) == Decimal("10.000")
+        assert Decimal(row["remaining_quantity"]) == Decimal("10.000")
+        assert Decimal(row["remaining_cif_fc"]) == Decimal("18.00")
+        assert Decimal(row["remaining_planned_qty"]) == Decimal("10.000")
+        assert Decimal(row["remaining_planned_cif"]) == Decimal("18.00")
+        assert Decimal(row["plan_position"]["remaining_qty"]) == Decimal("10.000")
+        assert Decimal(row["plan_position"]["remaining_cif"]) == Decimal("18.00")
+        assert Decimal(row["basis_options"]["plan"]["max_qty"]) == Decimal("10.000")
+        assert Decimal(row["basis_options"]["plan"]["max_cif"]) == Decimal("18.00")
 
     def test_fully_consumed_plan_line_is_excluded(
         self, allotment_client, allotment_obj, veg_oil_split,

@@ -30,7 +30,21 @@ describe("ExpiringLicenses", () => {
 
         await waitFor(() => {
             expect(mockedOpenAuthedFile).toHaveBeenCalledWith(
-                "reports/expiring-licenses/?format=excel&days=60",
+                "reports/expiring-licenses/?format=excel&days=60&license_type=all",
+                expect.stringMatching(/^expiring-licenses_\d{4}-\d{2}-\d{2}\.xlsx$/),
+            );
+        });
+    });
+
+    it("includes the selected licence type in the expiring-license export URL", async () => {
+        render(<ExpiringLicenses />, { wrapper: MemoryRouter });
+
+        fireEvent.change(screen.getByLabelText("Licence type"), { target: { value: "dfia" } });
+        fireEvent.click(screen.getByRole("button", { name: /download excel report/i }));
+
+        await waitFor(() => {
+            expect(mockedOpenAuthedFile).toHaveBeenCalledWith(
+                "reports/expiring-licenses/?format=excel&days=30&license_type=dfia",
                 expect.stringMatching(/^expiring-licenses_\d{4}-\d{2}-\d{2}\.xlsx$/),
             );
         });

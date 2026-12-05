@@ -41,13 +41,13 @@ const buildImportListPath: typeof buildItemReportPath = (options) => {
 const standardFilterKeys = [
     "item_names", "company_ids", "exclude_company_ids", "min_balance", "min_avail_qty", "license_status",
     "is_restricted", "purchase_status", "norms", "notification_numbers", "expiry_date_from", "expiry_date_to",
-    "planning_status", "license_numbers",
+    "planning_status", "license_numbers", "unmapped_items",
 ];
 
 const PLANNING_STATUS_OPTIONS: { value: PlanningStatus; label: string }[] = [
-    { value: "all", label: "All Items" },
-    { value: "planned", label: "Planned" },
-    { value: "unplanned", label: "Unplanned" },
+    { value: "planned", label: "Planned only" },
+    { value: "all", label: "All licences" },
+    { value: "unplanned", label: "Unplanned only" },
 ];
 
 type ReportView = "product" | "import";

@@ -156,3 +156,37 @@ def test_export_filename_follows_standard_convention(report_viewer_client, al_ma
     disposition = response["Content-Disposition"]
     assert disposition.startswith('attachment; filename="active-licenses_')
     assert disposition.endswith('.xlsx"')
+
+@pytest.mark.django_db
+def test_licence_type_filter_supports_all_dfia_and_mitc(report_viewer_client, al_masters):
+    mitc_status = PurchaseStatus.objects.create(code="MI", label="MITC")
+    dfia = _make_license("ACT-DFIA-001", al_masters["exporter"], al_masters["ge_status"])
+    mitc = _make_license("ACT-MITC-001", al_masters["exporter"], mitc_status)
+    for lic in (dfia, mitc):
+        _make_export_item(lic, al_masters["e1_norm"])
+        _make_import_item(lic, al_masters["hs_code"], [al_masters["item_a"]])
+
+    all_response = report_viewer_client.get(REPORT_URL, {"days": 30, "license_type": "all"})
+    dfia_response = report_viewer_client.get(REPORT_URL, {"days": 30, "license_type": "dfia"})
+    mitc_response = report_viewer_client.get(REPORT_URL, {"days": 30, "license_type": "mitc"})
+
+    assert {row["license_number"] for row in all_response.json()["licenses"]} == {"ACT-DFIA-001", "ACT-MITC-001"}
+    assert {row["license_number"] for row in dfia_response.json()["licenses"]} == {"ACT-DFIA-001"}
+    assert {row["license_number"] for row in mitc_response.json()["licenses"]} == {"ACT-MITC-001"}
+
+
+@pytest.mark.django_db
+def test_excel_export_applies_licence_type_filter(report_viewer_client, al_masters):
+    mitc_status = PurchaseStatus.objects.create(code="MI", label="MITC")
+    dfia = _make_license("ACT-DFIA-XLS", al_masters["exporter"], al_masters["ge_status"])
+    mitc = _make_license("ACT-MITC-XLS", al_masters["exporter"], mitc_status)
+    for lic in (dfia, mitc):
+        _make_export_item(lic, al_masters["e1_norm"])
+        _make_import_item(lic, al_masters["hs_code"], [al_masters["item_a"]])
+
+    response = report_viewer_client.get(REPORT_URL, {"days": 30, "license_type": "mitc", "format": "excel"})
+    workbook = load_workbook(BytesIO(response.content))
+    text = "\n".join(str(cell.value) for sheet in workbook.worksheets for row in sheet.iter_rows() for cell in row if cell.value)
+
+    assert "ACT-MITC-XLS" in text
+    assert "ACT-DFIA-XLS" not in text

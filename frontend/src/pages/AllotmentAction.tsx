@@ -566,14 +566,16 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
         await refetchAvailableLicenses();
     };
 
+    const allocationRequestKeys = useRef(new Map<string, string>());
+    const allocationInFlight = useRef(false);
     const allocateMutation = useMutation({
-        mutationFn: (payload: { item: AvailableItem; allocation: { qty: string; cif_fc: string } }) => {
+        mutationFn: async (payload: { item: AvailableItem; allocation: { qty: string; cif_fc: string } }) => {
             const followsPlan = filters.debit_based_on === "PLAN";
             // Description-driven Actual searches do not have a filter item ID.
             // The candidate's canonical actual item identity is still sent for
             // backend validation, rather than falling back to a plan identity.
             const actualItemId = filters.item_id || payload.item.items_detail?.[0]?.id;
-            return api.post(`allotment-actions/${id}/allocate-items/`, {
+            const body = {
                 allocations: [{
                     item_id: payload.item.import_item_id ?? payload.item.id,
                     qty: payload.allocation.qty,
@@ -586,7 +588,16 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                         planning_target_item_id: payload.item.planning_target_item_id ?? filters.item_id,
                     } : { actual_item_id: actualItemId }),
                 }],
-            }).then(r => r.data);
+            };
+            const requestIdentity = JSON.stringify([id, body]);
+            const keys = allocationRequestKeys.current;
+            const idempotencyKey = keys.get(requestIdentity) ?? crypto.randomUUID();
+            keys.set(requestIdentity, idempotencyKey);
+            const response = await api.post(`allotment-actions/${id}/allocate-items/`, body, {
+                headers: { "Idempotency-Key": idempotencyKey },
+            });
+            keys.delete(requestIdentity);
+            return response.data;
         },
         onSuccess: async (data, { item, allocation }) => {
             if (data.errors && data.errors.length > 0) {
@@ -649,6 +660,9 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                     refreshAvailableLicenses(),
                 ]);
             }
+        },
+        onSettled: () => {
+            allocationInFlight.current = false;
         },
     });
 
@@ -775,7 +789,7 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
         // backend remains the authority, but this prevents a rapid double
         // click from creating two identical POSTs before React paints the
         // disabled state.
-        if (allocateMutation.isPending) return;
+        if (allocationInFlight.current) return;
         const max = calculateMaxAllocation(item);
         if (max.qty <= 0 || max.value <= 0) {
             const itemName = item.planned_item_name || item.description;
@@ -792,6 +806,7 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
         }
         setError("");
         setSuccess("");
+        allocationInFlight.current = true;
         allocateMutation.mutate({ item, allocation });
     };
 

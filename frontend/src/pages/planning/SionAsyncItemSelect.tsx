@@ -16,6 +16,7 @@ interface SionImportItemAsyncSelectProps {
   disabled?: boolean;
   error?: string;
   placeholder?: string;
+  ariaLabel?: string;
   excludeIds?: number[];
 }
 
@@ -35,6 +36,7 @@ export function SionImportItemAsyncSelect({
   disabled = false,
   error,
   placeholder = "Search import item...",
+  ariaLabel,
   excludeIds = [],
 }: SionImportItemAsyncSelectProps) {
   const [search, setSearch] = useState("");
@@ -112,6 +114,7 @@ export function SionImportItemAsyncSelect({
 
   return <div>
     <Select<SelectOption>
+      aria-label={ariaLabel}
       isClearable
       isDisabled={disabled || !sionId}
       isLoading={loading}

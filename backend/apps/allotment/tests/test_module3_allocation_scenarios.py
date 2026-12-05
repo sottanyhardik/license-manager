@@ -288,3 +288,19 @@ class TestCanonicalAllocationScenarios:
         target = allotment(company, qty="500.000")
         assert allocate(api, target, source(company, "23A").pk, "500").status_code == 201
         assert allocate(api, target, source(company, "23B").pk, "1").status_code == 400
+
+    def test_24_idempotency_key_replay_returns_original_allocation_without_double_reserving(self, api, company):
+        item = source(company, "24", qty="500.000", cif="5000.00")
+        target = allotment(company)
+        payload = {"allocations": [{"item_id": item.pk, "qty": "50.000", "cif_fc": "500.00"}]}
+        url = f"/api/allotment-actions/{target.pk}/allocate-items/"
+
+        first = api.post(url, payload, format="json", HTTP_IDEMPOTENCY_KEY="alloc-retry-24")
+        second = api.post(url, payload, format="json", HTTP_IDEMPOTENCY_KEY="alloc-retry-24")
+
+        assert first.status_code == 201, first.data
+        assert second.status_code == 201, second.data
+        row = AllotmentItems.objects.get(allotment=target, item=item)
+        assert row.qty == Decimal("50.000")
+        assert row.cif_fc == Decimal("500.00")
+        assert first.data["created_items"] == second.data["created_items"]

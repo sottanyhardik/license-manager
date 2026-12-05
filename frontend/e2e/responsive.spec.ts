@@ -40,9 +40,9 @@ test.describe('Responsive Design Testing', () => {
     test.describe(`Viewport: ${viewport.name}`, () => {
       test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-      for (const page of PAGES_TO_TEST) {
-        test(`${page.name} - ${viewport.name} - No horizontal overflow`, async ({ page }) => {
-          await page.goto(`http://localhost:5175${page.path}`, {
+      for (const pageConfig of PAGES_TO_TEST) {
+        test(`${pageConfig.name} - ${viewport.name} - No horizontal overflow`, async ({ page }) => {
+          await page.goto(`http://localhost:5175${pageConfig.path}`, {
             waitUntil: 'domcontentloaded',
             timeout: 30000
           }).catch(() => {
@@ -66,8 +66,8 @@ test.describe('Responsive Design Testing', () => {
           expect(bodyScrollWidth).toBeLessThanOrEqual(bodyClientWidth + 1);
         });
 
-        test(`${page.name} - ${viewport.name} - Screenshot`, async ({ page }) => {
-          await page.goto(`http://localhost:5175${page.path}`, {
+        test(`${pageConfig.name} - ${viewport.name} - Screenshot`, async ({ page }) => {
+          await page.goto(`http://localhost:5175${pageConfig.path}`, {
             waitUntil: 'domcontentloaded',
             timeout: 30000
           }).catch(() => {
@@ -79,7 +79,7 @@ test.describe('Responsive Design Testing', () => {
 
           // Take screenshot
           await page.screenshot({
-            path: `./responsive-screenshots/${viewportKey}-${page.path.replace(/\//g, '-')}.png`,
+            path: `./responsive-screenshots/${viewportKey}-${pageConfig.path.replace(/\//g, '-')}.png`,
             fullPage: false
           });
         });
@@ -93,11 +93,19 @@ test.describe('Layout and Spacing Checks', () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('http://localhost:5175/dashboard', { waitUntil: 'domcontentloaded' }).catch(() => {});
 
-    // Check all elements are within viewport
-    const elements = await page.locator('[role="main"]').first().boundingBox();
-    if (elements) {
-      expect(elements.width).toBeLessThanOrEqual(390 + 1); // Allow 1px for rounding
+    // Check main content when the authenticated shell renders; otherwise fall back to page overflow.
+    const mainContent = page.locator('[role="main"], main').first();
+    if (await mainContent.count() > 0) {
+      const elements = await mainContent.boundingBox();
+      if (elements) {
+        expect(elements.width).toBeLessThanOrEqual(390 + 1); // Allow 1px for rounding
+      }
+      return;
     }
+
+    const pageWidth = await page.locator('body').evaluate(el => el.clientWidth);
+    const pageScrollWidth = await page.locator('body').evaluate(el => el.scrollWidth);
+    expect(pageScrollWidth).toBeLessThanOrEqual(pageWidth + 1);
   });
 
   test('License List - Tablet: Table scrolls horizontally, not page', async ({ page }) => {

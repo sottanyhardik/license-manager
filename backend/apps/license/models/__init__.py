@@ -19,3 +19,17 @@ from .description_mapping import (  # noqa: F401,E402
 from .operational_confirmation import ProductIdentificationConfirmation  # noqa: F401,E402
 
 from .norm_mapping import NormImportApproval  # noqa: F401,E402
+from .planning import (  # noqa: F401,E402
+    AllocationDetail,
+    AllocationDetailBoeUtilisation,
+    AllocationPriceBand,
+    AllocationRun,
+    AllocationTarget,
+    ImportItemGroup,
+    ImportItemGroupMember,
+    LicenceAllocationConfiguration,
+    PlanningGroup,
+    PlanningGroupConfirmation,
+    PlanningGroupItem,
+    PlanningGroupVersion,
+)

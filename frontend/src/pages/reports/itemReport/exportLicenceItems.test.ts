@@ -29,14 +29,20 @@ it("writes Excel dates and numeric precision while retaining leading zero identi
         const workbook = new ExcelJS.Workbook();
         await workbook.xlsx.load(bytes);
         const worksheet = workbook.worksheets[0];
+        expect(worksheet.getRow(1).values).toEqual([
+            undefined, "SR NO", "DFIA NO", "EXPIRY DT", "TOTAL CIF", "BALANCE CIF", "HSN CODE",
+            "DESCRIPTION", "TOTAL QTY", "DEBITED QTY", "DEBITED CIF", "BALANCE QTY",
+            "UNIT PRICE", "PLANNED CIF",
+        ]);
         expect(worksheet.getCell("B2").value).toBe("03110001");
         expect(worksheet.getCell("C2").numFmt).toBe("dd-mm-yyyy");
         expect(worksheet.getCell("D2").value).toBe(123456.78);
         expect(worksheet.getCell("D2").numFmt).toBe('0","00","000.00');
         expect(worksheet.getCell("F2").value).toBe("00123456");
-        expect(worksheet.getCell("I2").value).toBe(10.125);
-        expect(worksheet.getCell("I2").numFmt).toBe("00.000");
-        expect(worksheet.getCell("M2").value).toBe(99.1234);
+        expect(worksheet.getCell("H2").value).toBe(10.125);
+        expect(worksheet.getCell("H2").numFmt).toBe("00.000");
+        expect(worksheet.getCell("L2").value).toBe(99.1234);
+        expect(worksheet.getCell("L2").numFmt).toBe("00.0000");
     } finally {
         click.mockRestore();
         vi.unstubAllGlobals();

@@ -338,16 +338,17 @@ export function validateNormConfiguration(rules: SionPlanningRule[], config: Sio
 }
 
 // ── Tabs (configuration-driven) ─────────────────────────────────────────────
-export type NormTabId = "overview" | "rules" | "split" | "mapping" | "validation" | "history" | "simulation";
+export type NormTabId = "overview" | "rules" | "allocation" | "split" | "mapping" | "reconciliation" | "validation" | "history" | "simulation";
 
 export function visibleNormTabs(args: {
     rules: SionPlanningRule[]; config: SionNormConfiguration | null; summary?: SionNormSummary; hasSimulation: boolean;
 }): NormTabId[] {
     const { rules, config, summary, hasSimulation } = args;
-    const tabs: NormTabId[] = ["overview", "rules"];
+    const tabs: NormTabId[] = ["overview", "rules", "allocation"];
     const hasSplit = deriveSplits(rules, config).length > 0 || !!summary?.split_rule_count || !!summary?.registry_split_count || !!summary?.profile_split_count;
     if (hasSplit) tabs.push("split");
     if (rules.length || config?.registry?.rules.length || config?.entitlement_profile) tabs.push("mapping");
+    tabs.push("reconciliation");
     tabs.push("validation");
     if (config && (config.rule_versions.length || config.profiles.length || config.audit.length)) tabs.push("history");
     if (hasSimulation) tabs.push("simulation");
@@ -358,10 +359,11 @@ export function visibleNormTabs(args: {
 export function normalizeTab(value: string | null | undefined): NormTabId {
     const v = String(value ?? "").toLowerCase();
     if (v === "versions" || v === "audit") return "history";
-    return (["overview", "rules", "split", "mapping", "validation", "history", "simulation"] as const).find((t) => t === v) ?? "overview";
+    if (v === "allocations" || v === "allocation-rules") return "allocation";
+    return (["overview", "rules", "allocation", "split", "mapping", "reconciliation", "validation", "history", "simulation"] as const).find((t) => t === v) ?? "overview";
 }
 
 export const TAB_LABELS: Record<NormTabId, string> = {
-    overview: "Overview", rules: "Rules", split: "Split Configuration", mapping: "Product Mapping",
-    validation: "Validation", history: "Version History", simulation: "Simulation",
+    overview: "Overview", rules: "Rules", allocation: "Allocation", split: "Split Configuration", mapping: "Product Mapping",
+    reconciliation: "Reconciliation", validation: "Validation", history: "Version History", simulation: "Simulation",
 };

@@ -22,6 +22,8 @@ class Ledger03CifAttributionTests(LicenseBalanceLedgerFixtureMixin, TestCase):
     def setUp(self):
         self.company = self.make_company()
         self.license = self.make_license(self.company)
+        self.license.individual_item_cif_override = True
+        self.license.save(update_fields=["individual_item_cif_override"])
         LicenseExportItemModel.objects.create(license=self.license, cif_fc=Decimal("30000.00"))
         self.a = self.make_item(self.license, 1)
         self.b = self.make_item(self.license, 2)

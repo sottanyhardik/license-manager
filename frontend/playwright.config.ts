@@ -17,7 +17,7 @@ export default defineConfig({
     video: "retain-on-failure",
   },
   projects: [{ name: "chromium", use: { ...devices["Desktop Chrome"] } }],
-  webServer: {
+  webServer: process.env.LM_REAL_E2E === "1" ? undefined : {
     command: "npm run dev -- --host 127.0.0.1 --port 41731 --strictPort",
     url: "http://127.0.0.1:41731/login",
     reuseExistingServer: !process.env.CI,

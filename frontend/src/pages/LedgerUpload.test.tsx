@@ -173,6 +173,25 @@ describe("LedgerUpload", () => {
         expect(screen.getByText("1 file(s) failed: bad.csv: parse failed")).toBeInTheDocument();
         expect(clearFiles).toHaveBeenCalled();
     });
+
+    it("tracks accepted tasks and retains unacknowledged files after a later batch fails", async () => {
+        const files = Array.from({ length: 21 }, (_, index) => ledgerFile(`batch-${index}.csv`));
+        const setFiles = vi.fn();
+        mockUploadHook({ files, setFiles });
+        mockedApiPost.mockResolvedValueOnce({
+            data: { file_tasks: [{ file: "batch-0.csv", tasks: [{ task_id: "accepted", license: "QUEUED-1" }] }] },
+        }).mockRejectedValueOnce(new Error("Connection interrupted"));
+
+        renderPage();
+        fireEvent.click(screen.getByRole("button", { name: /upload & process/i }));
+
+        expect(await screen.findByText("Processing Ledger Files")).toBeInTheDocument();
+        expect(screen.getByText("QUEUED-1")).toBeInTheDocument();
+        expect(screen.getByText("Connection interrupted")).toBeInTheDocument();
+        expect(setFiles).toHaveBeenCalledWith([files[20]]);
+        expect(clearFiles).not.toHaveBeenCalled();
+    });
+
     it("renders the shared toolbar H1 and supported-format guidance derived from the accept config", () => {
         renderPage();
 

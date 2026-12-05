@@ -12,3 +12,13 @@ non-existent `.Codex/` directory. Backup: `.claude/backups/2026-11-15-pre-ecc/AG
 - **Quality gates (mirror CI `.github/workflows/ci.yml`):** `sh scripts/dev/quality-gate.sh [frontend|backend|mds|mds-client|all]`.
 - **Never:** push, merge, deploy, touch production/remote databases, or expose secrets without explicit human approval.
 - **Docs generation mode:** `.claude/rules/documentation-mode.md`.
+
+
+## Codex + Superpowers
+
+- **Primary PyCharm agent:** JetBrains Codex (`acp.registry.codex-acp`) is the primary AI coding agent inside PyCharm. Claude Code remains installed as a secondary terminal agent.
+- Official Codex plugin: `superpowers@openai-api-curated`. Project docs track installation and verification in `docs/engineering/SUPERPOWERS_CODEX_ACTIVATION_REPORT.md`.
+- Native Codex discovery: official Superpowers 7.0.2 skills are exposed through `.agents/skills/*` symlinks to `.claude/reference/superpowers/skills/*`. Use bare Codex skill names such as `$brainstorming`, `$writing-plans`, `$test-driven-development`, `$systematic-debugging`, `$requesting-code-review`, and `$verification-before-completion`.
+- Superpowers provides generic process skills. License Manager domain rules remain in `CLAUDE.md`, `.claude/rules/business-rules.md`, and project `.claude/skills/`.
+- For financial, CIF, BOE, allotment, invoice, mapping, reporting, permission, or migration work, use the relevant project skill and owner-decision docs before applying generic Superpowers workflows.
+- Evidence before completion: report exact commands, exit status, pass/fail counts when available, skipped checks, and unverified areas.

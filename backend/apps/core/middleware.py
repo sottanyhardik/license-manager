@@ -156,14 +156,14 @@ class ActivityLogMiddleware:
 # ── Explicit helpers called from login / logout views ────────────────────────
 
 def log_login(user, request):
-    _explicit(user, request, 'LOGIN', 'User logged in')
+    _explicit(user, request, 'LOGIN', 'User logged in', status_code=200)
 
 
 def log_logout(user, request):
-    _explicit(user, request, 'LOGOUT', 'User logged out')
+    _explicit(user, request, 'LOGOUT', 'User logged out', status_code=205)
 
 
-def _explicit(user, request, action, description):
+def _explicit(user, request, action, description, *, status_code):
     if _activity_logging_disabled():
         return
 
@@ -181,7 +181,7 @@ def _explicit(user, request, action, description):
                 ip_address=_get_client_ip(request),
                 user_agent=(request.META.get('HTTP_USER_AGENT', '')[:400]
                             if hasattr(request, 'META') else ''),
-                status_code=200,
+                status_code=status_code,
             )
         except Exception:
             _logger.exception('ActivityLog explicit write failed')

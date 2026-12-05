@@ -3,6 +3,8 @@ from django.core.management.base import BaseCommand, CommandError
 from apps.license.services.sion_shadow_comparison import (
     SUPPORTED_SHADOW_NORMS,
     compare_golden_norm,
+    count_shadow_differences,
+    latest_planning_profile_for_norm,
 )
 
 
@@ -30,14 +32,11 @@ class Command(BaseCommand):
         norm = options["sion"]
         profile = None
         if options["source"] == "database":
-            from apps.license.models import SionPlanningProfile
-            profile = SionPlanningProfile.objects.filter(
-                sion__norm_class__iexact=norm,
-            ).order_by("-is_active", "-version", "-pk").first()
+            profile = latest_planning_profile_for_norm(norm)
             if profile is None:
                 raise CommandError(f"No persisted planning profile exists for {norm}.")
         results = compare_golden_norm(norm, profile=profile)
-        differences = sum(len(result.differences) for result in results)
+        differences = count_shadow_differences(results)
         for result in results:
             self.stdout.write(f"  {result.name}: {'PASS' if result.passed else 'FAIL'}")
             for difference in result.differences:

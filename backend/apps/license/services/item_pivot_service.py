@@ -7,7 +7,7 @@ from collections import Counter, defaultdict
 from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 from functools import cache
 
-from apps.license.models import LicenseItemPlan
+from apps.license.models import AllocationDetailBoeUtilisation, LicenseItemPlan
 from apps.license.services.item_pivot_groups import project_item_groups
 from apps.license.services.item_usage import (
     get_item_usage_for_items,
@@ -207,6 +207,11 @@ def _is_percentage(plan) -> bool:
     return (plan.allocation_provenance or {}).get("strategy") in _PERCENT_STRATEGIES
 
 
+def _is_committed_allocation(plan) -> bool:
+    provenance = plan.allocation_provenance or {}
+    return provenance.get("strategy") == "UNIVERSAL_ALLOCATION" and bool(provenance.get("allocation_detail_id"))
+
+
 def _split_source_targets(plans) -> dict:
     """source item id → canonical targets, for percentage splits only: several targets planned from the same source rows
     (each target owns a percentage share). STANDARD / unit-value plans keep the existing one-cell merge."""
@@ -258,6 +263,13 @@ def _split_target_category(target_name: str):
     source split to PALM KERNEL OIL would otherwise be labelled RBD PAL)."""
     name = (target_name or "").strip().upper()
     return name or None
+
+
+def _unplanned_identity_key(product_category, sion, canonical_item_id):
+    category = product_category or "UNCLASSIFIED"
+    if canonical_item_id:
+        return f"ITEM:{canonical_item_id}:{category}:{sion}"
+    return f"{category}:{sion}"
 
 
 UNATTRIBUTED_CATEGORY = "NOT ATTRIBUTED (TARGET MISSING)"
@@ -343,8 +355,7 @@ def _trace_row(kind, row, header, import_item_id, qty, cif, share):
 
 def _usage_row_keys(usage, item_ids, target_id=None, unmapped_only=False):
     """("BOE" | "ALLOTMENT", row pk) of the usage rows on ``item_ids``; only rows whose header holds ``target_id`` when given
-    (the persisted planning-target mapping the item cell reads through ``mapped_usage``); with ``unmapped_only`` only rows
-    whose header has NO planning target (owner decision D2: the legacy fallback never takes a row mapped to some item)."""
+    and with ``unmapped_only`` only rows whose header has NO planning target (owner decision D2)."""
     keys = []
     for item_id in dict.fromkeys(item_ids):  # a source listed twice is still one set of transactions
         values = usage.get(item_id, {})
@@ -377,6 +388,27 @@ def _unattributed_cell(sion, amounts, records):
         "planning_priority": None, "planning_rule_id": None, "planning_rule_name": None, "planning_strategy": None, "priority_item_order": None,
         "priority_source": "unattributed", "source_items": [],
     }
+
+
+def _source_product_mapping_status(item, linked_name_counts=None):
+    """Canonical product-mapping state for a source import item, independent of planning-target attribution."""
+    if linked_name_counts is not None:
+        return "MAPPED_AND_ATTRIBUTED" if linked_name_counts.get(item.id) else "UNMAPPED_PRODUCT"
+    return "MAPPED_AND_ATTRIBUTED" if item.items.exists() else "UNMAPPED_PRODUCT"
+
+
+def _planning_attribution_status(reason, product_mapping_status, possible_target_count=0):
+    """Planning-target attribution state for actual usage records. Product mapping remains a separate dimension."""
+    if product_mapping_status == "UNMAPPED_PRODUCT":
+        return "UNMAPPED_PRODUCT"
+    if reason == "no_target" and possible_target_count > 1:
+        return "AMBIGUOUS_TARGET"
+    return {
+        "no_target": "MAPPED_NO_PLANNING_TARGET",
+        "target_not_planned": "MAPPED_TARGET_NOT_PLANNED_ON_LICENCE",
+        "target_not_carried": "MAPPED_PARTIALLY_ATTRIBUTED",
+        "billed_not_carried": "MAPPED_NO_PLANNING_TARGET",
+    }.get(reason, "MAPPED_AND_ATTRIBUTED")
 
 
 CIF_TOLERANCE = Decimal("0.01")
@@ -460,6 +492,8 @@ class ItemPivotService:
         plans = list(plans)
         for plan in plans:
             plans_by_license[plan.license_id].append(plan)
+        committed_plans = {plan.id: plan.import_item_id for plan in plans if _is_committed_allocation(plan)}
+        committed_sources = set(committed_plans.values())
 
         usage = get_item_usage_for_items(
             item.id for license_obj in licenses for item in license_obj.import_license.all()
@@ -478,30 +512,43 @@ class ItemPivotService:
             canonical_billed = balance_components["trade"]
         canonical_balance = (LicenseBalanceCalculator.calculate_financial_balance_for_licenses(ids)
                              if financial_balances is None else financial_balances)
-        # Mapping is read from the persisted BOE/allotment target relationship
-        # while the canonical allocation rows are still unique.  This is one
-        # batched usage population for the entire report, never one query per
-        # pivot cell or licence.
-        mapped_usage = defaultdict(lambda: {"boe_used_quantity": ZERO_QTY, "boe_used_cif": ZERO_CIF, "unlinked_allotment_quantity": ZERO_QTY, "unlinked_allotment_cif": ZERO_CIF})
-        for source_id, values in usage.items():
-            for row in values["boes"]:
-                target_id = getattr(row.bill_of_entry, "planning_target_item_id", None)
-                if target_id:
-                    mapped_usage[(source_id, target_id)]["boe_used_quantity"] += _decimal(row.qty)
-                    mapped_usage[(source_id, target_id)]["boe_used_cif"] += _decimal(row.cif_fc)
-            for row in values["allotments"]:
-                target_id = getattr(row.allotment, "planning_target_item_id", None)
-                if target_id:
-                    mapped_usage[(source_id, target_id)]["unlinked_allotment_quantity"] += _decimal(row.qty)
-                    mapped_usage[(source_id, target_id)]["unlinked_allotment_cif"] += _decimal(row.cif_fc)
-
+        if committed_plans:
+            # Use the balance engine's outstanding amounts for exact plan-line reservations.
+            for source_id in committed_sources:
+                usage[source_id]["allotments"] = [
+                    row for row in usage[source_id]["allotments"] if row.plan_line_id not in committed_plans
+                ]
+            outstanding = LicenseBalanceCalculator.get_allotment_rows_bulk(ids, match_committed_plan=True).filter(
+                plan_line_id__in=committed_plans, item_id__in=committed_sources,
+            ).select_related("allotment__company", "allotment__planning_target_item")
+            for row in outstanding:
+                if row.contributed_qty or row.contributed:
+                    row.qty, row.cif_fc = row.contributed_qty, row.contributed
+                    usage[row.item_id]["allotments"].append(row)
         row_index = _row_index(usage)
+        committed_rows = {}
+        if committed_plans:
+            for boe_id, plan_id in AllocationDetailBoeUtilisation.objects.filter(
+                plan_line_id__in=committed_plans, boe_item_id__isnull=False,
+            ).values_list("boe_item_id", "plan_line_id"):
+                if ("BOE", boe_id) in row_index:
+                    committed_rows[("BOE", boe_id)] = plan_id
+            for key, (row, _target) in row_index.items():
+                if key[0] == "ALLOTMENT" and row.plan_line_id in committed_plans:
+                    committed_rows[key] = row.plan_line_id
+        committed_usage = defaultdict(list)
+        for key, plan_id in committed_rows.items():
+            committed_usage[plan_id].append(key)
         # Item Name links per import item regardless of norm (one query): tells "no Item Name at all" apart from "linked
         # only to Item Names not valid for this norm" when the report's norm-scoped prefetch shows none.
         from apps.license.models import LicenseImportItemsModel
-        linked_name_counts = Counter(LicenseImportItemsModel.items.through.objects.filter(
+        item_name_links = list(LicenseImportItemsModel.items.through.objects.filter(
             licenseimportitemsmodel_id__in=[item.id for lic in licenses for item in lic.import_license.all()]
-        ).values_list("licenseimportitemsmodel_id", flat=True))
+        ).values_list("licenseimportitemsmodel_id", "itemnamemodel_id"))
+        linked_name_counts = Counter(item_id for item_id, _name_id in item_name_links)
+        linked_name_ids_by_source = defaultdict(set)
+        for item_id, name_id in item_name_links:
+            linked_name_ids_by_source[item_id].add(name_id)
 
         # The same per-import-item row lists are used repeatedly below: once
         # for the licence roll-up and again for every plan that falls back to
@@ -528,7 +575,7 @@ class ItemPivotService:
             usage_totals[item_id]["billed_qty"] = _decimal(billed_no_boe_qty_map.get(item_id, 0))
             usage_totals[item_id]["billed_cif"] = _decimal(billed_no_boe_cif_map.get(item_id, 0))
         grouped_items, group_exceptions = project_item_groups(
-            [item for licence in licenses for item in licence.import_license.all()],
+            [item for licence in licenses for item in licence.import_license.all() if item.id not in committed_sources],
             plans, usage, _trace_row,
         )
         for source_id, grouped in grouped_items.items():
@@ -638,7 +685,7 @@ class ItemPivotService:
             # item). Two or more such plans share each row in proportion to their planned CIF; a row is counted once in total.
             fallback_plan_ids, fallback_by_row = set(), defaultdict(list)
             for fallback_plan in licence_plans:
-                if _is_percentage(fallback_plan):
+                if _is_percentage(fallback_plan) or fallback_plan.id in committed_plans:
                     continue
                 # A plan carries its own mapped rows whenever ANY row (even 0 qty with CIF) is mapped to its target — only
                 # plans with no such row fall back (Opus N2, 2026-11-20: eligibility was tested on mapped quantity only).
@@ -647,7 +694,7 @@ class ItemPivotService:
                     continue
                 fallback_plan_ids.add(fallback_plan.id)
                 for row_key in _usage_row_keys(plan_usage, resolved_sources[fallback_plan.id], unmapped_only=True):
-                    if fallback_plan.id not in fallback_by_row[row_key]:
+                    if row_key not in committed_rows and fallback_plan.id not in fallback_by_row[row_key]:
                         fallback_by_row[row_key].append(fallback_plan.id)
             plan_by_id = {licence_plan.id: licence_plan for licence_plan in licence_plans}
             fallback_entries = defaultdict(list)  # plan id -> [(kind, row pk, qty, cif, share or None)]
@@ -715,8 +762,11 @@ class ItemPivotService:
                     for key, _weight in weights:
                         split_billed[(holder_of[key], source_id)].append((line, qty_shares[key], cif_shares[key], fractions[key]))
 
+            legacy_keys_by_identity = {}
+            consumed_committed_cif = ZERO_CIF
             for plan in licence_plans:
                 provenance = plan.allocation_provenance or {}
+                is_committed = plan.id in committed_plans
                 rule = plan.planning_rule
                 planning_priority = plan.planning_rule_priority
                 if planning_priority is None and rule and rule.is_active:
@@ -726,6 +776,8 @@ class ItemPivotService:
                     priority_item_order = provenance.get("member_sequence", plan.id)
                 item_name = (plan.item_name.name if plan.item_name_id else provenance.get("canonical_item_name")) or "UNMAPPED ITEM"
                 sion = provenance.get("sion") or default_sion
+                if is_committed:
+                    sion = provenance.get("sion_code") or sion
                 # Only this licence's import items: a provenance id of another licence's item never reads that
                 # licence's transactions into this licence's cells (they would be counted on both licences).
                 source_ids = resolved_sources[plan.id]
@@ -765,22 +817,17 @@ class ItemPivotService:
                     if owner != plan.item_name_id:  # two targets of one split classify alike: never merge them
                         product_category = item_name.strip().upper()
                         split_key_owner.setdefault((plan_sources, product_category, sion), plan.item_name_id)
+                if not plan.item_name_id:
+                    product_category = "NOT ATTRIBUTED (NO ITEM NAME)"
                 key = f"{product_category or 'UNCLASSIFIED'}:{sion}"
+                if is_committed:
+                    product_category = item_name
+                    key = f"ALLOCATION-TARGET:{plan.item_name_id}:{sion}"
+                elif not is_split_target and plan.item_name_id:
+                    legacy_keys_by_identity[(product_category, sion, plan.item_name_id)] = key
                 plan_keys[plan.id] = key
                 is_percentage = provenance.get("strategy") in {"SPLIT_BY_PERCENT", "SPLIT_BY_PERCENTAGE"}
 
-                # Actual usage belongs to the planning target only if a persisted
-                # mapping selected this item; split provenance already contains
-                # the canonical result, so do not infer from descriptions here.
-                # The solver persists the target's resolved actuals in these
-                # fields.  They remain separate from the licence-wide usage
-                # roll-up above, which intentionally includes unresolved rows.
-                actual_qty = _decimal(provenance.get("actual_target_quantity", 0))
-                actual_cif = _decimal(provenance.get("actual_target_cif", 0))
-                boe_qty = sum((_decimal(mapped_usage.get((source_id, plan.item_name_id), {}).get("boe_used_quantity", 0)) for source_id in source_ids), ZERO_QTY)
-                boe_cif = sum((_decimal(mapped_usage.get((source_id, plan.item_name_id), {}).get("boe_used_cif", 0)) for source_id in source_ids), ZERO_CIF)
-                allot_qty = sum((_decimal(mapped_usage.get((source_id, plan.item_name_id), {}).get("unlinked_allotment_quantity", 0)) for source_id in source_ids), ZERO_QTY)
-                allot_cif = sum((_decimal(mapped_usage.get((source_id, plan.item_name_id), {}).get("unlinked_allotment_cif", 0)) for source_id in source_ids), ZERO_CIF)
                 total_qty = _decimal(provenance.get("theoretical_target_qty" if is_percentage else "total_quantity", 0))
                 if is_percentage and not total_qty:
                     total_qty = _decimal(provenance.get("percentage_base_qty", 0)) * _decimal(provenance.get("percentage", 0)) / Decimal("100")
@@ -805,7 +852,12 @@ class ItemPivotService:
                     entitlement_ratio = total_qty / old_source_qty if old_source_qty > ZERO_QTY else Decimal("1")
                     if old_source_qty > ZERO_QTY:
                         total_qty = (total_qty * new_source_qty / old_source_qty).quantize(QTY_PLACES, rounding=ROUND_HALF_UP)
-                if plan.id in fallback_plan_ids:
+                if is_committed:
+                    plan_entries = [
+                        (kind, pk, _decimal(row_index[(kind, pk)][0].qty), _decimal(row_index[(kind, pk)][0].cif_fc), None)
+                        for kind, pk in committed_usage[plan.id]
+                    ]
+                elif plan.id in fallback_plan_ids:
                     # No usage mapped to this target: legacy fallback to the source's rows that have NO planning target
                     # (owner decision D2: a row mapped to an item this source does not plan is NOT ATTRIBUTED, never put
                     # here; D1: rows shared with another fallback plan are apportioned by planned CIF).
@@ -815,12 +867,23 @@ class ItemPivotService:
                     # (SET_NULL) must not take rows mapped to another target — it carries none (unmapped rows → NOT
                     # ATTRIBUTED). A STANDARD plan without an Item Name falls back to unmapped rows only (above).
                     mapped_keys = _usage_row_keys(plan_usage, source_ids, target_id=plan.item_name_id) if plan.item_name_id else []
+                    unmapped_keys = []
+                    if plan.item_name_id and not is_percentage:
+                        single_target_sources = [
+                            source_id for source_id in source_ids
+                            if linked_name_ids_by_source.get(source_id) == {plan.item_name_id}
+                        ]
+                        unmapped_keys = _usage_row_keys(plan_usage, single_target_sources, unmapped_only=True)
                     plan_entries = [(kind, pk, _decimal(row_index[(kind, pk)][0].qty), _decimal(row_index[(kind, pk)][0].cif_fc), None)
-                                    for kind, pk in mapped_keys]
+                                    for kind, pk in [*mapped_keys, *unmapped_keys]]
                 # Exactly once per licence: a transaction already carried by another cell (overlapping plan sources,
                 # repeated split rows) is never counted again.
                 # (An apportioned row is, by construction, carried by several cells — each with its own share, once in total.)
-                plan_entries = [entry for entry in plan_entries if entry[4] is not None or (entry[0], entry[1]) not in carried_rows]
+                plan_entries = [
+                    entry for entry in plan_entries
+                    if (is_committed or (entry[0], entry[1]) not in committed_rows)
+                    and (entry[4] is not None or (entry[0], entry[1]) not in carried_rows)
+                ]
                 carried_rows.update((entry[0], entry[1]) for entry in plan_entries)
                 boe_qty, boe_cif, allot_qty, allot_cif = _sum_entries(plan_entries)
                 apportioned_rows = [{"kind": kind, "row_id": pk, "share": share, "qty": _text(qty), "cif": _text(cif)}
@@ -843,6 +906,8 @@ class ItemPivotService:
                                 usage_rows.append({"kind": "BILLED", "row_id": line["line_id"], "record_id": line["invoice_id"], "import_item_id": source_id,
                                                    "reference": line["invoice_number"], "date": line["date"].isoformat() if line["date"] else None,
                                                    "qty": _text(qty_share), "cif": _text(cif_share), "share": fraction})
+                elif is_committed:
+                    billed_qty, billed_cif = ZERO_QTY, ZERO_CIF
                 else:
                     # N1: a source claimed by a split group is never taken by a STANDARD plan (order-independent).
                     billed_items = [item.id for item in dict.fromkeys(source_items) if item.id not in carried_billed and item.id not in claiming_group]
@@ -875,6 +940,11 @@ class ItemPivotService:
                         balance_qty = total_qty - boe_qty - allot_qty - billed_qty
                 plan_qty = _decimal(plan.planned_quantity)
                 plan_cif = _decimal(plan.planned_cif_fc)
+                if is_committed:
+                    adjusted_total_qty = percentage_target_qty = plan_qty
+                    balance_qty = plan_qty - boe_qty - allot_qty
+                    entitlement_apportioned = True
+                    consumed_committed_cif += min(plan_cif, boe_cif + allot_cif)
                 planned_cif += plan_cif
                 source_total_qty = sum((_decimal(item.quantity) for item in source_items), ZERO_QTY)
                 source_total_cif = sum((_decimal(item.cif_fc) for item in source_items), ZERO_CIF)
@@ -899,7 +969,9 @@ class ItemPivotService:
                 item_cif_cap = _decimal(explicit_item_cif_cap) if has_item_cif_cap else None
                 canonical_item_cif_capacity = (source_total_cif * adjusted_total_qty / source_total_qty
                                                if source_total_qty > ZERO_QTY else ZERO_CIF)
-                if entitlement_apportioned:
+                if is_committed:
+                    canonical_item_cif_capacity = plan_cif
+                elif entitlement_apportioned:
                     # N4: item CIF = this plan's apportioned share of each shared source (+ the engine's proportional value
                     # of any source it does not share).
                     canonical_item_cif_capacity = sum((shared_cif[plan.id][item.id] for item in source_items if item.id in shared_cif[plan.id]), ZERO_CIF) + sum(
@@ -996,19 +1068,20 @@ class ItemPivotService:
                 # C969 classifies the raw description so a blank line stays NO DESCRIPTION.
                 unplanned_text = (item.description or "").strip() if default_sion == "C969" else item_name_str
                 unplanned_product_category = classify(hsn_str, unplanned_text, default_sion)
-                # Use product category as the key so items with the same
-                # category merge into one column per license.
                 grouped = grouped_items.get(item.pk)
+                first_item_name_id = None
+                for attached in item.items.all():
+                    first_item_name_id = attached.id
+                    break
                 if grouped:
                     sion_str = grouped.get("norm", sion_str)
                     unplanned_product_category = grouped["parent_name"]
                     unplanned_key = f"ITEM-NAME-GROUP:{grouped['parent_item_name_id']}:{sion_str}"
                 else:
-                    unplanned_key = f"{unplanned_product_category or 'UNCLASSIFIED'}:{sion_str}"
-                first_item_name_id = None
-                for attached in item.items.all():
-                    first_item_name_id = attached.id
-                    break
+                    unplanned_key = legacy_keys_by_identity.get(
+                        (unplanned_product_category, sion_str, first_item_name_id),
+                        _unplanned_identity_key(unplanned_product_category, sion_str, first_item_name_id),
+                    )
                 # This item's own transactions not carried by another cell. Merged into a cell that already holds this
                 # source (a plan's secondary source), it carries nothing: rows that plan did not take are NOT ATTRIBUTED,
                 # never moved onto the plan's target.
@@ -1141,6 +1214,8 @@ class ItemPivotService:
                 # The key this plan's cell was stored under (not the last key of the loop above).
                 key = plan_keys[plan.id]
                 plan_cell = cells.get(key)
+                if plan.id in committed_plans:
+                    sion = provenance.get("sion_code") or sion
                 plan_product_category = plan_cell.get("product_category") if plan_cell else None
                 group["item_groups"].setdefault(key, {"key": key, "canonical_item_id": plan.item_name_id, "name": name, "sion": sion, "product_category": plan_product_category, "priority": plan.planning_rule_priority or 999999, "sequence": plan.id})
             # Register unplanned items in item_groups so they appear as columns
@@ -1155,16 +1230,19 @@ class ItemPivotService:
                 unplanned_text = (item.description or "").strip() if default_sion == "C969" else item_name_str
                 unplanned_product_category = classify(hsn_str, unplanned_text, default_sion)
                 grouped = grouped_items.get(item.pk)
+                first_item_name_id = None
+                for attached in item.items.all():
+                    first_item_name_id = attached.id
+                    break
                 if grouped:
                     sion_str = grouped.get("norm", sion_str)
                     unplanned_product_category = grouped["parent_name"]
                     unplanned_key = f"ITEM-NAME-GROUP:{grouped['parent_item_name_id']}:{sion_str}"
                 else:
-                    unplanned_key = f"{unplanned_product_category or 'UNCLASSIFIED'}:{sion_str}"
-                first_item_name_id = None
-                for attached in item.items.all():
-                    first_item_name_id = attached.id
-                    break
+                    unplanned_key = legacy_keys_by_identity.get(
+                        (unplanned_product_category, sion_str, first_item_name_id),
+                        _unplanned_identity_key(unplanned_product_category, sion_str, first_item_name_id),
+                    )
                 if grouped:
                     first_item_name_id = grouped["parent_item_name_id"]
                     item_name_str = grouped["parent_name"]
@@ -1179,6 +1257,7 @@ class ItemPivotService:
                 # Source provenance of the import item each NOT ATTRIBUTED record sits on (display only; no arithmetic).
                 provenance = {"serial_number": item.serial_number, "hsn_code": item.hs_code.hs_code if item.hs_code_id else "",
                               "description": item.description or "", "unit": (getattr(item, "unit", None) or "").upper() or None}
+                product_mapping_status = _source_product_mapping_status(item, linked_name_counts)
                 for kind, rows, header, qty_field, cif_field in (
                         ("BOE", usage.get(item.id, {}).get("boes", []), "bill_of_entry", "debited_qty", "boe_used_cif"),
                         ("ALLOTMENT", usage.get(item.id, {}).get("allotments", []), "allotment", "allotted_qty", "allotted_cif")):
@@ -1189,20 +1268,33 @@ class ItemPivotService:
                         unattributed[qty_field] += _decimal(row.qty)
                         unattributed[cif_field] += _decimal(row.cif_fc)
                         traced = _trace_row(kind, row, header, item.id, _decimal(row.qty), _decimal(row.cif_fc), None)
+                        reason = ("no_target" if not target_id else "target_not_planned"
+                                  if target_id not in planned_targets_by_source.get(item.id, set()) else "target_not_carried")
                         records.append({"kind": kind, "record_id": getattr(row, f"{header}_id", None), "row_id": row.pk, "import_item_id": item.id, **provenance,
                                         "reference": traced["reference"], "date": traced["date"],
                                         "transaction_description": traced["transaction_description"],
                                         "qty": _text(_decimal(row.qty)), "cif_fc": _text(_decimal(row.cif_fc)), "planning_target_item_id": target_id,
-                                        "reason": ("no_target" if not target_id else "target_not_planned"
-                                                   if target_id not in planned_targets_by_source.get(item.id, set()) else "target_not_carried")})
+                                        "reason": reason, "product_mapping_status": product_mapping_status,
+                                        "source_attribution_status": "VALID_SOURCE_LINK",
+                                        "actual_usage_status": "VERIFIED_ACTUAL_USAGE",
+                                        "planning_attribution_status": _planning_attribution_status(
+                                            reason, product_mapping_status, len(planned_targets_by_source.get(item.id, set()))
+                                        )})
                 if item.id in carried_billed:
                     continue
                 billed_qty_item, billed_cif_item = usage_totals.get(item.id, {}).get("billed_qty", ZERO_QTY), usage_totals.get(item.id, {}).get("billed_cif", ZERO_CIF)
                 if _decimal(billed_qty_item) or _decimal(billed_cif_item):
                     unattributed["billed_qty"] += _decimal(billed_qty_item)
                     unattributed["billed_cif"] += _decimal(billed_cif_item)
+                    reason = "billed_not_carried"
                     records.append({"kind": "BILLED", "record_id": None, "row_id": None, "import_item_id": item.id, **provenance, "qty": _text(_decimal(billed_qty_item)),
-                                    "cif_fc": _text(_decimal(billed_cif_item)), "planning_target_item_id": None, "reason": "billed_not_carried"})
+                                    "cif_fc": _text(_decimal(billed_cif_item)), "planning_target_item_id": None, "reason": reason,
+                                    "product_mapping_status": product_mapping_status,
+                                    "source_attribution_status": "VALID_SOURCE_LINK",
+                                    "actual_usage_status": "VERIFIED_ACTUAL_USAGE",
+                                    "planning_attribution_status": _planning_attribution_status(
+                                            reason, product_mapping_status, len(planned_targets_by_source.get(item.id, set()))
+                                        )})
             if records:
                 unattributed_key = f"{UNATTRIBUTED_CATEGORY}:{default_sion}"
                 cells[unattributed_key] = _unattributed_cell(default_sion, unattributed, records)
@@ -1226,7 +1318,9 @@ class ItemPivotService:
                 item_cif_cap = _decimal(cell["item_cif_cap"]) if has_item_cif_cap else ZERO_CIF
                 over_utilized_qty = max(actual_used_qty - adjusted_qty, ZERO_QTY)
                 over_utilized_cif = max(actual_used_cif - item_cif_cap, ZERO_CIF) if has_item_cif_cap else ZERO_CIF
-                over_planned_qty = max(planned_qty - available_qty, ZERO_QTY)
+                # Committed plan quantity is the original allocation. Its own usage consumes that allocation.
+                comparison_qty = adjusted_qty if cell.get("planning_strategy") == "UNIVERSAL_ALLOCATION" else available_qty
+                over_planned_qty = max(planned_qty - comparison_qty, ZERO_QTY)
                 # Compare the effective (already reconciled/capped) plan to
                 # availability before planning; do not subtract it twice.
                 over_planned_cif = max(_decimal(cell["effective_planned_cif"]) - _decimal(cell["available_cif"]), ZERO_CIF) if has_item_cif_cap else ZERO_CIF
@@ -1261,8 +1355,9 @@ class ItemPivotService:
                 }),
                 "total_cif": _text(total_cif), "debited_cif": _text(debited_cif), "allotted_cif": _text(allotted_cif),
                 "billed_cif": _text(licence_billed_cif), "planned_cif": _text(planned_cif),
+                "remaining_planned_cif": _text(planned_cif - consumed_committed_cif),
                 "balance_cif": _text(licence_balance_cif), "is_over_utilised": licence_balance_cif < ZERO_CIF,
-                "final_balance_cif": _text(licence_balance_cif - planned_cif), "items": cells,
+                "final_balance_cif": _text(licence_balance_cif - planned_cif + consumed_committed_cif), "items": cells,
                 "item_reconciliation": {"source_usage": {k: _text(v) for k, v in source_usage.items()},
                                         "carried_by_items": {k: _text(v) for k, v in carried.items()},
                                         "difference": {k: _text(source_usage[k] - carried[k]) for k in source_usage}},
@@ -1344,17 +1439,18 @@ class ItemPivotService:
             "actual_billed_cif": sum((_decimal(row.get("billed_cif")) for row in all_licenses), ZERO_CIF),
             "actual_balance_cif": sum((_decimal(row["balance_cif"]) for row in all_licenses), ZERO_CIF),
             "effective_planned_cif": sum((_decimal(row["planned_cif"]) for row in all_licenses), ZERO_CIF),
+            "remaining_planned_cif": sum((_decimal(row["remaining_planned_cif"]) for row in all_licenses), ZERO_CIF),
         }
         summary["total_actual_used_cif"] = summary["actual_boe_cif"] + summary["actual_allotment_cif"] + summary["actual_billed_cif"]
         # Signed: a negative final balance is an over-plan / over-use signal, never hidden by a floor.
-        summary["final_balance_cif"] = summary["actual_balance_cif"] - summary["effective_planned_cif"]
+        summary["final_balance_cif"] = summary["actual_balance_cif"] - summary["remaining_planned_cif"]
         # Shared licence CIF is reconciled at licence level.  Keep actual
         # overdraw and planning overage separate; neither is an item cap.
         # Over-use is read from the signed canonical balances (their opening / purchase-credit
         # terms are not part of total − used), never from a recomputed difference.
         summary["overdrawn_cif"] = sum((-_decimal(row["balance_cif"]) for row in all_licenses if _decimal(row["balance_cif"]) < ZERO_CIF), ZERO_CIF)
-        summary["over_planned_cif"] = max(summary["effective_planned_cif"] - summary["actual_balance_cif"], ZERO_CIF)
-        summary["planning_coverage_percent"] = (summary["effective_planned_cif"] * Decimal("100") / summary["actual_balance_cif"] if summary["actual_balance_cif"] else ZERO_CIF)
+        summary["over_planned_cif"] = max(summary["remaining_planned_cif"] - summary["actual_balance_cif"], ZERO_CIF)
+        summary["planning_coverage_percent"] = (summary["remaining_planned_cif"] * Decimal("100") / summary["actual_balance_cif"] if summary["actual_balance_cif"] else ZERO_CIF)
         item_summary = {}
         for group in groups:
             for item in group["item_groups"]:

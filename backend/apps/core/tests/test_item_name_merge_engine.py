@@ -78,7 +78,7 @@ def test_relations_are_discovered_including_hidden_ones():
     assert {"license.LicenseImportItemsModel.items", "license.ImportDescriptionMapping.items",
             "license.LicenseExportItemModel.item", "bill_of_entry.BillOfEntryModel.planning_target_item",
             "allotment.AllotmentModel.planning_target_item", "license.SourceNameMapping.target",
-            "license.ProductAlias.item"} <= labels
+            "license.ProductAlias.item", "license.SionPlanningUnitValueRow.import_item"} <= labels
     assert not any(label.startswith("core.ItemNameMerge") for label in labels)
 
 

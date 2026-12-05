@@ -552,6 +552,14 @@ def delete_stock(sender, instance, **kwargs):
         _job()
 
 
+@receiver(post_delete, sender=RowDetails, dispatch_uid="clear_allocation_detail_boe_utilisation_on_delete")
+def clear_allocation_detail_boe_utilisation_on_delete(sender, instance, **kwargs):
+    """Release allocation-detail BOE provenance when a debit row is deleted."""
+    from apps.license.services.allocation_boe_utilisation import clear_boe_utilisation
+
+    clear_boe_utilisation(instance.pk)
+
+
 def _recalculate_boe_exchange_rate(boe_id: int, force: bool = False) -> None:
     """Recalculate and persist the exchange rate on a BOE from its row totals.
 

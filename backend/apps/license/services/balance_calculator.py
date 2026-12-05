@@ -708,7 +708,7 @@ class LicenseBalanceCalculator:
         return {row["sr_number__license_id"]: to_decimal(row["total"], DEC_0) for row in rows}
 
     @staticmethod
-    def _annotate_allotment_contribution(queryset):
+    def _annotate_allotment_contribution(queryset, *, match_committed_plan=False):
         """
         Shared annotation chain for `get_allotment_rows` (single license) /
         `get_allotment_rows_bulk` (many licenses): each row carries
@@ -766,23 +766,26 @@ class LicenseBalanceCalculator:
         """
         from apps.reconciliation.models import BOEAllotmentAllocation
 
-        allocated_subquery = (
-            BOEAllotmentAllocation.objects.filter(
-                allotment_item_id=OuterRef("pk"),
-                status=BOEAllotmentAllocation.STATUS_ACTIVE,
-                is_current=True,
+        active_allocations = BOEAllotmentAllocation.objects.filter(
+            allotment_item_id=OuterRef("pk"),
+            status=BOEAllotmentAllocation.STATUS_ACTIVE,
+            is_current=True,
+        )
+        if match_committed_plan:
+            active_allocations = active_allocations.filter(
+                row_details__sr_number_id=OuterRef("item_id"),
+                row_details__transaction_type=DEBIT,
+                row_details__allocation_detail_utilisations__plan_line_id=OuterRef("plan_line_id"),
             )
+        allocated_subquery = (
+            active_allocations
             .order_by()
             .values("allotment_item_id")
             .annotate(total=Sum("allocated_cif_fc"))
             .values("total")
         )
         allocated_qty_subquery = (
-            BOEAllotmentAllocation.objects.filter(
-                allotment_item_id=OuterRef("pk"),
-                status=BOEAllotmentAllocation.STATUS_ACTIVE,
-                is_current=True,
-            )
+            active_allocations
             .order_by()
             .values("allotment_item_id")
             .annotate(total=Sum("allocated_qty"))
@@ -795,7 +798,9 @@ class LicenseBalanceCalculator:
         # `calculate_allotment()`'s `Sum('contributed')` aggregate. `Exists`
         # is a correlated subquery, never joined into the outer FROM clause,
         # so it can't duplicate rows regardless of how many BOEs are linked.
-        released = LicenseBalanceCalculator._allotment_release_condition()
+        released = LicenseBalanceCalculator._allotment_release_condition(
+            active_allocations, match_committed_plan=match_committed_plan,
+        )
 
         return (
             queryset
@@ -845,7 +850,7 @@ class LicenseBalanceCalculator:
     NON_RESERVING_ALLOTMENT_STATUSES = ("RELEASED", "COMPLETED")
 
     @staticmethod
-    def _allotment_release_condition():
+    def _allotment_release_condition(active_allocations, *, match_committed_plan):
         """
         `Q` for an `AllotmentItems` row whose reservation is RELEASED, i.e.
         that contributes 0 to ALLOTMENT CIF/qty. ONE definition for every
@@ -869,24 +874,20 @@ class LicenseBalanceCalculator:
         Correlated `Exists()` subqueries only (never a JOIN), so a row is
         never duplicated by multiple links/allocations.
         """
-        from apps.reconciliation.models import BOEAllotmentAllocation
-
-        linked_boe_with_rows = Exists(
-            RowDetails.objects.filter(
-                bill_of_entry__allotment=OuterRef("allotment_id"),
-                transaction_type=DEBIT,
-            )
+        linked_boe_rows = RowDetails.objects.filter(
+            bill_of_entry__allotment=OuterRef("allotment_id"),
+            transaction_type=DEBIT,
         )
-        has_allocation = Exists(
-            BOEAllotmentAllocation.objects.filter(
-                allotment_item_id=OuterRef("pk"),
-                status=BOEAllotmentAllocation.STATUS_ACTIVE,
-                is_current=True,
+        if match_committed_plan:
+            # A BOE linked to a multi-source allotment converts only the
+            # reservation attached to its own import row and committed line.
+            linked_boe_rows = linked_boe_rows.filter(
+                sr_number_id=OuterRef("item_id"),
+                allocation_detail_utilisations__plan_line_id=OuterRef("plan_line_id"),
             )
-        )
         return (
-            Q(linked_boe_with_rows)
-            | Q(has_allocation)
+            Q(Exists(linked_boe_rows))
+            | Q(Exists(active_allocations))
             | Q(status__in=LicenseBalanceCalculator.NON_RESERVING_ALLOTMENT_STATUSES)
         )
 
@@ -915,7 +916,7 @@ class LicenseBalanceCalculator:
         )
 
     @staticmethod
-    def get_allotment_rows_bulk(license_ids):
+    def get_allotment_rows_bulk(license_ids, *, match_committed_plan=False):
         """
         License-SPANNING sibling of `get_allotment_rows` — same annotation
         chain (`_annotate_allotment_contribution`, shared verbatim so the
@@ -928,6 +929,8 @@ class LicenseBalanceCalculator:
 
         Args:
             license_ids: iterable of license pks.
+            match_committed_plan: require BOE releases to match the exact
+                source and plan line on committed reservations.
 
         Returns:
             Annotated AllotmentItems queryset spanning all given licenses
@@ -937,7 +940,8 @@ class LicenseBalanceCalculator:
         if not ids:
             return AllotmentItems.objects.none()
         return LicenseBalanceCalculator._annotate_allotment_contribution(
-            AllotmentItems.objects.filter(item__license_id__in=ids)
+            AllotmentItems.objects.filter(item__license_id__in=ids),
+            match_committed_plan=match_committed_plan,
         )
 
     @staticmethod
@@ -1665,7 +1669,7 @@ class LicenseBalanceCalculator:
         return balance
 
     @classmethod
-    def calculate_financial_balance_for_licenses(cls, license_ids, *, components=None) -> dict:
+    def calculate_financial_balance_for_licenses(cls, license_ids, *, components=None, purchase_credit_map=None) -> dict:
         """
         Batched sibling of `calculate_financial_balance` — Financial
         Available Balance for MANY licenses in a fixed, small number of
@@ -1691,8 +1695,11 @@ class LicenseBalanceCalculator:
 
         # Compute purchase credit ONCE and share it with the opening-balance
         # gate, which needs the same map — it used to issue the identical
-        # aggregate a second time.
-        purchase_credit_map = cls.calculate_purchase_credit_for_licenses(ids)
+        # aggregate a second time. Callers that already resolved it for the
+        # same license id set may pass it in to keep composed snapshots from
+        # repeating the aggregate.
+        if purchase_credit_map is None:
+            purchase_credit_map = cls.calculate_purchase_credit_for_licenses(ids)
         opening_map = cls.calculate_opening_balance_for_licenses(
             ids, purchase_credit_map=purchase_credit_map
         )
@@ -1932,6 +1939,17 @@ class ItemBalanceCalculator:
             .annotate(total=Sum('allocated_qty'))
             .values('total')
         )
+        allocation_cif_total = (
+            InvoiceBOEAllocation.objects.filter(
+                trade_line_id=OuterRef('pk'),
+                status=InvoiceBOEAllocation.STATUS_ACTIVE,
+                is_current=True,
+            )
+            .order_by()
+            .values('trade_line_id')
+            .annotate(total=Sum('allocated_cif_fc'))
+            .values('total')
+        )
         # A legacy BOE attachment represents a sale quantity only when that
         # physical BOE actually debits the same import item.  Quantity is
         # item-specific, so a BOE row on a sibling item cannot suppress this
@@ -1963,6 +1981,10 @@ class ItemBalanceCalculator:
                     Subquery(allocation_total, output_field=_ALLOCATION_DECIMAL_FIELD),
                     Value(DEC_0), output_field=_ALLOCATION_DECIMAL_FIELD,
                 ),
+                allocated_cif=Coalesce(
+                    Subquery(allocation_cif_total, output_field=_ALLOCATION_DECIMAL_FIELD),
+                    Value(DEC_0), output_field=_ALLOCATION_DECIMAL_FIELD,
+                ),
                 has_linked_boe=has_linked_boe,
             )
             .annotate(
@@ -1973,9 +1995,39 @@ class ItemBalanceCalculator:
                         output_field=_ALLOCATION_DECIMAL_FIELD,
                     ),
                     output_field=_ALLOCATION_DECIMAL_FIELD,
+                ),
+                contributed_cif=Case(
+                    When(has_linked_boe=True, then=Value(DEC_0)),
+                    default=Greatest(
+                        F('cif_fc') - F('allocated_cif'), Value(DEC_0),
+                        output_field=_ALLOCATION_DECIMAL_FIELD,
+                    ),
+                    output_field=_ALLOCATION_DECIMAL_FIELD,
                 )
             )
         )
+
+    @staticmethod
+    def direct_sale_source_evidence(import_item) -> dict:
+        """Trace direct-sale consumption rows for one import item.
+
+        This is the row-level evidence behind SYS-OD-001's direct-sale term.
+        The query is the same BOE/allocation-aware source used by
+        ``calculate_direct_sale_quantity`` so callers cannot certify a
+        different direct-sale population than the balance engine uses.
+        """
+        rows = list(
+            ItemBalanceCalculator._direct_sale_quantity_rows(import_item=import_item)
+            .select_related("trade")
+            .order_by("pk")
+        )
+        return {
+            "line_ids": [row.pk for row in rows],
+            "trade_ids": sorted({row.trade_id for row in rows}),
+            "row_count": len(rows),
+            "quantity": to_decimal(sum((row.contributed_qty or DEC_0 for row in rows), DEC_0), DEC_0),
+            "cif_fc": to_decimal(sum((row.contributed_cif or DEC_0 for row in rows), DEC_0), DEC_0),
+        }
 
     @staticmethod
     def calculate_direct_sale_quantity(import_item) -> Decimal:

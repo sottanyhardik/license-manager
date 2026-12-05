@@ -3,8 +3,10 @@ Item Pivot Report - Excel rendering (export_to_excel_streaming).
 """
 
 import logging
+from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 
+from apps.core.exporters.excel.cell_formats import DATE_FORMAT, indian_number_format
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +27,19 @@ from apps.license.api.views.item_pivot_helpers import (
 _XLSX_TEXT_ITEM_FIELDS = ("hsn_code", "description")
 
 
+
+def _xlsx_date(value):
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    if isinstance(value, str):
+        try:
+            return date.fromisoformat(value)
+        except ValueError:
+            return value
+    return value
+
 def _xlsx_number(value):
     """The canonical JSON carries Decimals as strings; write them as numeric cells (exact Decimal, no arithmetic)."""
     if isinstance(value, str):
@@ -38,6 +53,21 @@ def _xlsx_number(value):
 def _xlsx_item_value(key, value):
     return value if key in _XLSX_TEXT_ITEM_FIELDS else _xlsx_number(value)
 
+
+
+def _write_item_summary_identity_sheet(workbook, title, rows):
+    sheet = workbook.create_sheet(title=title)
+    sheet.sheet_state = "hidden"
+    sheet.append(["identity_key", "canonical_item_id", "sion", "item_name", "hsn_codes", "license_count"])
+    for row in rows:
+        sheet.append([
+            row.get("identity_key"),
+            row.get("canonical_item_id"),
+            row.get("sion"),
+            row.get("item_name"),
+            ", ".join(row.get("hsn_codes") or []),
+            row.get("license_count"),
+        ])
 
 def _write_item_name_groups(workbook, groups):
     licences = [
@@ -172,7 +202,7 @@ class ItemPivotExcelMixin:
                     item_fields = [_pivot_item_fields(item, group) for item in item_groups]
                     item_widths = [len(fields_for_item) for fields_for_item in item_fields]
                     item_starts = [sum(item_widths[:i]) for i in range(numItems)]
-                    column_items = [item_idx for item_idx, width in enumerate(item_widths) for _ in range(width)]
+                    column_items = [(item_idx, key) for item_idx, fields in enumerate(item_fields) for key, _label in fields]
 
                     # Build product category spans: list of (category, startItemIndex, endItemIndex)
                     category_spans = []
@@ -231,14 +261,21 @@ class ItemPivotExcelMixin:
                     # Data rows start at row 4
                     dataStartRow = 4
                     for index, license_row in enumerate(group["licenses"], dataStartRow):
-                        row_data = [index - (dataStartRow - 1), license_row["license_number"], license_row["expiry_date"], license_row["exporter"]] + [_xlsx_number(license_row[key]) for key in ("total_cif", "debited_cif", "allotted_cif", "planned_cif", "balance_cif")]
+                        row_data = [index - (dataStartRow - 1), license_row["license_number"], _xlsx_date(license_row["expiry_date"]), license_row["exporter"]] + [_xlsx_number(license_row[key]) for key in ("total_cif", "debited_cif", "allotted_cif", "planned_cif", "balance_cif")]
                         for item_idx, item in enumerate(item_groups):
                             cell = license_row["items"].get(item["key"])
                             row_data.extend(_xlsx_item_value(key, cell.get(key)) if cell else None for key, _label in item_fields[item_idx])
                         for col_idx, value in enumerate(row_data, 1):
                             cell = sheet.cell(row=index, column=col_idx, value=value)
+                            if col_idx == 3 and isinstance(value, date):
+                                cell.number_format = DATE_FORMAT
+                            if 5 <= col_idx <= numFixed and isinstance(value, (Decimal, int, float)):
+                                cell.number_format = indian_number_format(value)
                             if col_idx > numFixed:
-                                cell.fill = _pivot_item_fill(column_items[col_idx - numFixed - 1])
+                                item_idx, key = column_items[col_idx - numFixed - 1]
+                                cell.fill = _pivot_item_fill(item_idx)
+                                if isinstance(value, (Decimal, int, float)):
+                                    cell.number_format = indian_number_format(value, 3 if key.endswith("_qty") else 2)
 
                     # Totals row
                     totals = group["totals"]
@@ -256,7 +293,15 @@ class ItemPivotExcelMixin:
                     for col_idx, value in enumerate(total_row_data, 1):
                         cell = sheet.cell(row=totalRow, column=col_idx, value=value)
                         cell.font = totalFont
-                        cell.fill = _pivot_item_fill(column_items[col_idx - numFixed - 1]) if col_idx > numFixed else totalFill
+                        if col_idx > numFixed:
+                            item_idx, key = column_items[col_idx - numFixed - 1]
+                            cell.fill = _pivot_item_fill(item_idx)
+                            if isinstance(value, (Decimal, int, float)):
+                                cell.number_format = indian_number_format(value, 3 if key.endswith("_qty") else 2)
+                        else:
+                            cell.fill = totalFill
+                            if isinstance(value, (Decimal, int, float)):
+                                cell.number_format = indian_number_format(value)
 
                     # Item summary section
                     sheet.cell(row=totalRow + 1, column=1, value="")  # blank row
@@ -280,6 +325,8 @@ class ItemPivotExcelMixin:
                 subtotal = {**_item_summary_subtotal(summary_rows), **summary.get("item_summary_totals", {})}
                 _write_item_summary_table(summary_sheet, 1, TOTAL_SUMMARY_TITLE, summary_rows, subtotal, headerFont, headerFill)
                 _fit_sheet_columns(summary_sheet)
+                if summary_rows:
+                    _write_item_summary_identity_sheet(workbook, "TOTAL_Summary_Identities", summary_rows)
                 _write_item_name_groups(workbook, report_data["groups"])
                 workbook.save(temp_file.name)
                 def canonical_stream():

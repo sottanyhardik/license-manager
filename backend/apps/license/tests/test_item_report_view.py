@@ -807,3 +807,43 @@ def test_standard_filter_options_and_combinations(report_viewer_client, item_rep
                  item_names=f'{masters["wheat"].pk},{masters["milk"].pk}')
     LicenseDetailsModel.objects.filter(license_number=licences[7]).update(purchase_status=None)
     assert_scope([3, 7], purchase_status="IP,UNASSIGNED")
+
+
+@pytest.mark.django_db
+def test_wpc_excel_uses_live_import_item_metrics(report_viewer_client, item_report_masters):
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    lic = _make_license("ITEM-WPC-METRICS", item_report_masters["parle"])
+    LicenseExportItemModel.objects.create(license=lic, description="Export", cif_fc=Decimal("500.00"))
+    item = _make_import_item(
+        lic, item_report_masters["hs_code"], available_value=Decimal("250.00"),
+        available_quantity=Decimal("100.000"), quantity=Decimal("100.000"), cif_fc=Decimal("250.00"),
+    )
+    from apps.bill_of_entry.models import BillOfEntryModel, RowDetails
+    from apps.core.constants import DEBIT
+
+    boe = BillOfEntryModel.objects.create(
+        company=item_report_masters["parle"], bill_of_entry_number="ITEM-WPC-BOE",
+        bill_of_entry_date=date.today(),
+    )
+    RowDetails.objects.create(
+        bill_of_entry=boe, sr_number=item, transaction_type=DEBIT, qty=Decimal("12.345"),
+        cif_fc=Decimal("67.89"), cif_inr=Decimal("5431.20"),
+    )
+
+    response = report_viewer_client.get(REPORT_URL, {
+        "layout": "wpc", "_format": "excel", "min_balance": 0,
+        "license_status": "all", "license_numbers": lic.license_number,
+    })
+    assert response.status_code == 200
+    sheet = load_workbook(BytesIO(response.content), data_only=True).active
+    headers = {cell.value: cell.column for cell in sheet[2]}
+
+    assert sheet.cell(3, headers["TOTAL CIF"]).value == 500
+    assert sheet.cell(3, headers["TOTAL QTY"]).value == 100
+    assert sheet.cell(3, headers["DEBITED QTY"]).value == 12.345
+    assert sheet.cell(3, headers["DEBITED CIF"]).value == 67.89
+    assert sheet.cell(3, headers["BALANCE QTY"]).value == 87.655
+    assert sheet.cell(3, headers["UNIT PRICE"]).value == 2.5

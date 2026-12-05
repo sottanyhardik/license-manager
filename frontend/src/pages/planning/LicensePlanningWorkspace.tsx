@@ -22,6 +22,7 @@ import { ExpressionTreeEditor } from "./ExpressionTreeEditor";
 import { emptyRuleCondition } from "./expressionTreeUtils";
 import { displayDate, normalizeTab, TAB_LABELS, validateNormConfiguration, visibleNormTabs, type NormTabId } from "./workspace/normConfig";
 import { OverviewTab, ProductMappingTab, RegistryRulesPanel, SplitConfigurationTab, ValidationTab, VersionHistoryTab } from "./workspace/NormTabs";
+import { AllocationConfigurationTab } from "./workspace/AllocationConfigurationTab";
 import { SionNormRow } from "./workspace/SionNormRow";
 
 // This workspace contains actions, never form submissions. Keeping the native
@@ -120,6 +121,7 @@ export default function LicensePlanningWorkspace() {
     const [allocationDraft, setAllocationDraft] = useState<RuleAllocationStrategy | null>(null);
     const requestedLicenseNumber = params.get("license");
     const requestedSion = params.get("sion");
+    const requestedLicenseId = Number(params.get("license_id") || params.get("licence_id") || "") || null;
     const [scopedPreview, setScopedPreview] = useState<ScopedPlanPreview | null>(null);
     const [savedAllocation, setSavedAllocation] = useState<RuleAllocationStrategy | null>(null);
     const [formErrors, setFormErrors] = useState<RuleFormErrors>({});
@@ -138,6 +140,10 @@ export default function LicensePlanningWorkspace() {
     useEffect(() => { void loadNorms(); }, [loadNorms]);
     useEffect(() => { if (!requestedLicenseNumber || !requestedSion) return; setLoading(true); previewScopedSionPlan(requestedLicenseNumber, requestedSion).then(setScopedPreview).catch((e) => setError(e?.response?.data?.error || "Unable to preview the exact licence/SION selection.")).finally(() => setLoading(false)); }, [requestedLicenseNumber, requestedSion]);
     useEffect(() => { if (!sion) { setRules([]); setDraft(null); setSelectedRuleId(null); setPreview(null); setConfig(null); return; } setLoading(true); setError(""); setDraft(null); setPreview(null); setConfig(null); void loadConfig(sion); fetchSionPlanningRules(sion).then((rows) => { const ordered = [...rows].sort((a, b) => a.priority - b.priority); setRules(ordered); setSelectedRuleId((current) => ordered.some((rule) => rule.id === current) ? current : ordered[0]?.id ?? null); }).catch(() => setError("Unable to load planning rules.")).finally(() => setLoading(false)); }, [sion, loadConfig]);
+    useEffect(() => {
+        const next = normalizeTab(params.get("view") || params.get("tab"));
+        setActiveTab((current) => current === next ? current : next);
+    }, [params]);
     const savedDraft = draft?.id ? rules.find((rule) => rule.id === draft.id) : null;
     useEffect(() => {
         if (!draft) { setAllocationDraft({}); setSavedAllocation({}); return; }
@@ -398,8 +404,21 @@ export default function LicensePlanningWorkspace() {
     const renderTab: Record<NormTabId, () => ReactNode> = {
         overview: () => <OverviewTab summary={selectedSion} rules={rules} config={config} issues={issues} onOpenTab={setWorkbenchTab} />,
         rules: () => rulesTab,
+        allocation: () => <AllocationConfigurationTab
+            key={`${sion}:${requestedLicenseId}`}
+            sionId={sion}
+            sionLabel={sionLabel}
+            licenseId={requestedLicenseId}
+            canWrite={canWrite}
+            onLicenseChange={(id) => setUrl((query) => {
+                query.delete("licence_id");
+                query.delete("license");
+                if (id) query.set("license_id", String(id)); else query.delete("license_id");
+            })}
+        />,
         split: () => <SplitConfigurationTab rules={rules} config={config} />,
         mapping: () => <ProductMappingTab rules={rules} config={config} canWrite={canWrite} onEditRule={(id) => { const rule = rules.find((r) => r.id === id); if (rule) { setWorkbenchTab("rules"); beginEdit(rule); } }} />,
+        reconciliation: () => <ValidationTab issues={issues} selectedRuleName={selectedRule?.name} onRunTest={() => void runSelectedTest()} canRunTest={!!selectedRule?.id && !hasUnsavedChanges} busy={!!busy} />,
         validation: () => <ValidationTab issues={issues} selectedRuleName={selectedRule?.name} onRunTest={() => void runSelectedTest()} canRunTest={!!selectedRule?.id && !hasUnsavedChanges} busy={!!busy} />,
         history: () => <VersionHistoryTab config={config} />,
         simulation: () => simulationTab,

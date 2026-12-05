@@ -15,6 +15,23 @@ test("confirm an explicit SION parent and open its Planning products", async ({p
     if (path.endsWith("/overview-summary/")) {
       return route.fulfill({json: {license_number: "NORM-QA", balance_cif: "300", summary: {}}});
     }
+    if (path.endsWith("/balance-ledger/")) {
+      return route.fulfill({json: {financial_ledger: {summary: {has_trading_activity: false}}}});
+    }
+    if (path.endsWith("/licenses/")) {
+      return route.fulfill({json: {
+        results: [{
+          id: 2509, license_number: "NORM-QA", license_date: "01-01-2026", license_expiry_date: "31-12-2026",
+          ledger_date: null, port_name: "INNSA1", exporter_name: "Norm Exporter", exporter_iec: "0300000000",
+          get_norm_class: "E126", get_balance_cif: "300", latest_transfer: null,
+          purchase_status_label: "DFIA", purchase_status_code: "DFIA", is_manually_planned: false,
+          has_tl: false, has_copy: false, has_condition_sheet: false,
+        }],
+        count: 1, current_page: 1, total_pages: 1, page_size: 25, has_next: false, has_previous: false,
+        list_display: [], form_fields: [], search_fields: [], filter_fields: [], filter_config: {},
+        ordering_fields: [], nested_field_defs: {}, nested_list_display: {}, field_meta: {}, default_filters: {}, inline_editable: [],
+      }});
+    }
     if (path.endsWith("/norm-item-mapping/")) {
       if (route.request().method() === "POST") {
         expect(route.request().postDataJSON()).toEqual({
@@ -52,7 +69,9 @@ test("confirm an explicit SION parent and open its Planning products", async ({p
   });
 
   await page.goto("/licenses/2509/overview?tab=items");
-  await page.getByRole("button", {name: "SION and product mapping"}).click();
+  const workspace = page.getByRole("region", {name: "License NORM-QA details"});
+  await expect(workspace.getByRole("tab", {name: "Import Items"})).toHaveAttribute("aria-selected", "true");
+  await workspace.getByRole("button", {name: "SION and product mapping"}).click();
   await expect(page.getByLabel("Applicable SION")).toHaveValue("");
   await page.getByLabel("Applicable SION").selectOption("126");
   await page.getByLabel("Parent for import item 2").selectOption("81");

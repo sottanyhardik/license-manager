@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { render, screen, act } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { MemoryRouter } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -24,6 +25,12 @@ vi.mock("@/api/axios", () => ({
     },
 }));
 
+const navigate = vi.fn();
+vi.mock("react-router-dom", async () => {
+    const actual = await vi.importActual<typeof import("react-router-dom")>("react-router-dom");
+    return { ...actual, useNavigate: () => navigate };
+});
+
 function setup() {
     const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     const spy = vi.spyOn(qc, "invalidateQueries");
@@ -38,7 +45,7 @@ function setup() {
 }
 
 describe("LicenseRecordWorkspace planning tab (D5)", () => {
-    beforeEach(() => { vi.clearAllMocks(); triggerSaved = undefined; });
+    beforeEach(() => { vi.clearAllMocks(); navigate.mockClear(); triggerSaved = undefined; });
     afterEach(() => vi.useRealTimers());
 
     it("invalidates the licence detail prefix once after a burst of saves", async () => {
@@ -58,5 +65,11 @@ describe("LicenseRecordWorkspace planning tab (D5)", () => {
         act(() => { triggerSaved?.(); });
         view.unmount();
         expect(spy).toHaveBeenCalledTimes(1);
+    });
+
+    it("opens allocation rules in the unified Planning allocation view", async () => {
+        setup();
+        await userEvent.click(await screen.findByRole("button", { name: /open planning allocation designer/i }));
+        expect(navigate).toHaveBeenCalledWith("/planning?license_id=7&view=allocation");
     });
 });

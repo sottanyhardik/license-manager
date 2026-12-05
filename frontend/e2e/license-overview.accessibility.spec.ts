@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { expectNoBasicSemanticViolations, expectNoSeriousOrCriticalAxeViolations } from "./accessibilityHelpers";
 
 /**
- * Isolated browser coverage for the licence overview/balance entry point.
+ * Isolated browser coverage for legacy licence links and the register card.
  *
  * This suite intentionally routes every API request to deterministic local
  * fixtures. It is safe to run without PostgreSQL and never contacts a shared
@@ -18,8 +18,19 @@ const localUser = {
   roles: ["LICENSE_MANAGER", "LICENSE_VIEWER", "BOE_MANAGER", "BOE_VIEWER", "TRADE_MANAGER", "TRADE_VIEWER"],
 };
 
+const licenceNumber = "QA-3411008090";
+const registerLicence = {
+  id: 2509,
+  license_number: licenceNumber,
+  exporter: { id: 1, name: "QA Exporter Pvt Ltd" },
+  license_date: "2026-01-01",
+  license_expiry_date: "2026-12-31",
+  balance_cif: "400.50",
+  is_active: true,
+};
+
 const overviewSummary = {
-  license_number: "QA-3411008090",
+  license_number: licenceNumber,
   authorisation_number: "AUTH-QA-01",
   file_number: "QA-FILE-01",
   license_date: "2026-01-01",
@@ -46,7 +57,7 @@ const overviewSummary = {
 const emptyBalanceLedger = {
   license: {
     id: 2509,
-    license_number: "QA-3411008090",
+    license_number: licenceNumber,
     license_date: "2026-01-01",
     license_expiry_date: "2026-12-31",
     exporter: "QA Exporter Pvt Ltd",
@@ -102,7 +113,7 @@ const emptyBalanceLedger = {
   timeline: [],
 };
 
-async function mockAuthenticatedOverview(page: Page) {
+async function mockAuthenticatedRegister(page: Page) {
   await page.addInitScript((user) => {
     localStorage.setItem("access", "overview-qa-access-token");
     localStorage.setItem("refresh", "overview-qa-refresh-token");
@@ -110,7 +121,7 @@ async function mockAuthenticatedOverview(page: Page) {
   }, localUser);
 
   await page.route((url) => url.pathname.startsWith("/api/"), async (route) => {
-    const pathname = new URL(route.request().url()).pathname;
+    const { pathname, searchParams } = new URL(route.request().url());
     if (pathname.endsWith("/auth/me/")) {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify(localUser) });
       return;
@@ -123,12 +134,18 @@ async function mockAuthenticatedOverview(page: Page) {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify(emptyBalanceLedger) });
       return;
     }
-    if (pathname.endsWith("/overview-boes/")) {
+    if (pathname.endsWith("/overview-boes/") || pathname.endsWith("/overview-allotments/")) {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify([]) });
       return;
     }
-    if (pathname.endsWith("/licenses/2509/")) {
-      await route.fulfill({ contentType: "application/json", body: JSON.stringify({ export_license: [], import_license: [] }) });
+    if (pathname.endsWith("/overview-items/")) {
+      await route.fulfill({ json: { rows: [] } });
+      return;
+    }
+    if (pathname.endsWith("/licenses/")) {
+      // Put the target outside the initial page so the handoff must look it up.
+      const results = searchParams.get("search") === licenceNumber ? [registerLicence] : [];
+      await route.fulfill({ json: { results, count: results.length, current_page: 1, total_pages: 1, page_size: 25 } });
       return;
     }
     await route.fulfill({ contentType: "application/json", body: JSON.stringify({ results: [], count: 0 }) });
@@ -139,24 +156,32 @@ async function expectNoPageOverflow(page: Page) {
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBeTruthy();
 }
 
-test.describe("licence overview balance route accessibility mock", () => {
-  test("legacy balance URL redirects to the canonical overview without losing the licence id", async ({ page }) => {
-    await mockAuthenticatedOverview(page);
-    await page.goto("/licenses/2509/balance", { waitUntil: "networkidle" });
+function licenceCard(page: Page) {
+  return page.getByRole("region", { name: `License ${licenceNumber} details` });
+}
 
-    await expect(page).toHaveURL(/\/licenses\/2509\/overview$/);
-    await expect(page.getByRole("heading", { name: /License Overview/i })).toBeVisible();
+test.describe("licence register card accessibility mock", () => {
+  test("legacy balance URL opens the matching register card and requested tab", async ({ page }) => {
+    await mockAuthenticatedRegister(page);
+    await page.goto("/licenses/2509/balance?tab=boes");
+
+    await expect(page).toHaveURL(/\/licenses(?:\?|$)/);
+    await expect(page.getByRole("button", { name: `Collapse license ${licenceNumber}` }))
+      .toHaveAttribute("aria-controls", "license-content-2509");
+    await expect(licenceCard(page).getByRole("tab", { name: "BOE & Allotment", selected: true })).toBeVisible();
+    await expect(licenceCard(page).getByRole("tabpanel", { name: "BOE & Allotment" })).toBeVisible();
   });
 
-  test("overview keeps its tab navigation keyboard-accessible and contained at required viewports", async ({ page }, testInfo) => {
+  test("register card keeps its tab navigation keyboard-accessible and contained at required viewports", async ({ page }, testInfo) => {
     const errors: string[] = [];
+    const axeFailures: string[] = [];
     page.on("pageerror", (error) => errors.push(error.message));
     page.on("console", (message) => {
       if (message.type() === "error" && !message.text().includes("favicon")) {
         errors.push(message.text());
       }
     });
-    await mockAuthenticatedOverview(page);
+    await mockAuthenticatedRegister(page);
 
     for (const viewport of [
       { name: "desktop-1440", width: 1440, height: 900 },
@@ -167,31 +192,37 @@ test.describe("licence overview balance route accessibility mock", () => {
     ]) {
       await page.setViewportSize({ width: viewport.width, height: viewport.height });
       await page.goto("/licenses/2509/overview", { waitUntil: "networkidle" });
+      await page.evaluate(() => window.scrollTo(0, 0));
 
-      await expect(page.getByRole("heading", { name: /License Overview/i })).toBeVisible();
-      const tabs = page.getByRole("tablist");
+      const tabs = licenceCard(page).getByRole("tablist", { name: `License ${licenceNumber} sections` });
       await expect(tabs).toBeVisible();
-      await expect(page.getByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
-      await expect(page.getByText("QA-3411008090", { exact: true }).first()).toBeVisible();
+      await expect(tabs.getByRole("tab", { name: "Overview", selected: true })).toBeVisible();
       await expectNoBasicSemanticViolations(page);
       if (viewport.name === "desktop-1440" || viewport.name === "mobile") {
-        await expectNoSeriousOrCriticalAxeViolations(page, "main");
+        try {
+          await expectNoSeriousOrCriticalAxeViolations(page, "main");
+        } catch (error) {
+          axeFailures.push(`${viewport.name}: ${String(error)}`);
+        }
       }
       await expectNoPageOverflow(page);
       await page.screenshot({ path: testInfo.outputPath(`licence-overview-${viewport.name}.png`), fullPage: true });
     }
 
-    const overviewTab = page.getByRole("tab", { name: "Overview" });
+    const card = licenceCard(page);
+    const overviewTab = card.getByRole("tab", { name: "Overview" });
     await overviewTab.focus();
     await expect(overviewTab).toBeFocused();
-    // Use the tab's native keyboard activation rather than relying on a
-    // particular roving-focus implementation detail of the tabs primitive.
-    const boesTab = page.getByRole("tab", { name: "BOEs" });
-    await boesTab.focus();
+    await page.keyboard.press("ArrowRight");
+    await expect(card.getByRole("tab", { name: "Import Items" })).toBeFocused();
+    await page.keyboard.press("ArrowRight");
+    const boesTab = card.getByRole("tab", { name: "BOE & Allotment" });
     await expect(boesTab).toBeFocused();
-    await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\?tab=boes$/);
+    await expect(boesTab).toHaveAttribute("aria-selected", "true");
+    await expect(card.getByRole("tabpanel", { name: "BOE & Allotment" })).toBeVisible();
+    await expect(page).toHaveURL(/\/licenses(?:\?|$)/);
     await expectNoPageOverflow(page);
     expect(errors).toEqual([]);
+    expect(axeFailures, axeFailures.join("\n")).toEqual([]);
   });
 });

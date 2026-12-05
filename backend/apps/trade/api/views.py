@@ -11,8 +11,8 @@ from apps.core.views import MasterViewSet
 from ..models import IncentiveTradeLine, LicenseTrade, LicenseTradeLine, LicenseTradePayment
 from .serializers import (
     LicenseTradeSerializer,
+    StandaloneTradePaymentSerializer,
     TradeLineSimpleSerializer,
-    LicenseTradePaymentSerializer
 )
 from ..services.trade_service import (
     parse_date_strict,
@@ -697,7 +697,7 @@ TradeLineViewSet.permission_classes = [TradePermission]
 
 TradePaymentViewSet = MasterViewSet.create_viewset(
     LicenseTradePayment,
-    LicenseTradePaymentSerializer,
+    StandaloneTradePaymentSerializer,
     config={
         "search": ["note"],
         "filter": {

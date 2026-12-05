@@ -9,6 +9,8 @@ export const RECON_DEFAULT_PAGE_SIZE = 50;
 const DEFAULTS = { pageSize: RECON_DEFAULT_PAGE_SIZE };
 const NO_FILTERS: string[] = [];
 
+type ReconListResult = ListResult<ReconRow> & { malformed?: boolean };
+
 /**
  * Shared data-fetching hook for every reconciliation tab. Each `TabsContent`
  * only mounts its child once the user activates that tab (Radix `Tabs`
@@ -25,13 +27,15 @@ export function useReconTabQuery(tabKey: string, endpoint: string) {
     const fetcher = useCallback<ListFetcher<ReconRow>>(
         async (p, signal): Promise<ListResult<ReconRow>> => {
             const { data } = await api.get(endpoint, { params: { page: p.page, page_size: p.pageSize }, signal });
+            const hasValidShape = Array.isArray(data) || (data && typeof data === "object" && Array.isArray((data as { results?: unknown }).results));
             const rows = unwrapList(data);
             const count = typeof data?.count === "number" ? data.count : rows.length;
             const totalPages = Math.max(1, Math.ceil(count / p.pageSize));
-            return {
-                rows, count, page: p.page, pageSize: p.pageSize, totalPages,
+            const result: ReconListResult = {
+                rows, count, page: p.page, pageSize: p.pageSize, totalPages, malformed: !hasValidShape,
                 hasNext: p.page < totalPages, hasPrevious: p.page > 1,
             };
+            return result;
         },
         [endpoint],
     );
@@ -51,9 +55,11 @@ export function useReconTabQuery(tabKey: string, endpoint: string) {
 
     return {
         data: list.result?.rows,
+        malformed: Boolean((list.result as ReconListResult | undefined)?.malformed),
         isLoading: list.status === "loading",
         isError: list.status === "error",
         error: list.error,
+        refetch: list.refetch,
         pagination: {
             currentPage: page,
             totalPages,

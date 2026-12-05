@@ -88,6 +88,10 @@ class SplitTargetReconciliationTests(TestCase):
         assert (Decimal(cell["allotted_qty"]), Decimal(cell["allotted_cif"])) == (Decimal("80"), Decimal("400"))
         assert Decimal(cell["total_qty"]) == 0 and Decimal(cell["plan_qty"]) == 0  # usage only: no invented entitlement
         assert {(r["kind"], r["row_id"]) for r in cell["unattributed_records"]} == {("BOE", boe_row.pk), ("ALLOTMENT", allot_row.pk)}
+        assert {r["product_mapping_status"] for r in cell["unattributed_records"]} == {"MAPPED_AND_ATTRIBUTED"}
+        assert {r["source_attribution_status"] for r in cell["unattributed_records"]} == {"VALID_SOURCE_LINK"}
+        assert {r["actual_usage_status"] for r in cell["unattributed_records"]} == {"VERIFIED_ACTUAL_USAGE"}
+        assert {r["planning_attribution_status"] for r in cell["unattributed_records"]} == {"AMBIGUOUS_TARGET"}
         # counted exactly once across every cell of the licence
         assert sum(Decimal(c["boe_used_cif"]) for c in row["items"].values()) == Decimal("600")
         assert sum(Decimal(c["allotted_cif"]) for c in row["items"].values()) == Decimal("400")
@@ -101,6 +105,7 @@ class SplitTargetReconciliationTests(TestCase):
         summary_rows = {r["item_name"]: r for r in group["item_summary"]}
         assert Decimal(summary_rows[UNATTRIBUTED_CATEGORY]["allotted_cif"]) == Decimal("400")  # own projection row
         assert summary_rows[UNATTRIBUTED_CATEGORY]["exception_count"] == 0
+
 
     def test_usage_mapped_to_the_pko_target_lands_on_pko_only(self):
         self.debit("120", "600", target=self.pko)
@@ -257,6 +262,7 @@ class SplitTargetReconciliationTests(TestCase):
         assert Decimal(olive["boe_used_cif"]) == Decimal("10")  # only the row with no target
         cell = row["items"][f"{UNATTRIBUTED_CATEGORY}:E126"]
         assert [(r["row_id"], r["reason"]) for r in cell["unattributed_records"]] == [(RowDetails.objects.get(bill_of_entry=other.bill_of_entry).pk, "target_not_planned")]
+        assert [r["planning_attribution_status"] for r in cell["unattributed_records"]] == ["MAPPED_TARGET_NOT_PLANNED_ON_LICENCE"]
         assert Decimal(cell["boe_used_cif"]) == Decimal("200")
         assert sum(Decimal(c["boe_used_cif"]) for c in row["items"].values()) == Decimal("210")
         assert unmapped.pk and group["reconciliation"]["reconciled"]
@@ -413,6 +419,7 @@ class SplitTargetReconciliationTests(TestCase):
         cell = row["items"][f"{UNATTRIBUTED_CATEGORY}:E126"]
         assert Decimal(cell["boe_used_cif"]) == Decimal("200")
         assert [(r["row_id"], r["reason"]) for r in cell["unattributed_records"]] == [(other.pk, "target_not_planned")]
+        assert [r["planning_attribution_status"] for r in cell["unattributed_records"]] == ["MAPPED_TARGET_NOT_PLANNED_ON_LICENCE"]
         assert sum(Decimal(c["boe_used_cif"]) for c in row["items"].values()) == Decimal("300")  # each row exactly once
         assert group["reconciliation"]["reconciled"]
 

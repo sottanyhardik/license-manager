@@ -22,7 +22,7 @@ const BOES = [
     exchange_rate: "82.30", appraisement: "Yes", ooc_date: "07-01-2025", cha: "Beta CHA", comments: null,
     allotment: [301], boe_pdf_copy: null,
     item_details: [
-      { id: 1, license_id: 11, license_number: "0310123456", item_description: "Palm oil", hs_code: "15119000", qty: "12.3456", cif_fc: "15000.5", cif_inr: "1234567.89", is_dispute: false, item_serial_number: 3 },
+      { id: 1, license_id: 11, license_number: "0310123456", item_description: "Palm oil", approved_item_names: [], hs_code: "15119000", qty: "12.3456", cif_fc: "15000.5", cif_inr: "1234567.89", is_dispute: false, item_serial_number: 3 },
     ],
   },
   {
@@ -30,7 +30,7 @@ const BOES = [
     invoice_status: "not_invoiced", invoice_status_label: "Not invoiced", product_name: "", invoice_no: "", licenses: "0310654321",
     total_inr: "8200", total_fc: "100", total_quantity: "2", unit_price: null, allotment: [], boe_pdf_copy: null,
     item_details: [
-      { id: 2, license_id: 12, license_number: "0310654321", item_description: "Cashew", hs_code: "08013100", qty: "2", cif_fc: "100", cif_inr: "8200", is_dispute: true },
+      { id: 2, license_id: 12, license_number: "0310654321", item_description: "Cashew", approved_item_names: [], hs_code: "08013100", qty: "2", cif_fc: "100", cif_inr: "8200", is_dispute: true },
     ],
   },
 ];

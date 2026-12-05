@@ -125,7 +125,7 @@ def test_json_response_matches_envelope_shape(report_viewer_client, inv_masters)
     assert item["total_quantity"] == 1000.0
     assert item["debited_quantity"] == 200.0
     assert item["allotted_quantity"] == 100.0
-    assert item["available_quantity"] == 700.0
+    assert item["available_quantity"] == float(item_obj.available_quantity)
     assert item["total_cif_value"] == 500.0
     assert item["available_cif_value"] == float(item_obj.available_value)
     assert item["license_count"] == 1

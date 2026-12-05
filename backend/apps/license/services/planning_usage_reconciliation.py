@@ -296,6 +296,59 @@ def _theoretical_cif(plan):
     return planned + actual[1] if actual else planned
 
 
+def _committed_allocation_usage(plans):
+    from apps.license.services.plan_enforcement import plan_line_status_for_many
+
+    rows = {}
+    for plan_id, balances in plan_line_status_for_many(plans).items():
+        quantity = balances["original_quantity"]
+        cif = balances["original_cif_fc"]
+        used_qty = balances["used_quantity"]
+        used_cif = balances["used_cif_fc"]
+        remaining_qty = balances["remaining_quantity"]
+        remaining_cif = balances["remaining_cif_fc"]
+        excess_qty = max(used_qty - quantity, ZERO)
+        excess_cif = max(used_cif - cif, ZERO)
+        if excess_qty or excess_cif:
+            status = "MANUAL_PLANNING_REQUIRED"
+        elif not used_qty and not used_cif:
+            status = "NOT_USED"
+        elif not remaining_qty and not remaining_cif:
+            status = "FULLY_UTILIZED"
+        else:
+            status = "PARTIALLY_UTILIZED"
+        rows[plan_id] = {
+            "planning_family": "UNIVERSAL_ALLOCATION",
+            "mapping_status": "MAPPED_EXPLICIT" if used_qty or used_cif else "NO_ACTUAL_USAGE",
+            "boe_used_quantity": balances["boe_quantity"],
+            "boe_used_cif": balances["boe_cif_fc"],
+            "unlinked_allotment_quantity": balances["allotted_quantity"],
+            "unlinked_allotment_cif": balances["allotted_cif_fc"],
+            "effective_used_quantity": used_qty,
+            "effective_used_cif": used_cif,
+            "percentage_theoretical_quantity": quantity,
+            "percentage_theoretical_cif": cif,
+            "theoretical_quantity": quantity,
+            "theoretical_cif": cif,
+            "reconciled_planned_quantity": quantity,
+            "reconciled_planned_cif": cif,
+            "adjusted_planned_cif": cif,
+            "remaining_quantity": remaining_qty,
+            "remaining_cif": remaining_cif,
+            "raw_remaining_quantity": remaining_qty,
+            "raw_remaining_cif": remaining_cif,
+            "effective_remaining_quantity": remaining_qty,
+            "effective_remaining_cif": remaining_cif,
+            "available_balance_quantity": remaining_qty,
+            "quantity_cap_applied": False,
+            "excess_quantity": excess_qty,
+            "excess_cif": excess_cif,
+            "reconciliation_status": status,
+            "planning_cif_reservation": remaining_cif,
+        }
+    return rows
+
+
 def reconcile_license_plans(license_id: int, *, include_actual_utilization=False, exclude_plan_ids=()) -> dict:
     """Allocate family usage once across matching theoretical plan lines."""
     usage = aggregate_license_usage(license_id, include_boe_diagnostics=include_actual_utilization)
@@ -309,6 +362,10 @@ def reconcile_license_plans(license_id: int, *, include_actual_utilization=False
         .select_related("item_name", "import_item__hs_code", "planning_rule")
         .order_by("id")
     )
+    from apps.license.services.plan_enforcement import is_committed_allocation_plan
+
+    committed_plans = [plan for plan in plans if is_committed_allocation_plan(plan)]
+    plans = [plan for plan in plans if not is_committed_allocation_plan(plan)]
     from apps.license.services.planning_item_groups import current_norm_child_ids_for_plans
 
     scoped_plan_ids = current_norm_child_ids_for_plans(plans)
@@ -557,6 +614,10 @@ def reconcile_license_plans(license_id: int, *, include_actual_utilization=False
 
         attach_actual_utilization(license_obj, by_plan_id, actual_keys_by_plan, usage)
 
+    committed_usage = _committed_allocation_usage(committed_plans)
+    for plan in committed_plans:
+        committed_usage[plan.pk]["planning_target_item_id"] = plan.item_name_id
+    by_plan_id.update(committed_usage)
     return {
         "plans": by_plan_id,
         "groups": group_results,

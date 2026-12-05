@@ -405,8 +405,8 @@ class LicenseWriteMixin:
                         obj = existing_items[item_id]
                         for key, value in e.items():
                             if key not in ('id', 'license', 'start_serial_number', 'end_serial_number'):
-                                # Handle foreign keys by using _id suffix
-                                if key in ('norm_class', 'item') and value is not None:
+                                # The nested export input resolves the item name during validation.
+                                if key == 'norm_class' and value is not None:
                                     setattr(obj, f"{key}_id", value)
                                 else:
                                     setattr(obj, key, value)
@@ -420,9 +420,6 @@ class LicenseWriteMixin:
                         # Handle foreign keys - convert to _id format for direct assignment
                         if 'norm_class' in e and e['norm_class'] is not None:
                             e['norm_class_id'] = e.pop('norm_class')
-                        if 'item' in e and e['item'] is not None:
-                            e['item_id'] = e.pop('item')
-
                         obj = LicenseExportItemModel.objects.create(license=instance, **e)
                         processed_ids.add(obj.id)
 

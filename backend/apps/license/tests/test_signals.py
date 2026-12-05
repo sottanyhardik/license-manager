@@ -319,8 +319,14 @@ class TestLicenseSignalHelpers(TestCase):
         license_obj.balance.save(update_fields=["balance_cif"])
 
         with patch(
-            "apps.license.services.condition_pool.compute_condition_pools",
-            return_value={"5%": Decimal("100.00")},
+            "apps.license.services.balance_calculator.LicenseBalanceCalculator.calculate_financial_balance_for_licenses",
+            return_value={license_obj.pk: Decimal("250.00")},
+        ), patch(
+            "apps.license.services.balance_calculator.LicenseBalanceCalculator.calculate_credit_for_licenses",
+            return_value={license_obj.pk: Decimal("2000.00")},
+        ), patch(
+            "apps.license.services.condition_pool.compute_condition_pools_bulk",
+            return_value={license_obj.pk: {"5%": Decimal("100.00")}},
         ):
             _update_all_import_items_available_value(license_obj)
 

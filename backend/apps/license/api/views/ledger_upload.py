@@ -141,26 +141,41 @@ class LedgerUploadView(APIView):
 
             try:
                 dict_list = self._parse_file(uploaded_file)
-                logger.info(f"Parsed {len(dict_list)} licenses from {uploaded_file.name}, dispatching tasks")
+            except Exception as exc:
+                logger.exception("Failed to parse %s", uploaded_file.name)
+                errors.append({'file': uploaded_file.name, 'error': str(exc)})
+                continue
 
-                tasks = []
-                for dict_data in dict_list:
+            tasks = []
+            failed_licences = []
+            for dict_data in dict_list:
+                licence = dict_data.get('lic_no', 'Unknown')
+                try:
                     serialized = self._serialize_for_celery(dict_data)
-                    # Use the standard worker queue.  A dedicated ``ledger`` queue
-                    # strands accepted uploads unless every worker subscribes to it.
                     task = process_single_license_task.apply_async(args=[serialized], queue='celery')
-                    tasks.append({'task_id': task.id, 'license': dict_data.get('lic_no', 'Unknown')})
+                except Exception as exc:
+                    logger.warning(
+                        "Could not dispatch ledger upload licence %s from %s (%s)",
+                        licence, uploaded_file.name, type(exc).__name__,
+                    )
+                    failed_licences.append(licence)
+                else:
+                    tasks.append({'task_id': task.id, 'license': licence})
 
+            if tasks or not dict_list:
                 file_tasks.append({
                     'file': uploaded_file.name,
                     'total': len(tasks),
                     'tasks': tasks,
                 })
-                logger.info(f"Dispatched {len(tasks)} tasks for {uploaded_file.name}")
 
-            except Exception as e:
-                logger.exception("Failed to process %s", uploaded_file.name)
-                errors.append({'file': uploaded_file.name, 'error': str(e)})
+            if failed_licences:
+                label = "licences" if len(failed_licences) > 1 else "licence"
+                errors.append({
+                    'file': uploaded_file.name,
+                    'error': f"Could not queue {label} {', '.join(failed_licences)}.",
+                })
+            logger.info("Dispatched %d tasks for %s", len(tasks), uploaded_file.name)
 
         total_tasks = sum(f['total'] for f in file_tasks)
         return Response({

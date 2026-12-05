@@ -30,7 +30,7 @@ from django.db.models.functions import Coalesce
 DEC_0 = Decimal("0")
 
 
-def _parse_pct(condition_type: str | None) -> Decimal | None:
+def parse_condition_percentage(condition_type: str | None) -> Decimal | None:
     """Return the % as a Decimal for "N%" values, else None."""
     if not condition_type:
         return None
@@ -67,7 +67,7 @@ def compute_condition_pools(license_obj) -> dict[str, Decimal]:
 
     pcts: dict[str, Decimal] = {}
     for c in distinct_conds:
-        p = _parse_pct(c)
+        p = parse_condition_percentage(c)
         if p is not None and p > DEC_0:
             pcts[c] = p
     if not pcts:
@@ -165,7 +165,7 @@ def compute_condition_pools_bulk(license_ids, *, credit_by_license=None) -> dict
         .exclude(condition_type__isnull=True)
         .values_list("license_id", "id", "condition_type")
     ):
-        p = _parse_pct(cond)
+        p = parse_condition_percentage(cond)
         if p is not None and p > DEC_0:
             groups[lid][cond].append(iid)
             all_item_ids.append(iid)
@@ -224,7 +224,7 @@ def compute_condition_pools_bulk(license_ids, *, credit_by_license=None) -> dict
         credit = credit_by_license.get(lid, DEC_0) or DEC_0
         pools: dict[str, Decimal] = {}
         for cond, item_ids in groups[lid].items():
-            pct = _parse_pct(cond)
+            pct = parse_condition_percentage(cond)
             pool = credit * pct / Decimal("100")
             debited = sum((debited_map.get(i, DEC_0) for i in item_ids), DEC_0)
             allotted = sum((allotted_map.get(i, DEC_0) for i in item_ids), DEC_0)
@@ -238,7 +238,7 @@ def compute_condition_pools_bulk(license_ids, *, credit_by_license=None) -> dict
 
 def remaining_for_condition(license_obj, condition_type: str) -> Decimal | None:
     """Single-condition variant. Returns None for non-%-conditions / empty."""
-    pct = _parse_pct(condition_type)
+    pct = parse_condition_percentage(condition_type)
     if pct is None or pct <= DEC_0:
         return None
     pools = compute_condition_pools(license_obj)
@@ -264,7 +264,7 @@ def _resolve_available_value(item, balance_map: dict, pools_map: dict, attribute
     cond = (item.condition_type or "").strip()
 
     if cond.endswith("%"):
-        pct = _parse_pct(cond)
+        pct = parse_condition_percentage(cond)
         if pct is None or pct <= DEC_0:
             return license_balance
         pools = pools_map.get(item.license_id) or {}

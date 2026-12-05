@@ -17,6 +17,9 @@ import { getErrorMessage } from "@/utils/errorUtils";
 import MissingBoeTab from "./reconciliation/MissingBoeTab";
 import MissingInvoiceTab from "./reconciliation/MissingInvoiceTab";
 import DuplicateDebitsTab from "./reconciliation/DuplicateDebitsTab";
+import DuplicateSourcesTab from "./reconciliation/DuplicateSourcesTab";
+import MissingDirectSaleSourceTab from "./reconciliation/MissingDirectSaleSourceTab";
+import StaleCachedBalancesTab from "./reconciliation/StaleCachedBalancesTab";
 import DuplicateBoesTab from "./reconciliation/DuplicateBoesTab";
 import ComparisonTab from "./reconciliation/ComparisonTab";
 import MultiLinkTab from "./reconciliation/MultiLinkTab";
@@ -25,7 +28,7 @@ import { pick, reconKeys } from "./reconciliation/reconciliationHelpers";
 
 type TabValue =
     | "missing-boe" | "missing-invoice" | "duplicate-debits" | "duplicate-boes"
-    | "cif-comparison" | "qty-comparison" | "multi-boe" | "multi-invoice";
+    | "cif-comparison" | "qty-comparison" | "multi-boe" | "multi-invoice" | "missing-direct-sale-source" | "duplicate-sources" | "stale-cached-balances";
 
 // Recalculation polling: mirrors the existing pattern in
 // reports/ItemPivotReport.tsx (`handleUpdateBalance` / `pollUpdateStatus`) —
@@ -146,6 +149,9 @@ export default function ReconciliationPanel() {
                 <StatCard label="Unmatched BOE" value={val("unmatched_boe") as ReactNode} icon={AlertTriangle} tone="warning" loading={summaryLoading} onClick={() => setActiveTab("missing-boe")} />
                 <StatCard label="Unmatched Invoice" value={val("unmatched_invoice") as ReactNode} icon={FileX} tone="warning" loading={summaryLoading} onClick={() => setActiveTab("missing-invoice")} />
                 <StatCard label="Duplicate Debits" value={val("duplicate_debits") as ReactNode} icon={Copy} tone="danger" loading={summaryLoading} onClick={() => setActiveTab("duplicate-debits")} />
+                <StatCard label="Duplicate Sources" value={val("duplicate_sources") as ReactNode} icon={Copy} tone="danger" loading={summaryLoading} onClick={() => setActiveTab("duplicate-sources")} />
+                <StatCard label="Missing Direct-Sale Source" value={val("missing_direct_sale_source") as ReactNode} icon={AlertTriangle} tone="danger" loading={summaryLoading} onClick={() => setActiveTab("missing-direct-sale-source")} />
+                <StatCard label="Stale Cached Balances" value={val("stale_cached_balances") as ReactNode} icon={RefreshCw} tone="danger" loading={summaryLoading} onClick={() => setActiveTab("stale-cached-balances")} />
                 <StatCard label="CIF Difference" value={val("cif_difference") as ReactNode} icon={IndianRupee} tone="danger" loading={summaryLoading} onClick={() => setActiveTab("cif-comparison")} />
             </div>
 
@@ -158,6 +164,9 @@ export default function ReconciliationPanel() {
                             <TabsTrigger value="missing-invoice">Missing Invoice</TabsTrigger>
                             <TabsTrigger value="duplicate-debits">Duplicate Debits</TabsTrigger>
                             <TabsTrigger value="duplicate-boes">Duplicate BOEs (Merge)</TabsTrigger>
+                            <TabsTrigger value="duplicate-sources">Duplicate Sources</TabsTrigger>
+                            <TabsTrigger value="missing-direct-sale-source">Missing Direct-Sale Source</TabsTrigger>
+                            <TabsTrigger value="stale-cached-balances">Stale Cached Balances</TabsTrigger>
                             <TabsTrigger value="cif-comparison">CIF Comparison</TabsTrigger>
                             <TabsTrigger value="qty-comparison">Quantity Comparison</TabsTrigger>
                             <TabsTrigger value="multi-boe">Multiple BOEs</TabsTrigger>
@@ -176,6 +185,15 @@ export default function ReconciliationPanel() {
                         </TabsContent>
                         <TabsContent value="duplicate-boes" className="mt-2">
                             <DuplicateBoesTab confirmDangerousAction={confirmDangerousAction} />
+                        </TabsContent>
+                        <TabsContent value="duplicate-sources" className="mt-2">
+                            <DuplicateSourcesTab />
+                        </TabsContent>
+                        <TabsContent value="missing-direct-sale-source" className="mt-2">
+                            <MissingDirectSaleSourceTab />
+                        </TabsContent>
+                        <TabsContent value="stale-cached-balances" className="mt-2">
+                            <StaleCachedBalancesTab />
                         </TabsContent>
                         <TabsContent value="cif-comparison" className="mt-2">
                             <ComparisonTab kind="cif" />

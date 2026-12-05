@@ -7,6 +7,8 @@ from apps.license.services.sion_shadow_comparison import (
     SUPPORTED_SHADOW_NORMS,
     compare_golden_norm,
     compare_results,
+    count_shadow_differences,
+    latest_planning_profile_for_norm,
 )
 
 
@@ -38,3 +40,17 @@ def test_management_commands_report_pass(capsys):
     assert "E1: source=audited cases=" in output
     assert "A3627" in output
     assert "All SION planner golden comparisons passed exactly (source=audited)." in output
+
+
+def test_shadow_comparison_helpers_report_profile_and_difference_count(db):
+    assert latest_planning_profile_for_norm("E1") is None
+
+    result = compare_results(
+        "case",
+        [{"record_id": "1", "output_key": "A", "quantity": "1", "unit_price": "1", "value": "1"}],
+        "0",
+        [{"record_id": "1", "output_key": "A", "quantity": "2", "unit_price": "1", "value": "2"}],
+        "3",
+    )
+
+    assert count_shadow_differences([result]) == 3

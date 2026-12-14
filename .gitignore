@@ -107,3 +107,5 @@ backend/DFIA_COPY/
 
 # Ledger parser test fixtures (synthetic data) must be tracked despite *.csv above
 !backend/tests/fixtures/ledgers/*.csv
+
+dgft_udin*

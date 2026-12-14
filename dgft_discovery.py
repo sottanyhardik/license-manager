@@ -14,8 +14,8 @@ from bs4 import BeautifulSoup
 # CONFIGURATION
 # ==========================================
 
-START_NUMBER = 434804
-END_NUMBER = 500000
+START_NUMBER = 468000
+END_NUMBER = 469000
 
 BASE_URL = "https://www.dgft.gov.in/CP/"
 VERIFY_ENDPOINT = urljoin(

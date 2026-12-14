@@ -19,7 +19,15 @@ NEW_TABLES = {"license_productmatchdecision", "license_productmatchingjob", "lic
               # 0068 additional approved names and 0070 operational confirmation history
               "license_importitemmappingapprovalitem", "license_productidentificationconfirmation",
               # 0073 norm-specific exact approvals
-              "license_normimportapproval"}
+              "license_normimportapproval",
+              # Later allocation and planning tables are also removed when
+              # this round-trip returns the licence app to migration 0057.
+              "license_allocationdetail", "license_allocationdetailboeutilisation",
+              "license_allocationpriceband", "license_allocationrun", "license_allocationtarget",
+              "license_importitemgroup", "license_importitemgroupmember",
+              "license_licenceallocationconfiguration", "license_planninggroup",
+              "license_planninggroupconfirmation", "license_planninggroupitem",
+              "license_planninggroupversion"}
 SOURCE_TABLE = "license_licenseimportitemsmodel"
 SOURCE_FIELDS = {"mapping_reapproval_required", "mapping_source_revision", "legacy_mapping_version_id", "confirmed_norm_parent_id"}
 

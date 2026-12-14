@@ -406,19 +406,10 @@ def test_item_report_excel_export_renders_planning_split_sub_rows(
 
 
 @pytest.mark.django_db
-def test_item_report_excel_export_merges_shared_description_rows(
+def test_item_report_excel_export_preserves_original_item_rows_and_matches_json(
     report_viewer_client, item_report_masters
 ):
-    """
-    Import items that share a description (the same `plan_group_key` group
-    `plan_utilization_rows()` uses elsewhere) collapse into ONE Excel row
-    per licence, with the Serial Number cell listing every merged serial
-    and the split sub-rows carrying the UNION of every member's splits —
-    not just the representative (lowest-serial) member's.
-
-    The JSON `items` list is untouched (still one row per raw import item);
-    only the Excel writer merges.
-    """
+    """Same-group import items remain separate in Excel, matching JSON rows."""
     from io import BytesIO
 
     from openpyxl import load_workbook
@@ -427,18 +418,21 @@ def test_item_report_excel_export_merges_shared_description_rows(
     item_23 = _make_import_item(
         lic, item_report_masters["hs_code"], serial=23,
         available_value=Decimal("200.00"), available_quantity=Decimal("20.000"),
+        quantity=Decimal("20.000"),
     )
     item_23.description = "Refined Cane Sugar"
     item_23.save(update_fields=["description"])
     item_3 = _make_import_item(
         lic, item_report_masters["hs_code"], serial=3,
         available_value=Decimal("300.00"), available_quantity=Decimal("30.000"),
+        quantity=Decimal("30.000"),
     )
     item_3.description = "refined cane sugar"
     item_3.save(update_fields=["description"])
     item_13 = _make_import_item(
         lic, item_report_masters["hs_code"], serial=13,
         available_value=Decimal("50.00"), available_quantity=Decimal("5.000"),
+        quantity=Decimal("5.000"),
     )
     item_13.description = " REFINED CANE SUGAR "
     item_13.save(update_fields=["description"])
@@ -454,36 +448,50 @@ def test_item_report_excel_export_merges_shared_description_rows(
     response = report_viewer_client.get(REPORT_URL, {"min_balance": 0, "format": "excel"})
     assert response.status_code == 200, getattr(response, "data", response.content[:300])
 
-    # The JSON path (unaffected) still returns 3 raw rows.
+    # JSON and Excel must both preserve every original import row.
     json_response = report_viewer_client.get(REPORT_URL, {"min_balance": 0})
-    assert len(json_response.json()["items"]) == 3
+    json_items = json_response.json()["items"]
+    assert len(json_items) == 3
+    json_by_serial = {row["serial_number"]: row for row in json_items}
 
     workbook = load_workbook(BytesIO(response.content), data_only=True)
     ws = workbook["Item Report"]
 
-    serial_col, hsn_col, desc_col, avail_qty_col = 7, 9, 10, 12
-    item_name_col, price_col, badge_col, qty_col, cif_col = 11, 10, 8, 15, 16
+    serial_col, desc_col, avail_qty_col = 7, 10, 12
+    qty_col, cif_col = 15, 16
+    excel_rows = {
+        ws.cell(row=row, column=serial_col).value: row
+        for row in range(2, ws.max_row + 1)
+        if ws.cell(row=row, column=serial_col).value is not None
+    }
+    assert set(excel_rows) == {3, 13, 23}
+    assert set(json_by_serial) == set(excel_rows)
 
-    # One merged row (not 3) for the group; comma-joined, ascending serials.
-    assert ws.cell(row=2, column=serial_col).value == "3, 13, 23"
-    assert ws.cell(row=2, column=desc_col).value == "refined cane sugar"
-    assert ws.cell(row=2, column=hsn_col).value == item_report_masters["hs_code"].hs_code
-    # Available Quantity summed across all 3 merged serials.
-    assert ws.cell(row=2, column=avail_qty_col).value == pytest.approx(300.0)
-    # Plan Qty/CIF aggregated across the group (only the representative had
-    # a LicenseItemPlan row; the merge must not lose or double-count it).
-    assert ws.cell(row=2, column=qty_col).value == pytest.approx(15.0)
-    assert ws.cell(row=2, column=cif_col).value == pytest.approx(30.0)
+    expected_by_serial = {
+        3: ("refined cane sugar", 30.0, 15.0, 30.0),
+        13: (" REFINED CANE SUGAR ", 5.0, 0.0, 0.0),
+        23: ("Refined Cane Sugar", 20.0, 0.0, 0.0),
+    }
+    for serial, (description, available_qty, planned_qty, planned_cif) in expected_by_serial.items():
+        row = excel_rows[serial]
+        json_item = json_by_serial[serial]
+        assert ws.cell(row=row, column=desc_col).value == description
+        assert ws.cell(row=row, column=avail_qty_col).value == pytest.approx(available_qty)
+        assert ws.cell(row=row, column=qty_col).value == pytest.approx(planned_qty)
+        assert ws.cell(row=row, column=cif_col).value == pytest.approx(planned_cif)
+        assert ws.cell(row=row, column=avail_qty_col).value == pytest.approx(json_item["available_quantity"])
+        assert ws.cell(row=row, column=qty_col).value == pytest.approx(json_item["planned_quantity"])
+        assert ws.cell(row=row, column=cif_col).value == pytest.approx(json_item["planned_cif"])
 
-    # Split sub-row (row 3) reflects the group's unioned splits.
+    # The plan attached to the representative remains its own split detail.
     split_row = [ws.cell(row=3, column=c).value for c in
-                 (badge_col, price_col, item_name_col, qty_col, cif_col)]
+                 (8, 10, 11, qty_col, cif_col)]
     assert split_row == [
         "Split 1", 2.0, f"  └ {item_report_masters['wheat'].name}", 15.0, 30.0,
     ]
 
-    # No leftover rows for the other 2 merged serials.
-    assert ws.cell(row=4, column=serial_col).value is None
+    # Licence-level cells still span every item and its split-detail rows.
+    assert "B2:B5" in {str(cell_range) for cell_range in ws.merged_cells.ranges}
 
 
 @pytest.mark.django_db

@@ -179,11 +179,24 @@ class LicenseFilterSet(BaseFilterSet):
         return queryset
 
     def filter_has_balance(self, queryset, name, value):
-        """Filter licenses with balance > 0."""
+        """Filter licenses with live balance > 0 (False: live balance == 0).
+
+        Uses the LIVE financial balance (same batched calculator as the
+        balance range filter), not the cached LicenseBalance.balance_cif,
+        which goes stale when allotments/trades/BOEs change.
+        """
+        if value is None:
+            return queryset
+        from decimal import Decimal
+        from apps.license.services.balance_calculator import LicenseBalanceCalculator
+        candidate_ids = list(queryset.values_list('id', flat=True))
+        live = LicenseBalanceCalculator.calculate_financial_balance_for_licenses(candidate_ids)
+        zero = Decimal('0')
         if value:
-            return queryset.filter(balance__balance_cif__gt=0)
+            matching = [i for i in candidate_ids if live.get(i, zero) > zero]
         else:
-            return queryset.filter(balance__balance_cif=0)
+            matching = [i for i in candidate_ids if live.get(i, zero) <= zero]
+        return queryset.filter(id__in=matching)
 
     def filter_purchase_status(self, queryset, name, value):
         """Filter by single or comma-separated purchase status IDs or codes."""

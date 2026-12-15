@@ -589,3 +589,84 @@ def recover_license_ledger_package_jobs(limit: int = 100) -> dict:
         elif job.items.exists() and not job.items.exclude(status=LicenseLedgerPackageItem.STATUS_SERVER_READY).exists():
             finalize_license_ledger_package_job.delay(job.pk)
     return {"jobs": len(jobs), "dispatched": dispatched}
+
+
+@shared_task(bind=True, name="license.update_all_license_balances")
+def update_all_license_balances(self, license_status: str = "all") -> dict:
+    """
+    Refresh licence balance_cif, is_expired / is_null / is_active flags, and
+    every import item's qty/value/allotment/available figures.
+
+    Triggered from the Item Pivot "update balance" button and by Celery Beat
+    daily at 10:00 AM IST. Per-licence work is isolated so one bad licence
+    cannot stop the run. `is_null` is derived from the freshly calculated
+    balance (balance < 100) AFTER the items are refreshed, so a licence with
+    a real balance can no longer be left flagged null.
+    """
+    from decimal import Decimal
+
+    from apps.core.scripts.calculate_balance import update_balance_values
+    from apps.license.models import (
+        LicenseBalance, LicenseDetailsModel, LicenseFlags, LicenseImportItemsModel,
+    )
+    from apps.license.signals import _update_all_import_items_available_value
+    from apps.license.services.balance_calculator import LicenseBalanceCalculator
+
+    threshold = Decimal("100")
+    qs = LicenseDetailsModel.objects.all().order_by("id")
+    if license_status == "active":
+        qs = qs.filter(flags__is_active=True)
+    elif license_status == "inactive":
+        qs = qs.filter(flags__is_active=False)
+
+    ids = list(qs.values_list("pk", flat=True))
+    total = len(ids)
+    today = timezone.now().date()
+    stats = {"updated": 0, "unchanged": 0, "errors": 0, "null_fixed": 0, "items_refreshed": 0}
+
+    for n, pk in enumerate(ids, 1):
+        try:
+            lic = LicenseDetailsModel.objects.select_related("balance", "flags").get(pk=pk)
+            with transaction.atomic():
+                balance = LicenseBalanceCalculator.calculate_financial_balance(lic)
+                balance_row, _ = LicenseBalance.objects.get_or_create(license=lic)
+                flags_row, _ = LicenseFlags.objects.get_or_create(license=lic)
+                # Always overwrite with the freshly calculated balance (no
+                # "only if changed" / size threshold) so a wrong stored
+                # balance of any size is corrected.
+                balance = balance.quantize(Decimal("0.01"))
+                changed = (balance_row.balance_cif or Decimal("0")) != balance
+                LicenseBalance.objects.filter(pk=balance_row.pk).update(balance_cif=balance)
+                if hasattr(lic, "balance"):
+                    lic.balance.refresh_from_db(fields=["balance_cif"])
+
+                # Items: pool-aware available_value, then qty/value/allotment figures.
+                _update_all_import_items_available_value(lic)
+                for item in LicenseImportItemsModel.objects.filter(license=lic):
+                    update_balance_values(item)
+                    stats["items_refreshed"] += 1
+
+                # Flags last, from the fresh balance.
+                is_expired = bool(lic.license_expiry_date and lic.license_expiry_date < today)
+                is_null = balance < threshold
+                new_flags = {"is_expired": is_expired, "is_null": is_null, "is_active": not is_expired}
+                diff = {k: v for k, v in new_flags.items() if getattr(flags_row, k) != v}
+                if diff:
+                    if "is_null" in diff and not is_null:
+                        stats["null_fixed"] += 1
+                    LicenseFlags.objects.filter(pk=flags_row.pk).update(**diff)
+                stats["updated" if (changed or diff) else "unchanged"] += 1
+        except Exception:
+            stats["errors"] += 1
+            logger.exception("update_all_license_balances failed for license pk=%s", pk)
+        if n % 50 == 0:
+            self.update_state(state="PROGRESS", meta={
+                "current": n, "total": total,
+                "status": f"Processed {n}/{total} licenses",
+            })
+
+    stats.update(status="success" if not stats["errors"] else "partial",
+                 total_licenses=total, license_status=license_status,
+                 timestamp=timezone.now().isoformat())
+    logger.info("update_all_license_balances done: %s", stats)
+    return stats

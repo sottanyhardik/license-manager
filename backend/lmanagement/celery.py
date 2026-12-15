@@ -52,24 +52,20 @@ app.conf.beat_schedule = {
         }
     },
 
-    # Update balances twice daily: 11 AM and 8 PM IST
-    # 11 AM IST = 5:30 AM UTC (5:30)
+    # Update balances twice daily: 10 AM and 8 PM IST (CELERY_TIMEZONE is UTC)
+    # 10 AM IST = 4:30 AM UTC
     # 8 PM IST = 2:30 PM UTC (14:30)
-    "update-balances-11am-ist": {
-        "task": "identify_licenses_needing_update",
-        "schedule": crontab(minute=30, hour=5),  # 5:30 AM UTC = 11:00 AM IST
-        "args": (),
-        "options": {
-            "expires": 3600,  # Task expires after 1 hour
-        }
+    "update-balances-10am-ist": {
+        "task": "license.update_all_license_balances",
+        "schedule": crontab(minute=30, hour=4),  # 4:30 AM UTC = 10:00 AM IST
+        "args": ("all",),
+        "options": {"expires": 3 * 3600},
     },
     "update-balances-8pm-ist": {
-        "task": "identify_licenses_needing_update",
+        "task": "license.update_all_license_balances",
         "schedule": crontab(minute=30, hour=14),  # 2:30 PM UTC = 8:00 PM IST
-        "args": (),
-        "options": {
-            "expires": 3600,  # Task expires after 1 hour
-        }
+        "args": ("all",),
+        "options": {"expires": 3 * 3600},
     },
 
     # NOTE: DGFT's WAF blocks our DigitalOcean server IPs (403), so we don't

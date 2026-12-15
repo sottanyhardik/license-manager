@@ -312,8 +312,8 @@ def update_license_flags(license_instance):
             balance_changed = True
             balance_updates['balance_cif'] = balance
 
-        # BUSINESS RULE: Null DFIA = balance < $500
-        new_is_null = balance < Decimal('500')
+        # BUSINESS RULE: Null DFIA = balance < $100
+        new_is_null = balance < Decimal('100')
         if license_instance.is_null != new_is_null:
             flag_updates['is_null'] = new_is_null
     except Exception:

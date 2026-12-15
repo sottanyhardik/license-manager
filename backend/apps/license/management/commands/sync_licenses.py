@@ -34,7 +34,7 @@ from apps.license.models import (
 )
 
 MONEY_PLACES = Decimal("0.01")
-NULL_BALANCE_THRESHOLD = Decimal("500")
+NULL_BALANCE_THRESHOLD = Decimal("100")
 
 
 def _quantize_money(value):
@@ -189,8 +189,8 @@ class Command(BaseCommand):
             )
             return
 
-        # 2. Update is_null flag (balance < $500 threshold)
-        # BUSINESS RULE: Null DFIA = balance < $500
+        # 2. Update is_null flag (balance < $100 threshold)
+        # BUSINESS RULE: Null DFIA = balance < $100
         should_be_null = want < NULL_BALANCE_THRESHOLD
         if should_be_null != flags_row.is_null:
             if stats['is_null_updated'] < 10:  # Only log first 10

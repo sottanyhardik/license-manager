@@ -201,7 +201,7 @@ def update_balance_values(item):
             'allotted_value', 'debited_value', 'available_value'
         ])
 
-    # Check and update license is_null if balance_cif < 100
+    # Check and update license is_null if balance_cif < 100 (same rule as update_license_flags)
     if item.license:
         from apps.license.models import LicenseFlags
 

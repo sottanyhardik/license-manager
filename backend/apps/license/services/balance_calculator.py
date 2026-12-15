@@ -682,6 +682,7 @@ class LicenseBalanceCalculator:
                 RowDetails.objects.filter(
                     sr_number__license_id__in=ids,
                     transaction_type=DEBIT,
+                    bill_of_entry__isnull=False,  # parity with get_debit_rows()
                 )
             )
             .annotate(

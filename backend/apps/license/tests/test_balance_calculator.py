@@ -907,6 +907,22 @@ class TestCalculateDebitLineLevelExclusion(DjangoTestCase):
         )
         assert batched_debit.get(license_obj.id, DEC_0) == DEC_0
 
+    def test_batched_debit_ignores_debit_rows_without_boe(self):
+        """Regression (licence 3011008458): the batched debit must skip
+        orphan debit rows with no Bill of Entry, exactly like get_debit_rows()
+        does, else bulk filters (balance range, Item Pivot) floor to 0."""
+        company = self._make_company()
+        license_obj = self._make_license(company)
+        item = self._make_item(license_obj, serial_number=1)
+        boe = self._make_boe(company)
+        self._make_debit_row(boe, item, cif_fc=Decimal("400.00"))
+        self._make_debit_row(None, item, cif_fc=Decimal("900.00"))
+
+        single = LicenseBalanceCalculator.calculate_debit(license_obj)
+        batched = LicenseBalanceCalculator.calculate_debit_for_licenses([license_obj.id])
+        assert single == Decimal("400.00")
+        assert batched.get(license_obj.id, DEC_0) == single
+
     def test_debit_excluded_when_linked_boe_cif_mismatches_trade_line(self):
         """
         Real-bug regression: a BOE tagged to a SALE trade (`.boes`) whose

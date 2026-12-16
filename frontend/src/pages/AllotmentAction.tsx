@@ -1365,6 +1365,9 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                                                 const average = actualQty > 0 ? (actualCif / actualQty).toFixed(2) : '0.00';
                                                 const isReady = currentAllocation && parseFloat(currentAllocation.qty) > 0 && parseFloat(currentAllocation.cif_fc) > 0;
                                                 const isBlocked = !maxAllocation.enabled;
+                                                // Below the active Min Value filter: display only, no Qty/Value inputs.
+                                                const minValueFilter = Number(filters.available_value_gte) || 0;
+                                                const isBelowMinValue = !isBlocked && minValueFilter > 0 && maxAllocation.value < minValueFilter;
 
                                                 return (
                                                     <div key={item.id} className="border border-border/60 rounded p-2 bg-muted/20">
@@ -1411,7 +1414,10 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                                                         </div>
 
                                                         {/* Allocation controls (compact inline) */}
-                                                        {isBlocked ? <div className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs text-amber-900" role="status">
+                                                        {isBelowMinValue ? <div className="flex items-center gap-3 text-xs text-muted-foreground" role="status">
+                                                            <span>Qty: <span className="font-semibold text-foreground">{maxAllocation.qty.toFixed(3)}</span></span>
+                                                            <span>Value: <span className="font-semibold text-foreground">${maxAllocation.value.toFixed(2)}</span></span>
+                                                        </div> : isBlocked ? <div className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs text-amber-900" role="status">
                                                             <strong className="mr-1">Allocation unavailable</strong>
                                                             {maxAllocation.message || "No quantity or CIF remains for the selected mode."}
                                                         </div> : <div className="flex items-center gap-2 flex-wrap text-xs">

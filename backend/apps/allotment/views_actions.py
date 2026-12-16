@@ -498,7 +498,19 @@ class AllotmentActionViewSet(ViewSet):
 
             from apps.license.services.condition_pool import available_value_bulk_map
             candidates = list(queryset)
-            value_map = available_value_bulk_map(candidates)
+            legacy_value_map = available_value_bulk_map(candidates)
+            # The range must test the SAME ceiling the row exposes as
+            # ``authoritative_available_cif`` (licence-level Balance CIF for
+            # NULL/False licences, item ledger for an explicit True), not the
+            # item-attributed legacy value, or a row showing a large licence
+            # balance is hidden by e.g. the default "min value 100".
+            value_map = {
+                item.id: effective_source_row_cif_available(
+                    licence=item.license, item=item,
+                    legacy_available=lambda item_id=item.id: legacy_value_map.get(item_id) or Decimal('0.00'),
+                )
+                for item in candidates
+            }
             # Do not turn this authoritative Python-side filter back into an
             # ``id__in`` queryset.  That used to execute the primary joined
             # query, all prefetches and the live-CIF batch a second time before
@@ -510,7 +522,7 @@ class AllotmentActionViewSet(ViewSet):
                 if (min_value is None or value_map.get(item.id, Decimal('0')) >= min_value)
                 and (max_value is None or value_map.get(item.id, Decimal('0')) <= max_value)
             ]
-            value_filtered_map = value_map
+            value_filtered_map = legacy_value_map
 
         # Pagination
         page = _safe_int(request.query_params.get('page'), default=1, minimum=1)

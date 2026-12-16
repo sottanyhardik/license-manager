@@ -1272,7 +1272,10 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                                 expiry_date_to: "",
                                 debit_based_on: null as DebitBasis | null
                             };
-                            updateFilters({ ...filters, [key]: defaults[key as keyof typeof defaults] });
+                            // Min qty/value are always shown as chips; removing one clears
+                            // it (empty) instead of snapping back to the hidden default.
+                            const clearToEmpty = key === 'available_quantity_gte' || key === 'available_value_gte';
+                            updateFilters({ ...filters, [key]: clearToEmpty ? "" : defaults[key as keyof typeof defaults] });
                         }}
                         onClearAll={() => {
                             updateFilters({
@@ -1671,7 +1674,7 @@ function AllotmentActionActiveFiltersDisplay({
         }
 
         // Min Available Qty
-        if (filters.available_quantity_gte && filters.available_quantity_gte !== defaults.available_quantity_gte) {
+        if (filters.available_quantity_gte) {
             items.push({
                 key: 'available_quantity_gte',
                 label: 'Min Available Qty',
@@ -1689,7 +1692,7 @@ function AllotmentActionActiveFiltersDisplay({
         }
 
         // Min Available Value
-        if (filters.available_value_gte && filters.available_value_gte !== defaults.available_value_gte) {
+        if (filters.available_value_gte) {
             items.push({
                 key: 'available_value_gte',
                 label: 'Min Available Value',

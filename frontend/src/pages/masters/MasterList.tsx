@@ -18,6 +18,7 @@ import DetailTable from "../../components/primitives/DetailTable";
 import {saveFilterState, restoreFilterState, shouldRestoreFilters} from "../../utils/filterPersistence";
 import {openPdfPreview} from "../../utils/pdfPreview";
 import {openLicenseCopyPdf} from "../../utils/licenseCopyPdf";
+import {normalizeAuthedFilePath, toProtectedMediaPath} from "../../utils/documentDownload";
 import LinkTradeModal from "./LinkTradeModal";
 import BoeMergeModal from "./BoeMergeModal";
 import IncentiveLicensesTable from "./tables/IncentiveLicensesTable";
@@ -276,6 +277,29 @@ export default function MasterList() {
             toast.error(err.response?.data?.error || 'Failed to merge BOE');
         } finally {
             setMergeBoeLoading(false);
+        }
+    };
+
+    // Open the original BOE PDF in a new tab.  The window is opened
+    // synchronously (so popup blockers allow it) and pointed at the blob once
+    // the authenticated fetch completes.  The protected-media endpoint enforces
+    // the BOE read roles (incl. BOE_VIEWER) server-side.
+    const openBoeCopy = async (item: { id: number; bill_of_entry_number?: string; boe_pdf_copy?: string }) => {
+        if (!item.boe_pdf_copy) return;
+        const win = window.open('', '_blank');
+        try {
+            const res = await api.get(normalizeAuthedFilePath(toProtectedMediaPath(item.boe_pdf_copy)), { responseType: 'blob' });
+            const blobUrl = URL.createObjectURL(new Blob([res.data as Blob], { type: 'application/pdf' }));
+            if (win) {
+                win.location.href = blobUrl;
+            } else {
+                window.open(blobUrl, '_blank');
+            }
+            setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+        } catch (err: unknown) {
+            win?.close();
+            const status = (err as { response?: { status?: number } })?.response?.status;
+            toast.error(status === 403 ? 'You do not have access to this BOE copy.' : status === 404 ? 'BOE copy file is not available on this server.' : 'Failed to open BOE copy');
         }
     };
 
@@ -1016,7 +1040,16 @@ export default function MasterList() {
                                             ))
                                         : null;
 
-                                    const boeTitleEl = item.bill_of_entry_number ? (
+                                    const boeTitleEl = item.bill_of_entry_number && item.boe_pdf_copy ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => openBoeCopy(item)}
+                                            title="Open original BOE copy in a new tab"
+                                            className="cursor-pointer font-mono text-[16px] font-bold tracking-tight text-inherit underline underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:rounded"
+                                        >
+                                            {item.bill_of_entry_number}
+                                        </button>
+                                    ) : item.bill_of_entry_number ? (
                                         <Link
                                             to={`/bill-of-entries/${item.id}/edit`}
                                             onClick={() => {

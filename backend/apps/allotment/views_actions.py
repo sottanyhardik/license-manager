@@ -595,13 +595,16 @@ class AllotmentActionViewSet(ViewSet):
         plan_status_map = plan_status_for_items(paginated_items)
         from apps.license.services.effective_cif_mode import individual_licence_ids
         individual_ids = individual_licence_ids(i.license_id for i in paginated_items)
+        from apps.license.services.balance_calculator import ItemBalanceCalculator as _IBC
+        live_qty_map = _IBC.calculate_available_quantity_for_items(paginated_items)
         for row, item in zip(available_items_data, paginated_items):
+            live_qty = live_qty_map.get(item.id, item.available_quantity or Decimal('0.000'))
             status = plan_status_map.get(item.id)
             row['has_plan'] = status is not None
             # Flag so the user knows whether this value is the item's own CIF
             # (individual-value licence) or the shared licence balance.
             row['cif_mode'] = 'INDIVIDUAL' if item.license_id in individual_ids else 'LICENCE'
-            row['raw_available_qty'] = str(item.available_quantity or Decimal('0.000'))
+            row['raw_available_qty'] = str(live_qty)
             # The individual-CIF branch is keyed solely by this persisted
             # import row.  The supplied map is intentionally preserved as the
             # exact legacy expression for NULL/False licences.
@@ -655,7 +658,7 @@ class AllotmentActionViewSet(ViewSet):
                 None,
             )
             row.update(self._position_payload(
-                actual_qty=item.available_quantity,
+                actual_qty=live_qty,
                 actual_cif=effective_actual_cif,
                 required_qty=requirement_qty,
                 required_cif=requirement_cif,
@@ -1343,7 +1346,11 @@ class AllotmentActionViewSet(ViewSet):
                 # diverges from the UI for restricted items: it sets credit =
                 # old_quantity (the already-debited amount) and returns 0 even
                 # when the stored field correctly shows balance remaining.
-                actual_available_qty = Decimal(str(license_item.available_quantity or 0))
+                # Live (ledger-derived) quantity, not the stored column: the stored
+                # field is refreshed by signals/tasks and can lag a just-committed
+                # allotment or BOE, which let more than the real balance be allotted.
+                from apps.license.services.balance_calculator import ItemBalanceCalculator as _IBC
+                actual_available_qty = Decimal(str(_IBC.calculate_available_quantity(license_item) or 0))
 
                 # Check if available quantity is sufficient
                 if actual_available_qty < qty:

@@ -55,7 +55,7 @@ class LicenseOverviewSummaryViewTests(LicenseBalanceLedgerFixtureMixin, TestCase
         # Lowered 48 -> 47: `calculate_purchase_credit_for_licenses` was being
         # issued twice per snapshot (once directly, once inside the opening-
         # balance gate). It is now computed once and passed down.
-        with self.assertNumQueries(47):
+        with self.assertNumQueries(46):
             resp = self.client.get(f"/api/licenses/{license_obj.id}/overview-summary/")
 
         self.assertEqual(resp.status_code, 200, resp.data)

@@ -68,14 +68,18 @@ class Ledger03CifAttributionTests(LicenseBalanceLedgerFixtureMixin, TestCase):
             LicenseBalanceCalculator.calculate_financial_balance(self.license),
         )
 
-    def test_single_positive_item_remains_attributed_and_all_zero_items_fall_back_live(self):
+    def test_single_positive_item_is_licence_level_so_all_items_use_live_balance(self):
         self.b.cif_fc = self.b.cif_inr = Decimal("0.00")
         self.b.save()
         self.c.cif_fc = self.c.cif_inr = Decimal("0.00")
         self.c.save()
         self._allot(self.a, "1000.00")
 
-        self.assertEqual(self.a.available_value_calculated, Decimal("9000.00"))
+        # Only one row carries CIF -> licence-level licence: no item attribution.
+        self.assertEqual(
+            self.a.available_value_calculated,
+            LicenseBalanceCalculator.calculate_financial_balance(self.license),
+        )
         self.assertEqual(
             self.b.available_value_calculated,
             LicenseBalanceCalculator.calculate_financial_balance(self.license),

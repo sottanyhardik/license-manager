@@ -99,6 +99,35 @@ class LicenseTradeLineSerializer(serializers.ModelSerializer):
             'source_row_id', 'authoritative_available_cif',
         )
 
+    def _sibling_lines(self, line):
+        """All trade lines in the current response (page), for batching."""
+        lines = [] if line is None else [line]
+        root_instance = getattr(self.root, "instance", None)
+        try:
+            for trade in root_instance:
+                lines.extend(trade.lines.all())
+        except (TypeError, AttributeError):
+            pass
+        return lines
+
+    def _licence_is_individual(self, item, _line=None) -> bool:
+        """Batched per-list individual-CIF lookup (one query for the whole list)."""
+        override = getattr(item.license, "individual_item_cif_override", None)
+        if override is not None:
+            return override is True
+        from apps.license.services.effective_cif_mode import individual_licence_ids
+        cache = self.context.setdefault("_individual_licence_ids", {})
+        lid = item.license_id
+        if lid not in cache:
+            ids = {lid} | {
+                ln.sr_number.license_id for ln in self._sibling_lines(None)
+                if getattr(ln, "sr_number", None) is not None
+            }
+            found = individual_licence_ids(ids)
+            for i in ids:
+                cache[i] = i in found
+        return cache[lid]
+
     def get_authoritative_available_cif(self, obj):
         item = obj.sr_number
         # The legacy list value is additive display metadata and is already
@@ -109,18 +138,23 @@ class LicenseTradeLineSerializer(serializers.ModelSerializer):
         # canonical source-row calculation below; write validation always does
         # so as well.  This read-only fast path therefore cannot authorise a
         # mutation or alter the null/false legacy calculation.
-        if resolve_effective_cif_mode(item.license) != INDIVIDUAL_ITEM:
+        if not self._licence_is_individual(item):
             return str(Decimal(str(item.available_value or 0)))
-        return str(effective_source_row_cif_available(
-            licence=item.license,
-            item=item,
-            # Additive list metadata must not turn the historic trade list
-            # into an N+1 ledger calculation.  The legacy branch exposes the
-            # already-selected/stored value; authoritative mutation checks
-            # below still use the canonical live path when individual mode is
-            # explicitly enabled.
-            legacy_available=lambda: Decimal(str(item.available_value or 0)),
-        ))
+        # Individual licence: read-only list metadata uses the batched item
+        # balance (one set of queries for the whole list, never per line).
+        # Mutation validation below still uses the canonical per-row ceiling.
+        cache = self.context.setdefault("_individual_item_balances", {})
+        if item.id not in cache:
+            from apps.license.services.balance_calculator import ItemBalanceCalculator
+            items = {item.id: item}
+            for line in self._sibling_lines(None):
+                sib = getattr(line, "sr_number", None)
+                if sib is not None and self._licence_is_individual(sib):
+                    items[sib.id] = sib
+            balances = ItemBalanceCalculator.calculate_item_attributed_balances_for_items(items.values())
+            for iid, it in items.items():
+                cache[iid] = balances.get(iid, Decimal(str(it.available_value or 0)))
+        return str(cache[item.id])
 
     def validate(self, attrs):
         # Check for force-save mode - skip CIF validation when enabled

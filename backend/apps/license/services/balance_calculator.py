@@ -1723,7 +1723,12 @@ class ItemBalanceCalculator:
         The 0.01 marker is handled by the availability resolver before this
         helper is consulted.
         """
-        return to_decimal(getattr(import_item, "cif_fc", None), DEC_0) > DEC_0
+        if to_decimal(getattr(import_item, "cif_fc", None), DEC_0) <= DEC_0:
+            return False
+        # Item CIF is authoritative only on individual-value licences; a
+        # licence-level licence (CIF on a single row) uses the licence balance.
+        from apps.license.services.effective_cif_mode import licence_uses_individual_cif
+        return licence_uses_individual_cif(getattr(import_item, "license", None))
 
     @staticmethod
     def calculate_debited_cif_for_items(item_ids) -> dict:
@@ -1769,7 +1774,14 @@ class ItemBalanceCalculator:
         deliberately reuses the Balance Engine's batched outstanding-AT
         helper, preserving BOE-link and partial-reconciliation netting.
         """
-        attributed = [item for item in items if cls.has_item_attributed_cif(item)]
+        from apps.license.services.effective_cif_mode import individual_licence_ids
+        items = list(items)
+        individual_ids = individual_licence_ids(i.license_id for i in items)
+        attributed = [
+            item for item in items
+            if item.license_id in individual_ids
+            and to_decimal(getattr(item, "cif_fc", None), DEC_0) > DEC_0
+        ]
         if not attributed:
             return {}
         item_ids = [item.id for item in attributed]

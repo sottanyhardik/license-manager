@@ -29,6 +29,8 @@ from apps.core.constants import DEC_0, DEC_000
 from apps.license.models import LicenseImportItemsModel
 
 
+from apps.license.services.effective_cif_mode import licence_uses_individual_cif
+
 def compute_item_ledger_rows(license_obj, *, include_canonical: bool = False):
     """One dict per `LicenseImportItemsModel` row on this license. Single
     query (`select_related('hs_code')`); all arithmetic is pure Python over
@@ -75,7 +77,7 @@ def compute_item_ledger_rows(license_obj, *, include_canonical: bool = False):
             )
             row.update({
                 "individual_item_cif_override": projection.raw_override,
-                "individual_item_cif": projection.raw_override is True,
+                "individual_item_cif": projection.effective_mode == "INDIVIDUAL_ITEM",
                 "effective_cif_mode": projection.effective_mode,
                 "legacy_balance_cif": projection.legacy_row_balance,
                 "license_balance_cif": projection.license_balance_cif,
@@ -96,7 +98,7 @@ def compute_item_ledger_rows(license_obj, *, include_canonical: bool = False):
         "rows": rows,
         "individual_item_cif_override": getattr(license_obj, "individual_item_cif_override", None),
         "effective_cif_mode": (
-            "INDIVIDUAL_ITEM" if getattr(license_obj, "individual_item_cif_override", None) is True else "LEGACY"
+            "INDIVIDUAL_ITEM" if licence_uses_individual_cif(license_obj) else "LEGACY"
         ),
         "footer_totals": {
             "total_cif": total("total_cif"),
@@ -110,7 +112,7 @@ def compute_item_ledger_rows(license_obj, *, include_canonical: bool = False):
             # table total.
             "actual_effective_balance_cif": (
                 Decimal(str(license_obj.get_balance_cif))
-                if getattr(license_obj, "individual_item_cif_override", None) is not True
+                if not licence_uses_individual_cif(license_obj)
                 else total("effective_balance_cif")
             ),
         },

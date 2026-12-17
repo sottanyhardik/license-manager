@@ -15,11 +15,57 @@ LEGACY = "LICENSE"
 INDIVIDUAL_ITEM = "INDIVIDUAL_ITEM"
 
 
+# A licence whose ledger carries a CIF on at least this many import rows has
+# per-item ("individual") values.  A licence with a single CIF-bearing row
+# (typically row 1 holding the whole licence CIF) is licence-level.
+AUTO_INDIVIDUAL_MIN_CIF_ROWS = 2
+
+
+def licence_uses_individual_cif(licence) -> bool:
+    """Whether import-item CIF values are authoritative for this licence.
+
+    Explicit True/False on ``individual_item_cif_override`` always wins.  With
+    no override (NULL) the licence is individual when two or more of its import
+    rows carry a positive CIF.
+    """
+    override = getattr(licence, "individual_item_cif_override", None)
+    if override is True or override is False:
+        return override
+    pk = getattr(licence, "pk", None)
+    if pk is None:
+        return False
+    cached = getattr(licence, "_auto_individual_cif", None)
+    if cached is None:
+        from apps.license.models import LicenseImportItemsModel
+        cached = LicenseImportItemsModel.objects.filter(
+            license_id=pk, cif_fc__gt=0
+        ).count() >= AUTO_INDIVIDUAL_MIN_CIF_ROWS
+        try:
+            licence._auto_individual_cif = cached
+        except AttributeError:
+            pass
+    return cached
+
+
+def individual_licence_ids(license_ids) -> set:
+    """Batched :func:`licence_uses_individual_cif` for many licences."""
+    ids = list({i for i in license_ids if i})
+    if not ids:
+        return set()
+    from django.db.models import Count, Q
+    from apps.license.models import LicenseDetailsModel
+    rows = LicenseDetailsModel.objects.filter(pk__in=ids).annotate(
+        cif_rows=Count("import_license", filter=Q(import_license__cif_fc__gt=0))
+    ).values_list("pk", "individual_item_cif_override", "cif_rows")
+    return {
+        pk for pk, override, n in rows
+        if override is True or (override is None and n >= AUTO_INDIVIDUAL_MIN_CIF_ROWS)
+    }
+
+
 def resolve_effective_cif_mode(licence) -> str:
-    """Return INDIVIDUAL_ITEM only for an explicit boolean True override."""
-    if getattr(licence, "individual_item_cif_override", None) is True:
-        return INDIVIDUAL_ITEM
-    return LEGACY
+    """INDIVIDUAL_ITEM when the licence uses per-item CIF (override or auto-detected)."""
+    return INDIVIDUAL_ITEM if licence_uses_individual_cif(licence) else LEGACY
 
 
 def _decimal(value: Any) -> Decimal:

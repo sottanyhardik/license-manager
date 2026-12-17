@@ -48,6 +48,7 @@ interface AvailableItem {
     id: number | string;
     license_id?: number;
     license?: number;
+    cif_mode?: "INDIVIDUAL" | "LICENCE";
     license_number: string;
     serial_number: string | number;
     condition_type?: string;

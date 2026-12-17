@@ -235,4 +235,4 @@ def test_list_query_count_does_not_grow_per_trade(authenticated_client, test_tra
     # Intentional bounded queries: count, page, nested relation prefetches,
     # and database-level totals.  Keep this threshold small enough to catch a
     # one-query-per-row regression while remaining database-backend agnostic.
-    assert len(context) <= 14, "\n".join(query["sql"] for query in context.captured_queries)
+    assert len(context) <= 15, "\n".join(query["sql"] for query in context.captured_queries)

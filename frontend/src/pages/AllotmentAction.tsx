@@ -48,6 +48,7 @@ interface AvailableItem {
     id: number | string;
     license_id?: number;
     license?: number;
+    cif_mode?: "INDIVIDUAL" | "LICENCE";
     license_number: string;
     serial_number: string | number;
     condition_type?: string;
@@ -1133,7 +1134,11 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                                 </thead>
                                 <tbody>
                                 {allottedDetailGroups.map((detail) => (
-                                    <tr key={detail.allocationIds.join("-")} className="border-b border-border/40 transition-colors hover:bg-muted/30">
+                                    <tr
+                                        key={detail.allocationIds.join("-")}
+                                        className={cn("border-b border-border/40 transition-colors", detail.ledger ? "hover:bg-muted/30" : "bg-yellow-100 hover:bg-yellow-200/70")}
+                                        title={detail.ledger ? undefined : "No ledger uploaded for this licence"}
+                                    >
                                         <td className="px-3 py-1.5 font-mono text-xs font-semibold text-foreground whitespace-nowrap overflow-hidden text-ellipsis">{detail.license_number}</td>
                                         <td className="px-3 py-1.5 text-xs whitespace-nowrap"><span className="font-medium">{detail.serial_number}</span><ConditionBadge type={detail.condition_type} size="xs" />{detail.allocationCount > 1 && <span className="ml-1 text-xs text-muted-foreground">×{detail.allocationCount}</span>}</td>
                                         <td className="px-3 py-1.5 text-xs break-words whitespace-normal">{detail.product_description}</td>
@@ -1376,6 +1381,12 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                                                             <div className="px-1 py-1 mb-1.5 text-xs border-b border-border/60">
                                                                 <div className="flex items-center gap-1.5 flex-wrap">
                                                                     <span className="font-bold text-foreground">{item.description}</span>
+                                                                {item.cif_mode && (
+                                                                    <span
+                                                                        className={cn("ml-2 rounded px-1.5 py-0.5 text-[0.65rem] font-semibold", item.cif_mode === "INDIVIDUAL" ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-900")}
+                                                                        title={item.cif_mode === "INDIVIDUAL" ? "Individual-value licence: value is this item's own CIF" : "Licence-level CIF: value is the shared licence balance"}
+                                                                    >{item.cif_mode === "INDIVIDUAL" ? "Individual CIF" : "Licence CIF"}</span>
+                                                                )}
                                                                     {item.hs_code_label && (
                                                                         <>
                                                                             <span className="text-muted-foreground">·</span>

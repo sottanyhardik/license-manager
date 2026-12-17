@@ -65,4 +65,4 @@ def test_effective_available_cif_is_source_row_scoped_for_same_hsn():
     ) == Decimal("1.00")
     assert effective_source_row_cif_available(
         licence=licence, item=sibling, legacy_available=Decimal("10116.41")
-    ) == Decimal("10116.41")
+    ) == Decimal("999.00")  # capped at the licence balance (D-A)

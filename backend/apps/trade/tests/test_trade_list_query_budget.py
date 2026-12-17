@@ -56,7 +56,7 @@ class TestTradeListQueryBudget:
         # expected.  This ceiling catches the historical two payment aggregates
         # plus paired-trade lookup for every result while allowing all existing
         # response relations to remain present.
-        # +4 constant queries: batched individual-CIF licence detection and
+        # +5 constant queries: batched individual-CIF licence detection and
         # item balances for the whole page (never per line).
-        assert len(queries) <= 14, '\n'.join(query['sql'] for query in queries.captured_queries)
+        assert len(queries) <= 15, '\n'.join(query['sql'] for query in queries.captured_queries)
 

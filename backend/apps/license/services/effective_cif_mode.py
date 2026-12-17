@@ -15,18 +15,30 @@ LEGACY = "LICENSE"
 INDIVIDUAL_ITEM = "INDIVIDUAL_ITEM"
 
 
-# A licence whose ledger carries a CIF on at least this many import rows has
-# per-item ("individual") values.  A licence with a single CIF-bearing row
-# (typically row 1 holding the whole licence CIF) is licence-level.
-AUTO_INDIVIDUAL_MIN_CIF_ROWS = 2
+def has_adjacent_cif_rows(rows) -> bool:
+    """True when two consecutive import rows (by serial) both carry a CIF.
+
+    ``rows`` is an iterable of ``(serial_number, has_cif)``.  Duplicate serials
+    (an import list that was built more than once) are collapsed first.
+
+    A licence-level licence has its CIF on the FIRST row of the list only; when
+    the list is built several times that "CIF row followed by empty rows" block
+    repeats (e.g. rows 1, 41, 81), so CIF appears more than once but never on
+    neighbouring rows.  Real per-item CIF puts a value on consecutive rows.
+    """
+    by_serial = {}
+    for serial, has_cif in rows:
+        by_serial[serial] = by_serial.get(serial, False) or bool(has_cif)
+    ordered = [by_serial[k] for k in sorted(by_serial, key=lambda v: (v is None, v))]
+    return any(a and b for a, b in zip(ordered, ordered[1:]))
 
 
 def licence_uses_individual_cif(licence) -> bool:
     """Whether import-item CIF values are authoritative for this licence.
 
     Explicit True/False on ``individual_item_cif_override`` always wins.  With
-    no override (NULL) the licence is individual when two or more of its import
-    rows carry a positive CIF.
+    no override (NULL) the licence is individual only when CIF sits on
+    consecutive import rows (see :func:`has_adjacent_cif_rows`).
     """
     override = getattr(licence, "individual_item_cif_override", None)
     if override is True or override is False:
@@ -37,9 +49,8 @@ def licence_uses_individual_cif(licence) -> bool:
     cached = getattr(licence, "_auto_individual_cif", None)
     if cached is None:
         from apps.license.models import LicenseImportItemsModel
-        cached = LicenseImportItemsModel.objects.filter(
-            license_id=pk, cif_fc__gt=0
-        ).count() >= AUTO_INDIVIDUAL_MIN_CIF_ROWS
+        rows = LicenseImportItemsModel.objects.filter(license_id=pk).values_list("serial_number", "cif_fc")
+        cached = has_adjacent_cif_rows((sn, (cif or 0) > 0) for sn, cif in rows)
         try:
             licence._auto_individual_cif = cached
         except AttributeError:
@@ -52,15 +63,16 @@ def individual_licence_ids(license_ids) -> set:
     ids = list({i for i in license_ids if i})
     if not ids:
         return set()
-    from django.db.models import Count, Q
-    from apps.license.models import LicenseDetailsModel
-    rows = LicenseDetailsModel.objects.filter(pk__in=ids).annotate(
-        cif_rows=Count("import_license", filter=Q(import_license__cif_fc__gt=0))
-    ).values_list("pk", "individual_item_cif_override", "cif_rows")
-    return {
-        pk for pk, override, n in rows
-        if override is True or (override is None and n >= AUTO_INDIVIDUAL_MIN_CIF_ROWS)
-    }
+    from apps.license.models import LicenseDetailsModel, LicenseImportItemsModel
+    overrides = dict(LicenseDetailsModel.objects.filter(pk__in=ids).values_list("pk", "individual_item_cif_override"))
+    result = {pk for pk, o in overrides.items() if o is True}
+    auto_ids = [pk for pk, o in overrides.items() if o is None]
+    if auto_ids:
+        per_licence = {}
+        for lid, sn, cif in LicenseImportItemsModel.objects.filter(license_id__in=auto_ids).values_list("license_id", "serial_number", "cif_fc"):
+            per_licence.setdefault(lid, []).append((sn, (cif or 0) > 0))
+        result |= {lid for lid, rows in per_licence.items() if has_adjacent_cif_rows(rows)}
+    return result
 
 
 def resolve_effective_cif_mode(licence) -> str:

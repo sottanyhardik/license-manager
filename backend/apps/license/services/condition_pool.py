@@ -247,7 +247,7 @@ def remaining_for_condition(license_obj, condition_type: str) -> Decimal | None:
     return pools.get(condition_type, license_obj._calculate_license_credit() * pct / Decimal("100"))
 
 
-def _resolve_available_value(item, balance_map: dict, pools_map: dict, attributed_map: dict) -> Decimal:
+def _resolve_available_value(item, balance_map: dict, pools_map: dict, attributed_map: dict, apply_pool: bool = True) -> Decimal:
     """
     Per-item resolver shared by `available_value_bulk_map` — mirrors
     `LicenseImportItemsModel.available_value_calculated`'s branches EXACTLY
@@ -265,7 +265,7 @@ def _resolve_available_value(item, balance_map: dict, pools_map: dict, attribute
     license_balance = balance_map.get(item.license_id, DEC_0)
     cond = (item.condition_type or "").strip()
 
-    if cond.endswith("%"):
+    if cond.endswith("%") and apply_pool:
         pct = _parse_pct(cond)
         if pct is None or pct <= DEC_0:
             return license_balance
@@ -289,7 +289,7 @@ def _resolve_available_value(item, balance_map: dict, pools_map: dict, attribute
     return attributed_map.get(item.id, license_balance)
 
 
-def available_value_bulk_map(items) -> dict[int, Decimal]:
+def available_value_bulk_map(items, apply_pool: bool = True) -> dict[int, Decimal]:
     """
     Batched equivalent of `LicenseImportItemsModel.available_value_calculated`
     for MANY items, possibly spanning MANY different licences — byte-
@@ -327,10 +327,12 @@ def available_value_bulk_map(items) -> dict[int, Decimal]:
     # own `get_balance_cif` exactly (see this function's docstring: "keep
     # in lock-step... never duplicate the branching logic elsewhere").
     balance_map = LicenseBalanceCalculator.calculate_financial_balance_for_licenses(license_ids) if license_ids else {}
-    pools_map = compute_condition_pools_bulk(license_ids) if license_ids else {}
+    # apply_pool=False: the shared %-condition pool is not enforced (allotment
+    # screen with Is Restricted != Yes); value is then the licence-level balance.
+    pools_map = compute_condition_pools_bulk(license_ids) if (license_ids and apply_pool) else {}
     attributed_map = ItemBalanceCalculator.calculate_item_attributed_balances_for_items(items)
 
     return {
-        item.id: _resolve_available_value(item, balance_map, pools_map, attributed_map)
+        item.id: _resolve_available_value(item, balance_map, pools_map, attributed_map, apply_pool)
         for item in items
     }

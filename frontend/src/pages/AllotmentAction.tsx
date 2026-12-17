@@ -577,6 +577,7 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                     search_mode: filters.debit_based_on,
                     allocation_basis: followsPlan ? "PLAN" : "ACTUAL",
                     license_status: filters.license_status,
+                    is_restricted: filters.is_restricted,
                     ...(filters.debit_based_on === "PLAN" ? {
                         planning_target_item_id: payload.item.planning_target_item_id ?? filters.item_id,
                     } : { actual_item_id: actualItemId }),

@@ -311,6 +311,8 @@ class AllotmentActionViewSet(ViewSet):
         norm_class = request.query_params.get('norm_class', '')
         hs_code = request.query_params.get('hs_code', '')
         is_restricted = request.query_params.get('is_restricted', '')
+        # The shared %-condition pool is enforced only when Is Restricted = Yes.
+        pool_applies = is_restricted.strip().lower() in ('true', '1', 'yes')
         purchase_status = request.query_params.get('purchase_status', '')
         license_status = request.query_params.get('license_status', '')
         item_names = request.query_params.get('item_id', '') or request.query_params.get('item_names', '')
@@ -498,7 +500,7 @@ class AllotmentActionViewSet(ViewSet):
 
             from apps.license.services.condition_pool import available_value_bulk_map
             candidates = list(queryset)
-            value_map = available_value_bulk_map(candidates)
+            value_map = available_value_bulk_map(candidates, apply_pool=pool_applies)
             # Do not turn this authoritative Python-side filter back into an
             # ``id__in`` queryset.  That used to execute the primary joined
             # query, all prefetches and the live-CIF batch a second time before
@@ -546,7 +548,7 @@ class AllotmentActionViewSet(ViewSet):
         # of 100 items across 100 different licences would multiply badly).
         if available_value_map is None:
             from apps.license.services.condition_pool import available_value_bulk_map
-            available_value_map = available_value_bulk_map(paginated_items)
+            available_value_map = available_value_bulk_map(paginated_items, apply_pool=pool_applies)
 
         # Same batching for the per-item SerializerMethodFields that would
         # otherwise run one query each per row on the page:
@@ -1386,10 +1388,19 @@ class AllotmentActionViewSet(ViewSet):
                 # NULL/False.  In explicit individual mode, use only this
                 # import row's ledger balance: no HSN/product/SION grouping
                 # can borrow a sibling row's CIF.
+                # Pool enforcement follows the screen's Is Restricted filter:
+                # only 'Yes' applies the shared %-condition pool.
+                _pool_raw = allocation.get('is_restricted', request.data.get('is_restricted', ''))
+                _pool_applies = str(_pool_raw).strip().lower() in ('true', '1', 'yes')
+                if _pool_applies:
+                    _legacy = lambda: Decimal(str(license_item.available_value_calculated or 0))
+                else:
+                    from apps.license.services.condition_pool import available_value_bulk_map as _avbm
+                    _legacy = lambda: Decimal(str(_avbm([license_item], apply_pool=False).get(license_item.id) or 0))
                 available_cif = effective_source_row_cif_available(
                     licence=license_item.license,
                     item=license_item,
-                    legacy_available=lambda: Decimal(str(license_item.available_value_calculated or 0)),
+                    legacy_available=_legacy,
                 )
 
                 # Independent hard gate, whatever the CIF mode: never allot more

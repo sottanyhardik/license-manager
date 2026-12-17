@@ -132,7 +132,16 @@ def project_effective_item_cif(*, licence, item, legacy_row_balance: Decimal | A
         setattr(licence, "_effective_cif_license_balance", cached)
 
     if mode == INDIVIDUAL_ITEM:
-        effective = individual
+        # An item can never spend more than the licence still has (D-A), and a
+        # row with no CIF of its own has no individual ceiling: it falls back to
+        # the live licence balance.  Without this, a zero-CIF row on an
+        # individual licence inherited the whole export CIF (ignoring
+        # allotments) and let allotments exceed the licence balance.
+        item_cif = getattr(item, "cif_fc", None)
+        if item_cif is not None and _decimal(item_cif) <= 0:
+            effective = _decimal(cached)
+        else:
+            effective = min(individual, _decimal(cached))
         # A raw balance remains visible for audit/display.  Mutation callers
         # cap executable availability separately with max(value, 0).
         legacy = _decimal(legacy_row_balance() if callable(legacy_row_balance) else legacy_row_balance)

@@ -60,3 +60,14 @@ def test_ledger_screenshot_licences():
     assert has_adjacent_cif_rows([(n, n == 1) for n in range(1, 11)]) is False
     assert has_adjacent_cif_rows([(n, n >= 2) for n in range(1, 9)]) is True
     assert has_adjacent_cif_rows([(n, True) for n in range(1, 9)]) is True
+
+
+def test_percent_pool_skipped_when_apply_pool_false():
+    from decimal import Decimal
+    from apps.license.services.condition_pool import _resolve_available_value
+
+    item = SimpleNamespace(id=1, license_id=7, cif_inr=Decimal("1"), cif_fc=Decimal("0"),
+                           condition_type="2%", license=SimpleNamespace(pk=7))
+    bal, pools = {7: Decimal("282403.50")}, {7: {"2%": Decimal("0")}}
+    assert _resolve_available_value(item, bal, pools, {}) == Decimal("0")
+    assert _resolve_available_value(item, bal, pools, {}, apply_pool=False) == Decimal("282403.50")

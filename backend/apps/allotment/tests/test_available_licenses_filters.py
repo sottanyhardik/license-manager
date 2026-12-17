@@ -96,7 +96,7 @@ def stale_value_item(db):
 
 
 def _mock_bulk_map(item_id, live_value):
-    def _map(items):
+    def _map(items, **_kw):
         return {i.id: live_value for i in items if i.id == item_id}
     return _map
 
@@ -107,7 +107,7 @@ def live_actual_cif(monkeypatch):
     Value-specific tests replace this with their exact live balance map."""
     monkeypatch.setattr(
         "apps.license.services.condition_pool.available_value_bulk_map",
-        lambda items: {item.id: LIVE_VALUE for item in items},
+        lambda items, **_kw: {item.id: LIVE_VALUE for item in items},
     )
 
 

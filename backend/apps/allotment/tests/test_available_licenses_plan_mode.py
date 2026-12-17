@@ -38,7 +38,7 @@ def live_actual_cif(monkeypatch):
     up that unrelated ledger."""
     monkeypatch.setattr(
         "apps.license.services.condition_pool.available_value_bulk_map",
-        lambda items: {item.id: Decimal("1000000.00") for item in items},
+        lambda items, **_kw: {item.id: Decimal("1000000.00") for item in items},
     )
 
 

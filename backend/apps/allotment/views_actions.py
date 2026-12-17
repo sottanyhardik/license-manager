@@ -593,9 +593,14 @@ class AllotmentActionViewSet(ViewSet):
         # for a 100-item page against a small dev DB).
         from apps.license.services.plan_enforcement import plan_status_for_items
         plan_status_map = plan_status_for_items(paginated_items)
+        from apps.license.services.effective_cif_mode import individual_licence_ids
+        individual_ids = individual_licence_ids(i.license_id for i in paginated_items)
         for row, item in zip(available_items_data, paginated_items):
             status = plan_status_map.get(item.id)
             row['has_plan'] = status is not None
+            # Flag so the user knows whether this value is the item's own CIF
+            # (individual-value licence) or the shared licence balance.
+            row['cif_mode'] = 'INDIVIDUAL' if item.license_id in individual_ids else 'LICENCE'
             row['raw_available_qty'] = str(item.available_quantity or Decimal('0.000'))
             # The individual-CIF branch is keyed solely by this persisted
             # import row.  The supplied map is intentionally preserved as the

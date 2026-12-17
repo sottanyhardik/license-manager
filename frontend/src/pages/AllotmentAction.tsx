@@ -1376,6 +1376,12 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                                                             <div className="px-1 py-1 mb-1.5 text-xs border-b border-border/60">
                                                                 <div className="flex items-center gap-1.5 flex-wrap">
                                                                     <span className="font-bold text-foreground">{item.description}</span>
+                                                                {item.cif_mode && (
+                                                                    <span
+                                                                        className={cn("ml-2 rounded px-1.5 py-0.5 text-[0.65rem] font-semibold", item.cif_mode === "INDIVIDUAL" ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-900")}
+                                                                        title={item.cif_mode === "INDIVIDUAL" ? "Individual-value licence: value is this item's own CIF" : "Licence-level CIF: value is the shared licence balance"}
+                                                                    >{item.cif_mode === "INDIVIDUAL" ? "Individual CIF" : "Licence CIF"}</span>
+                                                                )}
                                                                     {item.hs_code_label && (
                                                                         <>
                                                                             <span className="text-muted-foreground">·</span>

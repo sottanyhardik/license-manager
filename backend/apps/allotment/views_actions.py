@@ -965,6 +965,8 @@ class AllotmentActionViewSet(ViewSet):
         available_items_data = license_serializer.data
         requirement_qty = allotment.balanced_quantity if Decimal(str(allotment.required_quantity or 0)) > 0 else None
         requirement_cif = max(allotment.required_value - allotment.allotted_value, Decimal('0.00')) if allotment.required_value > 0 else None
+        from apps.license.services.effective_cif_mode import individual_licence_ids
+        plan_individual_ids = individual_licence_ids(src.license_id for _plan, src in paginated_pairs)
         for row, (plan, source) in zip(available_items_data, paginated_pairs):
             # `id` is only a UI key (two split rows share the same
             # underlying import item) — the frontend keys React lists and its
@@ -984,6 +986,7 @@ class AllotmentActionViewSet(ViewSet):
             # while `plan_line_id` remains the canonical shared-cap identity.
             row['id'] = f'{source.id}:{plan.item_name_id or "unmapped"}:{plan.unit_price}'
             row['import_item_id'] = source.id
+            row['cif_mode'] = 'INDIVIDUAL' if source.license_id in plan_individual_ids else 'LICENCE'
             row['planning_target_item_id'] = plan.item_name_id
             row['planned_item_name'] = plan.item_name.name if plan.item_name_id else None
             row['planned_quantity'] = str(plan.planned_quantity)     # fixed original target

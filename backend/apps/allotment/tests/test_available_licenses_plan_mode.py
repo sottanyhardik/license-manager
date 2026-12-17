@@ -200,6 +200,8 @@ class TestPlanModeSplitRows:
         # used for allocation is the source import item plus target item, not
         # an internal ``LicenseItemPlan`` projection primary key.
         assert split_rows[0]["id"] != split_rows[1]["id"]
+        # Plan rows carry the same Individual/Licence CIF flag as Actual rows.
+        assert {r["cif_mode"] for r in split_rows} <= {"INDIVIDUAL", "LICENCE"}
         assert {row["import_item_id"] for row in split_rows} == {veg_oil_split["import_item"].id}
         assert {row["planning_target_item_id"] for row in split_rows} == {
             veg_oil_split["pko_line"].item_name_id,

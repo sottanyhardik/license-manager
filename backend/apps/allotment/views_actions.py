@@ -1389,6 +1389,23 @@ class AllotmentActionViewSet(ViewSet):
                     legacy_available=lambda: Decimal(str(license_item.available_value_calculated or 0)),
                 )
 
+                # Independent hard gate, whatever the CIF mode: never allot more
+                # than the licence's LIVE balance (opening - BOE debits - trades -
+                # outstanding allotments).  The licence row is locked first so two
+                # items of the same licence cannot both spend the same remainder.
+                from apps.license.models import LicenseDetailsModel as _LDM
+                from apps.license.services.balance_calculator import LicenseBalanceCalculator as _LBC
+                _locked_licence = _LDM.objects.select_for_update().get(pk=license_item.license_id)
+                live_licence_balance = _LBC.calculate_financial_balance(_locked_licence)
+                if live_licence_balance < cif_fc:
+                    errors.append({
+                        'item_id': item_id,
+                        'code': 'ALLOTMENT_CIF_EXCEEDS_ACTUAL' if allocation_basis == DebitBasis.ACTUAL else 'INSUFFICIENT_AVAILABLE_CIF',
+                        'error': f'Insufficient available CIF FC. Available: {live_licence_balance:.2f}, Requested: {cif_fc} (live licence balance)',
+                        'max_cif': str(live_licence_balance),
+                    })
+                    continue
+
                 if available_cif < cif_fc:
                     errors.append({
                         'item_id': item_id,

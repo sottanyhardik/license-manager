@@ -246,6 +246,25 @@ class TestAllocateItemsUsesLiveBalance:
         assert "Insufficient available quantity" in resp.data["errors"][0]["error"]
         assert "Available: 50" in resp.data["errors"][0]["error"]
 
+    def test_rejects_when_live_licence_balance_is_below_request_even_with_item_cif(
+        self, allotment_client, allotment_obj,
+    ):
+        company = CompanyModel.objects.create(iec="4055555555", name="Allocate Items Licence Cap Co")
+        license_obj = _make_license("ALLOC-LICENCE-CAP-TEST", company)
+        LicenseExportItemModel.objects.create(license=license_obj, cif_fc=Decimal("100.00"))
+        item = LicenseImportItemsModel.objects.create(
+            license=license_obj, serial_number=1, description="Milk Products",
+            quantity=Decimal("500.000"), available_quantity=Decimal("500.000"),
+            available_value=Decimal("1000.00"), cif_fc=Decimal("900000.00"), condition_type="",
+        )
+        _set_live_balance(license_obj, Decimal("100.00"))
+
+        resp = _allocate(allotment_client, allotment_obj, item.id, "100", "200.00")
+
+        assert resp.status_code == 400, resp.data
+        assert resp.data["errors"][0]["code"] == "ALLOTMENT_CIF_EXCEEDS_ACTUAL"
+        assert "Available: 100.00" in resp.data["errors"][0]["error"]
+
     def test_succeeds_at_exactly_the_live_balance_boundary(self, allotment_client, allotment_obj):
         company = CompanyModel.objects.create(iec="4033333333", name="Allocate Items Boundary Co")
         license_obj = _make_license("ALLOC-BOUNDARY-TEST", company)

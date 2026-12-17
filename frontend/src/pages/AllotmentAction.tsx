@@ -1134,7 +1134,11 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                                 </thead>
                                 <tbody>
                                 {allottedDetailGroups.map((detail) => (
-                                    <tr key={detail.allocationIds.join("-")} className="border-b border-border/40 transition-colors hover:bg-muted/30">
+                                    <tr
+                                        key={detail.allocationIds.join("-")}
+                                        className={cn("border-b border-border/40 transition-colors", detail.ledger ? "hover:bg-muted/30" : "bg-yellow-100 hover:bg-yellow-200/70")}
+                                        title={detail.ledger ? undefined : "No ledger uploaded for this licence"}
+                                    >
                                         <td className="px-3 py-1.5 font-mono text-xs font-semibold text-foreground whitespace-nowrap overflow-hidden text-ellipsis">{detail.license_number}</td>
                                         <td className="px-3 py-1.5 text-xs whitespace-nowrap"><span className="font-medium">{detail.serial_number}</span><ConditionBadge type={detail.condition_type} size="xs" />{detail.allocationCount > 1 && <span className="ml-1 text-xs text-muted-foreground">×{detail.allocationCount}</span>}</td>
                                         <td className="px-3 py-1.5 text-xs break-words whitespace-normal">{detail.product_description}</td>

@@ -68,6 +68,8 @@ export interface LicenseOverviewBoeRow {
     invoice_no: string | null;
     invoice_date: string | null;
     cif_fc: number;
+    /** True when at least one allotment is attached to this BOE. */
+    has_allotment: boolean;
     qty: number;
     /** cif_fc / qty; null when qty is 0. */
     unit_price: number | null;

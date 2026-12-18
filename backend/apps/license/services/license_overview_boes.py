@@ -29,7 +29,7 @@ from __future__ import annotations
 from typing import Any, Dict, List
 
 from django.contrib.postgres.aggregates import BoolOr
-from django.db.models import DecimalField, F, OuterRef, Subquery, Sum, Value
+from django.db.models import DecimalField, Exists, F, OuterRef, Subquery, Sum, Value
 from django.db.models.functions import Coalesce, Greatest
 
 from apps.bill_of_entry.models import BillOfEntryModel, RowDetails, annotate_and_exclude_hidden
@@ -95,6 +95,15 @@ def list_boe_rows(license_obj) -> List[Dict[str, Any]]:
     boes = (
         BillOfEntryModel.objects.filter(id__in=by_boe_id.keys())
         .select_related("company", "port")
+        # BOEs with >=1 attached allotment (BillOfEntryModel.allotment M2M),
+        # folded into the same query as an EXISTS so the query count is unchanged.
+        .annotate(
+            has_allotment=Exists(
+                BillOfEntryModel.allotment.through.objects.filter(
+                    billofentrymodel_id=OuterRef("pk")
+                )
+            )
+        )
         # Make the Overview contract explicit instead of relying on the
         # model's Meta ordering: the most recent BOE must lead the list.
         .order_by("-bill_of_entry_date", "-id")
@@ -111,6 +120,7 @@ def list_boe_rows(license_obj) -> List[Dict[str, Any]]:
             "invoice_no": boe.invoice_no,
             "invoice_date": boe.invoice_date,
             "cif_fc": agg["cif_fc"],
+            "has_allotment": boe.has_allotment,
             "qty": agg["qty"],
             "unit_price": (agg["cif_fc"] / agg["qty"]) if agg["qty"] else None,
             "status": _boe_status(agg),

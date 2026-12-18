@@ -38,6 +38,7 @@ async function copyToClipboard(text: string) {
  */
 export default function AllotmentsTab({ licenseId, isActive }: AllotmentsTabProps) {
     const { data, isLoading, isError, error } = useLicenseOverviewAllotments(licenseId, isActive);
+    const [unlinkedOnly, setUnlinkedOnly] = useState(false);
     const [sort, setSort] = useState<SortState<SortKey>>({ key: null, direction: "asc" });
 
     const handleSort = (key: SortKey) => {
@@ -48,8 +49,13 @@ export default function AllotmentsTab({ licenseId, isActive }: AllotmentsTabProp
     };
 
     const rows = useMemo(
-        () => sortRows(data ?? [], sort, (row, key) => row[key] as string | number | null),
-        [data, sort]
+        () =>
+            sortRows(
+                (data ?? []).filter((r) => !unlinkedOnly || r.status !== "Linked to BOE"),
+                sort,
+                (row, key) => row[key] as string | number | null
+            ),
+        [data, sort, unlinkedOnly]
     );
 
     if (!isActive) return null;
@@ -71,7 +77,7 @@ export default function AllotmentsTab({ licenseId, isActive }: AllotmentsTabProp
         );
     }
 
-    if (rows.length === 0) {
+    if ((data ?? []).length === 0) {
         return <p className="py-10 text-center text-sm text-muted-foreground">No allotments linked to this licence.</p>;
     }
 
@@ -80,7 +86,16 @@ export default function AllotmentsTab({ licenseId, isActive }: AllotmentsTabProp
 
     return (
         <div>
-            {rows.length <= CARD_THRESHOLD ? (
+            <div className="mb-2 flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-card px-3 py-2">
+                <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Allotments</span>
+                <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
+                    <input type="checkbox" checked={unlinkedOnly} onChange={(e) => setUnlinkedOnly(e.target.checked)} />
+                    Only allotted, not linked to BOE
+                </label>
+            </div>
+            {rows.length === 0 ? (
+                <p className="py-10 text-center text-sm text-muted-foreground">Every allotment is linked to a BOE.</p>
+            ) : rows.length <= CARD_THRESHOLD ? (
                 <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
                     {rows.map((a) => {
                         const rate = a.quantity > 0 ? Number(a.cif_fc) / a.quantity : 0;

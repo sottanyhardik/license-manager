@@ -148,6 +148,10 @@ export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
                                 <div>Invoice: {b.invoice_no || "—"}</div>
                                 <div>{fmtDate(b.invoice_date)}</div>
                             </div>
+                            <div className="mt-2 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                                <div>Qty: <span className="tabular-nums font-medium text-foreground">{fmtNum(b.qty)}</span></div>
+                                <div>Unit Price: <span className="tabular-nums font-medium text-foreground">{b.unit_price == null ? "—" : fmtNum(b.unit_price)}</span></div>
+                            </div>
                             <div className="mt-2 flex items-center justify-between rounded-lg bg-amber-50/60 px-2 py-1 dark:bg-amber-500/10">
                                 <span className="text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">CIF</span>
                                 <span className="tabular-nums text-xs font-bold text-amber-700 dark:text-amber-400">{fmtNum(b.cif_fc)}</span>
@@ -167,6 +171,8 @@ export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
                                 <SortableHeader label="Invoice Number" sortKey="invoice_no" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                                 <SortableHeader label="Invoice Date" sortKey="invoice_date" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                                 <SortableHeader label="CIF" sortKey="cif_fc" activeKey={sort.key} direction={sort.direction} onSort={handleSort} align="right" />
+                                <SortableHeader label="Qty" sortKey="qty" activeKey={sort.key} direction={sort.direction} onSort={handleSort} align="right" />
+                                <SortableHeader label="Unit Price" sortKey="unit_price" activeKey={sort.key} direction={sort.direction} onSort={handleSort} align="right" />
                                 <SortableHeader label="Status" sortKey="status" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                             </tr>
                         </thead>
@@ -180,6 +186,8 @@ export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
                                     <td className="px-3 py-1.5 text-xs">{b.invoice_no || "—"}</td>
                                     <td className="whitespace-nowrap px-3 py-1.5 text-xs">{fmtDate(b.invoice_date)}</td>
                                     <td className="px-3 py-1.5 text-right tabular-nums text-xs">{fmtNum(b.cif_fc)}</td>
+                                    <td className="px-3 py-1.5 text-right tabular-nums text-xs">{fmtNum(b.qty)}</td>
+                                    <td className="px-3 py-1.5 text-right tabular-nums text-xs">{b.unit_price == null ? "—" : fmtNum(b.unit_price)}</td>
                                     <td className="px-3 py-1.5">
                                         <Badge variant={overviewBoeStatusVariant(b.status)}>{b.status}</Badge>
                                     </td>

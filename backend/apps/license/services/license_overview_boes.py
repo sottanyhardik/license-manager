@@ -111,6 +111,8 @@ def list_boe_rows(license_obj) -> List[Dict[str, Any]]:
             "invoice_no": boe.invoice_no,
             "invoice_date": boe.invoice_date,
             "cif_fc": agg["cif_fc"],
+            "qty": agg["qty"],
+            "unit_price": (agg["cif_fc"] / agg["qty"]) if agg["qty"] else None,
             "status": _boe_status(agg),
         })
     return rows

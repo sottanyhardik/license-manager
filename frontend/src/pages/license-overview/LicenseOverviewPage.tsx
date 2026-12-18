@@ -26,13 +26,12 @@ import InvoiceLedgerTab from "./InvoiceLedgerTab";
 import ReplanStatus from "./ReplanStatus";
 import { autoPlanLicense } from "@/services/api/planningRuleApi";
 
-type TabId = "overview" | "boes" | "allotments" | "planning" | "items" | "invoice-ledger";
+type TabId = "overview" | "boes-allotments" | "planning" | "items" | "invoice-ledger";
 type LicenseDocument = { id: number; type: string; file: string };
 
 const TABS: { id: TabId; label: string }[] = [
     { id: "overview", label: "Overview" },
-    { id: "boes", label: "BOEs" },
-    { id: "allotments", label: "Allotments" },
+    { id: "boes-allotments", label: "BOEs & Allotments" },
     { id: "planning", label: "Planning" },
     { id: "items", label: "Items" },
     { id: "invoice-ledger", label: "Invoice Ledger" },
@@ -67,7 +66,10 @@ export default function LicenseOverviewPage() {
     const rawTab = searchParams.get("tab");
     // `plan` was used by legacy deep links. Keep it as an input alias while
     // rendering the one authoritative Planning tab/editor.
-    const normalizedTab = rawTab === "plan" ? "planning" : rawTab;
+    // `boes` / `allotments` were separate tabs; both deep links land on the
+    // combined "BOEs & Allotments" tab.
+    const normalizedTab =
+        rawTab === "plan" ? "planning" : rawTab === "boes" || rawTab === "allotments" ? "boes-allotments" : rawTab;
     const activeTab: TabId = TAB_IDS.has(normalizedTab ?? "") ? (normalizedTab as TabId) : "overview";
 
     const { data: summary } = useLicenseOverviewSummary(id, true);
@@ -215,11 +217,9 @@ export default function LicenseOverviewPage() {
                         onShowHiddenBoeChange={setShowHiddenBoe}
                     />
                 </TabsContent>
-                <TabsContent value="boes" className="mt-4">
-                    <BoesTab licenseId={id} isActive={activeTab === "boes"} />
-                </TabsContent>
-                <TabsContent value="allotments" className="mt-4">
-                    <AllotmentsTab licenseId={id} isActive={activeTab === "allotments"} />
+                <TabsContent value="boes-allotments" className="mt-4 space-y-6">
+                    <BoesTab licenseId={id} isActive={activeTab === "boes-allotments"} />
+                    <AllotmentsTab licenseId={id} isActive={activeTab === "boes-allotments"} />
                 </TabsContent>
                 <TabsContent value="planning" className="mt-4">
                     {id && (

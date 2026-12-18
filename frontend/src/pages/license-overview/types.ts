@@ -68,6 +68,9 @@ export interface LicenseOverviewBoeRow {
     invoice_no: string | null;
     invoice_date: string | null;
     cif_fc: number;
+    qty: number;
+    /** cif_fc / qty; null when qty is 0. */
+    unit_price: number | null;
     status: OverviewBoeStatus;
 }
 

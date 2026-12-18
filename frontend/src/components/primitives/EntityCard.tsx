@@ -67,12 +67,13 @@ function IconFromString({ name, className = "size-3.5" }: { name?: string; class
 
 const ALLOWED_TONES = new Set(["primary", "success", "warning", "danger", "info", "neutral"]);
 
-function HeaderChip({ icon, label, tone = "neutral", style }: { icon?: string; label: React.ReactNode; tone?: string; style?: React.CSSProperties }) {
+function HeaderChip({ icon, label, tone = "neutral", style, title }: { icon?: string; label: React.ReactNode; tone?: string; style?: React.CSSProperties; title?: string }) {
     const safe = ALLOWED_TONES.has(tone) ? tone : "neutral";
     const c = resolveTone(CHIP_TONE_MAP, safe);
     return (
         <span
             className="entity-card-chip"
+            title={title}
             style={{
                 display: "inline-flex",
                 alignItems: "center",

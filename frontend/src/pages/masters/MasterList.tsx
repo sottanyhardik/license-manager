@@ -1075,6 +1075,7 @@ export default function MasterList() {
                                                     icon: 'exclamation-triangle-fill',
                                                     label: `${disputeRows.length} Dispute${disputeRows.length > 1 ? 's' : ''}`,
                                                     tone: 'danger',
+                                                    title: `Dispute: ${disputeRows.length > 1 ? 'these rows are' : 'this row is'} not found in the latest ledger upload (${disputeRows.map(r => r.license_number || r.sr_number).filter(Boolean).join(', ') || 'see flagged rows'}).`,
                                                 },
                                             ].filter(Boolean)}
                                             statusBadges={[]}

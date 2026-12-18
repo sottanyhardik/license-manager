@@ -7,6 +7,7 @@ import {
     MoreHorizontal, Network, Pencil, Plus, Receipt, RefreshCw,
     Trash2, TriangleAlert, X, ChevronDown, ChevronUp,
 } from "lucide-react";
+import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import { ACTION_TONE_MAP, CHIP_TONE_MAP, TEXT_TONE_MAP, tone as resolveTone } from "../../theme/tokens";
 
 /*
@@ -67,12 +68,13 @@ function IconFromString({ name, className = "size-3.5" }: { name?: string; class
 
 const ALLOWED_TONES = new Set(["primary", "success", "warning", "danger", "info", "neutral"]);
 
-function HeaderChip({ icon, label, tone = "neutral", style }: { icon?: string; label: React.ReactNode; tone?: string; style?: React.CSSProperties }) {
+function HeaderChip({ icon, label, tone = "neutral", style, title }: { icon?: string; label: React.ReactNode; tone?: string; style?: React.CSSProperties; title?: string }) {
     const safe = ALLOWED_TONES.has(tone) ? tone : "neutral";
     const c = resolveTone(CHIP_TONE_MAP, safe);
-    return (
+    const chip = (
         <span
             className="entity-card-chip"
+            tabIndex={title ? 0 : undefined}
             style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -91,6 +93,13 @@ function HeaderChip({ icon, label, tone = "neutral", style }: { icon?: string; l
             <IconFromString name={icon} className="size-3" />
             {label}
         </span>
+    );
+    if (!title) return chip;
+    return (
+        <Tooltip>
+            <TooltipTrigger asChild>{chip}</TooltipTrigger>
+            <TooltipContent className="max-w-sm">{title}</TooltipContent>
+        </Tooltip>
     );
 }
 

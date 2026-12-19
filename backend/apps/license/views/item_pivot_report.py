@@ -559,11 +559,12 @@ class ItemPivotReportView(APIView):
         expiry_date_from = request.GET.get('expiry_date_from')  # YYYY-MM-DD
         expiry_date_to = request.GET.get('expiry_date_to')      # YYYY-MM-DD
         purchase_status = request.GET.get('purchase_status')    # Comma-separated codes
+        license_numbers = request.GET.get('license_numbers')    # Comma-separated; overrides all other filters
 
         # For Excel export, use streaming approach to avoid timeout
         if output_format == 'excel':
             try:
-                return self.export_to_excel_streaming(days, sion_norm, company_ids, exclude_company_ids, min_balance, license_status, expiry_date_from, expiry_date_to, purchase_status)
+                return self.export_to_excel_streaming(days, sion_norm, company_ids, exclude_company_ids, min_balance, license_status, expiry_date_from, expiry_date_to, purchase_status, license_numbers)
             except Exception as e:
                 logger.exception("Error exporting item pivot report to Excel")
                 return JsonResponse({
@@ -586,7 +587,7 @@ class ItemPivotReportView(APIView):
         # For JSON, generate full report
         try:
             report_data = self.generate_report(days, sion_norm, company_ids, exclude_company_ids, min_balance,
-                                               license_status, expiry_date_from, expiry_date_to, purchase_status)
+                                               license_status, expiry_date_from, expiry_date_to, purchase_status, license_numbers)
         except Exception as e:
             return JsonResponse({
                 'error': str(e)
@@ -599,7 +600,7 @@ class ItemPivotReportView(APIView):
                         company_ids: str = None, exclude_company_ids: str = None,
                         min_balance: int = 200, license_status: str = 'active',
                         expiry_date_from: str = None, expiry_date_to: str = None,
-                        purchase_status: str = None) -> Dict[str, Any]:
+                        purchase_status: str = None, license_numbers: str = None) -> Dict[str, Any]:
         """
         Generate item-wise pivot report.
 
@@ -621,13 +622,23 @@ class ItemPivotReportView(APIView):
         # The frontend sends the chosen codes as a comma-separated string;
         # when omitted, fall back to GE / MI / CO (Global Exim, MITC,
         # Conversion) which is the historical default for this report.
-        if purchase_status:
+        lic_nos = [n.strip() for n in (license_numbers or '').split(',') if n.strip()]
+        if lic_nos:
+            # Explicit licence list overrides every other filter (status, expiry, company, balance, purchase status).
+            license_status, expiry_date_from, expiry_date_to = 'all', None, None
+            company_ids = exclude_company_ids = None
+            min_balance = None
+            licenses = LicenseDetailsModel.objects.filter(license_number__in=lic_nos)
+        if lic_nos:
+            ps_codes = []
+        elif purchase_status:
             ps_codes = [c.strip() for c in purchase_status.split(',') if c.strip()]
         else:
             ps_codes = [GE, MI, CO]
-        licenses = LicenseDetailsModel.objects.filter(
-            purchase_status__code__in=ps_codes
-        )
+        if not lic_nos:
+            licenses = LicenseDetailsModel.objects.filter(
+                purchase_status__code__in=ps_codes
+            )
 
         # Apply license status filter
         if license_status == 'active':
@@ -679,10 +690,10 @@ class ItemPivotReportView(APIView):
         from apps.license.services.balance_calculator import LicenseBalanceCalculator
         candidate_ids = list(licenses.values_list('id', flat=True))
         live_balance_by_license = LicenseBalanceCalculator.calculate_financial_balance_for_licenses(candidate_ids)
-        min_balance_dec = Decimal(str(min_balance))
+        min_balance_dec = Decimal(str(min_balance if min_balance is not None else 0))
         matching_ids = [
             i for i in candidate_ids
-            if live_balance_by_license.get(i, Decimal('0')) >= min_balance_dec
+            if min_balance is None or live_balance_by_license.get(i, Decimal('0')) >= min_balance_dec
         ]
         licenses = licenses.filter(id__in=matching_ids)
 
@@ -1795,7 +1806,7 @@ class ItemPivotReportView(APIView):
 
     def export_to_excel_streaming(self, days=30, sion_norm=None, company_ids=None,
                                   exclude_company_ids=None, min_balance=200, license_status='active',
-                                  expiry_date_from=None, expiry_date_to=None, purchase_status=None):
+                                  expiry_date_from=None, expiry_date_to=None, purchase_status=None, license_numbers=None):
         """
         Export report to Excel - uses existing generate_report for data, then formats as Excel.
         This ensures consistency with JSON output.
@@ -1817,7 +1828,7 @@ class ItemPivotReportView(APIView):
 
         try:
             # Use the working generate_report method
-            report_data = self.generate_report(days, sion_norm, company_ids, exclude_company_ids, min_balance, license_status, expiry_date_from, expiry_date_to, purchase_status)
+            report_data = self.generate_report(days, sion_norm, company_ids, exclude_company_ids, min_balance, license_status, expiry_date_from, expiry_date_to, purchase_status, license_numbers)
 
             # Export the exact canonical matrix used by the React pivot.  Do
             # not re-run any plan/usage arithmetic in the spreadsheet path.

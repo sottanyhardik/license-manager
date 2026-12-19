@@ -343,6 +343,7 @@ export default function ItemPivotReport() {
     const [licenseStatus, setLicenseStatus] = useState('active');
     const [expiryDateFrom, setExpiryDateFrom] = useState('');
     const [expiryDateTo, setExpiryDateTo] = useState('');
+    const [licenseNumbers, setLicenseNumbers] = useState('');
     // Purchase Status filter — options AND the default selection both come
     // from the Purchase Status master's `is_active` rows (never hardcoded —
     // see useMasterOptions.ts), applied once as soon as the master data
@@ -494,6 +495,7 @@ export default function ItemPivotReport() {
                 expiryDateFrom,
                 expiryDateTo,
                 purchaseStatus,
+                licenseNumbers,
             }), { signal: controller.signal });
 
             // Only commit state if this request was not superseded
@@ -517,7 +519,7 @@ export default function ItemPivotReport() {
                 setLoading(false);
             }
         }
-    }, [selectedCompanies, excludeCompanies, minBalance, licenseStatus, expiryDateFrom, expiryDateTo, purchaseStatus]);
+    }, [selectedCompanies, excludeCompanies, minBalance, licenseStatus, expiryDateFrom, expiryDateTo, purchaseStatus, licenseNumbers]);
 
     // Load report when active norm tab changes or filters change
     useEffect(() => {
@@ -595,6 +597,7 @@ export default function ItemPivotReport() {
                 expiryDateFrom,
                 expiryDateTo,
                 purchaseStatus,
+                licenseNumbers,
             }), "item_pivot_report.xlsx");
         } catch (error) {
             toast.error(error?.response?.data?.error || 'Failed to download report. Please try again.');
@@ -635,6 +638,7 @@ export default function ItemPivotReport() {
         setLicenseStatus('active');
         setExpiryDateFrom('');
         setExpiryDateTo('');
+        setLicenseNumbers('');
         // Back to the master's active-status default, not a hardcoded list.
         setPurchaseStatus(purchaseStatusOptions.map(o => o.value));
     };
@@ -644,7 +648,7 @@ export default function ItemPivotReport() {
     const isDefaultPurchaseStatus =
         purchaseStatus.length === purchaseStatusOptions.length &&
         purchaseStatusOptions.every(o => purchaseStatus.includes(o.value));
-    const hasActiveFilters = selectedCompanies.length > 0 || excludeCompanies.length > 0 || minBalance !== 200 || licenseStatus !== 'active' || expiryDateFrom || expiryDateTo || !isDefaultPurchaseStatus;
+    const hasActiveFilters = selectedCompanies.length > 0 || excludeCompanies.length > 0 || minBalance !== 200 || licenseStatus !== 'active' || expiryDateFrom || expiryDateTo || licenseNumbers || !isDefaultPurchaseStatus;
 
     const getTotalLicenseCount = () => {
         if (!reportData) return 0;
@@ -750,6 +754,7 @@ export default function ItemPivotReport() {
                     purchaseStatusOptions={purchaseStatusOptions}
                     expiryDateFrom={expiryDateFrom} setExpiryDateFrom={setExpiryDateFrom}
                     expiryDateTo={expiryDateTo} setExpiryDateTo={setExpiryDateTo}
+                    licenseNumbers={licenseNumbers} setLicenseNumbers={setLicenseNumbers}
                     selectedCompanies={selectedCompanies} handleCompanyChange={handleCompanyChange}
                     excludeCompanies={excludeCompanies} handleExcludeCompanyChange={handleExcludeCompanyChange}
                     hasActiveFilters={hasActiveFilters} handleClearFilters={handleClearFilters}

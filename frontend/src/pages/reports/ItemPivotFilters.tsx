@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useState } from "react";
 import Select from "react-select";
 import AsyncSelectField from "../../components/AsyncSelectField";
 import DateRangeFilter from "../../components/DateRangeFilter";
@@ -29,6 +29,8 @@ interface ItemPivotFiltersProps {
     hasActiveFilters: boolean | string;
     handleClearFilters: () => void;
     isDefaultPurchaseStatus: boolean;
+    licenseNumbers?: string;
+    setLicenseNumbers?: (v: string) => void;
 }
 
 const BALANCE_OPTIONS = [
@@ -49,7 +51,9 @@ export default function ItemPivotFilters({
     expiryDateFrom, setExpiryDateFrom, expiryDateTo, setExpiryDateTo,
     selectedCompanies, handleCompanyChange, excludeCompanies, handleExcludeCompanyChange,
     hasActiveFilters, handleClearFilters, isDefaultPurchaseStatus,
+    licenseNumbers = "", setLicenseNumbers,
 }: ItemPivotFiltersProps) {
+    const [licDraft, setLicDraft] = useState<string | null>(null); // applied on blur/Enter to avoid a reload per keystroke
     const minBalanceId = useId();
     const licenseStatusId = useId();
     const purchaseStatusId = useId();
@@ -191,6 +195,23 @@ export default function ItemPivotFilters({
                     </div>
                 </div>
 
+                {setLicenseNumbers && (
+                    <div className="mt-2 sm:mt-3">
+                        <label className="form-label mb-2 block font-bold" htmlFor="pivot-license-numbers">
+                            License Numbers (comma separated — ignores all other filters)
+                        </label>
+                        <input
+                            id="pivot-license-numbers"
+                            className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+                            placeholder="0311000001, 0311000002"
+                            value={licDraft ?? licenseNumbers}
+                            onChange={(e) => setLicDraft(e.target.value)}
+                            onBlur={() => { if (licDraft !== null) { setLicenseNumbers(licDraft); setLicDraft(null); } }}
+                            onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }}
+                        />
+                    </div>
+                )}
+
                 {activeFiltersVisible && (
                     <div className="mt-2 sm:mt-3">
                         <div className="alert alert-info mb-0 flex flex-wrap items-center gap-1 py-2 sm:gap-1.5">
@@ -204,6 +225,7 @@ export default function ItemPivotFilters({
                                         Purchase: {purchaseStatus.length > 0 ? purchaseStatus.join(", ") : "none"}
                                     </span>
                                 )}
+                                {licenseNumbers && <span className="chip chip-primary text-xs">Licenses: {licenseNumbers}</span>}
                                 {minBalance !== 200 && <span className="chip chip-primary text-xs">Min Balance: Rs.{minBalance}</span>}
                                 {licenseStatus !== "active" && (
                                     <span className="badge bg-primary text-xs">Status: {licenseStatus.replace("_", " ")}</span>

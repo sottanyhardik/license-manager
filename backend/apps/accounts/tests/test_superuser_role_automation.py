@@ -86,11 +86,12 @@ def test_normal_user_role_assignment_is_exact(roles, django_capture_on_commit_ca
     client = APIClient()
     client.force_authenticate(admin)
 
+    Group.objects.get_or_create(name="LICENSE_VIEWER")  # a real ROLE_CODES entry; role names are validated
     with django_capture_on_commit_callbacks(execute=True):
-        response = client.patch(f"/api/auth/users/{target.pk}/", {"roles": ["ROLE_B_TEST"]}, format="json")
+        response = client.patch(f"/api/auth/users/{target.pk}/", {"roles": ["LICENSE_VIEWER"]}, format="json")
 
     assert response.status_code == 200, response.content
-    assert target.get_role_codes() == ["ROLE_B_TEST"]
+    assert target.get_role_codes() == ["LICENSE_VIEWER"]
 
 
 def test_sync_backfills_superusers_that_bypassed_signals(roles):

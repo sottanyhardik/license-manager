@@ -91,6 +91,17 @@ class UserManagementSerializer(serializers.ModelSerializer):
             validate_user_password(value, self.instance)
         return value
 
+    def validate_roles(self, value):
+        # Lazy import: the views module imports this one.
+        from .views.user_management import ROLE_CODES
+
+        # Groups a user already holds stay editable even if they predate ROLE_CODES.
+        held = set(self.instance.get_role_codes()) if self.instance else set()
+        unknown = sorted(set(value) - set(ROLE_CODES) - held)
+        if unknown:
+            raise serializers.ValidationError(f"Unknown role code(s): {', '.join(unknown)}")
+        return value
+
     def _sync_roles(self, user, role_codes):
         """Sync user's groups to exactly the given role codes."""
         groups = Group.objects.filter(name__in=role_codes)

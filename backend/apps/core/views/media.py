@@ -108,6 +108,13 @@ def _required_read_roles(rel_path):
 
 _BOE_PREFIX = "boe_copies/"
 
+# Only these render inline; HTML/SVG/etc. uploaded by a user must download, not run on our origin.
+_INLINE_SAFE_EXTENSIONS = {".pdf", ".png", ".jpg", ".jpeg", ".gif", ".webp"}
+
+
+def _as_attachment(filename):
+    return os.path.splitext(filename)[1].lower() not in _INLINE_SAFE_EXTENSIONS
+
 
 def _boe_download_meta(rel_path, full_path):
     """Download metadata for a BOE copy (D10): ``(filename, content_type, as_attachment)``.
@@ -183,12 +190,12 @@ class ProtectedMediaView(APIView):
             resp["X-Accel-Redirect"] = internal_prefix.rstrip("/") + "/" + rel
             # Let nginx infer content-type/length from the file it serves.
             del resp["Content-Type"]
-            resp["Content-Disposition"] = f'inline; filename="{filename}"'
+            resp["Content-Disposition"] = content_disposition_header(_as_attachment(filename), filename)
             resp["X-Content-Type-Options"] = "nosniff"
             return resp
 
         # Development / no reverse proxy: stream directly.
-        resp = FileResponse(open(full, "rb"), as_attachment=False, filename=filename)
+        resp = FileResponse(open(full, "rb"), as_attachment=_as_attachment(filename), filename=filename)
         resp["X-Content-Type-Options"] = "nosniff"
         return resp
 

@@ -236,6 +236,40 @@ class TestAccountingAttachmentAccess:
         _assert_get_status(viewer, f"/api/media/{rel}", 200)
 
 
+class TestActiveContentIsNeverInline:
+    def _serve(self, dev_media, name):
+        license_obj = LicenseDetailsModel.objects.create(license_number="0510077777")
+        rel = _write(dev_media, f"licenses/0510077777/{name}", content=b"<script>alert(1)</script>")
+        LicenseDocumentModel.objects.create(license=license_obj, type="OTHER", file=rel)
+        client = _client_for(_make_user("inline_viewer", roles=["LICENSE_VIEWER"]))
+        response = client.get(f"/api/media/{rel}")
+        disposition = response["Content-Disposition"]
+        handle = getattr(response, "file_to_stream", None)
+        if handle is not None:
+            handle.close()
+        return disposition
+
+    @pytest.mark.parametrize("name", ["x.html", "x.svg", "x.htm", "x.xhtml"])
+    def test_active_content_is_forced_to_download(self, dev_media, name):
+        assert self._serve(dev_media, name).startswith("attachment")
+
+    def test_pdf_stays_inline(self, dev_media):
+        assert self._serve(dev_media, "x.pdf").startswith("inline")
+
+
+class TestActiveContentViaNginx:
+    def test_html_via_x_accel_is_attachment_and_pdf_inline(self, dev_media, settings):
+        settings.MEDIA_X_ACCEL_REDIRECT = "/protected-media/"
+        license_obj = LicenseDetailsModel.objects.create(license_number="0510066666")
+        client = _client_for(_make_user("accel_viewer", roles=["LICENSE_VIEWER"]))
+        for name, expected in (("x.html", "attachment"), ("x.pdf", "inline")):
+            rel = _write(dev_media, f"licenses/0510066666/{name}")
+            LicenseDocumentModel.objects.create(license=license_obj, type="OTHER", file=rel)
+            response = client.get(f"/api/media/{rel}")
+            assert response["X-Accel-Redirect"].endswith(rel)
+            assert response["Content-Disposition"].startswith(expected)
+
+
 class TestUnaffectedAndOrphanPaths:
     def test_prefix_outside_business_docs_keeps_authenticated_only_access(self, dev_media):
         # e.g. non-company application assets — out of scope for this fix, must

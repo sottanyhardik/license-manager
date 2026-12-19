@@ -51,6 +51,7 @@ function matchesSearch(row: LicenseOverviewBoeRow, term: string): boolean {
 export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
     const { data, isLoading, isError, error } = useLicenseOverviewBoes(licenseId, isActive);
     const [search, setSearch] = useState("");
+    const [noAllotmentOnly, setNoAllotmentOnly] = useState(false);
     // Latest BOE first is the business default. Users can still reverse it
     // or choose another column through the sortable table headers.
     const [sort, setSort] = useState<SortState<SortKey>>({ key: "bill_of_entry_date", direction: "desc" });
@@ -64,8 +65,8 @@ export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
 
     const filtered = useMemo(() => {
         const term = search.trim().toLowerCase();
-        return (data ?? []).filter((row) => matchesSearch(row, term));
-    }, [data, search]);
+        return (data ?? []).filter((row) => matchesSearch(row, term) && (!noAllotmentOnly || !row.has_allotment));
+    }, [data, search, noAllotmentOnly]);
 
     const rows = useMemo(
         () => sortRows(filtered, sort, (row, key) => row[key] as string | number | null),
@@ -103,9 +104,13 @@ export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
                     </span>
                     <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Bills of Entry</span>
                     <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:ring-amber-500/20">
-                        {allBoes.length} total{search ? `, ${rows.length} shown` : ""}
+                        {allBoes.length} total{search || noAllotmentOnly ? `, ${rows.length} shown` : ""}
                     </span>
                 </div>
+                <label className="flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground">
+                    <input type="checkbox" checked={noAllotmentOnly} onChange={(e) => setNoAllotmentOnly(e.target.checked)} />
+                    Only BOEs with no allotment
+                </label>
                 <div className="w-full max-w-xs sm:w-64">
                     <DebouncedSearchInput
                         value={search}
@@ -118,7 +123,7 @@ export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
             {allBoes.length === 0 ? (
                 <p className="py-10 text-center text-sm text-muted-foreground">No BOEs linked to this licence.</p>
             ) : rows.length === 0 ? (
-                <p className="py-10 text-center text-sm text-muted-foreground">No BOEs match “{search}”.</p>
+                <p className="py-10 text-center text-sm text-muted-foreground">No BOEs match{search ? ` “${search}”` : " the filter"}.</p>
             ) : allBoes.length <= CARD_THRESHOLD ? (
                 <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
                     {rows.map((b, idx) => (

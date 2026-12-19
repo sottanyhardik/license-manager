@@ -44,12 +44,13 @@ class LicenseOverviewBoesViewTests(LicenseBalanceLedgerFixtureMixin, TestCase):
         row = rows[0]
         self.assertEqual(set(row.keys()), {
             "bill_of_entry_number", "bill_of_entry_date", "port", "supplier",
-            "invoice_no", "invoice_date", "cif_fc", "qty", "unit_price", "status",
+            "invoice_no", "invoice_date", "cif_fc", "has_allotment", "qty", "unit_price", "status",
         })
         self.assertEqual(row["bill_of_entry_number"], "BOE-1")
         self.assertEqual(row["supplier"], company.name)
         self.assertEqual(row["cif_fc"], 500.0)
         self.assertEqual(row["status"], "Pending")
+        self.assertIs(row["has_allotment"], False)
         self.assertNotIn("duty_saved", row)
 
     def test_orders_boes_by_newest_bill_date_first(self):

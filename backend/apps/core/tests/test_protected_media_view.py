@@ -215,6 +215,27 @@ class TestAdditionalBusinessDocumentAccess:
         _assert_get_status(client, f"/api/media/{rel}", 404)
 
 
+class TestAccountingAttachmentAccess:
+    @pytest.mark.parametrize(
+        "rel",
+        [
+            "accounting/loans/agreement.pdf",
+            "accounting/vouchers/2026/12/v.pdf",
+            "accounting/invoices/2026/12/i.pdf",
+            "accounting/suspense/2026/12/s.pdf",
+        ],
+    )
+    def test_accounting_files_require_accounts_read_role(self, dev_media, rel):
+        _write(dev_media, rel)
+        no_roles = _client_for(_make_user("acct_no_roles"))
+        licence_only = _client_for(_make_user("acct_licence_only", roles=["LICENSE_VIEWER"]))
+        viewer = _client_for(_make_user("acct_viewer", roles=["ACCOUNTS_VIEWER"]))
+
+        _assert_get_status(no_roles, f"/api/media/{rel}", 404)
+        _assert_get_status(licence_only, f"/api/media/{rel}", 404)
+        _assert_get_status(viewer, f"/api/media/{rel}", 200)
+
+
 class TestUnaffectedAndOrphanPaths:
     def test_prefix_outside_business_docs_keeps_authenticated_only_access(self, dev_media):
         # e.g. non-company application assets — out of scope for this fix, must

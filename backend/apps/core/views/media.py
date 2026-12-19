@@ -31,6 +31,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import (
+    ACCOUNTS_READ_ROLES,
     BillOfEntryPermission,
     CompanyPermission,
     LicensePermission,
@@ -97,6 +98,10 @@ def _required_read_roles(rel_path):
         ).exists():
             return []
         return CompanyPermission.required_roles_for_read
+
+    # Loan agreements, voucher/invoice attachments and suspense documents.
+    if rel_path.startswith("accounting/"):
+        return ACCOUNTS_READ_ROLES
 
     return None
 

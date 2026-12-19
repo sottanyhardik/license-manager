@@ -109,3 +109,8 @@ backend/DFIA_COPY/
 !backend/tests/fixtures/ledgers/*.csv
 
 dgft_udin*
+
+# Local DGFT/BOE capture scratch files (contain session cookies; never commit)
+/boe_headers.txt
+/boe_response.html
+/tettsa.py

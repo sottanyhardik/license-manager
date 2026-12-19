@@ -1,3 +1,5 @@
+from datetime import datetime, timezone
+
 from django.contrib.auth import authenticate
 from rest_framework import status
 from rest_framework.generics import RetrieveUpdateAPIView
@@ -10,6 +12,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from apps.core.middleware import log_login, log_logout
 from apps.core.throttling import LoginRateThrottle
+from ..models import RevokedAccessToken
 from ..serializers import UserSerializer
 
 
@@ -56,6 +59,13 @@ class LogoutView(APIView):
             refresh.blacklist()
         except TokenError:
             return Response({"detail": "invalid token"}, status=status.HTTP_400_BAD_REQUEST)
+        # Deny-list the presenting access token too; it is otherwise valid until expiry.
+        access = request.auth
+        if access is not None and access.get("jti"):
+            RevokedAccessToken.objects.get_or_create(
+                jti=access["jti"],
+                defaults={"expires_at": datetime.fromtimestamp(access["exp"], tz=timezone.utc)},
+            )
         log_logout(request.user, request)
         return Response({"detail": "logged out"}, status=status.HTTP_205_RESET_CONTENT)
 

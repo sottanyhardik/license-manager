@@ -1210,7 +1210,7 @@ class LicenseDetailsViewSet(_LicenseDetailsViewSetBase):
             import traceback as tb
             full_trace = tb.format_exc()
             logger.error(f"Error merging documents: {full_trace}")
-            return HttpResponse(f"Error: {str(e)}\n\n{full_trace}", status=500, content_type='text/plain')
+            return HttpResponse("Error merging documents. Details are in the server log.", status=500, content_type='text/plain')
 
     @action(detail=True, methods=['post'], url_path='documents')
     def documents(self, request, pk=None):

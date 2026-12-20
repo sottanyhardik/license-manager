@@ -127,3 +127,10 @@ backend `ROLE_CODES` / `available-roles`). Fixed, and Accounting commands were a
 Every link in the top-nav Accounting dropdown resolves to a registered workspace route: masters, typed voucher books
 (static routes rank above `:id`), banking, reports and `register/:kind`. See `07-integration-report.md` §11.
 Still deferred: full gates, e2e/browser run, and the items in §6 and §9.
+
+## 11. Superuser visibility and licence Transactions tab (2026-11-17, night)
+
+Superusers now also *belong* to every role, so the `ACCOUNTS_*`-gated menu, routes and `/me` roles agree for them.
+Ordinary users still need an explicit `ACCOUNTS_*` role. New licence overview tab: Transactions
+(`pages/license-overview/TransactionsTab.tsx`, 4 tests). Frontend gate on `a3ce5c9c`: exit 0, vitest 871/871.
+Not browser-tested: the superuser flows and the Transactions tab.

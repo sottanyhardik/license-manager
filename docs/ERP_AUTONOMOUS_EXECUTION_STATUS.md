@@ -156,6 +156,19 @@ The 2026-08-10 `docs/AUTONOMOUS_EXECUTION_STATUS.md` is a stale snapshot kept fo
   - Not fixed (env): legacy `responsive.spec.ts` (hardcoded :5175, not in CI) — needs rewrite or removal (owner call).
 - Next: P3 pivot sticky alignment; then deferred items (report exports, opening-balance import, accrual beat job,
   DataTable/sort, trade-screen accounting badge).
+- **Superuser role automation + A-2 + Transactions tab (2026-11-17, night; session "accounting nav integration") —
+  IMPLEMENTED + TESTED.** Owner decision in that thread: **A-2 option (i) APPROVED** (code already in `9a4dcf94`).
+  - `7b8ed823` + `1baf92c3`: superusers automatically hold every role (User/Group post_save, groups m2m remove/clear,
+    post_migrate, `sync_superuser_roles` command; on-commit `bulk_create(ignore_conflicts)`, superusers only).
+    **PERMISSION CHANGE (tightening):** non-superusers now get 403 writing to a superuser account (closed a
+    USER_MANAGER reset-password takeover found by the security review). Docs: `08-security.md`, `operations/RBAC_SETUP_INSTRUCTIONS.md`.
+  - `09953821`: A-2 tests unskipped (were `skip` "not approved"); A-2 + balance suites 160 passed. cif-balance-auditor:
+    safe; P2 open — +1–2 queries per item in bulk stored-quantity refresh (`calculate_balance.py`); not optimised.
+  - `a3ce5c9c`: licence overview **Transactions** tab wired to `overview-transactions/` (values verbatim, lazy records).
+  - Gates on the integrated HEAD `a3ce5c9c` (+ docs-only `b099789c`): frontend exit 0 (lint 0 errors/20 warnings,
+    typecheck, vitest 871/871, build); backend BACKEND_FINAL.
+  - Not done: browser automation of superuser/role flows (API-level tests only); Playwright for the Transactions tab.
+  - Branch: `feature/v5`, not pushed (owner review required before any push/merge).
 <!-- CHECKPOINT:accounting-frontend:END -->
 
 

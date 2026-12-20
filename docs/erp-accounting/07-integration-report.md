@@ -176,3 +176,15 @@ Accounting entries were added to the Ctrl-K command palette (same `ACCOUNTING_RO
 **Tests:** `apps/accounts/tests` 21 passed; vitest CommandPalette + navConfig 20/20; `tsc` and ESLint exit 0.
 **Owner action:** give each accounting user an `ACCOUNTS_*` role. A deployed server still running a build older
 than `7f6dfdaa` also needs a redeploy (not done; needs approval).
+
+## 12. Superuser role automation, A-2 approval, licence Transactions tab (2026-11-17, night)
+
+- **Superusers hold every role** (`apps/accounts/superuser_roles.py`, `signals.py`, `apps.py`, command
+  `sync_superuser_roles`). Normal accounting users still get only the `ACCOUNTS_*` role assigned to them.
+- **PERMISSION CHANGE (tightening):** only a superuser may modify a superuser account through the user-management API.
+- **BUSINESS-RULE CHANGE (approved):** A-2 option (i). Stored item `debited_quantity`/`available_quantity` exclude
+  genuinely hidden BOEs, as the Balance Engine already does. CIF is unchanged, and so is the canonical rule
+  (Utilised CIF = BOE + ALLOTMENT + BILLED WITHOUT BOE; Available = Original − Utilised). The owner approved it on
+  2026-11-17. The code was in `9a4dcf94`; its tests are enabled in `09953821`. Stored values change only when items are recomputed.
+- **Licence overview Transactions tab** now consumes `GET licenses/:id/overview-transactions/` (`a3ce5c9c`).
+- Gates on `a3ce5c9c`: frontend exit 0 (vitest 871/871, build OK); backend BACKEND_FINAL.

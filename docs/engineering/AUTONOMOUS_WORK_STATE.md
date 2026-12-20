@@ -38,3 +38,16 @@ allotment/views*.py, bill_of_entry/*export*.py, reconciliation/views.py, trade/v
 - Only observation: `ItemBalanceCalculator.calculate_available_value_for_allocation` divides without quantizing (qty can be a long fraction whose value exceeds the ceiling, the bug `paired_allocation_max` fixes). It has no production callers (tests only). Candidate for deletion with the dead AllocationService methods.
 - Not covered: FOB paths outside this file; ledger builders; bulk-vs-single equivalence on real data (no DB data inspected).
 - Tests: apps/license/tests/test_balance_calculator.py 50 passed.
+
+## Dead code removed (7a39bd12)
+AllocationService (whole module), ItemBalanceCalculator.calculate_available_value_for_allocation, and their 15 tests. Allotment, balance-calculator and test_all_conditions suites green afterwards.
+
+## BOE write path audit (read + test run; no code changed)
+- Create/update go through BillOfEntrySerializer -> boe_service.save_boe_with_rows in one atomic block.
+- Guards present: hidden-BOE invoice_no lock (D1), frozen ledger rows immutable and rejected with 400 (D3), null-date duplicate check (D7), individual-mode CIF ceiling checked early then again under row locks (D12/D13), duplicate (source item, type) rejected, PDF upload content/size validation, Decimal quantization (CIF 2dp, qty 3dp, ROUND_HALF_UP).
+- Observations, none a data-corruption risk:
+  - Two concurrent creates of the same number+date+port: `update_or_create` merges, then the row create hits the (BOE, item, type) unique key -> 500 with rollback, not a clean 409. P3.
+  - `_create_boe` / `_replace_allotments` set `allotment.is_boe` with plain `save()` and no row lock. P3.
+  - Legacy-mode licences have no CIF ceiling at BOE write (by design: a BOE is a filed customs fact).
+  - `to_representation` uses float only to display a derived exchange rate when the stored one is 0. Display only.
+- Tests: apps/bill_of_entry 328 passed.

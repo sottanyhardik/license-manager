@@ -35,4 +35,5 @@ None (docs only).
 - Fixed: IncentiveTradeLine delete handler was pre_delete, leaving balance_value reduced; now post_delete.
 - Existing licences have no ledger rows until next save; backfill needs owner approval.
 - Tests: apps/incentives + trade + incentive serializer/ledger suites, 138 passed (not full suite).
-- Next: owner decision on backfill; then Phase 2 shipping-bill register or RBAC mapping.
+- Next: owner decision on backfill; then RBAC mapping / SEIS type / ROSTL->RoSCTL rename.
+- Scope decision (owner, 2026-12-20): NO shipping bill or export invoice registers; skip reconciliation matching that depends on them.

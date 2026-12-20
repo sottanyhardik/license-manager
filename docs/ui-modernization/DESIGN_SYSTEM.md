@@ -151,7 +151,7 @@ Uses Lucide icons, Tailwind classes. Always confirm destructive actions.
 
 ### Form fields
 - Use `<Label>` + `<Input>` from shadcn
-- Use `FormField` / `FormTextArea` / `FormSelect` from `components/FormField.tsx`
+- Compose fields directly from `<Label>` + `<Input>` / `<Textarea>` / `<Select>` (the former `components/FormField.tsx` wrapper was removed as unused)
 - Link label→input via `htmlFor`/`id`
 - Use `aria-required`, `aria-invalid`, `aria-describedby`
 - Error messages in `<p role="alert">` below the field

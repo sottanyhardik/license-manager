@@ -20,7 +20,7 @@ class InventoryBalanceViewSet(viewsets.ViewSet):
     """
     ViewSet for Inventory Balance Reports by SION Norm.
 
-    Permissions: AllowAny - accessible to all users without authentication
+    Permissions: ReportPermission (authenticated users with a report role)
 
     Endpoints:
         GET /api/license/inventory-balance/ - List all SION norms with item counts

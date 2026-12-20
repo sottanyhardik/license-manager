@@ -1,5 +1,9 @@
 # accounts/permissions.py
+import logging
+
 from rest_framework import permissions
+
+logger = logging.getLogger(__name__)
 
 
 class BaseRolePermission(permissions.BasePermission):
@@ -110,6 +114,19 @@ class UserManagementPermission(BaseRolePermission):
     """Permission class for User Management operations"""
     required_roles_for_read = ['USER_MANAGER']
     required_roles_for_write = ['USER_MANAGER']
+
+    def has_object_permission(self, request, view, obj):
+        # AUTHZ-02: only superusers may modify, delete or reset the password
+        # of a superuser account. Reads of superuser rows are unchanged.
+        if request.method in permissions.SAFE_METHODS:
+            return True
+        if getattr(obj, 'is_superuser', False) and not request.user.is_superuser:
+            logger.warning(
+                "AUTHZ-02 denied: non-superuser user_id=%s attempted %s on superuser user_id=%s",
+                getattr(request.user, 'pk', None), request.method, getattr(obj, 'pk', None),
+            )
+            return False
+        return True
 
 
 class ReportPermission(BaseRolePermission):

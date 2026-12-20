@@ -67,3 +67,11 @@ AllocationService (whole module), ItemBalanceCalculator.calculate_available_valu
 - parse-pdf: BOE_MANAGER write role, size + structure + active-JS checks, parser errors not echoed, company auto-create needs explicit flag + company write role + no MDS cutover. Open (P3): parsing is synchronous with no time/page limit.
 - Tests: test_boe_hide_service + ledger view tests 90 passed.
 - NOTE: another session is modifying license/models/incentive.py, trade/models.py, lmanagement/settings.py in this tree; not mine, not committed.
+
+## Ledger builders audit (license_balance_ledger_builder.py, 1,683 lines; read customs + financial final-balance sections)
+- Customs ledger: running balance = opening - sum(full BOE cif_fc incl. hidden) - pending allotment contributions; compared against `calculate_customs_balance`, mismatch flagged, never forced. RowDetails cif_fc/qty are non-null Decimal(15,3) default 0, so no None arithmetic. All Decimal, quantized once.
+- Observations (P3, design decisions for the owner, not changed):
+  - `TOLERANCE = Decimal("10.00")`: a difference up to $10 is reported as reconciled.
+  - Financial ledger: when `canonical_data` is supplied, `computed_balance` is replaced by the canonical running balance before the mismatch test, so drift in the ledger's own row-level running total is not what gets compared.
+- Coverage: 27 ledger test files (golden, security, export parity, reconciliation) exist. 275 passed.
+- Not read: remaining ~1,000 lines (timeline, warnings, invoice/BOE relationship builders), canonical_ledger_service.py, ledger package/export jobs.

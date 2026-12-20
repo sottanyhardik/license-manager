@@ -51,3 +51,11 @@ class BoeListQueryCountTests(ReconciliationFixtureMixin, TestCase):
         for r in results:
             self.assertEqual(str(r["total_fc"]), "10.00")
             self.assertEqual(str(r["total_quantity"]), "100.000")
+
+    def test_total_query_count_constant_in_row_count(self):
+        """Per-row available-CIF must be batched: count independent of BOE count."""
+        self._make(1)
+        q1 = len(self._capture()[0])
+        self._make(9)
+        q10 = len(self._capture()[0])
+        self.assertEqual(q1, q10)

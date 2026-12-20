@@ -21,7 +21,7 @@ async function mockApi(page: Page) {
           license_stats: { total: 42, active: 36, expired: 2, null_dfia: 1, expiring_soon: 3 },
           allotment_stats: { total: 18, recent: [] },
           boe_stats: { total: 27, pending_invoices: 4, recent: [] },
-          expiring_licenses: [], boe_monthly_trend: [],
+          expiring_licenses: [{ license_number: "0311000001", license_expiry_date: "2027-01-01", days_to_expiry: 20, exporter: "ACME" }], boe_monthly_trend: [],
         }),
       });
     }
@@ -60,6 +60,18 @@ test.describe("ERP shell visual", () => {
           await expect(fab).toBeVisible();
           const box = await fab.boundingBox();
           expect(box!.width).toBeLessThanOrEqual(48);
+          // FAB must never cover page content once scrolled to the bottom (e.g. Dashboard "View all").
+          await page.evaluate(() => document.getElementById("main-content")?.scrollTo(0, 1e6));
+          await page.evaluate(() => window.scrollTo(0, 1e6));
+          const fb = (await fab.boundingBox())!;
+          const links = await page.getByRole("button", { name: /^View all/ }).evaluateAll((els) =>
+            els.map((e) => e.getBoundingClientRect()).filter((r) => r.width > 0 && r.bottom > 0 && r.top < window.innerHeight)
+              .map((r) => ({ x: r.x, y: r.y, w: r.width, h: r.height })));
+          if (pg.name === "dashboard") expect(links.length, "View all button rendered").toBeGreaterThan(0);
+          for (const r of links) {
+            const overlap = r.x < fb.x + fb.width && r.x + r.w > fb.x && r.y < fb.y + fb.height && r.y + r.h > fb.y;
+            expect(overlap, `${pg.name}@${v.w} FAB overlaps View all`).toBe(false);
+          }
         } else {
           await expect(fab).toHaveCount(0);
         }

@@ -69,6 +69,9 @@ class RowDetailsSerializer(serializers.ModelSerializer):
 
     def get_authoritative_available_cif(self, obj):
         item = obj.sr_number
+        availability = self.context.get('row_availability_map')
+        if availability is not None and item is not None and item.pk in availability:
+            return str(availability[item.pk])
         return str(effective_source_row_cif_available(
             licence=item.license,
             item=item,

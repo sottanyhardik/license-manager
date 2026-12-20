@@ -14,7 +14,7 @@ Run-time dates ("today") are normalised to ``<TODAY>`` / ``<GENERATED>``.
 import json
 import os
 import re
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from decimal import Decimal
 from io import BytesIO
 from pathlib import Path
@@ -30,16 +30,23 @@ from apps.core.models import CompanyModel, ExchangeRateModel, PortModel
 from apps.license.models import LicenseDetailsModel, LicenseImportItemsModel
 
 GOLDEN_DIR = Path(__file__).parent / "golden"
-UPDATE = os.environ.get("UPDATE_BOE_GOLDEN") == "1"
+UPDATE = bool(os.environ.get("UPDATE_BOE_GOLDEN"))
+if UPDATE and os.environ.get("CI", "").strip().lower() in {"1", "true", "yes"}:
+    raise RuntimeError("UPDATE_BOE_GOLDEN must never be set when CI is true")
 DEBIT = "D"
 
 XLSX_CT = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 
 
 def _norm_text(text):
-    today = datetime.now()
-    text = text.replace(today.strftime("%d-%m-%Y"), "<TODAY>")
-    text = re.sub(r"Generated on: .*? (AM|PM)", "Generated on: <GENERATED>", text)
+    # Normalise "today" in both neighbouring days (test may straddle midnight) and
+    # in the common separators, plus the free-form "Generated on" stamp.
+    now = datetime.now()
+    for delta in (-1, 0, 1):
+        day = now + timedelta(days=delta)
+        for fmt in ("%d-%m-%Y", "%d/%m/%Y", "%Y-%m-%d"):
+            text = text.replace(day.strftime(fmt), "<TODAY>")
+    text = re.sub(r"Generated on: .*? (AM|PM)", "Generated on: <GENERATED>", text, flags=re.I)
     return text
 
 

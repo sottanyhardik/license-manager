@@ -212,6 +212,10 @@ class BillOfEntryViewSet(BaseBillOfEntryViewSet):
         if page is not None:
             # One bulk resolution per page keeps the list query count constant.
             self._invoice_status_map = invoice_status_for_boes(page)
+            from apps.bill_of_entry.services.boe_row_availability import build_row_availability_map
+            self._row_availability_map = build_row_availability_map(
+                row for boe in page for row in boe.item_details.all()
+            )
         return page
 
     def get_serializer_context(self):
@@ -219,6 +223,9 @@ class BillOfEntryViewSet(BaseBillOfEntryViewSet):
         status_map = getattr(self, '_invoice_status_map', None)
         if status_map is not None:
             context['invoice_status_map'] = status_map
+        availability = getattr(self, '_row_availability_map', None)
+        if availability is not None:
+            context['row_availability_map'] = availability
         return context
 
     def _apply_invoice_filter(self, queryset):

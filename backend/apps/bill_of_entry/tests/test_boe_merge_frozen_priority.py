@@ -90,6 +90,10 @@ class MergeFrozenPriorityTests(BoeApiFixtureMixin, TestCase):
         self.assertEqual(log.bill_of_entry_id, frozen_boe.id)
         self.assertEqual(log.after["moved_row_ids"], [movable.id])
         self.assertEqual(log.after["skipped_row_ids"], [duplicate.id])
+        self.assertEqual(
+            [(int(r["id"]), Decimal(r["cif_fc"])) for r in log.after["skipped_rows"]],
+            [(duplicate.id, duplicate.cif_fc)],
+        )
         self.assertEqual(log.before["surviving_boe_id"], frozen_boe.id)
         self.assertEqual(log.before["removed_boe_id"], plain_boe.id)
 

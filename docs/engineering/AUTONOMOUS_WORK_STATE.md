@@ -51,3 +51,10 @@ AllocationService (whole module), ItemBalanceCalculator.calculate_available_valu
   - Legacy-mode licences have no CIF ceiling at BOE write (by design: a BOE is a filed customs fact).
   - `to_representation` uses float only to display a derived exchange rate when the stored one is 0. Display only.
 - Tests: apps/bill_of_entry 328 passed.
+
+## BOE merge / hide / restore audit
+- Merge: BOE_MANAGER only; both BOEs locked in id order; frozen-row survivor priority; rejects trade/invoice loss, protected duplicates, one-side-hidden; ReconciliationLog written.
+- GAP FIXED (P2): rows skipped as duplicates cascade-delete but were logged by id only. Merge log `after.skipped_rows` now keeps sr_number, type, cif_fc, cif_inr, qty. Regression assertion added to test_boe_merge_frozen_priority.
+- GAP FIXED (P3): hide read `invoice_no` / hidden state before taking any lock, so a concurrent invoice-no edit could leave a stale "previous" value that restore later reinstates. Hide now locks the BOE row and re-reads inside the transaction; restore locks before deriving the invoice no. No dedicated concurrency test (needs threads); existing hide/restore tests pass.
+- Tests: apps/bill_of_entry 328 passed.
+- Not covered: bulk hide/restore loop (per-item atomic, not one batch transaction), parse-pdf endpoint.

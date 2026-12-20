@@ -687,6 +687,13 @@ def merge_boe(target_boe, source_boe_id: int, *, user=None) -> dict[str, Any]:
         port_id = requested_source.port_id
         removed_snapshot = _merge_audit_snapshot(removed)
         removed_id = removed.id
+        # Skipped duplicates cascade-delete: keep their values so the debit that
+        # disappears can be reconstructed from the audit log.
+        skipped_rows = [
+            {k: str(v) for k, v in row.items()}
+            for row in RowDetails.objects.filter(id__in=skipped_row_ids).order_by("id")
+            .values("id", "sr_number_id", "transaction_type", "cif_fc", "cif_inr", "qty")
+        ]
 
         # Queryset .update() bypasses RowDetails.save()'s frozen-row guard on
         # purpose: only the BOE FK is reassigned, never values or ids.
@@ -735,6 +742,7 @@ def merge_boe(target_boe, source_boe_id: int, *, user=None) -> dict[str, Any]:
                 "swapped": swapped,
                 "moved_row_ids": rows_to_move,
                 "skipped_row_ids": skipped_row_ids,
+                "skipped_rows": skipped_rows,
                 "transferred_allotment_ids": removed_allotment_ids,
                 "exchange_rate": str(survivor.exchange_rate),
                 "refreshed_license_ids": license_ids,
@@ -871,13 +879,15 @@ def _apply_hide(boe, user, reason: str) -> tuple[list[int], str | None]:
 
     license_ids = _licenses_touched_by(boe)
 
-    previous_invoice_no = boe.invoice_no
-    # D6: hidden state comes from the audit history, never from the raw
-    # 'OTH' text — a legacy free-text 'OTH' invoice is recorded as
-    # not-hidden, so `_apply_restore` can give it back verbatim.
-    was_hidden = boe.id in genuinely_hidden_boe_ids(boe_ids=[boe.id])
-
     with transaction.atomic():
+        # Lock + re-read so a concurrent invoice-no edit or hide cannot leave a
+        # stale "previous" invoice number in the audit log (restore depends on it).
+        boe.invoice_no = BillOfEntryModel.objects.select_for_update().only("invoice_no").get(pk=boe.pk).invoice_no
+        previous_invoice_no = boe.invoice_no
+        # D6: hidden state comes from the audit history, never from the raw
+        # 'OTH' text — a legacy free-text 'OTH' invoice is recorded as
+        # not-hidden, so `_apply_restore` can give it back verbatim.
+        was_hidden = boe.id in genuinely_hidden_boe_ids(boe_ids=[boe.id])
         boe.invoice_no = OTH_INVOICE_MARKER
         boe.save(update_fields=["invoice_no"])
 
@@ -969,9 +979,12 @@ def _apply_restore(boe, user, reason: str, *, hidden_ids=None) -> tuple[list[int
         return None
 
     license_ids = _licenses_touched_by(boe)
-    restored_invoice_no = _preserved_invoice_no(boe)
 
     with transaction.atomic():
+        # Lock first, then derive the invoice no. to restore from the audit log,
+        # so two concurrent restores cannot both act on the same hide episode.
+        BillOfEntryModel.objects.select_for_update().only("id").get(pk=boe.pk)
+        restored_invoice_no = _preserved_invoice_no(boe)
         boe.invoice_no = restored_invoice_no
         boe.save(update_fields=["invoice_no"])
 

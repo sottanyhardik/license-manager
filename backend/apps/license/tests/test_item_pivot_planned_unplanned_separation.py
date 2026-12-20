@@ -189,3 +189,69 @@ def test_legacy_cells_without_planning_state_are_treated_as_planned():
         "canonical_item_id": 1, "item_name": "Y", "sion": "E1", "adjusted_total_qty": "5", "available_qty": "5", "plan_qty": "1", "planned_cif": "1",
     }}}])
     assert [row["planning_state"] for row in result["item_summary"]] == ["planned"]
+
+
+class PlannedUnplannedExcelLabelTests(TestCase):
+    """OD-21 presentation follow-ups: Excel tags unplanned blocks and footnotes Balance CIF."""
+
+    # Reuse the fixtures of the separation suite without re-running its tests.
+    setUp = PlannedUnplannedSeparationTests.setUp
+    _item = PlannedUnplannedSeparationTests._item
+    _plan = PlannedUnplannedSeparationTests._plan
+
+    def _workbook(self):
+        response = ItemPivotReportView().export_to_excel_streaming(min_balance=0, license_status="all")
+        return openpyxl.load_workbook(io.BytesIO(b"".join(response.streaming_content)), data_only=True)
+
+    def _sheet(self):
+        workbook = self._workbook()
+        return next(sheet for sheet in workbook.worksheets if sheet.title != "TOTAL_Summary")
+
+    def _seed(self):
+        self._item(1, "11010000", "Batch A", "50")
+        planned = self._item(2, "11010090", "Batch B", "200")
+        self._plan(planned, "150", "750")
+
+    def test_unplanned_block_is_tagged_in_row_1_and_rows_2_3_are_unchanged(self):
+        self._seed()
+        sheet = self._sheet()
+        row1 = {cell.column: cell.value for cell in sheet[1] if cell.value is not None}
+        tagged = [col for col, value in row1.items() if value == "UNPLANNED"]
+        assert len(tagged) == 1, row1
+        planned_start = 10
+        assert tagged[0] > planned_start  # unplanned block sorts after the planned block
+        # Only the unplanned block is tagged, and the title cells are untouched.
+        assert row1[1] == f"Notification Number: {sheet['A1'].value.split(': ', 1)[1]}"
+        assert sheet.cell(3, tagged[0]).value == "HSN CODE"
+        assert not any("UNPLANNED" in str(cell.value) for cell in sheet[2] if cell.value)
+        assert not any("UNPLANNED" in str(cell.value) for cell in sheet[3] if cell.value)
+
+    def test_item_summary_marks_unplanned_row_and_balance_cif_footnote_is_last(self):
+        self._seed()
+        sheet = self._sheet()
+        names = [sheet.cell(r, 1).value for r in range(1, sheet.max_row + 1)]
+        assert any(isinstance(n, str) and n.endswith(" (unplanned)") for n in names), names
+        footnotes = [n for n in names if isinstance(n, str) and n.startswith("Note: Balance CIF = financial Available CIF")]
+        assert len(footnotes) == 1
+        assert "customs-ledger figures" in footnotes[0]
+        assert names[-1] == footnotes[0]
+
+
+def test_item_summary_name_suffixes_only_unplanned():
+    from apps.license.views.item_pivot_report import _item_summary_name
+
+    assert _item_summary_name("RUTILE", "x", "planned") == "RUTILE"
+    assert _item_summary_name("RUTILE", "x") == "RUTILE"
+    assert _item_summary_name("RUTILE", "x", "unplanned") == "RUTILE (unplanned)"
+    assert _item_summary_name("UNCLASSIFIED", "Item", "unplanned") == "Item (unplanned)"
+
+
+class UnplannedTotalLabelTests(PlannedUnplannedExcelLabelTests):
+    def test_total_row_labels_only_the_unplanned_block(self):
+        self._seed()
+        sheet = self._sheet()
+        total_row = next(r for r in range(1, sheet.max_row + 1) if str(sheet.cell(r, 1).value).startswith("TOTAL"))
+        labels = [c for c in sheet[total_row] if c.value == "Unplanned total"]
+        assert len(labels) == 1
+        assert sheet.cell(3, labels[0].column).value == "HSN CODE"
+        assert sheet.cell(1, labels[0].column).value == "UNPLANNED"

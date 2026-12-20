@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { buildItemPivotReportPath, itemSummaryName, itemSummaryRowsFromMatrix, itemSummarySubtotal, toFiniteNumber, visibleItemFields } from "./itemPivotReportUtils";
+import { buildItemPivotReportPath, issueItemLabel, itemSummaryName, itemSummaryRowsFromMatrix, itemSummarySubtotal, toFiniteNumber, visibleItemFields } from "./itemPivotReportUtils";
 
 describe("ItemPivotReport helpers", () => {
     it("builds encoded item-pivot report URLs from active filters", () => {
@@ -134,5 +134,28 @@ describe("Item Summary names", () => {
     it("falls back to the item name when there is no product category", () => {
         expect(itemSummaryName({ product_category: "UNCLASSIFIED", item_name: "SOME ITEM" })).toBe("SOME ITEM");
         expect(itemSummaryName({ product_category: null, item_name: "SOME ITEM" })).toBe("SOME ITEM");
+    });
+});
+
+describe("OD-21 planned/unplanned labels", () => {
+    it("suffixes unplanned Item Summary names and leaves planned names unchanged", () => {
+        expect(itemSummaryName({ product_category: "RUTILE", planning_state: "planned" })).toBe("RUTILE");
+        expect(itemSummaryName({ product_category: "RUTILE", planning_state: "unplanned" })).toBe("RUTILE (unplanned)");
+        expect(itemSummaryName({ product_category: "UNCLASSIFIED", item_name: "X", planning_state: "unplanned" })).toBe("X (unplanned)");
+        const group = {
+            item_groups: [
+                { key: "RUTILE:A3627", name: "R - A3627", sion: "A3627", product_category: "RUTILE", planning_state: "planned" },
+                { key: "RUTILE:A3627:unplanned", name: "R - A3627", sion: "A3627", product_category: "RUTILE", planning_state: "unplanned" },
+            ],
+            totals: { items: {} },
+            licenses: [],
+        };
+        expect(itemSummaryRowsFromMatrix(group).map((row) => row.item_name)).toEqual(["RUTILE", "RUTILE (unplanned)"]);
+    });
+
+    it("shows issue items without the raw :unplanned key suffix", () => {
+        expect(issueItemLabel({ item_key: "RUTILE:A3627", planning_state: "planned" })).toBe("RUTILE:A3627");
+        expect(issueItemLabel({ item_key: "RUTILE:A3627:unplanned", planning_state: "unplanned" })).toBe("RUTILE:A3627 (unplanned)");
+        expect(issueItemLabel({ item_key: "RUTILE:A3627:unplanned" })).toBe("RUTILE:A3627 (unplanned)");
     });
 });

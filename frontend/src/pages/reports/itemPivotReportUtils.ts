@@ -56,9 +56,25 @@ export function visibleItemFields(item: any, group: any): { key: string; label: 
 }
 
 // Item Summary name: the product category (RUTILE, ALUMINIUM OXIDE, ...), because item names can be raw import descriptions.
-export function itemSummaryName(row: { product_category?: string | null; item_name?: string | null }): string {
+// Unplanned rows (OD-21) get an "(unplanned)" suffix so they differ from the planned row of the same item.
+export function itemSummaryName(row: { product_category?: string | null; item_name?: string | null; planning_state?: string | null }): string {
     const category = row.product_category;
-    return category && category !== 'UNCLASSIFIED' ? category : (row.item_name || '');
+    const name = category && category !== 'UNCLASSIFIED' ? category : (row.item_name || '');
+    return row.planning_state === 'unplanned' ? `${name}${UNPLANNED_SUMMARY_SUFFIX}` : name;
+}
+
+export const UNPLANNED_SUMMARY_SUFFIX = ' (unplanned)';
+export const UNPLANNED_TAG = 'UNPLANNED';
+export const UNPLANNED_TOTAL_LABEL = 'Unplanned total';
+
+// Balance CIF is the canonical financial figure (OD-02); the other CIF columns are customs-ledger figures.
+export const BALANCE_CIF_FOOTNOTE = 'Balance CIF = financial Available CIF (canonical; signed; includes trades and billed-without-BOE). Total / Debited / Allotted CIF are customs-ledger figures, so Total - Debited - Allotted need not equal Balance CIF.';
+
+// Issue item label: the item name without the raw ":unplanned" key suffix, plus a visible tag for unplanned rows.
+export function issueItemLabel(issue: { item_key?: string | null; planning_state?: string | null }): string {
+    const key = String(issue.item_key ?? '');
+    const base = key.endsWith(':unplanned') ? key.slice(0, -':unplanned'.length) : key;
+    return issue.planning_state === 'unplanned' || key.endsWith(':unplanned') ? `${base}${UNPLANNED_SUMMARY_SUFFIX}` : base;
 }
 
 // One Item Summary row per matrix item, read from the same totals the matrix shows above it.
@@ -70,7 +86,7 @@ export function itemSummaryRowsFromMatrix(group: any): any[] {
         const sionSuffix = ` - ${item.sion}`;
         const rawName = item.name?.endsWith(sionSuffix) ? item.name.slice(0, -sionSuffix.length) : item.name;
         return {
-            item_name: itemSummaryName({ product_category: item.product_category, item_name: rawName }),
+            item_name: itemSummaryName({ product_category: item.product_category, item_name: rawName, planning_state: item.planning_state }),
             sion: item.sion,
             hsn_codes: [...new Set(cells.map((cell: any) => cell.hsn_code).filter(Boolean))],
             license_count: cells.length,

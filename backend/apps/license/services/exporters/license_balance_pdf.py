@@ -351,7 +351,8 @@ def _build_customs_ledger_elements(license_obj, show_hidden=False):
         ['Original Licence CIF', f"${fmt_money(summary['opening_balance'])}"],
         ['Total BOE CIF', f"${fmt_money(summary['total_boe_cif'])}"],
         ['Pending Allotment CIF', f"${fmt_money(summary['total_pending_allotment_cif'])}"],
-        ['Available Balance', f"${fmt_money(summary['computed_balance'])}"],
+        # OD-02: customs figure — never labelled "Available CIF"/"Available Balance".
+        ['Customs Available CIF', f"${fmt_money(summary['customs_available_cif'])}"],
         ['Balance Engine', f"${fmt_money(summary['engine_balance'])}"],
         ['Difference', f"${fmt_money(difference)}"],
     ]

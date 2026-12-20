@@ -30,3 +30,11 @@ allotment/views*.py, bill_of_entry/*export*.py, reconciliation/views.py, trade/v
 - `AllocationService.allocate_item/update_allocation/deallocate_item/get_allocation_summary` (allotment/services/allocation_service.py): no callers, no locks, update double-counts existing allocation. Dead code: delete when owner agrees (not deleted).
 - Fixed: `required_value_with_buffer` used float math (views_actions.py, 2 places); now Decimal. allotment tests: 149 passed.
 - Open (P3): bill_of_entry/services/boe_service.py `fetch_allotment_item_details` builds prefill qty/CIF in float (binary noise, e.g. cif_fc*rate); needs frontend check before changing to strings. Same for license/models/header.py:632-645 float() in display dicts.
+
+## balance_calculator.py audit (CIF/FOB)
+- No float use; all money is Decimal, quantized once at the final balance (ROUND_HALF_UP, 2dp). No division except in `calculate_available_value_for_allocation`.
+- Single-licence and bulk paths (`calculate_balance` vs `calculate_balance_for_licenses`) use the same formula `credit - (boe_debit + allotment)`, signed, same rounding.
+- Item balance is floored at 0 and capped by the licence balance (D-A/D-B owner rules).
+- Only observation: `ItemBalanceCalculator.calculate_available_value_for_allocation` divides without quantizing (qty can be a long fraction whose value exceeds the ceiling, the bug `paired_allocation_max` fixes). It has no production callers (tests only). Candidate for deletion with the dead AllocationService methods.
+- Not covered: FOB paths outside this file; ledger builders; bulk-vs-single equivalence on real data (no DB data inspected).
+- Tests: apps/license/tests/test_balance_calculator.py 50 passed.

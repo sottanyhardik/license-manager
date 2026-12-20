@@ -585,7 +585,7 @@ class AllotmentActionViewSet(ViewSet):
         # Add $20 buffer to required value to handle rounding issues
         # Note: Buffer is ONLY for value, NOT for quantity
         allotment_data = allotment_serializer.data
-        allotment_data['required_value_with_buffer'] = str(float(allotment_data.get('required_value', 0)) + 20)
+        allotment_data['required_value_with_buffer'] = str(Decimal(str(allotment_data.get('required_value') or 0)) + Decimal('20'))
 
         available_items_data = license_serializer.data
         requirement_qty = allotment.balanced_quantity if Decimal(str(allotment.required_quantity or 0)) > 0 else None
@@ -981,7 +981,7 @@ class AllotmentActionViewSet(ViewSet):
         )
         allotment_serializer = AllotmentSerializer(allotment, context={'request': request})
         allotment_data = allotment_serializer.data
-        allotment_data['required_value_with_buffer'] = str(float(allotment_data.get('required_value', 0)) + 20)
+        allotment_data['required_value_with_buffer'] = str(Decimal(str(allotment_data.get('required_value') or 0)) + Decimal('20'))
 
         available_items_data = license_serializer.data
         requirement_qty = allotment.balanced_quantity if Decimal(str(allotment.required_quantity or 0)) > 0 else None

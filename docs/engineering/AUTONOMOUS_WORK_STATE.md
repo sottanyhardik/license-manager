@@ -24,3 +24,9 @@ across list/detail/export = auth-architecture change.
 ## Next
 Await decision on F1; meanwhile check the 19 view files with no explicit permission_classes (inherit IsAuthenticated, role not enforced):
 allotment/views*.py, bill_of_entry/*export*.py, reconciliation/views.py, trade/views.py, core/sync/views.py.
+
+## Balance/allotment audit
+- Live path `AllotmentActionViewSet.allocate_items`: atomic, locks allotment + licence item (+ plan line), idempotency key with fingerprint. OK.
+- `AllocationService.allocate_item/update_allocation/deallocate_item/get_allocation_summary` (allotment/services/allocation_service.py): no callers, no locks, update double-counts existing allocation. Dead code: delete when owner agrees (not deleted).
+- Fixed: `required_value_with_buffer` used float math (views_actions.py, 2 places); now Decimal. allotment tests: 149 passed.
+- Open (P3): bill_of_entry/services/boe_service.py `fetch_allotment_item_details` builds prefill qty/CIF in float (binary noise, e.g. cif_fc*rate); needs frontend check before changing to strings. Same for license/models/header.py:632-645 float() in display dicts.

@@ -191,7 +191,7 @@ class BalanceExcelCustomsLedgerTests(LicenseBalanceLedgerFixtureMixin, TestCase)
             label = ws.cell(row=r, column=1).value
             if label in (
                 "Original Licence CIF", "Total BOE CIF", "Pending Allotment CIF",
-                "Available Balance", "Balance Engine",
+                "Customs Available CIF", "Balance Engine",
             ):
                 found[label] = ws.cell(row=r, column=2).value
 
@@ -200,7 +200,7 @@ class BalanceExcelCustomsLedgerTests(LicenseBalanceLedgerFixtureMixin, TestCase)
         self.assertEqual(
             Decimal(str(found["Pending Allotment CIF"])), expected_summary["total_pending_allotment_cif"],
         )
-        self.assertEqual(Decimal(str(found["Available Balance"])), expected_summary["computed_balance"])
+        self.assertEqual(Decimal(str(found["Customs Available CIF"])), expected_summary["computed_balance"])
         self.assertEqual(Decimal(str(found["Balance Engine"])), expected_summary["engine_balance"])
 
 
@@ -228,7 +228,7 @@ class BalanceExcelReconciliationSheetTests(LicenseBalanceLedgerFixtureMixin, Tes
         for r in range(1, ws.max_row + 1):
             label = ws.cell(row=r, column=1).value
             if label in (
-                "Financial Ledger Balance", "Customs Ledger Balance",
+                "Financial Ledger Balance", "Customs Available CIF",
                 "Licence Balance Engine", "Difference", "Tolerance",
             ):
                 found[label] = ws.cell(row=r, column=2).value
@@ -237,7 +237,7 @@ class BalanceExcelReconciliationSheetTests(LicenseBalanceLedgerFixtureMixin, Tes
             Decimal(str(found["Financial Ledger Balance"])), expected["financial_ledger_balance"],
         )
         self.assertEqual(
-            Decimal(str(found["Customs Ledger Balance"])), expected["customs_ledger_balance"],
+            Decimal(str(found["Customs Available CIF"])), expected["customs_ledger_balance"],
         )
         self.assertEqual(Decimal(str(found["Licence Balance Engine"])), expected["balance_engine"])
         self.assertEqual(Decimal(str(found["Difference"])), expected["difference"])

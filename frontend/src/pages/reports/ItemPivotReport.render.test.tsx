@@ -1,6 +1,8 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { MemoryRouter } from "react-router-dom";
+
 import api from "../../api/axios";
 import ItemPivotReport from "./ItemPivotReport";
 
@@ -562,5 +564,53 @@ describe("ItemPivotReport — Item Summary table for non-C969 norms", () => {
             ["OLIVE OIL", "E1", "—", "2", "50.00", "", "", "", "", "50.00", "", "", ""],
             ["SUBTOTAL", "1,050.00", "", "", "200.00", "300.00", "850.00", "1.60", "100.00", "160.00"],
         ]);
+    });
+});
+
+describe("ItemPivotReport — OD-21 planned/unplanned labels and Balance CIF footnote", () => {
+    const cell = (state: string) => ({ hsn_code: "1", description: "d", total_qty: "10", balance_qty: "10", planning_state: state });
+    const payload = {
+        ...REPORT_DATA,
+        groups: [{
+            notification_number: "NOTIF-1", purchase_status: { id: 1, name: "Global Exim" }, license_count: 1,
+            item_groups: [
+                { key: "RUTILE:A3627", name: "R - A3627", sion: "A3627", product_category: "RUTILE", planning_state: "planned" },
+                { key: "RUTILE:A3627:unplanned", name: "R - A3627", sion: "A3627", product_category: "RUTILE", planning_state: "unplanned" },
+            ],
+            licenses: [{
+                license_id: 1, license_number: "LIC-1", expiry_date: "2026-12-31", exporter: "X",
+                total_cif: "100", debited_cif: "10", allotted_cif: "10", planned_cif: "0", balance_cif: "80",
+                issue_count: 1,
+                items: { "RUTILE:A3627": cell("planned"), "RUTILE:A3627:unplanned": cell("unplanned") },
+                issues: [{ item_key: "RUTILE:A3627:unplanned", planning_state: "unplanned", sion: "A3627", type: "item_qty_over_utilized", actual_excess_qty: "5" }],
+            }],
+            totals: { total_cif: "100", debited_cif: "10", allotted_cif: "10", planned_cif: "0", balance_cif: "80", items: { "RUTILE:A3627": cell("planned"), "RUTILE:A3627:unplanned": cell("unplanned") } },
+            item_summary: [], item_summary_totals: {},
+        }],
+        grand_total: { license_count: 1, item_summary: [], item_summary_totals: {} },
+    };
+
+    beforeEach(() => {
+        vi.clearAllMocks();
+        mockApi(payload);
+    });
+
+    it("tags only the unplanned block, suffixes its summary row, cleans the issue label and shows the footnote", async () => {
+        render(<MemoryRouter><ItemPivotReport /></MemoryRouter>);
+        fireEvent.click((await screen.findAllByRole("button", { name: /E1/ }))[0]);
+
+        fireEvent.click(await screen.findByRole("button", { name: "Notification NOTIF-1" }));
+        const tags = await screen.findAllByTestId("unplanned-tag");
+        expect(tags).toHaveLength(1);
+        expect(tags[0]).toHaveTextContent("UNPLANNED");
+        expect(screen.getByText("RUTILE (unplanned)")).toBeInTheDocument();
+        const totalLabels = screen.getAllByTestId("unplanned-total-label");
+        expect(totalLabels).toHaveLength(1);
+        expect(totalLabels[0]).toHaveTextContent("Unplanned total");
+        expect(screen.getByTestId("balance-cif-footnote")).toHaveTextContent("financial Available CIF");
+
+        fireEvent.click(screen.getByRole("button", { name: /1 Issues/ }));
+        expect(await screen.findByText("RUTILE:A3627 (unplanned) · A3627")).toBeInTheDocument();
+        expect(screen.queryByText(/:unplanned/)).not.toBeInTheDocument();
     });
 });

@@ -233,7 +233,14 @@ export interface CustomsLedgerSummary {
      * association (`AllotmentModel.is_boe`) — allotments already linked to
      * a BOE are excluded entirely, not just their matched portion. */
     total_pending_allotment_cif: number;
+    /** Customs Ledger running total (floored at 0). Kept for back-compat —
+     * prefer `customs_available_cif` (same value). */
     computed_balance: number;
+    /** OD-02 (additive): the Customs Available CIF — same value as
+     * `computed_balance`, under its unambiguous name. NEVER the Available CIF
+     * (that is the Financial Ledger's signed `computed_balance`, OD-01).
+     * Optional so older payloads without it still type-check. */
+    customs_available_cif?: number;
     engine_balance: number;
     difference: number;
     mismatched: boolean;
@@ -243,6 +250,8 @@ export interface CustomsLedgerSummary {
 export interface ReconciliationSummary {
     financial_ledger_balance: number;
     customs_ledger_balance: number;
+    /** OD-02 (additive): same value as `customs_ledger_balance`. */
+    customs_available_cif?: number;
     balance_engine: number;
     difference: number;
     tolerance: number;

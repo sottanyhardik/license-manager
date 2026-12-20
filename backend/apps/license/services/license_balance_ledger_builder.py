@@ -977,7 +977,9 @@ class LicenseBalanceLedgerBuilder:
             # (possibly-diverging) running total — see docstring.
             'running_balance': engine_balance,
             'status': 'Balance Engine',
-            'remarks': 'Licence Available CIF' if not mismatched else f"MISMATCH vs this ledger's own total (Δ ${difference:,.2f})",
+            # OD-02: this is the CUSTOMS figure — never labelled "Available
+            # CIF" (that name is reserved for `calculate_financial_balance`).
+            'remarks': 'Customs Available CIF' if not mismatched else f"MISMATCH vs this ledger's own total (Δ ${difference:,.2f})",
             'row_kind': 'final', 'mismatched': mismatched,
         })
 
@@ -987,6 +989,11 @@ class LicenseBalanceLedgerBuilder:
             'remaining_after_boe': remaining_after_boe,
             'total_pending_allotment_cif': total_pending_allotment_cif,
             'computed_balance': computed_balance,
+            # OD-02 (additive): the same Customs figure as `computed_balance`
+            # under its unambiguous business name. Deliberately NOT the
+            # Available CIF (`calculate_financial_balance`, OD-01 signed);
+            # keeps the customs engine's floor-at-0 unchanged (OD-01b open).
+            'customs_available_cif': computed_balance,
             'engine_balance': engine_balance,
             'difference': difference,
             'mismatched': mismatched,
@@ -1275,6 +1282,9 @@ class LicenseBalanceLedgerBuilder:
         return {
             'financial_ledger_balance': financial_balance,
             'customs_ledger_balance': customs_balance,
+            # OD-02 (additive): same value as `customs_ledger_balance`, under
+            # the unambiguous name shared with `customs_ledger.summary`.
+            'customs_available_cif': customs_balance,
             'balance_engine': engine_balance,
             # Informational — never part of `difference`/`matched` above.
             'previous_owner_utilisation': financial_summary.get('previous_owner_utilisation', DEC_0),

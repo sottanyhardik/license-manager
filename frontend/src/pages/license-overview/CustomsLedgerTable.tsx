@@ -31,7 +31,7 @@ const HEADERS = [
     "Qty", "CIF USD", "Credit", "Debit", "Running Balance", "Status", "Remarks", "Actions",
 ];
 
-/** One step of the Available Balance flow — a compact value chip, optionally
+/** One step of the Customs Available CIF flow — a compact value chip, optionally
  * preceded by an inline operator ("−" for a deduction, "=" for a resulting
  * total). Laid out horizontally (wrapping on narrow screens) rather than as
  * a tall vertical stack, so the whole flow fits in one shallow strip. */
@@ -116,6 +116,10 @@ function isBoeRow(row: CustomsLedgerRow): boolean {
 
 export default function CustomsLedgerTable({ rows, summary, licenseId, showHidden, onShowHiddenChange }: CustomsLedgerTableProps) {
     const queryClient = useQueryClient();
+    // OD-02: the customs figure is the "Customs Available CIF" — never labelled
+    // "Available CIF"/"Available Balance" (reserved for the Financial figure).
+    // Falls back to the legacy key for payloads predating the additive field.
+    const customsAvailableCif = summary.customs_available_cif ?? summary.computed_balance;
     // Rows pending confirmation before a Hide (single- or bulk-length) —
     // null means no dialog is open. Populated only when at least one row
     // in the batch is Case 3 (see `handleHide`/`handleBulkHide`'s 3-case
@@ -306,9 +310,9 @@ export default function CustomsLedgerTable({ rows, summary, licenseId, showHidde
                 </div>
             )}
 
-            {/* Available Balance flow: Original CIF -> (-) Total BOE CIF ->
+            {/* Customs Available CIF flow: Original CIF -> (-) Total BOE CIF ->
                 Remaining After BOE -> (-) Pending/Unlinked Allotted CIF ->
-                Available Balance. Horizontal + wrapping, so it's one shallow
+                Customs Available CIF. Horizontal + wrapping, so it's one shallow
                 strip instead of a tall column. Every value is read straight
                 off `summary` (computed server-side) — nothing is re-derived
                 here. The card grid below only repeats the figures NOT
@@ -320,12 +324,12 @@ export default function CustomsLedgerTable({ rows, summary, licenseId, showHidde
                     <FlowStep label="Total BOE CIF" value={fmtNum(summary.total_boe_cif)} operator="−" />
                     <FlowStep label="Remaining After BOE" value={fmtNum(summary.remaining_after_boe)} operator="=" />
                     <FlowStep label="Pending / Unlinked Allotted CIF" value={fmtNum(summary.total_pending_allotment_cif)} operator="−" />
-                    <FlowStep label="Available Balance" value={fmtNum(summary.computed_balance)} operator="=" emphasize />
+                    <FlowStep label="Customs Available CIF" value={fmtNum(customsAvailableCif)} operator="=" emphasize />
                 </div>
             </div>
 
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <SummaryCard label="Available Balance" value={fmtNum(summary.computed_balance)} variant="primary" size="lg" />
+                <SummaryCard label="Customs Available CIF" value={fmtNum(customsAvailableCif)} variant="primary" size="lg" />
                 <SummaryCard label="Balance Engine" value={fmtNum(summary.engine_balance)} size="lg" />
                 <SummaryCard
                     label="Difference"

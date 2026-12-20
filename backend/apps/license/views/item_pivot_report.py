@@ -116,9 +116,23 @@ ITEM_SUMMARY_EXCEL_METRICS = (
 )
 
 
-def _item_summary_name(category, item_name):
-    """The product category name (RUTILE, ALUMINIUM OXIDE, ...); the item name only when there is none."""
-    return category if category and category != "UNCLASSIFIED" else (item_name or "")
+UNPLANNED_TAG = "UNPLANNED"
+UNPLANNED_TOTAL_LABEL = "Unplanned total"
+UNPLANNED_SUMMARY_SUFFIX = " (unplanned)"
+# OD-02 / OD-21 label: the licence Balance CIF is the financial figure, the other CIF columns are customs-ledger figures.
+BALANCE_CIF_FOOTNOTE = (
+    "Balance CIF = financial Available CIF (canonical; signed; includes trades and billed-without-BOE). "
+    "Total / Debited / Allotted CIF are customs-ledger figures, so Total - Debited - Allotted need not equal Balance CIF."
+)
+
+
+def _item_summary_name(category, item_name, planning_state=None):
+    """The product category name (RUTILE, ALUMINIUM OXIDE, ...); the item name only when there is none.
+
+    Unplanned rows carry an "(unplanned)" suffix so they are distinguishable from the planned row of the same item.
+    """
+    name = category if category and category != "UNCLASSIFIED" else (item_name or "")
+    return f"{name}{UNPLANNED_SUMMARY_SUFFIX}" if planning_state == "unplanned" else name
 
 
 def _item_summary_rows_from_matrix(group):
@@ -131,7 +145,7 @@ def _item_summary_rows_from_matrix(group):
         sion_suffix = f" - {item['sion']}"
         raw_name = item["name"][:-len(sion_suffix)] if item["name"].endswith(sion_suffix) else item["name"]
         rows.append({
-            "item_name": _item_summary_name(item.get("product_category"), raw_name),
+            "item_name": _item_summary_name(item.get("product_category"), raw_name, item.get("planning_state")),
             "sion": item["sion"],
             "hsn_codes": list(dict.fromkeys(cell["hsn_code"] for cell in cells if cell.get("hsn_code"))),
             "license_count": len(cells),
@@ -146,7 +160,7 @@ def _item_summary_rows_from_projection(rows):
     """Backend projection rows (all-notification total), named as on screen, with the SION-rule priority prefix."""
     named = []
     for row in rows:
-        name = _item_summary_name(row.get("product_category"), row.get("item_name"))
+        name = _item_summary_name(row.get("product_category"), row.get("item_name"), row.get("planning_state"))
         priority = row.get("planning_priority")
         named.append({**row, "item_name": f"{priority} · {name}" if priority is not None else name})
     return named
@@ -1908,6 +1922,20 @@ class ItemPivotReportView(APIView):
                             cell.fill = _pivot_item_fill(item_idx)
                             cell.alignment = Alignment(horizontal='center', vertical='center')
 
+                    # OD-21: mark unplanned blocks in row 1 (above the block). Row 2 category text and the
+                    # row 3 field labels stay unchanged so planned/unplanned labels remain machine-comparable.
+                    for item_idx, item in enumerate(item_groups):
+                        if item.get("planning_state") != "unplanned" or not item_widths[item_idx]:
+                            continue
+                        start_col = numFixed + item_starts[item_idx] + 1
+                        end_col = start_col + item_widths[item_idx] - 1
+                        cell = sheet.cell(row=titleRow, column=start_col, value=UNPLANNED_TAG)
+                        cell.font = headerFont
+                        cell.fill = _pivot_item_fill(item_idx)
+                        cell.alignment = Alignment(horizontal='center', vertical='center')
+                        if end_col > start_col:
+                            sheet.merge_cells(start_row=titleRow, start_column=start_col, end_row=titleRow, end_column=end_col)
+
                     # Merge fixed columns across both header rows (rows 1-2)
                     for col_idx in range(1, numFixed + 1):
                         sheet.merge_cells(start_row=categoryRow, start_column=col_idx, end_row=fieldRow, end_column=col_idx)
@@ -1935,6 +1963,9 @@ class ItemPivotReportView(APIView):
                             None if key in ("hsn_code", "description", "restriction_percent") else cell.get(key)
                             for key, _label in item_fields[item_idx]
                         )
+                        # OD-21: label the unplanned block's total in its (otherwise empty) identity cell.
+                        if item.get("planning_state") == "unplanned" and item_fields[item_idx] and item_fields[item_idx][0][0] in ("hsn_code", "description"):
+                            total_row_data[len(total_row_data) - len(item_fields[item_idx])] = UNPLANNED_TOTAL_LABEL
                     totalFont = Font(bold=True, size=11)
                     totalFill = PatternFill(start_color="E2E8F0", end_color="E2E8F0", fill_type="solid")
                     for col_idx, value in enumerate(total_row_data, 1):
@@ -1948,7 +1979,10 @@ class ItemPivotReportView(APIView):
                     # Same heading and table as the on-screen "Item Summary — Notification … · …" card.
                     summaryTitle = f"Item Summary — Notification {group['notification_number']} · {group['purchase_status']['name']}"
                     notification_rows = _item_summary_rows_from_matrix(group)
-                    _write_item_summary_table(sheet, summaryStartRow, summaryTitle, notification_rows, _item_summary_subtotal(notification_rows), headerFont, headerFill)
+                    next_row = _write_item_summary_table(sheet, summaryStartRow, summaryTitle, notification_rows, _item_summary_subtotal(notification_rows), headerFont, headerFill)
+                    # Footnote below everything so no header/data row moves. It is unmerged, so _fit_sheet_columns does
+                    # measure it (column A width is capped at 40, so the long text cannot widen it further).
+                    sheet.cell(row=next_row + 1, column=1, value=f"Note: {BALANCE_CIF_FOOTNOTE}").font = Font(italic=True, size=9)
 
                 _fit_sheet_columns(sheet)
 

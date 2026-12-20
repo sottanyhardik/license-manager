@@ -50,6 +50,7 @@ def _empty_snapshot() -> Dict[str, Any]:
         # spec — see `get_snapshot_bulk`'s docstring.
         "financial_available_balance": DEC_0,
         "customs_available_balance": DEC_0,
+        "customs_available_cif": DEC_0,
         "previous_owner_utilisation": DEC_0,
         "purchased_licence_cif": DEC_0,
         "sold_licence_cif": DEC_0,
@@ -82,8 +83,12 @@ def get_snapshot_bulk(license_ids) -> Dict[int, Dict[str, Any]]:
         balance` / `remaining_tradable_licence` — same number, two names:
         the design doc's "Remaining Tradable Licence" is this value's
         display name whenever hidden BOEs exist), `.calculate_financial_
-        balance_for_licenses` (`financial_balance`), `balance_cif` again
-        as `customs_balance` (alias distinguishing the two engines), and
+        balance_for_licenses` (`financial_balance`), `calculate_balance_
+        for_licenses` as `customs_balance` (non-hidden customs engine,
+        reconciliation-only), `.calculate_customs_balance_for_licenses` as
+        `customs_available_balance` / `customs_available_cif` (OD-02: the
+        hidden-inclusive Customs Ledger figure — same number, two names;
+        never the Available CIF), and
         `balance_difference = financial_balance - customs_balance` (the
         ONLY arithmetic this block performs itself, on top of lookups).
       - Per-item CIF: `apps.license.services.condition_pool.
@@ -123,8 +128,10 @@ def get_snapshot_bulk(license_ids) -> Dict[int, Dict[str, Any]]:
             "opening_balance": Decimal,            # alias: remaining_tradable_licence
             "remaining_tradable_licence": Decimal, # alias of opening_balance
             "financial_balance": Decimal,
-            "customs_balance": Decimal,            # alias of balance_cif
+            "customs_balance": Decimal,            # non-hidden customs engine (calculate_balance)
             "balance_difference": Decimal,         # financial_balance - customs_balance
+            "customs_available_balance": Decimal,  # calculate_customs_balance (hidden-inclusive)
+            "customs_available_cif": Decimal,      # OD-02 alias of customs_available_balance
             "items": {
                 item_id: {
                     "available_value": Decimal,
@@ -262,6 +269,11 @@ def get_snapshot_bulk(license_ids) -> Dict[int, Dict[str, Any]]:
             # rows, so it has no second computation to diff against.
             "financial_available_balance": financial_balance,
             "customs_available_balance": customs_available_balance,
+            # OD-02 (additive): same value as `customs_available_balance`
+            # (hidden-inclusive Customs Ledger figure, floored at 0 — OD-01b
+            # open) under its canonical business name. NOT `balance_cif`/
+            # `financial_balance`, which are THE Available CIF.
+            "customs_available_cif": customs_available_balance,
             # Hidden BOEs + Purchased CIF when hidden BOEs exist, else 0 —
             # matches `build_financial_ledger`'s "Previous Owner
             # Utilisation" row exactly (everything that left the original

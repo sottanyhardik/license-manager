@@ -15,7 +15,8 @@ interface FinalReconciliationSectionProps {
 export default function FinalReconciliationSection({ reconciliation }: FinalReconciliationSectionProps) {
     const rows: [string, string][] = [
         ["Financial Ledger Balance", fmtNum(reconciliation.financial_ledger_balance)],
-        ["Customs Ledger Balance", fmtNum(reconciliation.customs_ledger_balance)],
+        // OD-02: customs figure under its canonical name (legacy key fallback).
+        ["Customs Available CIF", fmtNum(reconciliation.customs_available_cif ?? reconciliation.customs_ledger_balance)],
         ["Balance Engine", fmtNum(reconciliation.balance_engine)],
         ["Difference", fmtNum(reconciliation.difference)],
         ["Tolerance", fmtNum(reconciliation.tolerance)],

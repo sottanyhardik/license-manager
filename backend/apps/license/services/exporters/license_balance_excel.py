@@ -576,7 +576,8 @@ def _write_customs_ledger_sheet(wb, rows, summary):
         ('Original Licence CIF', summary['opening_balance']),
         ('Total BOE CIF', summary['total_boe_cif']),
         ('Pending Allotment CIF', summary['total_pending_allotment_cif']),
-        ('Available Balance', summary['computed_balance']),
+        # OD-02: customs figure — never labelled "Available CIF"/"Available Balance".
+        ('Customs Available CIF', summary['customs_available_cif']),
         ('Balance Engine', summary['engine_balance']),
         ('Difference', difference),
     ]
@@ -935,7 +936,7 @@ def _write_reconciliation_sheet(wb, license_obj, financial_summary, customs_summ
 
     rec_rows = [
         ('Financial Ledger Balance', reconciliation['financial_ledger_balance']),
-        ('Customs Ledger Balance', reconciliation['customs_ledger_balance']),
+        ('Customs Available CIF', reconciliation['customs_ledger_balance']),
         ('Licence Balance Engine', reconciliation['balance_engine']),
         ('Difference', reconciliation['difference']),
         ('Tolerance', reconciliation['tolerance']),

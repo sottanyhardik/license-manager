@@ -33,6 +33,9 @@ def _json_safe(value):
     return value
 
 
+MAX_BULK_BOE_IDS = 200
+
+
 def _boe_for_license(*, license_obj, boe_id):
     """Resolve a BOE only when it is actually linked to the URL licence.
 
@@ -239,6 +242,8 @@ def add_license_balance_ledger_actions(viewset_class):
         boe_ids = request.data.get('boe_ids') or []
         if not boe_ids:
             return Response({'error': 'boe_ids is required.'}, status=400)
+        if not isinstance(boe_ids, list) or len(boe_ids) > MAX_BULK_BOE_IDS:
+            return Response({'error': f'boe_ids must be a list of at most {MAX_BULK_BOE_IDS} ids.'}, status=400)
         if any(_boe_for_license(license_obj=license_obj, boe_id=boe_id) is None for boe_id in boe_ids):
             return Response({'error': 'One or more BOEs do not belong to this licence.'}, status=404)
 
@@ -255,6 +260,8 @@ def add_license_balance_ledger_actions(viewset_class):
         boe_ids = request.data.get('boe_ids') or []
         if not boe_ids:
             return Response({'error': 'boe_ids is required.'}, status=400)
+        if not isinstance(boe_ids, list) or len(boe_ids) > MAX_BULK_BOE_IDS:
+            return Response({'error': f'boe_ids must be a list of at most {MAX_BULK_BOE_IDS} ids.'}, status=400)
         if any(_boe_for_license(license_obj=license_obj, boe_id=boe_id) is None for boe_id in boe_ids):
             return Response({'error': 'One or more BOEs do not belong to this licence.'}, status=404)
 

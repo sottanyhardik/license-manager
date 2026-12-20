@@ -984,6 +984,10 @@ def _apply_restore(boe, user, reason: str, *, hidden_ids=None) -> tuple[list[int
         # Lock first, then derive the invoice no. to restore from the audit log,
         # so two concurrent restores cannot both act on the same hide episode.
         BillOfEntryModel.objects.select_for_update().only("id").get(pk=boe.pk)
+        # `hidden_ids` may predate the lock (bulk path): a concurrent restore must
+        # not be repeated, or the invoice no. would be wiped to None.
+        if boe.id not in genuinely_hidden_boe_ids(boe_ids=[boe.id]):
+            return None
         restored_invoice_no = _preserved_invoice_no(boe)
         boe.invoice_no = restored_invoice_no
         boe.save(update_fields=["invoice_no"])

@@ -58,3 +58,12 @@ AllocationService (whole module), ItemBalanceCalculator.calculate_available_valu
 - GAP FIXED (P3): hide read `invoice_no` / hidden state before taking any lock, so a concurrent invoice-no edit could leave a stale "previous" value that restore later reinstates. Hide now locks the BOE row and re-reads inside the transaction; restore locks before deriving the invoice no. No dedicated concurrency test (needs threads); existing hide/restore tests pass.
 - Tests: apps/bill_of_entry 328 passed.
 - Not covered: bulk hide/restore loop (per-item atomic, not one batch transaction), parse-pdf endpoint.
+
+## Bulk hide/restore + parse-pdf audit
+- Hide/restore/bulk endpoints (license_balance_ledger.py): need both financial manager roles; each BOE must be linked to the URL licence (no IDOR; 404 for foreign/missing).
+- FIXED (P2): `_apply_restore` used a `hidden_ids` set computed before locking; a concurrent/repeated restore then found no HIDE episode and set invoice_no to None (wiped the real invoice no.). It now re-checks hidden state under the BOE lock. Regression test added; verified it fails without the fix.
+- FIXED (P3): bulk endpoints accepted any `boe_ids` shape/size (non-list -> 500, huge list -> N queries). Now must be a list of <= 200 ids (400 otherwise). No dedicated test.
+- Open (P3): bulk loop commits per BOE; a mid-loop exception leaves earlier BOEs hidden without the licence refresh.
+- parse-pdf: BOE_MANAGER write role, size + structure + active-JS checks, parser errors not echoed, company auto-create needs explicit flag + company write role + no MDS cutover. Open (P3): parsing is synchronous with no time/page limit.
+- Tests: test_boe_hide_service + ledger view tests 90 passed.
+- NOTE: another session is modifying license/models/incentive.py, trade/models.py, lmanagement/settings.py in this tree; not mine, not committed.

@@ -377,6 +377,24 @@ class HideBoeReconciliationLogTests(BoeHideServiceFixtureMixin, TestCase):
         boe.refresh_from_db()
         self.assertEqual(boe.invoice_no, "GE")
 
+    def test_stale_hidden_ids_do_not_wipe_invoice_no_on_second_restore(self):
+        """A bulk restore computes `hidden_ids` before locking; if another
+        restore already won, repeating it must be a no-op, not set invoice_no
+        to None."""
+        from apps.bill_of_entry.services.boe_service import _apply_restore
+
+        company = self.make_company()
+        item = self.make_item(self.make_license(company))
+        boe = self.make_boe(company, invoice_no="GE")
+        self.make_debit_row(boe, item, cif_fc=Decimal("500.00"), qty=Decimal("5.000"))
+        hide_boe(boe, user=None, reason="x")
+        stale_hidden_ids = {boe.id}
+        restore_boe(boe, user=None, reason="first")
+
+        self.assertIsNone(_apply_restore(boe, None, "second", hidden_ids=stale_hidden_ids))
+        boe.refresh_from_db()
+        self.assertEqual(boe.invoice_no, "GE")
+
 
 class HideBoesBulkTests(BoeHideServiceFixtureMixin, TestCase):
     """`hide_boes_bulk`/`restore_boes_bulk` process every BOE independently

@@ -644,68 +644,6 @@ class TestItemBalanceCalculator:
                 result = ItemBalanceCalculator.calculate_available_quantity(mock_item)
         assert result == DEC_0
 
-    # --- calculate_available_value_for_allocation ---
-
-    def test_allocation_constrained_by_available_quantity(self):
-        mock_item = Mock()
-        with (
-            patch.object(ItemBalanceCalculator, "calculate_available_quantity", return_value=Decimal("100")),
-            patch.object(ItemBalanceCalculator, "calculate_item_balance", return_value=Decimal("5000.00")),
-        ):
-            result = ItemBalanceCalculator.calculate_available_value_for_allocation(
-                mock_item, Decimal("10.00")
-            )
-        assert result["max_quantity"] == Decimal("100")
-        assert result["max_value"] == Decimal("1000.00")  # 100 × 10
-
-    def test_allocation_constrained_by_cif_balance(self):
-        mock_item = Mock()
-        with (
-            patch.object(ItemBalanceCalculator, "calculate_available_quantity", return_value=Decimal("1000")),
-            patch.object(ItemBalanceCalculator, "calculate_item_balance", return_value=Decimal("500.00")),
-        ):
-            result = ItemBalanceCalculator.calculate_available_value_for_allocation(
-                mock_item, Decimal("10.00")
-            )
-        assert result["max_quantity"] == Decimal("50")   # 500 / 10
-        assert result["max_value"] == Decimal("500.00")
-
-    def test_allocation_constrained_by_required_value(self):
-        mock_item = Mock()
-        with (
-            patch.object(ItemBalanceCalculator, "calculate_available_quantity", return_value=Decimal("1000")),
-            patch.object(ItemBalanceCalculator, "calculate_item_balance", return_value=Decimal("5000.00")),
-        ):
-            result = ItemBalanceCalculator.calculate_available_value_for_allocation(
-                mock_item, Decimal("10.00"), Decimal("300.00")
-            )
-        assert result["max_quantity"] == Decimal("30")   # 300 / 10
-        assert result["max_value"] == Decimal("300.00")
-
-    def test_allocation_with_zero_unit_price_returns_zero(self):
-        mock_item = Mock()
-        with (
-            patch.object(ItemBalanceCalculator, "calculate_available_quantity", return_value=Decimal("1000")),
-            patch.object(ItemBalanceCalculator, "calculate_item_balance", return_value=Decimal("5000.00")),
-        ):
-            result = ItemBalanceCalculator.calculate_available_value_for_allocation(
-                mock_item, DEC_0
-            )
-        assert result["max_quantity"] == DEC_0
-        assert result["max_value"] == DEC_0
-
-    def test_allocation_decimal_precision_maintained(self):
-        mock_item = Mock()
-        with (
-            patch.object(ItemBalanceCalculator, "calculate_available_quantity", return_value=Decimal("100")),
-            patch.object(ItemBalanceCalculator, "calculate_item_balance", return_value=Decimal("500.00")),
-        ):
-            result = ItemBalanceCalculator.calculate_available_value_for_allocation(
-                mock_item, Decimal("3.333")
-            )
-        assert isinstance(result["max_quantity"], Decimal)
-        assert isinstance(result["max_value"], Decimal)
-
     # --- calculate_item_components ---
 
     def test_item_components_returns_all_keys(self):

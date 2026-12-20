@@ -150,11 +150,22 @@ class BillOfEntryViewSet(BaseBillOfEntryViewSet):
                 'item_details__sr_number__license__purchase_status',
                 'item_details__sr_number__items',
                 'allotment',
+                'allotment__company',
             )
             return queryset
 
-        # Light prefetch for list view only
-        queryset = queryset.prefetch_related('item_details', 'allotment')
+        # List prefetch: every relation BillOfEntrySerializer reads per row
+        # (licence / HSN / purchase status / allotment company), so the page
+        # costs a fixed number of queries instead of several per BOE row.
+        queryset = queryset.prefetch_related(
+            'item_details',
+            'item_details__sr_number',
+            'item_details__sr_number__hs_code',
+            'item_details__sr_number__license',
+            'item_details__sr_number__license__purchase_status',
+            'allotment',
+            'allotment__company',
+        )
 
         # Handle available_for_trade filtering
         if self.request.query_params.get('available_for_trade') == 'true':
@@ -184,8 +195,13 @@ class BillOfEntryViewSet(BaseBillOfEntryViewSet):
     def retrieve(self, request, *args, **kwargs):
         """Include current BOE's allotments in metadata for edit mode."""
         response = super().retrieve(request, *args, **kwargs)
-        instance = self.get_object()
-        current_allotment_ids = list(instance.allotment.values_list('id', flat=True))
+        # super().retrieve() already fetched (and permission-checked) the BOE
+        # with its full prefetch set; only its allotment ids are needed here,
+        # so avoid a second get_object() with all the prefetches.
+        lookup = self.kwargs[self.lookup_url_kwarg or self.lookup_field]
+        current_allotment_ids = list(
+            BillOfEntryModel(pk=lookup).allotment.values_list('id', flat=True)
+        )
 
         if 'metadata' in response.data and current_allotment_ids:
             fields = response.data['metadata'].get('fields', {})

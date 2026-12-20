@@ -1,14 +1,51 @@
 # bill_of_entry/serializers.py
 from decimal import Decimal, ROUND_HALF_UP
+from types import SimpleNamespace
 from rest_framework import serializers
 
 from apps.bill_of_entry.models import BillOfEntryModel, RowDetails
 from apps.core.constants import DEBIT
+from apps.bill_of_entry.models import DEC_0, DEC_000
+from apps.license.services.balance_calculator import LicenseBalanceCalculator
 from apps.license.services.effective_cif_mode import (
     INDIVIDUAL_ITEM,
     effective_source_row_cif_available,
     resolve_effective_cif_mode,
 )
+
+
+# Serializer-context key: {licence_id: signed financial balance} for one request.
+_LICENSE_BALANCE_CTX_KEY = "_boe_license_financial_balances"
+
+
+# Stand-in for an import item with no pk: makes `project_effective_item_cif`
+# skip the (audit-only in LEGACY mode) per-item ledger recompute.
+_UNPERSISTED_ITEM = SimpleNamespace(pk=None, balance_cif_fc=0)
+
+
+def _licence_ids_in_root_instance(root_instance):
+    """Licence ids reachable from the root serializer's instance (page / single BOE).
+
+    Reads only already-loaded relations when the queryset prefetches them
+    (``item_details__sr_number``); anything else falls back to a lazy load that
+    the serializer would have done anyway.
+    """
+    if root_instance is None:
+        return set()
+    if isinstance(root_instance, (BillOfEntryModel, RowDetails)):
+        instances = [root_instance]
+    elif hasattr(root_instance, "all") or isinstance(root_instance, (list, tuple)):
+        instances = list(root_instance.all() if hasattr(root_instance, "all") else root_instance)
+    else:
+        return set()
+    ids = set()
+    for inst in instances:
+        rows = inst.item_details.all() if isinstance(inst, BillOfEntryModel) else [inst]
+        for row in rows:
+            item = getattr(row, "sr_number", None)
+            if item is not None and item.license_id:
+                ids.add(item.license_id)
+    return ids
 
 
 class RowDetailsSerializer(serializers.ModelSerializer):
@@ -47,12 +84,50 @@ class RowDetailsSerializer(serializers.ModelSerializer):
     source_row_id = serializers.IntegerField(source='sr_number_id', read_only=True)
     authoritative_available_cif = serializers.SerializerMethodField()
 
+    def _financial_balance_for(self, licence):
+        """Signed financial balance of ``licence``, batched once per request.
+
+        Values come from the canonical
+        ``LicenseBalanceCalculator.calculate_financial_balance_for_licenses``
+        (identical to ``calculate_financial_balance`` per licence) for every
+        licence in the serialized page / BOE in a fixed number of queries.
+        """
+        ctx = self.context
+        balances = ctx.get(_LICENSE_BALANCE_CTX_KEY)
+        if balances is None:
+            balances = {}
+            ids = _licence_ids_in_root_instance(getattr(self.root, "instance", None))
+            if ids:
+                balances.update(LicenseBalanceCalculator.calculate_financial_balance_for_licenses(ids))
+            ctx[_LICENSE_BALANCE_CTX_KEY] = balances
+        if licence.pk not in balances:
+            balances.update(LicenseBalanceCalculator.calculate_financial_balance_for_licenses([licence.pk]))
+        return balances[licence.pk]
+
     def get_authoritative_available_cif(self, obj):
         item = obj.sr_number
+        licence = item.license
+        # Seed the per-instance cache `project_effective_item_cif` reads, so
+        # `licence.get_balance_cif` (a full per-licence recompute) is not run
+        # once per row.  Same value, computed in batch.
+        if getattr(licence, "_effective_cif_license_balance", None) is None:
+            licence._effective_cif_license_balance = Decimal(str(self._financial_balance_for(licence)))
+        # `legacy_available` only feeds the projection's audit field
+        # (`legacy_row_balance`); the returned executable ceiling is derived
+        # from `effective_row_balance` alone, so the costly per-row
+        # `available_value_calculated` recompute is skipped.
+        selector_item = item
+        if resolve_effective_cif_mode(licence) != INDIVIDUAL_ITEM:
+            # In LEGACY mode the selector ignores the item's own ledger balance
+            # (``individual_item_balance`` is audit-only) but still computes
+            # it for any persisted item: a full per-row item credit/debit
+            # recompute.  An unpersisted stand-in skips that; the licence-wide
+            # balance still goes through the canonical selector unchanged.
+            selector_item = _UNPERSISTED_ITEM
         return str(effective_source_row_cif_available(
-            licence=item.license,
-            item=item,
-            legacy_available=lambda: Decimal(str(item.available_value_calculated or 0)),
+            licence=licence,
+            item=selector_item,
+            legacy_available=Decimal("0"),
         ))
 
     def get_purchase_status(self, obj):
@@ -206,7 +281,26 @@ class BillOfEntrySerializer(serializers.ModelSerializer):
         ]
         read_only_fields = ['created_on', 'modified_on', 'created_by', 'modified_by']
 
+    @staticmethod
+    def _prime_row_totals(instance):
+        """Seed the model's cached totals from already-prefetched rows.
+
+        ``get_total_inr/fc/quantity`` each run a DB ``aggregate()`` per BOE
+        (three queries per BOE) even when ``item_details`` is prefetched.
+        Summing the prefetched rows yields the same exact Decimal values
+        (the rows are the identical unfiltered set) with the same
+        quantization, so the page needs no per-BOE queries.
+        """
+        if "item_details" not in getattr(instance, "_prefetched_objects_cache", {}):
+            return
+        rows = list(instance.item_details.all())
+        cache = instance.__dict__
+        cache.setdefault("get_total_inr", sum((r.cif_inr for r in rows if r.cif_inr is not None), DEC_0).quantize(DEC_0))
+        cache.setdefault("get_total_fc", sum((r.cif_fc for r in rows if r.cif_fc is not None), DEC_0).quantize(DEC_0))
+        cache.setdefault("get_total_quantity", sum((r.qty for r in rows if r.qty is not None), DEC_000).quantize(DEC_000))
+
     def to_representation(self, instance):
+        self._prime_row_totals(instance)
         data = super().to_representation(instance)
         # Auto-calculate exchange_rate from row totals when stored value is 0 or null
         exc = data.get('exchange_rate')

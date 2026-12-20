@@ -8,24 +8,6 @@ import Dashboard from "./Dashboard";
 
 vi.mock("../api/axios", () => ({ default: { get: vi.fn() } }));
 
-// Recharts measures its parent with ResizeObserver. JSDOM deliberately has no
-// layout, which otherwise emits a zero-size warning unrelated to Dashboard
-// behaviour. Browser coverage renders the real chart at measured dimensions.
-vi.mock("recharts", async () => {
-    const React = await import("react");
-    const Container = ({ children }: { children?: React.ReactNode }) => <div data-testid="boe-trend-chart">{children}</div>;
-    return {
-        ResponsiveContainer: Container,
-        BarChart: Container,
-        CartesianGrid: () => null,
-        XAxis: () => null,
-        YAxis: () => null,
-        Tooltip: () => null,
-        Bar: Container,
-        Cell: () => null,
-    };
-});
-
 const permissions = {
     user: null,
     loading: false,

@@ -77,6 +77,9 @@ def _infer_action(method, path):
 def _infer_module(path):
     parts = [p for p in path.split('/') if p]
     if len(parts) >= 2 and parts[0] == 'api':
+        # /api/v1/<module>/... logs the same module as legacy /api/<module>/...
+        if parts[1] == 'v1' and len(parts) >= 3:
+            return parts[2][:60]
         return parts[1][:60]
     return (parts[1] if len(parts) > 1 else path)[:60]
 

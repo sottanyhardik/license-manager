@@ -7,7 +7,7 @@
 PY=${1:-python}
 MAX=${OPENAPI_MAX_WARNINGS:-22}
 OUT=$(mktemp)
-"$PY" manage.py spectacular --validate --file "${OPENAPI_OUT:-/tmp/openapi-schema.yml}" >"$OUT" 2>&1
+"$PY" manage.py spectacular --urlconf lmanagement.urls_schema --validate --file "${OPENAPI_OUT:-/tmp/openapi-schema.yml}" >"$OUT" 2>&1
 rc=$?
 cat "$OUT"
 n=$(sed -n 's/^Warnings: *\([0-9][0-9]*\).*/\1/p' "$OUT" | head -1)

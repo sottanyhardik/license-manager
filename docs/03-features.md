@@ -117,7 +117,6 @@ All frontend pages and components are TypeScript (`.tsx`). The UI uses **shadcn/
 - `backend/apps/allotment/views.py` — `AllotmentViewSet`
 - `backend/apps/core/filtersets.py` — `AllotmentFilterSet`
 - `frontend/src/pages/AllotmentAction.tsx`
-- `frontend/src/components/AllotmentFormModal.tsx`
 - `frontend/src/components/TransferLetterForm.tsx`
 
 **Database Tables**:
@@ -140,7 +139,7 @@ All frontend pages and components are TypeScript (`.tsx`). The UI uses **shadcn/
 
 **Business Rules**:
 - Allotment types: `AT` (allotment) or `TR` (transfer)
-- `item_name` is a required free-text field describing the import item; it is entered manually in `AllotmentFormModal`
+- `item_name` is a required free-text field describing the import item; it is entered manually in the allotment form (`AllotmentAction.tsx`)
 - Each `AllotmentItems` row links to a `LicenseImportItemsModel` and reserves `required_quantity`
 - Saving/deleting an allotment item triggers signal → updates `allotted_quantity` on the linked import item
 - Balance available for allotment = import item's `available_quantity` − `allotted_quantity`

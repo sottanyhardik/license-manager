@@ -42,6 +42,13 @@ export const routes = [
         icon: "award",
     },
     {
+        path: "/dfia-parser",
+        label: "DFIA PDF Parser",
+        component: "DfiaParser",
+        protected: false,
+        icon: "file-earmark-pdf",
+    },
+    {
         path: "/license-ledger",
         label: "License Ledger",
         component: "LicenseLedger",

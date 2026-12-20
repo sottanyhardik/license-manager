@@ -41,6 +41,12 @@ app.autodiscover_tasks(lambda: settings.INSTALLED_APPS)
 
 # Periodic tasks schedule
 app.conf.beat_schedule = {
+    # Hourly DFIA PDF discovery (new/changed files are queued for parsing)
+    "dfia-parser-discover-hourly": {
+        "task": "dfia_parser.discover",
+        "schedule": crontab(minute=15),
+        "options": {"expires": 3000},
+    },
     # Sync all licenses daily at 12:00 AM IST (6:30 PM UTC previous day)
     # IST = UTC + 5:30, so 12:00 AM IST = 6:30 PM UTC (18:30)
     "sync-licenses-daily-midnight-ist": {

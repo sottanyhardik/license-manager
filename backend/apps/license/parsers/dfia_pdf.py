@@ -945,6 +945,11 @@ def parse_dfia_pdf(source) -> dict[str, Any]:
     Also exposes `is_ocr` for backward compatibility.
     """
     raw_text, source_kind = _full_text(source)
+    return parse_dfia_text(raw_text, source_kind)
+
+
+def parse_dfia_text(raw_text: str, source_kind: str = "digital") -> dict[str, Any]:
+    """Field extraction on already-extracted text (shared with apps.dfia_parser)."""
     text = _normalize(raw_text)
     used_ocr = source_kind == "ocr"
 

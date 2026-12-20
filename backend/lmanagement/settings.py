@@ -147,6 +147,7 @@ INSTALLED_APPS = [
     "apps.trade",
     "apps.reconciliation",
     "apps.tasks",
+    "apps.dfia_parser",
 ]
 
 # ---------------------------------------------------------------------
@@ -618,3 +619,7 @@ if MDS_ENABLED:
     except ImportError:
         # package not installed in this environment — stay disabled, don't crash
         MDS_ENABLED = False
+
+# DFIA PDF parser: directories scanned recursively (originals are never modified).
+DFIA_PARSER_DIRS = [p for p in os.getenv("DFIA_PARSER_DIRS", str(BASE_DIR.parent / "license")).split(os.pathsep) if p]
+DFIA_PARSER_OCR_LANGS = os.getenv("DFIA_PARSER_OCR_LANGS", "eng+hin")

@@ -42,6 +42,7 @@ const ReconciliationPanel = lazyLoadWithRetry(() => import("../pages/Reconciliat
 const ReconciliationIssues = lazyLoadWithRetry(() => import("../pages/ReconciliationIssues"));
 const LedgerUpload = lazy(() => import("../pages/LedgerUpload"));
 const LicenseLedger = lazy(() => import("../pages/LicenseLedger"));
+const DfiaParser = lazy(() => import("../pages/DfiaParser"));
 const LicenseLedgerDetail = lazy(() => import("../pages/LicenseLedgerDetail"));
 const LicenseLedgerPackageReadiness = lazyLoadWithRetry(() => import("../pages/LicenseLedgerPackageReadiness"));
 const LicenseDownloadRequests = lazyLoadWithRetry(() => import("../pages/LicenseDownloadRequests"));
@@ -231,6 +232,11 @@ export default function AppRoutes() {
                 <Route path="/ledger-upload" element={
                     <ProtectedRoute requiredAnyRole={["LICENSE_MANAGER", "LEDGER_MANAGER"]}>
                         <AdminLayout><LedgerUpload /></AdminLayout>
+                    </ProtectedRoute>
+                } />
+                <Route path="/dfia-parser" element={
+                    <ProtectedRoute requiredAnyRole={["LICENSE_MANAGER"]}>
+                        <AdminLayout><DfiaParser /></AdminLayout>
                     </ProtectedRoute>
                 } />
                 <Route path="/license-ledger" element={

@@ -814,7 +814,7 @@ def update_incentive_license_on_trade_line_save(sender, instance, **kwargs):
         instance.incentive_license.update_sold_status()
 
 
-@receiver(pre_delete, sender=IncentiveTradeLine)
+@receiver(post_delete, sender=IncentiveTradeLine)
 def update_incentive_license_on_trade_line_delete(sender, instance, **kwargs):
     """
     When an IncentiveTradeLine is deleted, update the related IncentiveLicense sold status.

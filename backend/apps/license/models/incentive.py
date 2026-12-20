@@ -107,6 +107,7 @@ class IncentiveLicense(AuditModel):
             self.balance_value = self.license_value - self.sold_value
 
         super().save(*args, **kwargs)
+        self._sync_ledger()
 
     def update_sold_status(self):
         """
@@ -140,6 +141,11 @@ class IncentiveLicense(AuditModel):
             balance_value=self.balance_value,
             sold_status=self.sold_status
         )
+        self._sync_ledger()
+
+    def _sync_ledger(self):
+        from apps.incentives.services import sync_from_license
+        sync_from_license(self)
 
     def get_sold_value(self):
         """Get cached sold value (deprecated - use sold_value field directly)"""

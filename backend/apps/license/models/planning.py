@@ -531,6 +531,19 @@ class PlanningGroupConfirmation(AuditModel):
         return f"{self.group_id}:{self.idempotency_key}"
 
 
+class SionPlanningRuleQuerySet(models.QuerySet):
+    def effective_on(self, on_date=None):
+        """Rules whose ``effective_from`` has been reached.
+
+        NULL means "no date gate" (legacy behaviour, always effective).
+        """
+        from django.utils import timezone
+        on_date = on_date or timezone.localdate()
+        return self.filter(
+            models.Q(effective_from__isnull=True) | models.Q(effective_from__lte=on_date)
+        )
+
+
 class SionPlanningRule(AuditModel):
     """Versioned, data-driven rule used to select SION planning lines.
 
@@ -602,6 +615,12 @@ class SionPlanningRule(AuditModel):
         help_text="Max CIF % of each matched import item's total CIF that can be planned "
                   "(debited + allotted). Allowed values: 2, 3, 5, 10, or NULL (no restriction).",
     )
+    effective_from = models.DateField(
+        null=True, blank=True, db_index=True,
+        help_text="First date this rule participates in planning. NULL = no date gate (legacy).",
+    )
+
+    objects = SionPlanningRuleQuerySet.as_manager()
 
     class Meta:
         ordering = ("sion_id", "priority", "name", "-version")

@@ -2,7 +2,7 @@
 License Overview — BOEs tab (`GET .../overview-boes/`).
 
 Must stay O(1) queries regardless of BOE count (licenses can have 1000+
-BOEs) — exactly 2 queries:
+BOEs) — exactly 3 queries (the third batches product names):
   1. A single grouped aggregate over `RowDetails` (per `bill_of_entry_id`:
      summed cif_fc/qty, plus a per-row "remaining allotment-side CIF"
      annotation summed per BOE).
@@ -100,6 +100,18 @@ def list_boe_rows(license_obj) -> List[Dict[str, Any]]:
         .order_by("-bill_of_entry_date", "-id")
     )
 
+    # Product names per BOE (linked item names, else the import-item description),
+    # batched in one query; same hidden-BOE exclusion as the aggregate above.
+    products: Dict[int, set] = {}
+    product_rows = annotate_and_exclude_hidden(
+        RowDetails.objects.filter(sr_number__license=license_obj, bill_of_entry_id__in=by_boe_id.keys()),
+        boe_field="bill_of_entry",
+    ).order_by().values_list("bill_of_entry_id", "sr_number__items__name", "sr_number__description")
+    for boe_id, item_name, description in product_rows:
+        name = item_name or (description or "").strip()
+        if name:
+            products.setdefault(boe_id, set()).add(name)
+
     rows: List[Dict[str, Any]] = []
     for boe in boes:
         agg = by_boe_id[boe.id]
@@ -110,6 +122,7 @@ def list_boe_rows(license_obj) -> List[Dict[str, Any]]:
             "supplier": boe.company.name if boe.company_id else None,
             "invoice_no": boe.invoice_no,
             "invoice_date": boe.invoice_date,
+            "product": ", ".join(sorted(products.get(boe.id, ()))) or None,
             "cif_fc": agg["cif_fc"],
             "status": _boe_status(agg),
         })

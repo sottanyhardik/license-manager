@@ -67,6 +67,7 @@ export interface LicenseOverviewBoeRow {
     supplier: string | null;
     invoice_no: string | null;
     invoice_date: string | null;
+    product: string | null;
     cif_fc: number;
     status: OverviewBoeStatus;
 }

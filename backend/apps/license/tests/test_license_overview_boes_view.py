@@ -44,8 +44,9 @@ class LicenseOverviewBoesViewTests(LicenseBalanceLedgerFixtureMixin, TestCase):
         row = rows[0]
         self.assertEqual(set(row.keys()), {
             "bill_of_entry_number", "bill_of_entry_date", "port", "supplier",
-            "invoice_no", "invoice_date", "cif_fc", "status",
+            "invoice_no", "invoice_date", "product", "cif_fc", "status",
         })
+        self.assertEqual(row["product"], item.description.strip())
         self.assertEqual(row["bill_of_entry_number"], "BOE-1")
         self.assertEqual(row["supplier"], company.name)
         self.assertEqual(row["cif_fc"], 500.0)
@@ -104,7 +105,7 @@ class LicenseOverviewBoesViewTests(LicenseBalanceLedgerFixtureMixin, TestCase):
         item_small = self.make_item(license_small, 1)
         self._make_n_boes(license_small, company_small, item_small, 10)
 
-        with self.assertNumQueries(4):
+        with self.assertNumQueries(5):
             resp_small = self.client.get(f"/api/licenses/{license_small.id}/overview-boes/")
         self.assertEqual(resp_small.status_code, 200, resp_small.data)
         self.assertEqual(len(resp_small.data), 10)
@@ -114,7 +115,7 @@ class LicenseOverviewBoesViewTests(LicenseBalanceLedgerFixtureMixin, TestCase):
         item_large = self.make_item(license_large, 1)
         self._make_n_boes(license_large, company_large, item_large, 50)
 
-        with self.assertNumQueries(4):
+        with self.assertNumQueries(5):
             resp_large = self.client.get(f"/api/licenses/{license_large.id}/overview-boes/")
         self.assertEqual(resp_large.status_code, 200, resp_large.data)
         self.assertEqual(len(resp_large.data), 50)

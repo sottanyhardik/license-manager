@@ -27,7 +27,7 @@ async function copyToClipboard(text: string) {
 
 function matchesSearch(row: LicenseOverviewBoeRow, term: string): boolean {
     if (!term) return true;
-    const haystack = [row.bill_of_entry_number, row.supplier, row.invoice_no].filter(Boolean).join(" ").toLowerCase();
+    const haystack = [row.bill_of_entry_number, row.supplier, row.invoice_no, row.product].filter(Boolean).join(" ").toLowerCase();
     return haystack.includes(term);
 }
 
@@ -102,7 +102,7 @@ export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
                     <DebouncedSearchInput
                         value={search}
                         onChange={setSearch}
-                        placeholder="Search BOE / supplier / invoice…"
+                        placeholder="Search BOE / supplier / product / invoice…"
                     />
                 </div>
             </div>
@@ -120,6 +120,7 @@ export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
                                 <SortableHeader label="Date" sortKey="bill_of_entry_date" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                                 <SortableHeader label="Port" sortKey="port" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                                 <SortableHeader label="Supplier" sortKey="supplier" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
+                                <SortableHeader label="Product" sortKey="product" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                                 <SortableHeader label="Invoice Number" sortKey="invoice_no" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                                 <SortableHeader label="Invoice Date" sortKey="invoice_date" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                                 <SortableHeader label="CIF" sortKey="cif_fc" activeKey={sort.key} direction={sort.direction} onSort={handleSort} align="right" />
@@ -148,6 +149,7 @@ export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
                                     <td className="whitespace-nowrap px-3 py-1.5 text-xs">{fmtDate(b.bill_of_entry_date)}</td>
                                     <td className="px-3 py-1.5 text-xs">{b.port || "—"}</td>
                                     <td className="px-3 py-1.5 text-xs">{b.supplier || "—"}</td>
+                                    <td className="px-3 py-1.5 text-xs">{b.product || "—"}</td>
                                     <td className="px-3 py-1.5 text-xs">{b.invoice_no || "—"}</td>
                                     <td className="whitespace-nowrap px-3 py-1.5 text-xs">{fmtDate(b.invoice_date)}</td>
                                     <td className="px-3 py-1.5 text-right tabular-nums text-xs">{fmtNum(b.cif_fc)}</td>

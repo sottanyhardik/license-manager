@@ -20,6 +20,7 @@ const make = (n: number): LicenseOverviewBoeRow[] =>
         supplier: `Supplier ${i}`,
         invoice_no: `INV-${i}`,
         invoice_date: `2024-02-${String((i % 28) + 1).padStart(2, "0")}`,
+        product: `Product ${i}`,
         cif_fc: 1234.5 + i,
         status: STATUSES[i % 4],
     }));

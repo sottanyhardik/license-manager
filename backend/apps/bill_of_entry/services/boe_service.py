@@ -1357,6 +1357,28 @@ def _sync_allocation_utilisations(boe_id, *, bound_only=False):
     return sync_boe_allocation_utilisations(boe_id, bound_only=bound_only)
 
 
+PRODUCT_NAME_SOURCE = "PRODUCT_NAME"
+
+
+def _auto_map_target_from_product_name(boe) -> bool:
+    """Map an unmapped BOE (or one previously auto-mapped) to the active item name equal to its product name.
+
+    Never overrides a user-selected target. Returns True when the target changed."""
+    from apps.core.models import ItemNameModel
+
+    if boe.planning_target_item_id and boe.planning_mapping_source != PRODUCT_NAME_SOURCE:
+        return False
+    name = (boe.product_name or "").strip()
+    target = ItemNameModel.objects.filter(name__iexact=name, is_active=True).first() if name else None
+    if (target.pk if target else None) == boe.planning_target_item_id:
+        return False
+    boe.planning_target_item = target
+    boe.planning_mapping_status = "MAPPED_DETERMINISTIC" if target else "UNMAPPED_AMBIGUOUS"
+    boe.planning_mapping_source = PRODUCT_NAME_SOURCE if target else ""
+    boe.save(update_fields=["planning_target_item", "planning_mapping_status", "planning_mapping_source", "modified_on"])
+    return True
+
+
 def _create_boe(validated_data, item_rows, allotments):
     # update_or_create avoids an IntegrityError on the unique_together
     # constraint (bill_of_entry_number, bill_of_entry_date, port).
@@ -1386,6 +1408,7 @@ def _create_boe(validated_data, item_rows, allotments):
             raise ValidationError({"item_details": "Duplicate source import item and transaction type."})
         row_keys.add(key)
         RowDetails.objects.create(bill_of_entry=boe, **item_data)
+    _auto_map_target_from_product_name(boe)
     return boe
 
 
@@ -1440,6 +1463,9 @@ def _update_boe(instance, validated_data, item_rows, allotments):
         instance.save(update_fields=[
             "planning_target_item", "planning_mapping_status", "planning_mapping_source", "modified_on",
         ])
+
+    if planning_target_item in (_UNSET, None) and _auto_map_target_from_product_name(instance):
+        target_changed = True
 
     # Only when explicitly provided with values.
     if allotments is not None and len(allotments) > 0:

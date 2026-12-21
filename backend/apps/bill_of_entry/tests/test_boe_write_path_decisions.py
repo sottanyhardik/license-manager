@@ -510,6 +510,35 @@ class PlanningTargetItemPatchTests(BoeApiFixtureMixin, TestCase):
         self.assertEqual(self.boe.planning_mapping_status, "UNMAPPED_AMBIGUOUS")
         self.assertEqual(self.boe.planning_mapping_source, "")
 
+    def test_save_auto_maps_target_from_product_name(self):
+        self.boe.product_name = self.target.name.lower()
+        self.boe.save()
+        response = self._patch(None)
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.boe.refresh_from_db()
+        self.assertEqual(self.boe.planning_target_item_id, self.target.id)
+        self.assertEqual((self.boe.planning_mapping_status, self.boe.planning_mapping_source), ("MAPPED_DETERMINISTIC", "PRODUCT_NAME"))
+
+    def test_auto_map_never_overrides_user_selected_target(self):
+        from apps.core.models import ItemNameModel
+        other = ItemNameModel.objects.create(name="Other target AM")
+        self.boe.product_name = self.target.name
+        self.boe.save()
+        self._patch(other.id)
+        response = self.client.patch(boe_detail_url(self.boe.id), {"comments": "x"}, format="json")
+
+        self.assertEqual(response.status_code, 200, response.data)
+        self.boe.refresh_from_db()
+        self.assertEqual((self.boe.planning_target_item_id, self.boe.planning_mapping_source), (other.id, "USER_SELECTED"))
+
+    def test_auto_map_skips_inactive_or_unknown_product(self):
+        self.boe.product_name = self.inactive.name
+        self.boe.save()
+        self._patch(None)
+        self.boe.refresh_from_db()
+        self.assertIsNone(self.boe.planning_target_item_id)
+
     def test_patch_without_field_leaves_target(self):
         self._patch(self.target.id)
         response = self.client.patch(boe_detail_url(self.boe.id), {"comments": "x"}, format="json")

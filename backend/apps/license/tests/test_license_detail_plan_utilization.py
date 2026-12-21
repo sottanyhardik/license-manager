@@ -131,3 +131,32 @@ def test_operational_reconciliation_excludes_superseded_plan_rows(
     assert reconciliation["total_accounted_cif"] == "5.00"
     assert reconciliation["overdrawn_cif"] == "0"
     assert active.is_active is True
+
+
+@pytest.mark.django_db
+def test_operational_reconciliation_kpi_identities_and_overdrawn(
+    viewer, license_with_split_serials,
+):
+    """KPI relationships hold; an over-plan surfaces as overdrawn, not hidden."""
+    license_obj = license_with_split_serials
+    source = license_obj.import_license.order_by("pk").first()
+    LicenseExportItemModel.objects.create(license=license_obj, cif_fc=Decimal("100.00"))
+    LicenseItemPlan.objects.create(
+        license=license_obj, import_item=source, planned_quantity=Decimal("130.000"),
+        unit_price=Decimal("1.00"), planned_cif_fc=Decimal("130.00"),
+    )
+
+    rec = _client_for_user(viewer).get(
+        reverse("license:licenses-detail", args=[license_obj.pk]),
+    ).data["operational_reconciliation"]
+
+    d = {k: Decimal(rec[k]) for k in (
+        "license_total_cif", "actual_boe_cif", "actual_allotment_cif", "total_actual_cif",
+        "actual_balance_cif", "new_planned_cif", "total_accounted_cif",
+        "final_balance_cif", "overdrawn_cif")}
+    assert d["total_actual_cif"] == d["actual_boe_cif"] + d["actual_allotment_cif"]
+    assert d["actual_balance_cif"] == d["license_total_cif"] - d["total_actual_cif"]
+    assert d["total_accounted_cif"] == d["total_actual_cif"] + d["new_planned_cif"]
+    assert d["final_balance_cif"] == d["license_total_cif"] - d["total_accounted_cif"]
+    assert d["overdrawn_cif"] == max(d["total_accounted_cif"] - d["license_total_cif"], 0)
+    assert d["overdrawn_cif"] > 0 and d["final_balance_cif"] == -d["overdrawn_cif"]

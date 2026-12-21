@@ -455,7 +455,8 @@ class LicenseDetailsViewSet(_LicenseDetailsViewSetBase):
             for plan_id, planned_cif in plan_rows
         ), Decimal('0'))
         accounted_cif = actual_boe_cif + actual_allotment_cif + new_plan_cif
-        actual_balance_cif = max(gross_cif - actual_boe_cif - actual_allotment_cif, Decimal('0'))
+        # Signed (owner decision 2026-12-21): negatives are shown; overdrawn_cif flags them.
+        actual_balance_cif = gross_cif - actual_boe_cif - actual_allotment_cif
         data['operational_reconciliation'] = {
             'cif_balance_basis': 'GROSS_EXPORT_ENTITLEMENT', 'license_total_cif': str(gross_cif),
             'actual_boe_cif': str(actual_boe_cif), 'actual_allotment_cif': str(actual_allotment_cif),
@@ -464,8 +465,8 @@ class LicenseDetailsViewSet(_LicenseDetailsViewSetBase):
             # future/planned rows so actual CIF is never deducted twice.
             'actual_balance_cif': str(actual_balance_cif),
             'new_reconciled_planned_cif': str(new_plan_cif), 'new_planned_cif': str(new_plan_cif),
-            'total_accounted_cif': str(accounted_cif), 'final_balance_cif': str(max(gross_cif-accounted_cif, Decimal('0'))),
-            'balance_cif': str(max(gross_cif-accounted_cif, Decimal('0'))),
+            'total_accounted_cif': str(accounted_cif), 'final_balance_cif': str(gross_cif - accounted_cif),
+            'balance_cif': str(gross_cif - accounted_cif),
             'overdrawn_cif': str(max(accounted_cif-gross_cif, Decimal('0'))),
             'aggregation_level': 'leaf LicenseItemPlan rows; parent groups are not added again',
         }

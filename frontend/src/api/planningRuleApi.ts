@@ -37,6 +37,9 @@ export type PercentageRow = {
     max_quantity?: string | null;
     cif_restriction_percentage?: string | null;
     priority?: number;
+    /** Extra items pooled with `import_item` (norm-scoped group); names are read-only echoes. */
+    group_members?: number[];
+    group_member_names?: string[];
 };
 
 export type SionPlanningRule = {

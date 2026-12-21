@@ -10,12 +10,31 @@ vi.mock("@/services/api/planningRuleApi", () => ({
     fetchSionImportItem: vi.fn().mockResolvedValue(null),
 }));
 
+vi.mock("@/api/axios", () => ({
+    default: { get: vi.fn().mockResolvedValue({ data: { results: [{ id: 21, name: "CREAM" }, { id: 22, name: "BUTTER" }] } }) },
+}));
+
 const render = (ui: React.ReactElement) => {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
     return testingLibraryRender(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
 };
 
 describe("AllocationStrategyEditor", () => {
+    it("lets a percentage row pool several items into one group", async () => {
+        const onChange = vi.fn();
+        render(<AllocationStrategyEditor sionId={7} value={{
+            strategy: "SPLIT_BY_PERCENT",
+            percentage_rows: [{ import_item: 5, percentage: "60.00", unit_price: "5.50", group_members: [22], group_member_names: ["BUTTER"] }],
+        }} onChange={onChange} />);
+
+        expect(screen.getByText("BUTTER")).toBeInTheDocument();
+        await userEvent.click(screen.getByLabelText("Group members"));
+        await userEvent.click(await screen.findByText("CREAM"));
+        expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
+            percentage_rows: [expect.objectContaining({ import_item: 5, group_members: [22, 21], group_member_names: ["BUTTER", "CREAM"] })],
+        }));
+    });
+
     it("offers all Level 1 strategies and clears strategy-specific rows on change", async () => {
         const onChange = vi.fn();
         render(<AllocationStrategyEditor sionId={7} value={{ strategy: "STANDARD" }} onChange={onChange} />);

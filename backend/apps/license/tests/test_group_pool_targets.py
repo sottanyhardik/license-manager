@@ -34,10 +34,10 @@ class GroupPoolTests(BoeHideServiceFixtureMixin, TestCase):
 
     def test_migration_creates_items_without_norm_and_is_idempotent(self):
         CORE_0023.forwards(django_apps, None)
-        for name in ("CREAM", "BUTTER", "SUNFLOWER OIL", "CANOLA OIL"):
+        for name in ("CREAM", "BUTTER", "SUNFLOWER OIL", "CANOLA OIL", "RAPESEED OIL"):
             item = ItemNameModel.objects.get(name=name)
             self.assertIsNone(item.sion_norm_class_id)
-        self.assertEqual(ItemNameChildMembership.objects.count(), 4)
+        self.assertEqual(ItemNameChildMembership.objects.count(), 5)
         self.assertEqual(ItemNameNormMembership.objects.filter(norm=self.e132, parent=self.cheese).count(), 1)
 
     def test_migration_reverse_removes_only_the_memberships(self):
@@ -47,7 +47,7 @@ class GroupPoolTests(BoeHideServiceFixtureMixin, TestCase):
 
     def test_children_resolve_to_parent_on_e132_only(self):
         self.assertEqual(group_parent_map(self._licence(self.e132).pk), {
-            ItemNameModel.objects.get(name=n).pk: self.cheese.pk for n in ("CREAM", "BUTTER", "SUNFLOWER OIL", "CANOLA OIL")})
+            ItemNameModel.objects.get(name=n).pk: self.cheese.pk for n in ("CREAM", "BUTTER", "SUNFLOWER OIL", "CANOLA OIL", "RAPESEED OIL")})
         self.assertEqual(group_parent_map(self._licence(self.e5).pk), {})
 
     def test_boe_usage_of_a_child_counts_against_the_parent_row_and_totals_are_preserved(self):

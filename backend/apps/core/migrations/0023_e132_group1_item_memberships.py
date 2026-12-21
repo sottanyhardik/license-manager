@@ -7,7 +7,7 @@ from django.db import migrations
 
 PARENT = "CHEESE"
 NORM = "E132"
-CHILDREN = ("CREAM", "BUTTER", "SUNFLOWER OIL", "CANOLA OIL")
+CHILDREN = ("CREAM", "BUTTER", "SUNFLOWER OIL", "CANOLA OIL", "RAPESEED OIL")
 
 
 def forwards(apps, schema_editor):

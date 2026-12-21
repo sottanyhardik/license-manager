@@ -389,8 +389,11 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
                 ]
             for row_data in unit_value_rows:
                 created.unit_value_rows.create(**row_data)
+            from apps.license.services.group_membership_sync import split_group_members, sync_group_members
             for row_data in percentage_rows:
-                created.percentage_rows.create(**row_data)
+                fields, members = split_group_members(row_data)
+                row = created.percentage_rows.create(**fields)
+                sync_group_members(created.sion, row.import_item, members, request.user)
         event = (
             "RULE_DEACTIVATED" if not created.is_active
             else "RULE_ACTIVATED" if not was_active

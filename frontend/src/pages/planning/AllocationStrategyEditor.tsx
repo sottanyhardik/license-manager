@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { GroupMembersSelect } from "./GroupMembersSelect";
 import { PlanningStrategy, UnitValueRow, PercentageRow } from "@/services/api/planningRuleApi";
 import { SionImportItemAsyncSelect } from "./SionAsyncItemSelect";
 
@@ -323,6 +324,13 @@ function PercentageStrategySection({
               .map((r) => r.import_item)
               .filter((id) => id > 0)}
             placeholder="Search import item..."
+          />
+          <GroupMembersSelect
+            value={row.group_members ?? []}
+            names={row.group_member_names}
+            disabled={disabled || !row.import_item}
+            excludeIds={rows.map((r) => r.import_item).filter((id) => id > 0)}
+            onChange={(ids, names) => onChange(rows.map((r, i) => (i === idx ? { ...r, group_members: ids, group_member_names: names } : r)))}
           />
           <div className="grid grid-cols-3 gap-2">
             <div>

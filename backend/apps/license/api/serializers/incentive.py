@@ -526,11 +526,23 @@ class SionPlanningPercentageRowSerializer(serializers.ModelSerializer):
     cif_restriction_percentage = serializers.DecimalField(
         max_digits=4, decimal_places=2, required=False, allow_null=True
     )
+    # Pool members: the row's item plus these form one planning group (norm-scoped child memberships).
+    group_members = serializers.PrimaryKeyRelatedField(
+        many=True, required=False, queryset=ItemNameModel.objects.filter(is_active=True, is_tombstone=False),
+    )
 
     class Meta:
         model = SionPlanningPercentageRow
         fields = ("id", "import_item", "percentage", "unit_price", "max_quantity",
-                  "cif_restriction_percentage", "priority")
+                  "cif_restriction_percentage", "priority", "group_members")
+
+    def to_representation(self, instance):
+        from apps.license.services.group_membership_sync import members_for
+
+        data = super().to_representation(instance)
+        data["group_members"] = [m.product_id for m in members_for(instance.rule.sion_id, instance.import_item_id)]
+        data["group_member_names"] = [m.product.name for m in members_for(instance.rule.sion_id, instance.import_item_id)]
+        return data
 
     def validate_cif_restriction_percentage(self, value):
         return _validate_cif_restriction(value, "cif_restriction_percentage")
@@ -669,6 +681,8 @@ class SionPlanningRuleSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {"percentage_rows": "Each import item may only be selected once."}
                 )
+            from apps.license.services.group_membership_sync import validate_members
+            validate_members(sion, percentage_rows)
 
         return data
 
@@ -681,10 +695,18 @@ class SionPlanningRuleSerializer(serializers.ModelSerializer):
         # Create nested rows
         for row_data in unit_value_rows:
             SionPlanningUnitValueRow.objects.create(rule=instance, **row_data)
-        for row_data in percentage_rows:
-            SionPlanningPercentageRow.objects.create(rule=instance, **row_data)
+        self._save_percentage_rows(instance, percentage_rows)
 
         return instance
+
+    def _save_percentage_rows(self, instance, percentage_rows):
+        from apps.license.services.group_membership_sync import split_group_members, sync_group_members
+
+        user = getattr(self.context.get("request"), "user", None)
+        for row_data in percentage_rows:
+            fields, members = split_group_members(row_data)
+            row = SionPlanningPercentageRow.objects.create(rule=instance, **fields)
+            sync_group_members(instance.sion, row.import_item, members, user)
 
     def update(self, instance, validated_data):
         unit_value_rows = validated_data.pop("unit_value_rows", None)
@@ -703,8 +725,7 @@ class SionPlanningRuleSerializer(serializers.ModelSerializer):
                 SionPlanningUnitValueRow.objects.create(rule=instance, **row_data)
         if percentage_rows is not None:
             instance.percentage_rows.all().delete()
-            for row_data in percentage_rows:
-                SionPlanningPercentageRow.objects.create(rule=instance, **row_data)
+            self._save_percentage_rows(instance, percentage_rows)
 
         return instance
 

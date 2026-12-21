@@ -132,6 +132,10 @@ def percentage_utilization(target_qty, target_cif, usage):
     cif = quantize_2dp(usage["boe_used_cif"])
     remaining_qty = Decimal(result["target_quantity"]) - qty
     remaining_cif = Decimal(result["target_cif"]) - cif
+    # No quantity left means no CIF can still be used for this product: an unspent CIF
+    # residual is not entitlement. Negative (over-used) CIF stays visible.
+    if remaining_qty <= 0 and remaining_cif > 0:
+        remaining_cif = Decimal("0.00")
     return {
         **result,
         "utilized_quantity": str(qty),

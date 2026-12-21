@@ -77,3 +77,12 @@ def test_serializer_target_and_remaining_follow_revised_target():
 def test_serializer_legacy_provenance_without_adjustment_is_unchanged():
     legacy = {"theoretical_target_qty": "61099.218", "audit_remaining_quantity": "51595.218", "excess_other_item_quantity": "8.188"}
     assert _serializer_for(legacy) == ("61099.218", "51587.030")
+
+
+def test_remaining_cif_is_zero_when_member_quantity_is_fully_used():
+    pko = percentage_utilization(D("40741.000"), D("73319.06"), {"issue": None, "boe_used_quantity": D("40741.000"), "boe_used_cif": D("68600.32")})
+    assert (pko["remaining_quantity"], pko["remaining_cif"]) == ("0.000", "0.00")
+    cheese = percentage_utilization(D("61091.030"), D("750946.41"), {"issue": None, "boe_used_quantity": D("9504.000"), "boe_used_cif": D("25070.38")})
+    assert cheese["remaining_cif"] == "725876.03"  # quantity remains: CIF residual kept
+    over = percentage_utilization(D("100.000"), D("100.00"), {"issue": None, "boe_used_quantity": D("100.000"), "boe_used_cif": D("120.00")})
+    assert over["remaining_cif"] == "-20.00"  # over-use stays visible

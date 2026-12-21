@@ -565,8 +565,13 @@ function InlineEditor({
             {/* Split cards */}
             <div className="space-y-2.5">
                 {group.splits.map((sp, idx) => (
-                    // Saved zero-quantity rows (usage-only) are hidden here; data and totals are unchanged.
-                    sp.id !== null && group.splits.length > 1 && num(sp.planned_quantity) === 0 && num(sp.planned_cif_fc) === 0 ? null :
+                    // Saved zero-quantity rows are a compact read-only line; data and totals are unchanged.
+                    sp.id !== null && group.splits.length > 1 && num(sp.planned_quantity) === 0 && num(sp.planned_cif_fc) === 0 ? (
+                        <div key={sp.key} data-testid="usage-only-row" className="flex items-center justify-between rounded border border-dashed px-3 py-1.5 text-xs text-muted-foreground">
+                            <span>{group.itemNames.find((n) => String(n.id) === sp.item_name)?.name ?? "Item"} — usage only (no planned quantity)</span>
+                            <span className="tabular-nums">Used {fmtQty(num(sp.effective_used_quantity))} · {fmtUsd(num(sp.effective_used_cif))}</span>
+                        </div>
+                    ) :
                     <SplitCard
                         key={sp.key}
                         split={sp} index={idx} group={group} price={previewPrices[sp.key]}

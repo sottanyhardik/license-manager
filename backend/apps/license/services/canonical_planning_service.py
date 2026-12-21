@@ -482,6 +482,16 @@ class CanonicalPlanningService:
                 "MANUAL_PLANNING_REQUIRED" if excess_cif > DEC_0 else "READY"
             )
 
+            used_targets = None  # loaded lazily: only needed when a zero-quantity percentage child shows up
+
+            def _zero_child_has_usage(row):
+                nonlocal used_targets
+                if used_targets is None:
+                    from apps.license.services.planning_usage_reconciliation import aggregate_license_usage
+                    usage = aggregate_license_usage(license_obj.pk)
+                    used_targets = {key[1] for key in usage["mapped"]}
+                return row["item_name_id"] in used_targets
+
             plan_lines = [{
                 "import_item": row["import_item_id"],
                 "item_name": row["item_name_id"],
@@ -495,10 +505,9 @@ class CanonicalPlanningService:
                 "allocation_provenance": row["allocation_provenance"],
             } for row in allocated_items if (
                 row["allocated_quantity"] > DEC_000
-                # A fully-utilised percentage child remains a reportable
-                # component of the configured split, even though it has no
-                # future plan quantity/CIF.
-                or row["allocation_provenance"].get("strategy") == "SPLIT_BY_PERCENT"
+                # A fully-utilised percentage child stays a reportable component of the split only while
+                # it carries actual usage; an empty zero row is not created (owner decision 2026-12-21).
+                or (row["allocation_provenance"].get("strategy") == "SPLIT_BY_PERCENT" and _zero_child_has_usage(row))
             )]
             created = save_plan_lines_for_license(license_obj, plan_lines, delete_existing=True)
             return {

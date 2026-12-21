@@ -19,13 +19,14 @@ from apps.core.utils.decimal_utils import to_decimal as _to_decimal
 # -----------------------------
 class IncentiveLicense(AuditModel):
     """
-    Model for incentive-based licenses: RODTEP, ROSTL, MEIS
+    Model for incentive-based licenses: RODTEP, ROSTL, MEIS, SEIS (historical)
     These licenses have a standard 2-year validity from license date.
     """
     LICENSE_TYPE_CHOICES = (
         ('RODTEP', 'RODTEP'),
         ('ROSTL', 'ROSTL'),
         ('MEIS', 'MEIS'),
+        ('SEIS', 'SEIS'),
     )
 
     SOLD_STATUS_CHOICES = (

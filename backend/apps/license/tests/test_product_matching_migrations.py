@@ -27,7 +27,10 @@ NEW_TABLES = {"license_productmatchdecision", "license_productmatchingjob", "lic
               "license_importitemgroup", "license_importitemgroupmember",
               "license_licenceallocationconfiguration", "license_planninggroup",
               "license_planninggroupconfirmation", "license_planninggroupitem",
-              "license_planninggroupversion"}
+              "license_planninggroupversion",
+              # Global planning jobs and the incentive scrip ledger depend on later licence migrations.
+              "license_globalplanningjob", "license_globalplanningjobitem",
+              "incentives_scripledgerentry"}
 SOURCE_TABLE = "license_licenseimportitemsmodel"
 SOURCE_FIELDS = {"mapping_reapproval_required", "mapping_source_revision", "legacy_mapping_version_id", "confirmed_norm_parent_id"}
 
@@ -45,6 +48,12 @@ class ProductMatchingMigrationRoundTripTests(TransactionTestCase):
         executor.loader.build_graph()
         executor.migrate([("license", target)])
 
+    def _migrate_all_forward(self):
+        # Apps that depend on later licence migrations are unapplied by the rollback too.
+        executor = MigrationExecutor(connection)
+        executor.loader.build_graph()
+        executor.migrate(executor.loader.graph.leaf_nodes())
+
     def test_backwards_and_forwards_round_trip(self):
         latest, = MigrationExecutor(connection).loader.graph.leaf_nodes("license")
         before = self._tables()
@@ -57,10 +66,10 @@ class ProductMatchingMigrationRoundTripTests(TransactionTestCase):
             assert not (NEW_TABLES & after_back)
             assert after_back == before - NEW_TABLES
             assert self._source_columns() == columns_before - SOURCE_FIELDS
-            self._migrate(latest[1])
+            self._migrate_all_forward()
             assert self._tables() == before
             assert self._source_columns() == columns_before
-            self._migrate(latest[1])  # idempotent re-run
+            self._migrate_all_forward()  # idempotent re-run
             assert self._tables() == before
         finally:
-            self._migrate(latest[1])
+            self._migrate_all_forward()

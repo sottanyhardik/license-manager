@@ -7,7 +7,10 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from rest_framework.test import APIClient
 
-from apps.core.models import CompanyModel, HeadSIONNormsModel, HSCodeModel, ItemNameModel, SionNormClassModel
+from apps.core.models import (
+    ActivityLog, CompanyModel, HeadSIONNormsModel, HSCodeModel, ItemNameModel,
+    SionNormClassModel,
+)
 from apps.license.models import (
     LicenseDetailsModel, LicenseExportItemModel, LicenseImportItemsModel,
     LicenseItemPlan, LicenseReplanRequest, SionPlanningAction,
@@ -920,6 +923,40 @@ def test_crud_versions_and_delete_retires_history(rule_world):
     assert retired.status_code == 204
     assert SionPlanningRule.objects.filter(pk=updated.data["id"], is_active=False).exists()
     assert SionPlanningRule.objects.filter(name="API Rule").count() == 2
+
+
+def test_versioned_edit_preserves_constraint_and_cif_restriction(rule_world):
+    company, _sion, _license_obj, _item, rule = rule_world
+    rule.percentage_constraint = Decimal("50.00")
+    rule.rule_type = "SPLIT_BY_PERCENTAGE"
+    rule.rule_group_id = "E126_50_50_split"
+    rule.cif_restriction_percentage = Decimal("5.00")
+    rule.save(update_fields=(
+        "percentage_constraint", "rule_type", "rule_group_id",
+        "cif_restriction_percentage",
+    ))
+    client, user = _client(company)
+
+    response = client.patch(
+        f"/api/sion-planning-rules/{rule.pk}/",
+        {"max_unit_price": "3.10"}, format="json",
+    )
+
+    assert response.status_code == 200, response.data
+    replacement = SionPlanningRule.objects.get(pk=response.data["id"])
+    assert replacement.version == rule.version + 1
+    assert replacement.max_unit_price == Decimal("3.10")
+    assert replacement.percentage_constraint == Decimal("50.00")
+    assert replacement.rule_type == "SPLIT_BY_PERCENTAGE"
+    assert replacement.rule_group_id == "E126_50_50_split"
+    assert replacement.cif_restriction_percentage == Decimal("5.00")
+    audit = ActivityLog.objects.filter(
+        module="SION_PLANNING", description="RULE_UPDATED",
+    ).latest("id")
+    assert audit.resource_id == str(replacement.pk)
+    assert audit.user_id == user.pk
+    assert audit.extra["rule_id"] == replacement.pk
+    assert audit.extra["rule_version"] == replacement.version
 
 
 def test_versioned_edit_preserves_execution_mapping_identity(rule_world):

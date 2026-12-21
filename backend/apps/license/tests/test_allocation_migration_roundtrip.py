@@ -17,7 +17,8 @@ def _migrate(targets):
 @pytest.mark.django_db(transaction=True)
 def test_allocation_migration_roundtrip_preserves_existing_debits_plans_and_reservations():
     leaves = MigrationExecutor(connection).loader.graph.leaf_nodes()
-    legacy_targets = [node for node in leaves if node[0] != "license"] + [BEFORE]
+    # incentives' ledger migration needs a later licence migration, so it would block the rollback.
+    legacy_targets = [node for node in leaves if node[0] not in {"license", "incentives"}] + [BEFORE]
     try:
         legacy = _migrate(legacy_targets)
         licence = legacy.get_model("license", "LicenseDetailsModel").objects.create(license_number="MIGRATION-FIXTURE")

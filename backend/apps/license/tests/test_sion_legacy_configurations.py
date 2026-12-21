@@ -6,7 +6,6 @@ import pytest
 from apps.core.models import HeadSIONNormsModel, SionNormClassModel
 from apps.license.models import SionPlanningProfile, SionPlanningRule
 from apps.license.services.e126_plan import plan_e126
-from apps.license.services.e132_plan import plan_e132
 from apps.license.services.sion_legacy_configurations import (
     GOLDEN_CASES,
     LEGACY_PLANNER_CONFIGURATIONS,
@@ -38,17 +37,6 @@ def test_e126_exact_split_and_rebalance_contract():
     assert rows["PALM KERNEL OIL - E126"]["planning_value"] == Decimal("56.2500")
     assert rows["OLIVE OIL - E126"]["total_quantity"] == Decimal("68.75")
     assert rows["OLIVE OIL - E126"]["planning_value"] == Decimal("343.7500")
-    assert result["wastage"] == Decimal("0")
-
-
-def test_e132_exact_split_and_rebalance_contract():
-    case = GOLDEN_CASES["E132"][1]
-    result = plan_e132(case["records"], Decimal(case["balance_cif"]))
-    rows = {row["planning_item_name"]: row for row in result["items"]}
-    assert rows["PKO - E132"]["total_quantity"] == Decimal("30")
-    assert rows["PKO - E132"]["planning_value"] == Decimal("54.00")
-    assert rows["CHEESE CREAM BUTTER AND FATS - E132"]["total_quantity"] == Decimal("70")
-    assert rows["CHEESE CREAM BUTTER AND FATS - E132"]["planning_value"] == Decimal("385.00")
     assert result["wastage"] == Decimal("0")
 
 

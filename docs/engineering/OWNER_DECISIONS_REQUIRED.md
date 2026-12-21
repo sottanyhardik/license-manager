@@ -77,3 +77,10 @@ candidate suites to the existing SAT records.
   live quantity.
 - Decision recorded: SYS-OD-001 Option A approves canonical live stored import-item available quantity at three decimals, persisted as a cache and reconciled against canonical transactions.
 - Focused verification: stored-quantity report/signal/planning regressions passed in the targeted approved-decision batch.
+
+## E132 owner decisions recorded 2026-12-21 (items 1-3) — APPROVED
+1. **Rule 58 / Cheese rate:** $5.50/kg effective 2026-12-21 approved. Deactivate rule 58 for future planning and create a new versioned $5.50 rule. Preserve rule 58 and all historical plans; NO retroactive recalculation of the 14 licences. *Status: decision recorded; rule deactivation/creation NOT executed (data write, awaits dry-run review).*
+2. **Effective-date mechanism:** nullable `SionPlanningRule.effective_from` approved. Code + migration `0084_sionplanningrule_effective_from` prepared; NULL = legacy always-effective. *Status: migration NOT executed.*
+3. **E8 — 62 resolvable rows:** data-only command `reresolve_unmapped_actual_targets` approved, dry-run default, `--apply` present but NOT executed. *Status: implemented, apply not run.*
+
+Still open (no decision yet, untouched): 118 ambiguous E8 split rows, HSN 39139090 row (licence 5211007631), E3 plans, E4/E9 records, historical licence plans.

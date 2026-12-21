@@ -65,7 +65,7 @@ class DatabaseDrivenSionPlanner:
         mappings = list(profile.output_mappings.filter(is_active=True).select_related("source_rule").order_by("priority", "pk"))
         rule_query = SionPlanningRule.objects.filter(sion_id=profile.sion_id)
         if not include_inactive_rules:
-            rule_query = rule_query.filter(is_active=True)
+            rule_query = rule_query.effective_on().filter(is_active=True)
         output_by_rule = {
             str(mapping.source_rule.stable_key): mapping.config.get("source_key")
             for mapping in mappings if mapping.source_rule_id

@@ -16,12 +16,6 @@ from apps.license.services.e126_plan import (
     plan_e126,
     plan_e126_per_item_split,
 )
-from apps.license.services.e132_plan import (
-    CHEESE,
-    PKO as E132_PKO,
-    classify_e132_record,
-    plan_e132,
-)
 
 
 def _items_by_name(result):
@@ -93,36 +87,6 @@ class TestE126CurrentSunflowerAndSplit(unittest.TestCase):
             [(i["planning_item_name"], i["total_quantity"]) for i in first["items"]],
             [(i["planning_item_name"], i["total_quantity"]) for i in second["items"]],
         )
-
-
-class TestE132CurrentVegOil(unittest.TestCase):
-    def test_olive_oil_1509_is_unclassified_in_e132_today(self):
-        # E132 has NO Olive Oil bucket: an Olive record is an exception today.
-        self.assertEqual(classify_e132_record("1509", "olive oil"), (None, None))
-
-    def test_sunflower_is_unclassified_in_e132_today(self):
-        self.assertEqual(classify_e132_record("1512", "sunflower oil"), (None, None))
-
-    def test_pko_cheese_split_40_60_uncapped(self):
-        result = plan_e132(
-            [{"record_id": 9, "hs_code": "15132900", "description": "Vegetable Oil Dairy 0406", "quantity": Decimal("100")}],
-            balance_cif=None,
-        )
-        items = _items_by_name(result)
-        self.assertEqual(items[E132_PKO]["total_quantity"], Decimal("40"))
-        self.assertEqual(items[CHEESE]["total_quantity"], Decimal("60"))
-        self.assertEqual(items[E132_PKO]["planning_value"], Decimal("72.000"))
-        self.assertEqual(items[CHEESE]["planning_value"], Decimal("330.000"))
-
-    def test_pko_cheese_split_capped_at_balance_439(self):
-        result = plan_e132(
-            [{"record_id": 9, "hs_code": "15132900", "description": "Vegetable Oil Dairy 0406", "quantity": Decimal("100")}],
-            balance_cif=Decimal("439"),
-        )
-        items = _items_by_name(result)
-        self.assertEqual(items[E132_PKO]["total_quantity"], Decimal("30"))
-        self.assertEqual(items[CHEESE]["total_quantity"], Decimal("70"))
-        self.assertEqual(result["wastage"], Decimal("0.000"))
 
 
 if __name__ == "__main__":

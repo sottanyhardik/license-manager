@@ -183,7 +183,7 @@ def select_licence_rows(filters, trace_rows=False):
     for norm, licence_id in candidate_pairs:
         if financial_balances.get(licence_id, ZERO_CIF) >= minimum:
             qualified_by_norm[norm].append(licence_id)
-    active_rules = SionPlanningRule.objects.filter(is_active=True).select_related("sion").prefetch_related(
+    active_rules = SionPlanningRule.objects.effective_on().filter(is_active=True).select_related("sion").prefetch_related(
         "unit_value_rows", "percentage_rows",
     )
     for norm in norms:

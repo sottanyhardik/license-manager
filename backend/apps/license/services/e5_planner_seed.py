@@ -43,7 +43,7 @@ def _canonical_profile_matches(profile: SionPlanningProfile) -> bool:
             expected["stable_key"], expected["action_type"], expected["priority"], E5_PROFILE["version"], expected_config,
         ):
             return False
-    rules = list(SionPlanningRule.objects.filter(sion=profile.sion, is_active=True).order_by("priority", "pk"))
+    rules = list(SionPlanningRule.objects.effective_on().filter(sion=profile.sion, is_active=True).order_by("priority", "pk"))
     expected_rules = next(action["config"]["rules"] for action in expected_actions if action["action_type"] == "MATCH")
     if len(rules) != len(expected_rules):
         return False

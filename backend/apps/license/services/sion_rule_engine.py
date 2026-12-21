@@ -297,7 +297,7 @@ class SionRulePriorityService:
 class SionRulePlanningService:
     @staticmethod
     def _saved_rules(sion):
-        return list(SionPlanningRule.objects.filter(
+        return list(SionPlanningRule.objects.effective_on().filter(
             sion=sion, is_active=True,
         ).select_related("sion").order_by("priority", "pk"))
 

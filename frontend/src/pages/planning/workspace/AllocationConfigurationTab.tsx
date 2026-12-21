@@ -23,6 +23,7 @@ import { fetchLicense } from "@/api/licenseApi";
 import DebouncedAsyncSelect from "@/components/DebouncedAsyncSelect";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { LicenseReconciliationPanel } from "./LicenseReconciliationPanel";
 import { AllocationTargetFields, ItemSelector, PriceBandFields, SourceSelector } from "./AllocationConfigurationFields";
 import { groupOptions, importLineOptions, inputClass, labelClass, type ExportLine, type ImportLine } from "./allocationConfigurationOptions";
 
@@ -266,6 +267,7 @@ export function AllocationConfigurationTab({ sionId, sionLabel, licenseId, canWr
             {(licence.isError || groupQuery.isError) && <p role="alert" className="mt-2 text-sm text-destructive">Unable to load licence items or logical groups.</p>}
             {canEdit && validation && <p role="status" className="mt-2 text-sm text-muted-foreground">{validation}</p>}
         </section>
+        <LicenseReconciliationPanel licenseId={licenseId} />
         <div className="grid gap-3 lg:grid-cols-[240px_minmax(0,1fr)]">
             <section className={panelClass}>
                 <h4 className="text-sm font-semibold">Configurations</h4>

@@ -133,3 +133,65 @@ def test_upload_unblocks_affected_item_and_enqueues_its_existing_job_once():
     item.refresh_from_db()
     assert item.status == LicenseLedgerPackageItem.STATUS_QUEUED
     delay.assert_called_once_with(job.pk, [item.pk])
+
+
+@pytest.mark.django_db
+def test_recover_orphan_api_rejects_key_outside_purchase_invoice_folder():
+    from rest_framework.test import APIClient
+
+    user = get_user_model().objects.create_user("recovery-api-user", password="pw")
+    user.is_superuser = True
+    user.save(update_fields=["is_superuser"])
+    licence = LicenseDetailsModel.objects.create(license_number="RECOVERY-API-1")
+    sr = LicenseImportItemsModel.objects.create(license=licence, serial_number=1, quantity="1.000", cif_fc="1.00")
+    trade = _purchase()
+    LicenseTradeLine.objects.create(trade=trade, sr_number=sr, qty_kg="1.000")
+    job = LicenseLedgerPackageJob.objects.create(
+        key="recovery-api-job", requested_by=user, requested_ids=[licence.pk], expires_at=timezone.now(),
+    )
+    LicenseLedgerPackageItem.objects.create(job=job, license=licence, licence_number=licence.license_number)
+
+    client = APIClient()
+    client.force_authenticate(user)
+    res = client.post(
+        f"/api/license-ledger/download-package/{job.key}/purchase-trades/{trade.pk}/recover-orphan/",
+        {"source_storage_key": "orphan/supplier-invoice.pdf", "evidence": _evidence(trade)},
+        format="json",
+    )
+    assert res.status_code == 400
+    assert "Not a valid orphan candidate" in str(res.data)
+
+
+@pytest.mark.django_db
+def test_recover_orphan_api_accepts_valid_unreferenced_purchase_invoice_key():
+    from django.core.files.base import ContentFile
+    from django.core.files.storage import default_storage
+    from rest_framework.test import APIClient
+
+    user = get_user_model().objects.create_user("recovery-api-user2", password="pw")
+    user.is_superuser = True
+    user.save(update_fields=["is_superuser"])
+    licence = LicenseDetailsModel.objects.create(license_number="RECOVERY-API-2")
+    sr = LicenseImportItemsModel.objects.create(license=licence, serial_number=1, quantity="1.000", cif_fc="1.00")
+    trade = _purchase(invoice_number="SUP/2026/2")
+    LicenseTradeLine.objects.create(trade=trade, sr_number=sr, qty_kg="1.000")
+    job = LicenseLedgerPackageJob.objects.create(
+        key="recovery-api-job2", requested_by=user, requested_ids=[licence.pk], expires_at=timezone.now(),
+    )
+    LicenseLedgerPackageItem.objects.create(job=job, license=licence, licence_number=licence.license_number)
+
+    key = default_storage.save("trade/purchase_invoices/orphan-recovery.pdf", ContentFile(_note_pdf("Supplier invoice", [trade.invoice_number])))
+    try:
+        client = APIClient()
+        client.force_authenticate(user)
+        with patch("apps.license.services.ledger_package_recovery.requeue_ready_package_items"):
+            res = client.post(
+                f"/api/license-ledger/download-package/{job.key}/purchase-trades/{trade.pk}/recover-orphan/",
+                {"source_storage_key": key, "evidence": _evidence(trade)},
+                format="json",
+            )
+        assert res.status_code == 200
+        assert res.data["status"] == "recovered"
+    finally:
+        if default_storage.exists(key):
+            default_storage.delete(key)

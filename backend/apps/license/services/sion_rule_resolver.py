@@ -145,7 +145,7 @@ class SionRuleResolver:
         Returns:
             List of RuleInfo objects, sorted by rule_type and priority
         """
-        rules = SionPlanningRule.objects.filter(
+        rules = SionPlanningRule.objects.effective_on().filter(
             sion=sion,
             import_item=output_item,
             is_active=True,
@@ -182,7 +182,7 @@ class SionRuleResolver:
         Returns:
             Dict mapping canonical input code to its percentage (e.g., {'PKO': Decimal('50.00'), ...})
         """
-        rules = SionPlanningRule.objects.filter(
+        rules = SionPlanningRule.objects.effective_on().filter(
             sion=sion,
             import_item=output_item,
             rule_type="PERCENTAGE_CAP",
@@ -224,7 +224,7 @@ class SionRuleResolver:
         if rule_group_id:
             filters["rule_group_id"] = rule_group_id
 
-        rules = SionPlanningRule.objects.filter(**filters)
+        rules = SionPlanningRule.objects.effective_on().filter(**filters)
 
         result = {}
         for rule in rules:
@@ -274,7 +274,7 @@ class SionRuleResolver:
         Returns:
             True if any cap rules exist, False otherwise
         """
-        count = SionPlanningRule.objects.filter(
+        count = SionPlanningRule.objects.effective_on().filter(
             sion=sion,
             import_item=output_item,
             rule_type="PERCENTAGE_CAP",

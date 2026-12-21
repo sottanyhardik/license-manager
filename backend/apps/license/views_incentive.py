@@ -1,8 +1,12 @@
 from django_filters import rest_framework as filters
+from rest_framework.decorators import action
+from rest_framework.response import Response
 
 from apps.accounts.permissions import IncentiveLicensePermission
 from apps.core.views.master_view import MasterViewSet
 from apps.core.views.views import enhance_config_with_fk
+from apps.incentives import services as incentive_services
+from apps.incentives.models import ScripLedgerEntry
 from apps.license.models import IncentiveLicense
 from apps.license.serializers import IncentiveLicenseSerializer
 
@@ -36,6 +40,36 @@ class IncentiveLicenseViewSetClass(MasterViewSet):
         queryset = queryset.select_related('exporter', 'port_code')
         return queryset
 
+    @action(detail=True, methods=['get'], url_path='ledger')
+    def ledger(self, request, pk=None):
+        """Read-only append-only ledger entries for this incentive scrip."""
+        scrip = self.get_object()
+        entries = (ScripLedgerEntry.objects.filter(scrip=scrip)
+                   .select_related('created_by', 'reverses')
+                   .order_by('effective_date', 'id',))
+        data = [{
+            'id': e.id,
+            'entry_type': e.entry_type,
+            'amount': str(e.amount),
+            'effective_date': e.effective_date,
+            'idempotency_key': e.idempotency_key,
+            'reference': e.reference,
+            'reverses_id': e.reverses_id,
+            'note': e.note,
+            'created_by': getattr(e.created_by, 'username', None),
+            'created_at': e.created_at,
+        } for e in entries]
+        return Response({
+            'scrip_id': scrip.pk,
+            'license_number': scrip.license_number,
+            'license_type': scrip.license_type,
+            'stored_balance_value': str(scrip.balance_value),
+            'ledger_balance': str(incentive_services.balance(scrip.pk)),
+            'drift': str(incentive_services.drift(scrip)),
+            'entry_count': len(data),
+            'entries': data,
+        })
+
 
 IncentiveLicenseViewSet = IncentiveLicenseViewSetClass.create_viewset(
     model=IncentiveLicense,
@@ -51,6 +85,7 @@ IncentiveLicenseViewSet = IncentiveLicenseViewSetClass.create_viewset(
                         ('RODTEP', 'RODTEP'),
                         ('ROSTL', 'ROSTL'),
                         ('MEIS', 'MEIS'),
+                        ('SEIS', 'SEIS'),
                     ]
                 },
                 'exporter': {'type': 'fk'},
@@ -102,6 +137,7 @@ IncentiveLicenseViewSet = IncentiveLicenseViewSetClass.create_viewset(
                         ('RODTEP', 'RODTEP'),
                         ('ROSTL', 'ROSTL'),
                         ('MEIS', 'MEIS'),
+                        ('SEIS', 'SEIS'),
                     ]
                 },
                 'license_number': {

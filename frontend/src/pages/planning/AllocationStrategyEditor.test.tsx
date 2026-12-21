@@ -8,6 +8,7 @@ import { SplitAllocationPreview } from "./SplitAllocationPreview";
 vi.mock("@/services/api/planningRuleApi", () => ({
     searchSionImportItems: vi.fn().mockResolvedValue({ items: [], nextPage: null }),
     fetchSionImportItem: vi.fn().mockResolvedValue(null),
+    fetchSionItemGroups: vi.fn().mockResolvedValue([{ import_item: 5, name: "CHEESE", members: [{ id: 21, name: "CREAM" }, { id: 22, name: "BUTTER" }] }]),
 }));
 
 vi.mock("@/api/axios", () => ({
@@ -20,6 +21,27 @@ const render = (ui: React.ReactElement) => {
 };
 
 describe("AllocationStrategyEditor", () => {
+    it("offers the four item strategies and loads an existing product group with its members", async () => {
+        const onChange = vi.fn();
+        render(<AllocationStrategyEditor sionId={7} value={{ strategy: "STANDARD" }} onChange={onChange} />);
+        const select = screen.getByLabelText("Allocation strategy");
+        for (const label of ["Standard (Single Item)", "Item Group (Multiple Items)", "Existing Product Group", "Custom Group"]) {
+            expect(screen.getByRole("option", { name: label })).toBeInTheDocument();
+        }
+        await userEvent.selectOptions(select, "EXISTING_GROUP");
+        expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ strategy: "STANDARD", group_members: [] }));
+    });
+
+    it("selecting an existing group sets its pool item and members", async () => {
+        const onChange = vi.fn();
+        const onName = vi.fn();
+        render(<AllocationStrategyEditor sionId={7} value={{ strategy: "STANDARD", group_members: [], import_item: null }} onChange={onChange} onStandardItemSelected={onName} />);
+        await userEvent.selectOptions(screen.getByLabelText("Allocation strategy"), "EXISTING_GROUP");
+        await userEvent.selectOptions(await screen.findByLabelText("Existing product group"), "5");
+        expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ import_item: 5, group_members: [21, 22], group_member_names: ["CREAM", "BUTTER"] }));
+        expect(onName).toHaveBeenCalledWith("CHEESE");
+    });
+
     it("lets a percentage row pool several items into one group", async () => {
         const onChange = vi.fn();
         render(<AllocationStrategyEditor sionId={7} value={{
@@ -39,7 +61,7 @@ describe("AllocationStrategyEditor", () => {
         const onChange = vi.fn();
         render(<AllocationStrategyEditor sionId={7} value={{ strategy: "STANDARD" }} onChange={onChange} />);
 
-        expect(screen.getByRole("option", { name: "Standard (single item)" })).toBeInTheDocument();
+        expect(screen.getByRole("option", { name: "Standard (Single Item)" })).toBeInTheDocument();
         expect(screen.getByRole("option", { name: "Split by Unit Value" })).toBeInTheDocument();
         expect(screen.getByRole("option", { name: "Split by %" })).toBeInTheDocument();
         await userEvent.selectOptions(screen.getByLabelText("Allocation strategy"), "SPLIT_BY_UNIT_VALUE");

@@ -107,7 +107,7 @@ def _product_identity(item, sion: str | None, classified: dict | None = None) ->
 def _max_unit_prices() -> dict[tuple[int, str], Decimal]:
     """Highest configured unit price per (master item, SION) from active planning rules."""
     prices: dict[tuple[int, str], Decimal] = {}
-    rules = SionPlanningRule.objects.filter(is_active=True).select_related("sion").prefetch_related("percentage_rows", "unit_value_rows")
+    rules = SionPlanningRule.objects.effective_on().filter(is_active=True).select_related("sion").prefetch_related("percentage_rows", "unit_value_rows")
     for rule in rules:
         sion = rule.sion.norm_class
         pairs = []

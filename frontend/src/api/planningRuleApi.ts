@@ -14,6 +14,8 @@ export type SplitAllocationConfig = { algorithm: "SPLIT_BY_UNIT_VALUE"; basis: "
 export type RuleAllocationStrategy = {
     strategy?: PlanningStrategy;
     import_item?: number | null;
+    group_members?: number[];
+    group_member_names?: string[];
     unit_value_rows?: UnitValueRow[];
     percentage_rows?: PercentageRow[];
     config?: SplitAllocationConfig | Record<string, unknown>;
@@ -54,12 +56,15 @@ export type SionPlanningRule = {
     execution_output?: string;
     strategy?: PlanningStrategy;
     import_item?: number | null;
+    group_members?: number[];
+    group_member_names?: string[];
     standard_item_name?: string | null;
     unit_value_rows?: UnitValueRow[];
     percentage_rows?: PercentageRow[];
     percentage_constraint?: string | number | null;
     rule_type?: string;
     cif_restriction_percentage?: string | number | null;
+    effective_from?: string | null;
     output_item?: number | null;
     stable_key?: string | null;
     version?: number;
@@ -88,6 +93,10 @@ function normalizeRule(rule: SionPlanningRule): SionPlanningRule {
 export async function fetchSionPlanningRules(sion: number): Promise<SionPlanningRule[]> {
     const { data } = await api.get("sion-planning-rules/", { params: { sion, is_active: true } });
     return (data?.results ?? data ?? []).map(normalizeRule);
+}
+export type SionItemGroup = { import_item: number; name: string; members: { id: number; name: string }[] };
+export async function fetchSionItemGroups(sion: number): Promise<SionItemGroup[]> {
+    return (await api.get("sion-planning-rules/item-groups/", { params: { sion } })).data;
 }
 export async function createSionPlanningRule(payload: SionPlanningRule): Promise<SionPlanningRule> {
     return (await api.post("sion-planning-rules/", payload)).data;
@@ -271,4 +280,21 @@ export async function fetchSionNormSummaries(): Promise<SionNormSummary[]> {
 }
 export async function fetchSionNormConfiguration(sion: number): Promise<SionNormConfiguration> {
     return (await api.get("sion-planning-rules/norm-configuration/", { params: { sion } })).data;
+}
+
+/** Read-only licence reconciliation. All values are Decimal strings computed by the backend. */
+export type LicenseReconciliation = {
+    license_id: number;
+    license_number: string;
+    kpis: Record<"license_total_cif" | "actual_boe_cif" | "actual_allotment_cif" | "total_actual_used_cif" | "actual_balance_cif" | "new_planned_cif" | "total_accounted_cif" | "final_balance_cif" | "overdrawn_cif", string>;
+    items: Array<{
+        plan_id: number; item_name: string | null; import_item_id: number | null; serial_number: number | null;
+        planned_quantity: string; remaining_quantity: string; unit_price: string; planned_cif_fc: string; remaining_cif_fc: string;
+        actual_boe_quantity: string; actual_boe_cif: string; allotment_quantity: string; allotment_cif: string;
+        rule_id: number | null; rule_name: string | null; rule_effective_from: string | null;
+    }>;
+    exceptions: Array<{ source: string; record_id: number; record_number: string | null; source_item_id: number | null; quantity: string; cif_fc: string; mapping_status: string }>;
+};
+export async function fetchLicenseReconciliation(licenseId: number): Promise<LicenseReconciliation> {
+    return (await api.get("sion-planning-rules/license-reconciliation/", { params: { license_id: licenseId } })).data;
 }

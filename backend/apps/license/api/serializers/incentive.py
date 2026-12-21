@@ -560,6 +560,14 @@ class SionPlanningRuleSerializer(serializers.ModelSerializer):
     cif_restriction_percentage = serializers.DecimalField(
         max_digits=4, decimal_places=2, required=False, allow_null=True
     )
+    # STANDARD rules only: extra items sharing the rule item's plan row (norm-scoped group; see group_membership_sync).
+    group_members = serializers.PrimaryKeyRelatedField(
+        many=True, required=False, queryset=ItemNameModel.objects.filter(is_active=True, is_tombstone=False),
+    )
+    # ISO out (the <input type="date"> needs it; the global DD-MM-YYYY made it blank and failed on save); both accepted in.
+    effective_from = serializers.DateField(
+        format="%Y-%m-%d", input_formats=["%Y-%m-%d", "%d-%m-%Y"], required=False, allow_null=True
+    )
 
     class Meta:
         model = SionPlanningRule
@@ -568,8 +576,8 @@ class SionPlanningRuleSerializer(serializers.ModelSerializer):
             "max_unit_price", "unit", "priority", "is_active", "execution_output",
             "strategy", "import_item", "standard_item_name", "unit_value_rows", "percentage_rows",
             "percentage_constraint", "rule_type", "cif_restriction_percentage",
-            "created_on", "created_by_username", "modified_on",
-            "modified_by_username",
+            "effective_from", "created_on", "created_by_username", "modified_on",
+            "modified_by_username", "group_members",
         )
         read_only_fields = (
             "stable_key", "version", "priority", "created_on", "created_by_username", "modified_on",
@@ -578,6 +586,15 @@ class SionPlanningRuleSerializer(serializers.ModelSerializer):
 
     def validate_cif_restriction_percentage(self, value):
         return _validate_cif_restriction(value, "cif_restriction_percentage")
+
+    def to_representation(self, instance):
+        from apps.license.services.group_membership_sync import members_for
+
+        data = super().to_representation(instance)
+        members = members_for(instance.sion_id, instance.import_item_id) if instance.strategy == "STANDARD" and instance.import_item_id else []
+        data["group_members"] = [m.product_id for m in members]
+        data["group_member_names"] = [m.product.name for m in members]
+        return data
 
     def validate_expression(self, value):
         from apps.license.services.sion_rule_engine import normalize_expression, validate_expression
@@ -626,6 +643,15 @@ class SionPlanningRuleSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {"strategy": "STANDARD strategy does not use unit_value_rows or percentage_rows."}
                 )
+            members = data.get("group_members") or []
+            if len({m.pk for m in members}) != len(members):
+                raise serializers.ValidationError({"group_members": "Each group item may only be selected once."})
+            if members:
+                from apps.license.services.group_membership_sync import validate_members
+                try:
+                    validate_members(sion, [{"import_item": import_item, "group_members": members}])
+                except serializers.ValidationError as exc:
+                    raise serializers.ValidationError({"group_members": exc.detail.get("percentage_rows", exc.detail)})
 
         # SPLIT_BY_UNIT_VALUE: require ≥1 rows, validate SION + bounds
         elif strategy == "SPLIT_BY_UNIT_VALUE":
@@ -689,8 +715,10 @@ class SionPlanningRuleSerializer(serializers.ModelSerializer):
     def create(self, validated_data):
         unit_value_rows = validated_data.pop("unit_value_rows", [])
         percentage_rows = validated_data.pop("percentage_rows", [])
+        group_members = validated_data.pop("group_members", None)
 
         instance = super().create(validated_data)
+        self._sync_rule_group(instance, group_members)
 
         # Create nested rows
         for row_data in unit_value_rows:
@@ -698,6 +726,12 @@ class SionPlanningRuleSerializer(serializers.ModelSerializer):
         self._save_percentage_rows(instance, percentage_rows)
 
         return instance
+
+    def _sync_rule_group(self, instance, members):
+        from apps.license.services.group_membership_sync import sync_group_members
+
+        if instance.strategy == "STANDARD" and instance.import_item_id:
+            sync_group_members(instance.sion, instance.import_item, members, getattr(self.context.get("request"), "user", None))
 
     def _save_percentage_rows(self, instance, percentage_rows):
         from apps.license.services.group_membership_sync import split_group_members, sync_group_members
@@ -711,12 +745,14 @@ class SionPlanningRuleSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         unit_value_rows = validated_data.pop("unit_value_rows", None)
         percentage_rows = validated_data.pop("percentage_rows", None)
+        group_members = validated_data.pop("group_members", None)
 
         # Update main fields (but not via super, since we're in version-append workflow)
         # The view handles version-append; serializer just saves the core fields
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save()
+        self._sync_rule_group(instance, group_members)
 
         # Replace row sets entirely (delete-then-recreate)
         if unit_value_rows is not None:

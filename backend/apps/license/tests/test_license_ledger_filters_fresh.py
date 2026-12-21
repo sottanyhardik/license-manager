@@ -42,7 +42,7 @@ class FreshLicenseLedgerFilterTests(SimpleTestCase):
     def test_license_type_contract_uses_model_choices(self):
         self.assertEqual(
             LICENSE_LEDGER_TYPE_VALUES,
-            {"ALL", "DFIA", "ALL_INCENTIVE", "RODTEP", "ROSTL", "MEIS"},
+            {"ALL", "DFIA", "ALL_INCENTIVE", "RODTEP", "ROSTL", "MEIS", "SEIS"},
         )
 
     def test_license_type_contract_normalizes_supported_values(self):
@@ -56,6 +56,7 @@ class FreshLicenseLedgerFilterTests(SimpleTestCase):
             "rodtep": "RODTEP",
             "rostl": "ROSTL",
             "meis": "MEIS",
+            "seis": "SEIS",
         }
         for supplied, canonical in expected.items():
             with self.subTest(supplied=supplied):
@@ -96,7 +97,7 @@ class FreshLicenseLedgerFilterTests(SimpleTestCase):
         self.assertTrue(no_dfia.query.is_empty())
         self.assertFalse(all_incentive.query.is_empty())
 
-        for concrete_type in ("RODTEP", "ROSTL", "MEIS"):
+        for concrete_type in ("RODTEP", "ROSTL", "MEIS", "SEIS"):
             with self.subTest(concrete_type=concrete_type):
                 no_dfia, incentive = _apply_database_filters(
                     LicenseLedgerFilters(license_type=concrete_type), None,

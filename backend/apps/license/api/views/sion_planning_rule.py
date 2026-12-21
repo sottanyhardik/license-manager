@@ -295,6 +295,24 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
         response["Cache-Control"] = "no-store"
         return response
 
+    @action(detail=False, methods=("get",), url_path="item-groups")
+    def item_groups(self, request):
+        """Read-only: existing active item groups (pool item + members) configured for one SION."""
+        from apps.core.models import ItemNameChildMembership, ItemNameNormMembership
+        try:
+            sion_id = int(request.query_params.get("sion", ""))
+        except (TypeError, ValueError):
+            return Response({"sion": "A valid SION id is required."}, status=status.HTTP_400_BAD_REQUEST)
+        groups = []
+        for m in ItemNameNormMembership.objects.filter(norm_id=sion_id, is_active=True).select_related("parent").order_by("parent__name"):
+            kids = ItemNameChildMembership.objects.filter(norm_parent=m, is_active=True).select_related("product").order_by("product__name")
+            if kids:
+                groups.append({
+                    "import_item": m.parent_id, "name": m.parent.name,
+                    "members": [{"id": k.product_id, "name": k.product.name} for k in kids],
+                })
+        return Response(groups)
+
     @action(detail=False, methods=("get",), url_path="norm-summary")
     def norm_summary(self, request):
         """Read-only: one row per active/configured norm for the /planning list."""
@@ -358,6 +376,8 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
             for field in (
                 "name", "expression", "max_unit_price", "unit", "is_active",
                 "execution_output", "import_item", "strategy",
+                "percentage_constraint", "rule_type",
+                "cif_restriction_percentage", "rule_group_id",
             )
         }
         with transaction.atomic():
@@ -373,6 +393,9 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
             )
             if not created.is_active:
                 SionRulePriorityService.normalize(current.sion_id)
+            if created.strategy == "STANDARD" and created.import_item_id:
+                from apps.license.services.group_membership_sync import sync_group_members
+                sync_group_members(created.sion, created.import_item, serializer.validated_data.get("group_members"), request.user)
             if unit_value_rows is None:
                 unit_value_rows = [
                     {"import_item": row.import_item, "min_unit_price": row.min_unit_price,
@@ -822,6 +845,19 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
             )
 
         return license_obj, next(iter(unique_sion_ids))
+
+    @action(detail=False, methods=("get",), url_path="license-reconciliation")
+    def license_reconciliation(self, request):
+        """Read-only licence KPI/item/exception reconciliation (no writes)."""
+        raw = request.query_params.get("license_id")
+        if not raw or not str(raw).isdigit():
+            return Response({"code": "LICENSE_ID_REQUIRED", "detail": "license_id is required."},
+                            status=status.HTTP_400_BAD_REQUEST)
+        from apps.license.services.license_planning_reconciliation import reconcile_license_planning
+        if not LicenseDetailsModel.objects.filter(pk=int(raw)).exists():
+            return Response({"code": "LICENSE_NOT_FOUND", "detail": "License not found."},
+                            status=status.HTTP_404_NOT_FOUND)
+        return Response(reconcile_license_planning(int(raw)))
 
     @action(detail=False, methods=("post",), url_path="plan-license")
     def plan_license(self, request):

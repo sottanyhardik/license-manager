@@ -239,8 +239,8 @@ def _entitlement_targets(sion: str | None, text: str, hsn: str | None = None) ->
 def _ruled_items(sion_id: int | None) -> set[int]:
     if not sion_id:
         return set()
-    ids = set(SionPlanningRule.objects.filter(sion_id=sion_id, is_active=True, import_item__isnull=False).values_list("import_item_id", flat=True))
-    rules = SionPlanningRule.objects.filter(sion_id=sion_id, is_active=True).prefetch_related("percentage_rows", "unit_value_rows")
+    ids = set(SionPlanningRule.objects.effective_on().filter(sion_id=sion_id, is_active=True, import_item__isnull=False).values_list("import_item_id", flat=True))
+    rules = SionPlanningRule.objects.effective_on().filter(sion_id=sion_id, is_active=True).prefetch_related("percentage_rows", "unit_value_rows")
     for rule in rules:
         ids.update(r.import_item_id for r in rule.percentage_rows.all())
         ids.update(r.import_item_id for r in rule.unit_value_rows.all())

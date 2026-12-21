@@ -291,7 +291,7 @@ class SionPlanningExecutionService:
     def resolve_configuration(cls, sion) -> ResolvedPlannerConfiguration:
         from apps.license.models import SionPlanningProfile, SionPlanningRule
 
-        active_rules = list(SionPlanningRule.objects.filter(
+        active_rules = list(SionPlanningRule.objects.effective_on().filter(
             sion=sion, is_active=True,
         ).order_by("priority", "-version", "-pk"))
         # A rule edit is version-appended.  Legacy/manual data can contain
@@ -1189,7 +1189,7 @@ class SionPlanningExecutionService:
         from apps.license.models import SionPlanningRule
 
         # NEW ARCHITECTURE: Check for rules with strategy set (new dispatch path)
-        active_rules = list(SionPlanningRule.objects.filter(sion=sion, is_active=True).order_by("priority"))
+        active_rules = list(SionPlanningRule.objects.effective_on().filter(sion=sion, is_active=True).order_by("priority"))
         if active_rules:
             # A blank persisted strategy is the backwards-compatible spelling
             # of STANDARD, never permission to dispatch to a second planner.
@@ -1414,7 +1414,12 @@ class SionPlanningExecutionService:
                 })
 
         existing_by_license: dict[int, list[dict[str, Any]]] = {pk: [] for pk in ids}
-        current_rows = LicenseItemPlan.objects.filter(license_id__in=ids).values(
+        current_rows = LicenseItemPlan.objects.filter(
+            license_id__in=ids,
+            is_active=True,
+            is_deleted=False,
+            is_cancelled=False,
+        ).values(
             "license_id", "import_item_id", "item_name_id", "planned_quantity",
             "unit_price", "planned_cif_fc", "remaining_quantity", "remaining_cif_fc",
             "note", "planning_rule_id", "planning_rule_version", "planning_rule_priority",

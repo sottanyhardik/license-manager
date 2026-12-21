@@ -121,6 +121,9 @@ export default function LicensePlanningWorkspace() {
     const [sion, setSion] = useState<number | null>(null); const [rules, setRules] = useState<SionPlanningRule[]>([]); const [draft, setDraft] = useState<SionPlanningRule | null>(null); const [selectedRuleId, setSelectedRuleId] = useState<number | null>(Number(params.get("rule")) || null); const [activeTab, setActiveTab] = useState<NormTabId>(normalizeTab(params.get("view") || params.get("tab"))); const [ruleSearch, setRuleSearch] = useState(""); const [normSearch, setNormSearch] = useState(params.get("q") ?? ""); const [normStatusFilter, setNormStatusFilter] = useState(params.get("status") ?? "all"); const [configFilter, setConfigFilter] = useState(params.get("config") ?? "all"); const [strategyFilter, setStrategyFilter] = useState("all"); const [statusFilter, setStatusFilter] = useState("all"); const [pendingSion, setPendingSion] = useState<number | null | undefined>(undefined); const [confirmDeleteRule, setConfirmDeleteRule] = useState<SionPlanningRule | null>(null); const [busy, setBusy] = useState<"save" | "test" | "preview" | "plan-new" | "plan-all" | "deactivate" | "reorder" | "delete" | null>(null); const [preview, setPreview] = useState<SionPlanningPreview | null>(null); const [error, setError] = useState(""); const [loading, setLoading] = useState(false); const [draggedRuleId, setDraggedRuleId] = useState<number | null>(null);
     const [config, setConfig] = useState<SionNormConfiguration | null>(null);
     const [allocationDraft, setAllocationDraft] = useState<RuleAllocationStrategy | null>(null);
+    // Deep-link rule (?rule=): the no-norm reset clears selectedRuleId before norms load, so remember it and apply once when rules arrive.
+    const liveParamsRef = useRef(params); liveParamsRef.current = params;
+    const initialRuleRef = useRef<number | null>(Number(params.get("rule")) || null);
     const requestedLicenseNumber = params.get("license");
     const requestedSion = params.get("sion");
     const requestedLicenseId = Number(params.get("license_id") || params.get("licence_id") || "") || null;
@@ -141,7 +144,7 @@ export default function LicensePlanningWorkspace() {
     // Fetch the norm list once; the request has no dependency on the URL.
     useEffect(() => { void loadNorms(); }, [loadNorms]);
     useEffect(() => { if (!requestedLicenseNumber || !requestedSion) return; setLoading(true); previewScopedSionPlan(requestedLicenseNumber, requestedSion).then(setScopedPreview).catch((e) => setError(e?.response?.data?.error || "Unable to preview the exact licence/SION selection.")).finally(() => setLoading(false)); }, [requestedLicenseNumber, requestedSion]);
-    useEffect(() => { if (!sion) { setRules([]); setDraft(null); setSelectedRuleId(null); setPreview(null); setConfig(null); return; } setLoading(true); setError(""); setDraft(null); setPreview(null); setConfig(null); void loadConfig(sion); fetchSionPlanningRules(sion).then((rows) => { const ordered = [...rows].sort((a, b) => a.priority - b.priority); setRules(ordered); setSelectedRuleId((current) => ordered.some((rule) => rule.id === current) ? current : ordered[0]?.id ?? null); }).catch(() => setError("Unable to load planning rules.")).finally(() => setLoading(false)); }, [sion, loadConfig]);
+    useEffect(() => { if (!sion) { setRules([]); setDraft(null); setSelectedRuleId(null); setPreview(null); setConfig(null); return; } setLoading(true); setError(""); setDraft(null); setPreview(null); setConfig(null); void loadConfig(sion); fetchSionPlanningRules(sion).then((rows) => { const ordered = [...rows].sort((a, b) => a.priority - b.priority); setRules(ordered); const deepLinked = Number(liveParamsRef.current.get("rule")) || initialRuleRef.current; initialRuleRef.current = null; setSelectedRuleId((current) => { const wanted = current ?? deepLinked; return ordered.some((rule) => rule.id === wanted) ? wanted : ordered[0]?.id ?? null; }); }).catch(() => setError("Unable to load planning rules.")).finally(() => setLoading(false)); }, [sion, loadConfig]);
     useEffect(() => {
         const next = normalizeTab(params.get("view") || params.get("tab"));
         setActiveTab((current) => current === next ? current : next);
@@ -152,6 +155,8 @@ export default function LicensePlanningWorkspace() {
         const allocation = {
             strategy: draft.strategy,
             import_item: draft.import_item,
+            group_members: draft.group_members,
+            group_member_names: draft.group_member_names,
             unit_value_rows: draft.unit_value_rows,
             percentage_rows: draft.percentage_rows,
         };
@@ -160,6 +165,8 @@ export default function LicensePlanningWorkspace() {
             setSavedAllocation({
                 strategy: savedDraft.strategy,
                 import_item: savedDraft.import_item,
+                group_members: savedDraft.group_members,
+                group_member_names: savedDraft.group_member_names,
                 unit_value_rows: savedDraft.unit_value_rows,
                 percentage_rows: savedDraft.percentage_rows,
             });
@@ -208,7 +215,7 @@ export default function LicensePlanningWorkspace() {
     const changeAllocationStrategy = (next: any) => {
         setAllocationDraft(next);
         if (draft) {
-            setDraft({ ...draft, strategy: next.strategy, import_item: next.import_item, unit_value_rows: next.unit_value_rows, percentage_rows: next.percentage_rows });
+            setDraft({ ...draft, strategy: next.strategy, import_item: next.import_item, group_members: next.group_members, group_member_names: next.group_member_names, unit_value_rows: next.unit_value_rows, percentage_rows: next.percentage_rows });
         }
     };
     // PLAN/Preview execute saved active database rules only. Keep the UI gate
@@ -228,11 +235,13 @@ export default function LicensePlanningWorkspace() {
             unit_price: Number(row.unit_price || 0).toFixed(2),
             ...(row.max_quantity != null ? { max_quantity: row.max_quantity } : {}),
             ...(row.priority != null ? { priority: row.priority } : {}),
+            ...(row.group_members ? { group_members: row.group_members } : {}),
         }));
         const payload = {
             ...ruleFields,
             strategy: allocationDraft.strategy,
             import_item: allocationDraft.import_item,
+            ...(allocationDraft.strategy === "STANDARD" ? { group_members: allocationDraft.group_members ?? [] } : {}),
             unit_value_rows: allocationDraft.unit_value_rows,
             percentage_rows: percentageRows,
         };
@@ -379,7 +388,7 @@ export default function LicensePlanningWorkspace() {
                                     </select>
                                     <p className="mt-1 text-[10px] text-muted-foreground">Skip planning if debited + allotted CIF exceeds this % of item total CIF</p>
                                 </div>
-                                <label className="flex items-center gap-2 self-end pb-2 text-xs"><input aria-label="Rule active" type="checkbox" checked={draft.is_active} onChange={(e) => setDraft({ ...draft, is_active: e.target.checked })} />Active</label>
+                                <div><label className="text-xs">Effective From</label><input aria-label="Rule effective from" type="date" value={draft.effective_from ?? ""} onChange={(e) => setDraft({ ...draft, effective_from: e.target.value || null })} className="mt-1 h-9 w-full rounded-md border px-2" /><p className="mt-1 text-[10px] text-muted-foreground">Blank = always effective</p></div><label className="flex items-center gap-2 self-end pb-2 text-xs"><input aria-label="Rule active" type="checkbox" checked={draft.is_active} onChange={(e) => setDraft({ ...draft, is_active: e.target.checked })} />Active</label>
                             </div>
 
                         </div>
@@ -388,7 +397,7 @@ export default function LicensePlanningWorkspace() {
                     </div>
                     <p aria-live="polite" className={`px-4 pb-4 text-xs ${hasValidationErrors(formErrors) ? "text-destructive" : hasUnsavedChanges ? "text-amber-700" : "text-muted-foreground"}`}>{hasValidationErrors(formErrors) ? (formErrors.percentage_rows ?? "Validation needs attention") : hasUnsavedChanges ? "Unsaved changes" : "No changes yet"}</p>
                 </> : selectedRule ? <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5">
-                    <section><h3 className="text-sm font-semibold">Overview</h3><dl className="mt-2 grid grid-cols-2 gap-4 text-sm"><div><dt className="text-xs text-muted-foreground">Rule Name</dt><dd className="font-medium">{selectedRule.name}</dd></div><div><dt className="text-xs text-muted-foreground">Maximum Price</dt><dd className="font-medium">${selectedRule.max_unit_price}/{selectedRule.unit}</dd></div><div><dt className="text-xs text-muted-foreground">Status</dt><dd><Badge variant={selectedRule.is_active ? "default" : "secondary"}>{selectedRule.is_active ? "Active" : "Draft"}</Badge></dd></div><div><dt className="text-xs text-muted-foreground">Priority</dt><dd>#{selectedRule.priority}</dd></div><div className="col-span-2"><dt className="text-xs text-muted-foreground">Stable identifier</dt><dd className="font-mono text-xs">{selectedRule.stable_key ?? "Not assigned"}</dd></div></dl></section>
+                    <section><h3 className="text-sm font-semibold">Overview</h3><dl className="mt-2 grid grid-cols-2 gap-4 text-sm"><div><dt className="text-xs text-muted-foreground">Rule Name</dt><dd className="font-medium">{selectedRule.name}</dd></div><div><dt className="text-xs text-muted-foreground">Maximum Price</dt><dd className="font-medium">${selectedRule.max_unit_price}/{selectedRule.unit}</dd></div><div><dt className="text-xs text-muted-foreground">Status</dt><dd><Badge variant={selectedRule.is_active ? "default" : "secondary"}>{selectedRule.is_active ? "Active" : "Draft"}</Badge></dd></div><div><dt className="text-xs text-muted-foreground">Priority</dt><dd>#{selectedRule.priority}</dd></div><div><dt className="text-xs text-muted-foreground">Effective from</dt><dd>{selectedRule.effective_from ?? "Always (no date)"}</dd></div><div className="col-span-2"><dt className="text-xs text-muted-foreground">Stable identifier</dt><dd className="font-mono text-xs">{selectedRule.stable_key ?? "Not assigned"}</dd></div></dl></section>
                     <section><h3 className="text-sm font-semibold">Strategy</h3><p className="mt-2 text-sm">{strategyLabel(selectedRule.strategy)}{selectedRule.standard_item_name ? ` — ${selectedRule.standard_item_name}` : ""}</p></section>
                     <section><h3 className="text-sm font-semibold">Import Items / Allocations</h3>{selectedRule.percentage_rows?.length ? <table className="mt-2 w-full text-sm"><thead className="text-left text-xs text-muted-foreground"><tr><th>Item</th><th>Percentage</th><th>Unit Price</th></tr></thead><tbody>{selectedRule.percentage_rows.map((row, index) => <tr key={index} className="border-t"><td className="py-2">Item #{row.import_item}</td><td>{row.percentage}%</td><td>${row.unit_price}/{selectedRule.unit}</td></tr>)}</tbody></table> : <p className="mt-2 text-sm">{selectedRule.standard_item_name ?? "No import item configured."}</p>}</section>
                     <section><h3 className="text-sm font-semibold">Match Logic</h3><div className="mt-2 rounded-lg bg-muted/30 p-3"><MatchLogicView group={selectedRule.expression} /></div></section>

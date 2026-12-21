@@ -61,7 +61,6 @@ CORE_DOMAIN_IMPORT_BASELINE = {
     ("core/management/commands/merge_item_name_duplicates.py", "apps.license.models"),
     ("core/management/commands/merge_norm_suffixed_item_names.py", "apps.license.models"),
     ("core/management/commands/report_fetch.py", "apps.license.models"),
-    ("core/management/commands/seed_e132_plan_items.py", "apps.license.services.e132_plan"),
     ("core/management/commands/verify_item_name_merge.py", "apps.allotment.models"),
     ("core/management/commands/verify_item_name_merge.py", "apps.bill_of_entry.models"),
     ("core/management/commands/verify_item_name_merge.py", "apps.license.models"),

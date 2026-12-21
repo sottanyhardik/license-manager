@@ -351,7 +351,12 @@ class LicenseLedgerViewSet(viewsets.GenericViewSet):
         if not trade or not trade.lines.filter(sr_number__license__ledger_package_items__job=job).exists():
             raise Http404
         key, evidence = str(request.data.get('source_storage_key') or ''), request.data.get('evidence')
-        if not key or not isinstance(evidence, dict) or not default_storage.exists(key):
+        # The key is client input: only an unreferenced file in the purchase-invoice folder
+        # may be an orphan, never another user's package or any other stored document.
+        if (not key.startswith('trade/purchase_invoices/') or '..' in key
+                or LicenseTrade.objects.filter(purchase_invoice_copy=key).exists()):
+            raise ValidationError({'source_storage_key': 'Not a valid orphan candidate.'})
+        if not isinstance(evidence, dict) or not default_storage.exists(key):
             raise ValidationError({'source_storage_key': 'An existing candidate and exact evidence are required.'})
         with default_storage.open(key, 'rb') as candidate:
             content = candidate.read()
@@ -475,17 +480,17 @@ class LicenseLedgerViewSet(viewsets.GenericViewSet):
         from rest_framework.exceptions import APIException, ValidationError
 
         requested_type = str(license_type or 'AUTO').strip().upper()
-        allowed_types = {'AUTO', 'DFIA', 'INCENTIVE', 'ALL_INCENTIVE', 'RODTEP', 'ROSTL', 'MEIS'}
+        allowed_types = {'AUTO', 'DFIA', 'INCENTIVE', 'ALL_INCENTIVE', 'RODTEP', 'ROSTL', 'MEIS', 'SEIS'}
         if requested_type not in allowed_types:
             raise ValidationError({'license_type': f"Invalid license type '{license_type}'."})
 
         if requested_type == 'DFIA':
             found_type, license_obj = self._find_license_by_id_or_number(license_ref, True, False)
-        elif requested_type in {'INCENTIVE', 'ALL_INCENTIVE', 'RODTEP', 'ROSTL', 'MEIS'}:
+        elif requested_type in {'INCENTIVE', 'ALL_INCENTIVE', 'RODTEP', 'ROSTL', 'MEIS', 'SEIS'}:
             found_type, license_obj = self._find_license_by_id_or_number(license_ref, False, True)
         else:
             found_type, license_obj = self._find_license_by_id_or_number(license_ref, True, True)
-        if (license_obj and requested_type in {'RODTEP', 'ROSTL', 'MEIS'}
+        if (license_obj and requested_type in {'RODTEP', 'ROSTL', 'MEIS', 'SEIS'}
                 and found_type != requested_type):
             license_obj = None
         if not license_obj:

@@ -936,7 +936,7 @@ def _get_license_object(license_id: int, license_type: str):
                 .prefetch_related('export_license__norm_class')
                 .get(id=license_id)
             )
-        elif license_type in ['INCENTIVE', 'RODTEP', 'ROSTL', 'MEIS']:
+        elif license_type in ['INCENTIVE', 'RODTEP', 'ROSTL', 'MEIS', 'SEIS']:
             return (
                 IncentiveLicense.objects
                 .select_related('exporter', 'port_code')

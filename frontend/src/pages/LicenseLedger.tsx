@@ -761,6 +761,7 @@ export default function LicenseLedger() {
                                     <SelectItem value="RODTEP">RODTEP</SelectItem>
                                     <SelectItem value="ROSTL">ROSTL</SelectItem>
                                     <SelectItem value="MEIS">MEIS</SelectItem>
+                                    <SelectItem value="SEIS">SEIS</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>

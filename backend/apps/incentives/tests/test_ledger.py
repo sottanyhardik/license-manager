@@ -78,3 +78,40 @@ def test_sale_line_posts_transfer_out_and_removal_restores(scrip):
     tl.delete()
     scrip.refresh_from_db()
     assert scrip.balance_value == services.balance(scrip.pk) == Decimal("1000.00")
+
+
+def test_seis_is_a_valid_incentive_type(scrip):
+    scrip.license_type = "SEIS"
+    scrip.full_clean()
+
+
+@pytest.mark.django_db
+def test_ledger_endpoint_read_only_balance_and_drift(scrip, django_user_model):
+    # save() syncs ISSUE=license_value(1000); post a utilisation to create drift
+    scrip.license_value = Decimal('1000.00')
+    scrip.save()
+    from rest_framework.test import APIClient
+    from django.contrib.auth.models import Group
+    user = django_user_model.objects.create_user(username='incviewer', password='x')
+    g, _ = Group.objects.get_or_create(name='INCENTIVE_LICENSE_VIEWER')
+    user.groups.add(g)
+    client = APIClient()
+    client.force_authenticate(user)
+    services.post(scrip, E.UTILISATION, '40.00', scrip.license_date, 'k2')
+    res = client.get(f'/api/incentive-licenses/{scrip.pk}/ledger/')
+    assert res.status_code == 200
+    assert res.data['ledger_balance'] == '960.00'
+    assert res.data['stored_balance_value'] == '1000.00'
+    assert res.data['drift'] == '-40.00'
+    assert res.data['entry_count'] == 2
+    assert res.data['entries'][1]['entry_type'] == 'UTILISATION'
+
+
+@pytest.mark.django_db
+def test_ledger_endpoint_requires_role(scrip, django_user_model):
+    from rest_framework.test import APIClient
+    user = django_user_model.objects.create_user(username='norole', password='x')
+    client = APIClient()
+    client.force_authenticate(user)
+    res = client.get(f'/api/incentive-licenses/{scrip.pk}/ledger/')
+    assert res.status_code == 403

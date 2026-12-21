@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { GroupMembersSelect } from "./GroupMembersSelect";
-import { PlanningStrategy, UnitValueRow, PercentageRow } from "@/services/api/planningRuleApi";
+import { PlanningStrategy, UnitValueRow, PercentageRow, SionItemGroup, fetchSionItemGroups } from "@/services/api/planningRuleApi";
 import { SionImportItemAsyncSelect } from "./SionAsyncItemSelect";
 
 interface Props {
@@ -23,6 +23,19 @@ export function AllocationStrategyEditor({
   onStandardItemSelected,
 }: Props) {
   const strategy = value.strategy || "STANDARD";
+  // UI-only mode: the three group modes are all STANDARD rules whose item carries group members.
+  const [groupMode, setGroupMode] = useState<GroupMode | null>(null);
+  const mode: StrategyMode = strategy !== "STANDARD" ? strategy : groupMode ?? (value.group_members?.length ? "ITEM_GROUP" : "STANDARD");
+  const handleModeChange = (next: StrategyMode) => {
+    if (next === "ITEM_GROUP" || next === "EXISTING_GROUP" || next === "CUSTOM_GROUP" || next === "STANDARD") {
+      setGroupMode(next === "STANDARD" ? null : next);
+      if (strategy === "STANDARD") onChange({ ...value, group_members: [], group_member_names: [], ...(next === "STANDARD" ? {} : { import_item: null }) });
+      else handleStrategyChange("STANDARD");
+    } else {
+      setGroupMode(null);
+      handleStrategyChange(next);
+    }
+  };
   const [showStrategyWarning, setShowStrategyWarning] = useState(false);
   const [pendingStrategy, setPendingStrategy] = useState<PlanningStrategy | null>(null);
 
@@ -47,12 +60,15 @@ export function AllocationStrategyEditor({
         <label className="mb-1 block text-xs font-semibold text-foreground">Strategy</label>
         <select
           aria-label="Allocation strategy"
-          value={strategy}
-          onChange={(e) => handleStrategyChange(e.target.value as PlanningStrategy)}
+          value={mode}
+          onChange={(e) => handleModeChange(e.target.value as StrategyMode)}
           disabled={disabled}
           className="h-8 rounded-md border border-input bg-background px-2 text-sm text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <option value="STANDARD">Standard (single item)</option>
+          <option value="STANDARD">Standard (Single Item)</option>
+          <option value="ITEM_GROUP">Item Group (Multiple Items)</option>
+          <option value="EXISTING_GROUP">Existing Product Group</option>
+          <option value="CUSTOM_GROUP">Custom Group</option>
           <option value="SPLIT_BY_UNIT_VALUE">Split by Unit Value</option>
           <option value="SPLIT_BY_PERCENT">Split by %</option>
         </select>
@@ -80,7 +96,7 @@ export function AllocationStrategyEditor({
         </div>
       )}
 
-      {strategy === "STANDARD" && (
+      {mode === "STANDARD" && (
         <StandardStrategySection
           sionId={sionId ?? 0}
           importItem={value.import_item || null}
@@ -89,6 +105,18 @@ export function AllocationStrategyEditor({
           disabled={disabled}
           error={errors.import_item}
           className="max-w-md"
+        />
+      )}
+
+      {(mode === "ITEM_GROUP" || mode === "EXISTING_GROUP" || mode === "CUSTOM_GROUP") && (
+        <ItemGroupSection
+          sionId={sionId ?? 0}
+          mode={mode}
+          value={value}
+          onChange={onChange}
+          onName={onStandardItemSelected}
+          disabled={disabled}
+          errors={errors}
         />
       )}
 
@@ -115,6 +143,88 @@ export function AllocationStrategyEditor({
         />
       )}
     </section>
+  );
+}
+
+type GroupMode = "ITEM_GROUP" | "EXISTING_GROUP" | "CUSTOM_GROUP";
+type StrategyMode = PlanningStrategy | GroupMode;
+
+interface ItemGroupSectionProps {
+  sionId: number;
+  mode: GroupMode;
+  value: any;
+  onChange: (value: any) => void;
+  onName?: (name: string) => void;
+  disabled?: boolean;
+  errors: Record<string, string>;
+}
+
+/** A group is one pool item (owns the plan row) plus member items; stored as norm-scoped memberships. */
+function ItemGroupSection({ sionId, mode, value, onChange, onName, disabled = false, errors }: ItemGroupSectionProps) {
+  const [groups, setGroups] = useState<SionItemGroup[]>([]);
+  const [primaryName, setPrimaryName] = useState("");
+  const [customName, setCustomName] = useState("");
+  const members: number[] = value.group_members ?? [];
+  const names: string[] = value.group_member_names ?? [];
+  useEffect(() => {
+    if (mode !== "EXISTING_GROUP" || !sionId) return;
+    let live = true;
+    fetchSionItemGroups(sionId).then((rows) => { if (live) setGroups(rows); }).catch(() => { if (live) setGroups([]); });
+    return () => { live = false; };
+  }, [mode, sionId]);
+  const derive = (primary: string, memberNames: string[]) =>
+    onName?.(mode === "CUSTOM_GROUP" && customName ? customName.toUpperCase() : [primary, ...memberNames].filter(Boolean).join(" ").toUpperCase() + (memberNames.length ? " GROUP" : ""));
+  const pickGroup = (itemId: number) => {
+    const group = groups.find((g) => g.import_item === itemId);
+    if (!group) return onChange({ ...value, import_item: null, group_members: [], group_member_names: [] });
+    setPrimaryName(group.name);
+    onChange({ ...value, import_item: group.import_item, group_members: group.members.map((m) => m.id), group_member_names: group.members.map((m) => m.name) });
+    onName?.(group.name);
+  };
+  return (
+    <div className="max-w-md space-y-3">
+      {mode === "EXISTING_GROUP" && (
+        <div>
+          <label className="block text-sm font-medium">Select Product Group</label>
+          <select aria-label="Existing product group" disabled={disabled} value={value.import_item ?? ""} onChange={(e) => pickGroup(Number(e.target.value))}
+            className="mt-1 h-8 w-full rounded-md border border-input bg-background px-2 text-sm">
+            <option value="">{groups.length ? "Select a group..." : "No groups configured for this SION"}</option>
+            {groups.map((g) => <option key={g.import_item} value={g.import_item}>{g.name} ({g.members.length + 1} items)</option>)}
+          </select>
+        </div>
+      )}
+      {mode === "CUSTOM_GROUP" && (
+        <div>
+          <label className="block text-sm font-medium" htmlFor="custom-group-name">Group Name</label>
+          <input id="custom-group-name" disabled={disabled} value={customName} className="mt-1 h-8 w-full rounded-md border border-input bg-background px-2 text-sm"
+            onChange={(e) => { setCustomName(e.target.value); onName?.(e.target.value.toUpperCase()); }} />
+          <p className="mt-1 text-[10px] text-muted-foreground">Used as the rule name. The group is saved with the rule; choosing the same primary item again reuses it.</p>
+        </div>
+      )}
+      {mode !== "EXISTING_GROUP" && (
+        <div className="space-y-2">
+          <label className="block text-sm font-medium">Primary item (owns the plan row)</label>
+          <SionImportItemAsyncSelect
+            sionId={sionId}
+            value={value.import_item || null}
+            onChange={(itemId, item) => { setPrimaryName(item?.name ?? ""); onChange({ ...value, import_item: itemId }); if (item) derive(item.name, names); }}
+            disabled={disabled}
+            error={errors.import_item}
+            placeholder="Search import item..."
+          />
+        </div>
+      )}
+      <GroupMembersSelect
+        value={members}
+        names={names}
+        excludeIds={value.import_item ? [value.import_item] : []}
+        disabled={disabled}
+        ariaLabel="Group items"
+        onChange={(ids, memberNames) => { onChange({ ...value, group_members: ids, group_member_names: memberNames }); derive(primaryName, memberNames); }}
+      />
+      <p className="text-xs text-muted-foreground" aria-live="polite">Selected Items: {members.length + (value.import_item ? 1 : 0)}</p>
+      {errors.group_members && <p role="alert" className="text-sm text-destructive">{errors.group_members}</p>}
+    </div>
   );
 }
 

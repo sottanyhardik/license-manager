@@ -71,7 +71,7 @@ def resolve_targets_for_source(source_item, cache: dict | None = None) -> Target
     rules_by_sion = cache.setdefault("rules", {})
     if sion_ids[0] not in rules_by_sion:
         rules_by_sion[sion_ids[0]] = list(
-            SionPlanningRule.objects.filter(sion_id=sion_ids[0], is_active=True)
+            SionPlanningRule.objects.effective_on().filter(sion_id=sion_ids[0], is_active=True)
             .select_related("import_item")
             .prefetch_related("import_item__norms", "unit_value_rows__import_item__norms", "percentage_rows__import_item__norms")
         )

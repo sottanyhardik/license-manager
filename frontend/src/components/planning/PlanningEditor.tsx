@@ -747,6 +747,10 @@ export default function PlanningEditor({
                 status?: "FEASIBLE" | "SHORT" | "UNPLANNED" | "BLOCKED_UNIT_MISMATCH";
                 presentation_status?: string;
                 operational_status?: Group["operational_status"];
+                reconciled_totals?: {
+                    original_quantity: string; original_cif_fc: string; used_quantity: string; used_cif_fc: string;
+                    remaining_quantity: string; remaining_cif_fc: string; manual_required: boolean;
+                };
             }[] = Array.isArray(license?.plan_utilization) ? license.plan_utilization : [];
 
             const built: Group[] = groupRows.map((grp) => {
@@ -809,31 +813,18 @@ export default function PlanningEditor({
                     operational_status: grp.operational_status,
                     presentation_status: grp.presentation_status,
                 };
-                const reconciledSplits = splits.filter((split) =>
-                    split.remaining_quantity != null && split.remaining_cif != null,
-                );
-                if (reconciledSplits.length > 0) {
+                // Group totals are computed once on the backend (`reconciled_totals`); never summed here.
+                const totals = grp.reconciled_totals;
+                if (totals) {
                     group.has_plan = true;
                     group.has_reconciliation = true;
-                    group.original_planned_quantity = splits.reduce(
-                        (sum, split) => sum + num(split.theoretical_quantity ?? split.reconciled_planned_quantity ?? split.planned_quantity), 0,
-                    );
-                    group.original_planned_cif_fc = splits.reduce(
-                        (sum, split) => sum + num(split.theoretical_cif ?? split.reconciled_planned_cif ?? split.planned_cif_fc), 0,
-                    );
-                    group.used_planned_quantity = splits.reduce((sum, split) => sum + num(split.effective_used_quantity), 0);
-                    group.used_planned_cif_fc = splits.reduce((sum, split) => sum + num(split.effective_used_cif), 0);
-                    group.remaining_planned_quantity = splits.reduce(
-                        (sum, split) => sum + num(split.remaining_quantity), 0,
-                    );
-                    group.remaining_planned_cif_fc = splits.reduce(
-                        (sum, split) => sum + num(split.remaining_cif), 0,
-                    );
-                    group.reconciliation_manual_required = splits.some((split) =>
-                        split.reconciliation_status === "MANUAL_PLANNING_REQUIRED"
-                        || num(split.excess_quantity) > 1e-6
-                        || num(split.excess_cif) > 1e-6,
-                    );
+                    group.original_planned_quantity = Number(totals.original_quantity);
+                    group.original_planned_cif_fc = Number(totals.original_cif_fc);
+                    group.used_planned_quantity = Number(totals.used_quantity);
+                    group.used_planned_cif_fc = Number(totals.used_cif_fc);
+                    group.remaining_planned_quantity = Number(totals.remaining_quantity);
+                    group.remaining_planned_cif_fc = Number(totals.remaining_cif_fc);
+                    group.reconciliation_manual_required = totals.manual_required;
                 } else if (grp.has_plan) {
                     group.has_plan = true;
                     group.original_planned_quantity  = Number(grp.original_quantity ?? 0);

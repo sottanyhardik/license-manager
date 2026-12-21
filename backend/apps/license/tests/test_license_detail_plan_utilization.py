@@ -160,3 +160,34 @@ def test_operational_reconciliation_kpi_identities_and_overdrawn(
     assert d["final_balance_cif"] == d["license_total_cif"] - d["total_accounted_cif"]
     assert d["overdrawn_cif"] == max(d["total_accounted_cif"] - d["license_total_cif"], 0)
     assert d["overdrawn_cif"] > 0 and d["final_balance_cif"] == -d["overdrawn_cif"]
+
+
+@pytest.mark.django_db
+def test_group_reconciled_totals_equal_sum_of_plan_line_values(viewer, license_with_split_serials):
+    """Group totals come from the backend and equal the per-line plan API values (no client sum)."""
+    license_obj = license_with_split_serials
+    source = license_obj.import_license.order_by("pk").first()
+    for qty in ("5.000", "3.000"):
+        LicenseItemPlan.objects.create(
+            license=license_obj, import_item=source, planned_quantity=Decimal(qty),
+            unit_price=Decimal("2.00"), planned_cif_fc=Decimal(qty) * 2,
+        )
+    client = _client_for_user(viewer)
+    detail = client.get(reverse("license:licenses-detail", args=[license_obj.pk])).data
+    group = next(r for r in detail["plan_utilization"] if source.pk in r["member_ids"])
+    totals = group["reconciled_totals"]
+    lines = client.get(f"/api/license-item-plans/?license={license_obj.pk}&page_size=200").json()
+    lines = lines.get("results", lines)
+    assert len(lines) == 2
+
+    def total(key):
+        return sum((Decimal(line[key]) for line in lines), Decimal("0"))
+
+    assert Decimal(totals["original_quantity"]) == total("theoretical_quantity") == Decimal("8.000")
+    assert Decimal(totals["original_cif_fc"]) == total("theoretical_cif")
+    assert Decimal(totals["used_quantity"]) == total("effective_used_quantity")
+    assert Decimal(totals["remaining_quantity"]) == total("remaining_quantity")
+    assert Decimal(totals["remaining_cif_fc"]) == total("remaining_cif")
+    assert totals["manual_required"] is False
+    other = next(r for r in detail["plan_utilization"] if source.pk not in r["member_ids"])
+    assert "reconciled_totals" not in other

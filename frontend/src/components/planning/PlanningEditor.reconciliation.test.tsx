@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { describe, expect, it, vi } from "vitest";
-import { fetchItemPlans } from "../../api/licenseApi";
+import { fetchItemPlans, fetchLicense } from "../../api/licenseApi";
 import PlanningEditor from "./PlanningEditor";
 import { autoPlanLicense, type AutoPlanResponse } from "../../api/planningRuleApi";
 
@@ -115,6 +115,22 @@ const renderEditor = (ui: React.ReactElement) =>
     render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{ui}</QueryClientProvider>);
 
 describe("PlanningEditor reconciliation", () => {
+    it("takes group totals from the backend, not from summing child rows", async () => {
+        const base = await vi.mocked(fetchLicense)(1) as Record<string, unknown>;
+        const group = (base.plan_utilization as Record<string, unknown>[])[0];
+        // Children above still have remaining quantity; the backend group aggregate says fully used.
+        vi.mocked(fetchLicense).mockResolvedValueOnce({
+            ...base,
+            plan_utilization: [{ ...group, effective_license_balance_cif: "100000.00", effective_available_quantity: "1000.000", reconciled_totals: {
+                original_quantity: "642277.000", original_cif_fc: "2183743.40", used_quantity: "642277.000",
+                used_cif_fc: "2183743.40", remaining_quantity: "0.000", remaining_cif_fc: "0.00", manual_required: false,
+            } }],
+        } as never);
+        renderEditor(<PlanningEditor licenseId={1} licenseNumber="BACKEND-TOTALS" canWrite />);
+        expect(await screen.findByText("Planned")).toBeInTheDocument();
+        expect(screen.queryByText("Partially Planned")).not.toBeInTheDocument();
+    });
+
     it("shows unresolved BOE totals, the reason, and a link to the record", async () => {
         vi.mocked(fetchItemPlans).mockResolvedValueOnce([{
             id: 123, import_item: 10, item_name: 153, planning_item_name: "Olive diagnostic",

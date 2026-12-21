@@ -99,6 +99,7 @@ def plan_utilization_rows(
     *,
     plan_map: Optional[Dict[int, Dict[str, Any]]] = None,
     items: Optional[List[Any]] = None,
+    reconciliation: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     """
     Group `license_obj`'s import items by `plan_grouping.plan_group_key` and
@@ -388,4 +389,43 @@ def plan_utilization_rows(
 
         rows.append(group)
 
+    if reconciliation is not None:
+        _attach_reconciled_totals(license_obj, rows, reconciliation)
     return rows
+
+
+def _attach_reconciled_totals(license_obj, rows, reconciliation) -> None:
+    """Add ``reconciled_totals`` per group: the single backend aggregate of its active plan lines.
+
+    Same per-plan values the plan serializer exposes (original = provenance theoretical
+    qty/CIF, used/remaining = `reconcile_license_plans`), summed once here so no client
+    re-derives group totals. Absent when no plan line has a reconciled position.
+    """
+    from apps.license.models import LicenseItemPlan
+
+    positions = reconciliation.get("plans", {})
+    by_item: Dict[int, list] = {}
+    for plan_id, item_id, qty, cif, provenance in LicenseItemPlan.objects.filter(
+        license=license_obj, is_active=True, is_deleted=False, is_cancelled=False,
+    ).values_list("id", "import_item_id", "planned_quantity", "planned_cif_fc", "allocation_provenance"):
+        by_item.setdefault(item_id, []).append((plan_id, qty, cif, provenance or {}))
+    for row in rows:
+        total = {k: DEC_0 for k in ("original_cif_fc", "used_cif_fc", "remaining_cif_fc")}
+        total.update({k: DEC_000 for k in ("original_quantity", "used_quantity", "remaining_quantity")})
+        reconciled = manual = False
+        for item_id in row["member_ids"]:
+            for plan_id, qty, cif, provenance in by_item.get(item_id, ()):
+                pos = positions.get(plan_id, {})
+                total["original_quantity"] += _dec(provenance.get("theoretical_quantity", qty))
+                theoretical_cif = provenance.get("theoretical_cif", pos.get("theoretical_cif", cif))
+                total["original_cif_fc"] += _dec(theoretical_cif, DEC_0)
+                total["used_quantity"] += _dec(pos.get("effective_used_quantity"))
+                total["used_cif_fc"] += _dec(pos.get("effective_used_cif"), DEC_0)
+                total["remaining_quantity"] += _dec(pos.get("remaining_quantity"))
+                total["remaining_cif_fc"] += _dec(pos.get("remaining_cif"), DEC_0)
+                if pos.get("remaining_quantity") is not None and pos.get("remaining_cif") is not None:
+                    reconciled = True
+                manual = manual or pos.get("reconciliation_status") == "MANUAL_PLANNING_REQUIRED" \
+                    or _dec(pos.get("excess_quantity")) > DEC_000 or _dec(pos.get("excess_cif"), DEC_0) > DEC_0
+        if reconciled:
+            row["reconciled_totals"] = {**{k: str(v) for k, v in total.items()}, "manual_required": manual}

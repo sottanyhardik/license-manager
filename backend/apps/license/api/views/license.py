@@ -411,9 +411,11 @@ class LicenseDetailsViewSet(_LicenseDetailsViewSetBase):
             'total_qty', 'total_utilized_qty', 'balance_qty',
             'over_utilized_qty', 'over_planned_qty',
         )
+        from apps.license.services.planning_usage_reconciliation import reconcile_license_plans
+        reconciliation = reconcile_license_plans(instance.pk)
         data['plan_utilization'] = [
             {**row, **{f: str(row[f]) for f in _decimal_fields if f in row}}
-            for row in plan_utilization_rows(instance)
+            for row in plan_utilization_rows(instance, reconciliation=reconciliation)
         ]
         from apps.license.services.planning_tolerances import effective_planning_balance_cif
         raw_planning_balance = Decimal(str(instance.get_balance_cif or 0))
@@ -439,8 +441,6 @@ class LicenseDetailsViewSet(_LicenseDetailsViewSetBase):
         # Leaf effective values are the one canonical planning aggregate.  A
         # percentage line can have a calculated CIF-cap adjustment without a
         # quantity change, so summing persisted candidate CIF is incorrect.
-        from apps.license.services.planning_usage_reconciliation import reconcile_license_plans
-        reconciliation = reconcile_license_plans(instance.pk)
         # Replaced/superseded plans are an audit trail, not current planning
         # capacity.  Match the active-plan predicate used by the plan list and
         # reconciliation so historical rows can never inflate this summary.

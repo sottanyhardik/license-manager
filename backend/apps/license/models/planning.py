@@ -1462,3 +1462,74 @@ class AllocationDetailBoeUtilisation(AuditModel):
 
     def __str__(self):
         return f"AllocationDetailBoeUtilisation detail={self.allocation_detail_id} boe_item={self.boe_item_id}"
+
+
+class GlobalPlanningJob(AuditModel):
+    """One global Plan All / Plan Active run: progress counters, lock and permanent audit record.
+
+    Rows are never reused or overwritten; each run is a new row. ``active_lock`` is unique and NULL when
+    the job is finished, so the database itself allows at most one global run (either operation) at a time.
+    """
+
+    OP_PLAN_ALL = "PLAN_ALL"
+    OP_PLAN_ACTIVE = "PLAN_ACTIVE"
+    OPERATION_CHOICES = ((OP_PLAN_ALL, "Plan All"), (OP_PLAN_ACTIVE, "Plan Active"))
+    STATUS_PENDING = "pending"
+    STATUS_RUNNING = "running"
+    STATUS_SUCCEEDED = "succeeded"
+    STATUS_COMPLETED_WITH_ERRORS = "completed_with_errors"
+    STATUS_FAILED = "failed"
+    STATUS_INTERRUPTED = "interrupted"
+    STATUS_CHOICES = tuple((v, v.replace("_", " ").title()) for v in (
+        STATUS_PENDING, STATUS_RUNNING, STATUS_SUCCEEDED, STATUS_COMPLETED_WITH_ERRORS, STATUS_FAILED, STATUS_INTERRUPTED,
+    ))
+    ACTIVE_STATUSES = (STATUS_PENDING, STATUS_RUNNING)
+    LOCK_KEY = "GLOBAL_PLANNING"
+
+    job_uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
+    operation = models.CharField(max_length=16, choices=OPERATION_CHOICES, db_index=True)
+    status = models.CharField(max_length=24, choices=STATUS_CHOICES, default=STATUS_PENDING, db_index=True)
+    requested_by = models.ForeignKey(
+        "accounts.User", null=True, blank=True, on_delete=models.SET_NULL, related_name="+",
+    )
+    requested_by_username = models.CharField(max_length=150, blank=True, default="")
+    criteria = models.JSONField(default=dict, blank=True)
+    total = models.PositiveIntegerField(default=0)
+    processed = models.PositiveIntegerField(default=0)
+    successful = models.PositiveIntegerField(default=0)
+    zero_balance = models.PositiveIntegerField(default=0)
+    skipped = models.PositiveIntegerField(default=0)
+    failed = models.PositiveIntegerField(default=0)
+    started_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+    last_heartbeat = models.DateTimeField(null=True, blank=True)
+    celery_task_id = models.CharField(max_length=255, blank=True, default="")
+    error_summary = models.JSONField(default=list, blank=True)
+    active_lock = models.CharField(max_length=32, null=True, blank=True, unique=True)
+
+    class Meta:
+        ordering = ("-id",)
+
+
+class GlobalPlanningJobItem(models.Model):
+    """Outcome of one licence inside a global planning job (every in-scope licence has exactly one row)."""
+
+    STATUS_PENDING = "pending"
+    STATUS_SUCCEEDED = "succeeded"
+    STATUS_SKIPPED = "skipped"
+    STATUS_FAILED = "failed"
+    STATUS_CHOICES = tuple((v, v.title()) for v in (STATUS_PENDING, STATUS_SUCCEEDED, STATUS_SKIPPED, STATUS_FAILED))
+
+    job = models.ForeignKey(GlobalPlanningJob, on_delete=models.CASCADE, related_name="items")
+    license_id = models.PositiveBigIntegerField(db_index=True)
+    license_number = models.CharField(max_length=64, blank=True, default="")
+    status = models.CharField(max_length=12, choices=STATUS_CHOICES, default=STATUS_PENDING, db_index=True)
+    reason = models.CharField(max_length=64, blank=True, default="")
+    zero_balance = models.BooleanField(default=False)
+    replan_request_id = models.PositiveBigIntegerField(null=True, blank=True)
+    error = models.TextField(blank=True, default="")
+    processed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ("id",)
+        constraints = [models.UniqueConstraint(fields=("job", "license_id"), name="uniq_global_plan_job_license")]

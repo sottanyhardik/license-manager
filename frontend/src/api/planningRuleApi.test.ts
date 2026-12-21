@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import api from "@/api/axios";
-import { autoPlanLicense, fetchRuleAllocationStrategy, fetchSionPlanningRules, planSavedSionRules, previewSavedSionRules, updateRuleAllocationStrategy } from "./planningRuleApi";
+import { autoPlanLicense, fetchRuleAllocationStrategy, fetchSionPlanningRules, fetchGlobalPlanStatus, previewSavedSionRules, startGlobalPlan, updateRuleAllocationStrategy } from "./planningRuleApi";
 
 vi.mock("@/api/axios", () => ({ default: { get: vi.fn(), patch: vi.fn(), post: vi.fn() } }));
 
@@ -10,22 +10,33 @@ describe("SION planning request payloads", () => {
         vi.mocked(api.post).mockResolvedValue({ data: {} });
     });
 
-    it("omits license_ids for the normal SION-first plan and preview", async () => {
-        await planSavedSionRules(1);
+    it("omits license_ids for the SION preview", async () => {
         await previewSavedSionRules(1);
 
-        expect(api.post).toHaveBeenNthCalledWith(1, "sion-planning-rules/plan-sion/", { sion_id: 1, mode: "NEW" });
-        expect(api.post).toHaveBeenNthCalledWith(2, "sion-planning-rules/preview-sion/", { sion_id: 1, mode: "NEW" });
+        expect(api.post).toHaveBeenCalledWith("sion-planning-rules/preview-sion/", { sion_id: 1, mode: "NEW" });
     });
 
-    it("includes an explicit non-empty license restriction", async () => {
-        await planSavedSionRules(1, "ALL", [10, 20]);
+    it("includes an explicit non-empty license restriction in a preview", async () => {
+        await previewSavedSionRules(1, "ALL", [10, 20]);
 
-        expect(api.post).toHaveBeenCalledWith("sion-planning-rules/plan-sion/", {
-            sion_id: 1,
-            mode: "ALL",
-            license_ids: [10, 20],
-        });
+        expect(api.post).toHaveBeenCalledWith("sion-planning-rules/preview-sion/", { sion_id: 1, mode: "ALL", license_ids: [10, 20] });
+    });
+
+    it("starts the two global operations on their own endpoints with no scope", async () => {
+        vi.mocked(api.post).mockResolvedValue({ data: { job_id: 5 } });
+        await startGlobalPlan("PLAN_ALL");
+        await startGlobalPlan("PLAN_ACTIVE");
+
+        expect(api.post).toHaveBeenNthCalledWith(1, "sion-planning-rules/plan-all/", {});
+        expect(api.post).toHaveBeenNthCalledWith(2, "sion-planning-rules/plan-active/", {});
+    });
+
+    it("reads global job status, optionally for one job", async () => {
+        vi.mocked(api.get).mockResolvedValue({ data: { job: { job_id: 5 } } });
+        expect(await fetchGlobalPlanStatus()).toEqual({ job_id: 5 });
+        await fetchGlobalPlanStatus(5);
+
+        expect(api.get).toHaveBeenLastCalledWith("sion-planning-rules/global-plan-status/", { params: { job_id: 5 } });
     });
 
     it("executes a forced synchronous Auto Plan request", async () => {

@@ -12,7 +12,7 @@ import { AuthContext } from "@/context/AuthContext";
 import type { AuthContextValue } from "@/types";
 
 vi.mock("@/api/axios", () => ({ default: { get: vi.fn().mockResolvedValue({ data: [] }) } }));
-vi.mock("@/api/planningRuleApi", () => ({ fetchSionPlanningRules: vi.fn(), createSionPlanningRule: vi.fn(), updateSionPlanningRule: vi.fn(), deleteSionPlanningRule: vi.fn(), searchSionImportItems: vi.fn(), fetchSionImportItem: vi.fn(), testSionPlanningRule: vi.fn(), previewSavedSionRules: vi.fn(), planSavedSionRules: vi.fn(), reorderSionPlanningRules: vi.fn(), previewScopedSionPlan: vi.fn(), saveScopedSionPlan: vi.fn(), fetchSionNormSummaries: vi.fn(), fetchSionNormConfiguration: vi.fn() }));
+vi.mock("@/api/planningRuleApi", () => ({ fetchSionPlanningRules: vi.fn(), createSionPlanningRule: vi.fn(), updateSionPlanningRule: vi.fn(), deleteSionPlanningRule: vi.fn(), searchSionImportItems: vi.fn(), fetchSionImportItem: vi.fn(), testSionPlanningRule: vi.fn(), previewSavedSionRules: vi.fn(), startGlobalPlan: vi.fn(), fetchGlobalPlanStatus: vi.fn(), reorderSionPlanningRules: vi.fn(), previewScopedSionPlan: vi.fn(), saveScopedSionPlan: vi.fn(), fetchSionNormSummaries: vi.fn(), fetchSionNormConfiguration: vi.fn() }));
 vi.mock("@/api/allocationConfigurationApi", () => ({ fetchAllocationConfigurations: vi.fn(), createAllocationConfiguration: vi.fn(), updateAllocationConfiguration: vi.fn(), publishAllocationConfiguration: vi.fn(), simulateAllocationConfiguration: vi.fn() }));
 
 const summary = (id: number, norm_class: string, extra: Partial<rulesApi.SionNormSummary> = {}): rulesApi.SionNormSummary => ({ id, norm_class, description: `${norm_class} norm`, is_active: true, active_rule_count: 0, split_rule_count: 0, rule_version_count: 0, max_rule_version: null, last_updated: null, profile_version: null, profile_action_count: 0, registry_rule_count: 0, registry_action_count: 0, registry_split_count: 0, has_entitlement_profile: false, ...extra });
@@ -160,16 +160,53 @@ describe("SION planning workspace", () => {
   it("previews saved active rules without planning and opens the canonical license plan", async () => {
     render(wrap(<MemoryRouter initialEntries={["/planning?sion=E5"]}><Routes><Route path="/planning" element={<LicensePlanningWorkspace />} /><Route path="/licenses/:id/overview" element={<p>Canonical license plan</p>} /></Routes></MemoryRouter>));
     const previewButton = await screen.findByRole("button", { name: "Preview Impact" }); await waitFor(() => expect(previewButton).toBeEnabled()); await userEvent.click(previewButton);
-    await waitFor(() => expect(rulesApi.previewSavedSionRules).toHaveBeenCalledWith(7, "NEW")); expect(rulesApi.planSavedSionRules).not.toHaveBeenCalled(); await userEvent.click(await screen.findByRole("button", { name: "View Plan" })); expect(await screen.findByText("Canonical license plan")).toBeInTheDocument();
+    await waitFor(() => expect(rulesApi.previewSavedSionRules).toHaveBeenCalledWith(7, "NEW")); expect(rulesApi.startGlobalPlan).not.toHaveBeenCalled(); await userEvent.click(await screen.findByRole("button", { name: "View Plan" })); expect(await screen.findByText("Canonical license plan")).toBeInTheDocument();
   });
   it("disables planning actions without an active saved rule", async () => {
     vi.mocked(rulesApi.fetchSionPlanningRules).mockResolvedValue([{ ...rule, is_active: false }]); renderWorkspace();
     await screen.findByRole("button", { name: "Select rule Sugar rule" });
-    expect(screen.getByRole("button", { name: "Preview Impact" })).toBeDisabled(); await userEvent.click(screen.getByRole("button", { name: "More planning actions" })); expect(await screen.findByRole("menuitem", { name: "Re-plan all eligible licences" })).toHaveAttribute("data-disabled");
+    expect(screen.getByRole("button", { name: "Preview Impact" })).toBeDisabled(); expect(screen.getByRole("button", { name: "Plan All" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Plan Active" })).toBeEnabled();
   });
-  it("confirms Force All and submits ALL mode", async () => {
-    vi.mocked(rulesApi.planSavedSionRules).mockResolvedValue({ status: "COMPLETED" }); renderWorkspace(); await ready();
-    await userEvent.click(screen.getByRole("button", { name: "More planning actions" })); await userEvent.click(await screen.findByRole("menuitem", { name: "Re-plan all eligible licences" })); expect(screen.getByRole("alertdialog", { name: "Force re-plan E5?" })).toBeInTheDocument(); await userEvent.click(screen.getByRole("button", { name: "Force All" })); await waitFor(() => expect(rulesApi.planSavedSionRules).toHaveBeenCalledWith(7, "ALL")); expect(rulesApi.previewSavedSionRules).toHaveBeenCalledWith(7, "ALL");
+  describe("global planning actions", () => {
+    const job = (over = {}) => ({ job_id: 9, job_uid: "u", operation: "PLAN_ALL", status: "running", total: 200, processed: 50, successful: 40, zero_balance: 3, skipped: 6, failed: 4, pending: 150, progress_percent: 25, requested_by: "m", started_at: "2026-12-21T10:00:00Z", created_on: "2026-12-21T10:00:00Z", completed_at: null, is_active: true, error_summary: [], ...over });
+    beforeEach(() => { vi.mocked(rulesApi.fetchGlobalPlanStatus).mockResolvedValue(null); });
+    it("shows exactly Plan All and Plan Active and none of the legacy actions", async () => {
+      renderWorkspace(); await ready();
+      expect(screen.getByRole("button", { name: "Plan All" })).toBeInTheDocument(); expect(screen.getByRole("button", { name: "Plan Active" })).toBeInTheDocument();
+      await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+      for (const legacy of ["Plan all expired licences", "Plan licences expiring soon", "Re-plan all eligible licences"]) expect(screen.queryByText(legacy)).not.toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: /force|re-?plan/i })).not.toBeInTheDocument();
+    });
+    it.each([["Plan All", "PLAN_ALL", /including expired licences and licences with zero remaining CIF balance/], ["Plan Active", "PLAN_ACTIVE", /expiring today or later across every SION norm, including licences with zero remaining CIF balance/]])("%s confirms, then starts %s", async (name, operation, text) => {
+      vi.mocked(rulesApi.startGlobalPlan).mockResolvedValue({ ...job({ operation }), message: "queued" } as never);
+      renderWorkspace(); await ready();
+      await userEvent.click(screen.getByRole("button", { name: name as string }));
+      expect(screen.getByText(text as RegExp)).toBeInTheDocument(); expect(rulesApi.startGlobalPlan).not.toHaveBeenCalled();
+      await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: name as string }));
+      await waitFor(() => expect(rulesApi.startGlobalPlan).toHaveBeenCalledWith(operation)); expect(rulesApi.startGlobalPlan).toHaveBeenCalledTimes(1);
+    });
+    it("cancelling the confirmation starts nothing", async () => {
+      renderWorkspace(); await ready(); await userEvent.click(screen.getByRole("button", { name: "Plan All" })); await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(rulesApi.startGlobalPlan).not.toHaveBeenCalled();
+    });
+    it("renders backend job progress and disables both buttons while a job runs", async () => {
+      vi.mocked(rulesApi.fetchGlobalPlanStatus).mockResolvedValue(job() as never); renderWorkspace(); await ready();
+      const panel = await screen.findByRole("region", { name: "Global planning progress" });
+      for (const [label, value] of [["Total", "200"], ["Processed", "50"], ["Successful", "40"], ["Zero balance", "3"], ["Skipped", "6"], ["Failed", "4"], ["Pending", "150"]]) expect(within(panel).getByText(label).nextSibling).toHaveTextContent(value);
+      expect(within(panel).getByRole("progressbar")).toHaveAttribute("aria-valuenow", "25"); expect(within(panel).getByText("Job #9")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Plan All" })).toBeDisabled(); expect(screen.getByRole("button", { name: "Plan Active" })).toBeDisabled();
+    });
+    it("shows the final state and errors of a finished job and re-enables the buttons", async () => {
+      vi.mocked(rulesApi.fetchGlobalPlanStatus).mockResolvedValue(job({ status: "completed_with_errors", is_active: false, completed_at: "2026-12-21T10:09:00Z", progress_percent: 100, error_summary: [{ license_number: "LIC-1", error: "boom" }] }) as never);
+      renderWorkspace(); await ready();
+      expect(await screen.findByTestId("global-plan-status")).toHaveTextContent("Completed with errors"); expect(screen.getByText("1 error(s)")).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Plan All" })).toBeEnabled();
+    });
+    it("shows the backend message when a run is already active", async () => {
+      vi.mocked(rulesApi.startGlobalPlan).mockRejectedValue({ response: { data: { detail: "A global planning run (PLAN_ALL) is already running." } } });
+      renderWorkspace(); await ready(); await userEvent.click(screen.getByRole("button", { name: "Plan Active" })); await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "Plan Active" }));
+      expect(await screen.findByRole("alert")).toHaveTextContent("already running");
+    });
   });
   it("keeps invalid new drafts unsaved", async () => {
     renderWorkspace(); await ready(); await userEvent.click(screen.getByRole("button", { name: "New Rule" })); expect(await screen.findByLabelText("Rule editor")).toBeInTheDocument(); expect(screen.getByLabelText("Maximum unit price")).toHaveAttribute("aria-invalid", "true"); expect(screen.getByRole("button", { name: "Save Changes" })).toBeDisabled();
@@ -203,8 +240,7 @@ describe("SION planning workspace", () => {
     expect(screen.queryByRole("button", { name: "Edit Rule" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Preview Impact" })).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "More planning actions" }));
-    expect(screen.queryByRole("menuitem", { name: "Re-plan all eligible licences" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Plan All" })).not.toBeInTheDocument(); expect(screen.queryByRole("button", { name: "Plan Active" })).not.toBeInTheDocument();
   });
   it("maps legacy ?view=versions to Version History", async () => {
     vi.mocked(rulesApi.fetchSionNormConfiguration).mockResolvedValue({ ...emptyConfig(7, "E5"), rule_versions: [{ id: 4, stable_key: "E5:RULE:001", name: "Sugar rule", version: 1, priority: 10, is_active: true, created_on: null, created_by_username: null, modified_on: "2026-08-20T15:39:50Z", modified_by_username: "owner" }] });

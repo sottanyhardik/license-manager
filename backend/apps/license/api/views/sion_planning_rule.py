@@ -558,6 +558,52 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
         )
         return Response(self.get_serializer(rules, many=True).data)
 
+    def _start_global_plan(self, request, operation):
+        from apps.license.services.global_planning import GlobalPlanningConflict, job_payload, start_job
+
+        try:
+            job = start_job(operation, request.user)
+        except GlobalPlanningConflict as conflict:
+            return Response({
+                "code": "GLOBAL_PLANNING_ALREADY_RUNNING",
+                "detail": f"A global planning run ({conflict.job.operation}) is already {conflict.job.status}.",
+                "job": job_payload(conflict.job),
+            }, status=status.HTTP_409_CONFLICT)
+        payload = job_payload(job)
+        return Response({
+            **payload,
+            "message": f"{job.get_operation_display()} queued for {job.total} licences across all SION norms.",
+        }, status=status.HTTP_202_ACCEPTED)
+
+    @action(detail=False, methods=("post",), url_path="plan-all")
+    def plan_all(self, request):
+        """Queue a global run over every registered licence (any expiry, any CIF balance)."""
+        from apps.license.models import GlobalPlanningJob
+        return self._start_global_plan(request, GlobalPlanningJob.OP_PLAN_ALL)
+
+    @action(detail=False, methods=("post",), url_path="plan-active")
+    def plan_active(self, request):
+        """Queue a global run over every licence expiring today or later (any CIF balance)."""
+        from apps.license.models import GlobalPlanningJob
+        return self._start_global_plan(request, GlobalPlanningJob.OP_PLAN_ACTIVE)
+
+    @action(detail=False, methods=("get",), url_path="global-plan-status")
+    def global_plan_status(self, request):
+        """Live progress of a global run: ``?job_id=`` or, by default, the active run else the latest run."""
+        from apps.license.models import GlobalPlanningJob
+        from apps.license.services.global_planning import job_payload, mark_stale_jobs_interrupted
+
+        mark_stale_jobs_interrupted()
+        jobs = GlobalPlanningJob.objects.all()
+        job_id = request.query_params.get("job_id")
+        if job_id:
+            job = jobs.filter(pk=job_id).first() if str(job_id).isdigit() else None
+        else:
+            job = jobs.filter(status__in=GlobalPlanningJob.ACTIVE_STATUSES).first() or jobs.first()
+        if not job:
+            return Response({"job": None})
+        return Response({"job": job_payload(job)})
+
     @action(detail=False, methods=("post",), url_path="plan-sion")
     def plan_sion(self, request):
         """Queue one durable REPLACE request per explicitly selected licence.

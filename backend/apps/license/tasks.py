@@ -199,7 +199,8 @@ def replan_license_task(self, request_id: int):
                     # planning domain.  Treat exactly the canonical resolver's
                     # NO_SION_NORMS outcome as a successful no-op; all other
                     # planning errors retain the existing failure semantics.
-                    if getattr(exc, "code", None) != "NO_SION_NORMS":
+                    # PlanningError keeps the code in ``details`` (``exc.code`` is the class default).
+                    if (getattr(exc, "details", None) or {}).get("code") != "NO_SION_NORMS":
                         raise
                     summary = {"planning_not_applicable": True, "sion_ids": [], "write_results": 0, "rules_executed": [], "failures": []}
                     request.status, request.completed_at = LicenseReplanRequest.STATUS_SUCCEEDED, timezone.now()
@@ -634,3 +635,14 @@ def run_rule_bulk_mapping(receipt_id):
     from apps.license.services.product_intelligence.rule_bulk_mapping import run
 
     run(receipt_id)
+
+
+@shared_task(bind=True, name="planning.run_global_job", queue=QUEUE, acks_late=True, reject_on_worker_lost=True)
+def run_global_planning_job(self, job_id: int):
+    """Process one global Plan All / Plan Active job in batches (see services/global_planning.py)."""
+    from apps.license.models import GlobalPlanningJob
+    from apps.license.services.global_planning import run_job
+
+    GlobalPlanningJob.objects.filter(pk=job_id).update(celery_task_id=str(self.request.id or ""))
+    job = run_job(job_id)
+    return {"job_id": job.pk, "status": job.status, "processed": job.processed, "failed": job.failed}

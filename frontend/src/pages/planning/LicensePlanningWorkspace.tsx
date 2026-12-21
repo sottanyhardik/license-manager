@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronRight, Eye, MoreHorizontal, Pencil, Plus, Search, Zap, CheckCircle2, ClipboardList, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronRight, Eye, MoreHorizontal, Pencil, Plus, Search, CheckCircle2, ClipboardList, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { AuthContext } from "@/context/AuthContext";
@@ -13,7 +13,7 @@ import { WorkspaceToolbar, WorkspaceTitle } from "@/components/workspace/Workspa
 import { DetailTabs, type DetailTab } from "@/components/workspace/DetailTabs";
 import { ActionMenu, EmptyState, InlineError, LoadingState } from "@/components/shared";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
-import { createSionPlanningRule, deleteSionPlanningRule, fetchSionPlanningRules, planSavedSionRules, previewSavedSionRules, reorderSionPlanningRules, testSionPlanningRule, updateSionPlanningRule, previewScopedSionPlan, fetchSionNormSummaries, fetchSionNormConfiguration, type SionNormSummary, type SionNormConfiguration, type RuleAllocationStrategy, type SionPlanningMode, type SionPlanningPreview, type SionPlanningPreviewLicense, type SionPlanningRule, type ScopedPlanPreview } from "@/api/planningRuleApi";
+import { createSionPlanningRule, deleteSionPlanningRule, fetchSionPlanningRules, previewSavedSionRules, reorderSionPlanningRules, testSionPlanningRule, updateSionPlanningRule, previewScopedSionPlan, fetchSionNormSummaries, fetchSionNormConfiguration, type SionNormSummary, type SionNormConfiguration, type RuleAllocationStrategy, type SionPlanningMode, type SionPlanningPreview, type SionPlanningPreviewLicense, type SionPlanningRule, type ScopedPlanPreview } from "@/api/planningRuleApi";
 import { SplitAllocationPreview } from "./SplitAllocationPreview";
 import { EntitlementPlanningReport } from "./EntitlementPlanningReport";
 import { AllocationStrategyEditor } from "./AllocationStrategyEditor";
@@ -24,6 +24,8 @@ import { displayDate, normalizeTab, TAB_LABELS, validateNormConfiguration, visib
 import { OverviewTab, ProductMappingTab, RegistryRulesPanel, SplitConfigurationTab, ValidationTab, VersionHistoryTab } from "./workspace/NormTabs";
 import { AllocationConfigurationTab } from "./workspace/AllocationConfigurationTab";
 import { SionNormRow } from "./workspace/SionNormRow";
+import { GlobalPlanButtons, GlobalPlanProgress } from "./GlobalPlanning";
+import { useGlobalPlanning } from "./useGlobalPlanning";
 
 // This workspace contains actions, never form submissions. Keeping the native
 // type explicit prevents a future surrounding form from turning any editor
@@ -114,9 +116,10 @@ export default function LicensePlanningWorkspace() {
     const { hasRole, isSuperAdmin } = useContext(AuthContext);
     // UI hint only; LicensePermission on the API stays authoritative for every write.
     const canWrite = isSuperAdmin() || hasRole(ROLES.LICENSE_MANAGER);
+    const globalPlanning = useGlobalPlanning();
     const origin = params.get("origin") || "/licenses";
     const [norms, setNorms] = useState<SionNormSummary[]>([]); const [normsError, setNormsError] = useState(""); const [normsLoading, setNormsLoading] = useState(true);
-    const [sion, setSion] = useState<number | null>(null); const [rules, setRules] = useState<SionPlanningRule[]>([]); const [draft, setDraft] = useState<SionPlanningRule | null>(null); const [selectedRuleId, setSelectedRuleId] = useState<number | null>(Number(params.get("rule")) || null); const [activeTab, setActiveTab] = useState<NormTabId>(normalizeTab(params.get("view") || params.get("tab"))); const [ruleSearch, setRuleSearch] = useState(""); const [normSearch, setNormSearch] = useState(params.get("q") ?? ""); const [normStatusFilter, setNormStatusFilter] = useState(params.get("status") ?? "all"); const [configFilter, setConfigFilter] = useState(params.get("config") ?? "all"); const [strategyFilter, setStrategyFilter] = useState("all"); const [statusFilter, setStatusFilter] = useState("all"); const [pendingSion, setPendingSion] = useState<number | null | undefined>(undefined); const [confirmForceAll, setConfirmForceAll] = useState(false); const [confirmDeleteRule, setConfirmDeleteRule] = useState<SionPlanningRule | null>(null); const [busy, setBusy] = useState<"save" | "test" | "preview" | "plan-new" | "plan-all" | "deactivate" | "reorder" | "delete" | null>(null); const [preview, setPreview] = useState<SionPlanningPreview | null>(null); const [error, setError] = useState(""); const [loading, setLoading] = useState(false); const [draggedRuleId, setDraggedRuleId] = useState<number | null>(null);
+    const [sion, setSion] = useState<number | null>(null); const [rules, setRules] = useState<SionPlanningRule[]>([]); const [draft, setDraft] = useState<SionPlanningRule | null>(null); const [selectedRuleId, setSelectedRuleId] = useState<number | null>(Number(params.get("rule")) || null); const [activeTab, setActiveTab] = useState<NormTabId>(normalizeTab(params.get("view") || params.get("tab"))); const [ruleSearch, setRuleSearch] = useState(""); const [normSearch, setNormSearch] = useState(params.get("q") ?? ""); const [normStatusFilter, setNormStatusFilter] = useState(params.get("status") ?? "all"); const [configFilter, setConfigFilter] = useState(params.get("config") ?? "all"); const [strategyFilter, setStrategyFilter] = useState("all"); const [statusFilter, setStatusFilter] = useState("all"); const [pendingSion, setPendingSion] = useState<number | null | undefined>(undefined); const [confirmDeleteRule, setConfirmDeleteRule] = useState<SionPlanningRule | null>(null); const [busy, setBusy] = useState<"save" | "test" | "preview" | "plan-new" | "plan-all" | "deactivate" | "reorder" | "delete" | null>(null); const [preview, setPreview] = useState<SionPlanningPreview | null>(null); const [error, setError] = useState(""); const [loading, setLoading] = useState(false); const [draggedRuleId, setDraggedRuleId] = useState<number | null>(null);
     const [config, setConfig] = useState<SionNormConfiguration | null>(null);
     const [allocationDraft, setAllocationDraft] = useState<RuleAllocationStrategy | null>(null);
     const requestedLicenseNumber = params.get("license");
@@ -256,7 +259,6 @@ export default function LicensePlanningWorkspace() {
         }
     };
     saveRef.current = save;
-    const planSion = async (mode: SionPlanningMode, expiryScope?: "EXPIRED" | "EXPIRING_SOON") => { if (busy || !sion || !canExecuteSion) return; const restore = preserveScroll(); setConfirmForceAll(false); setBusy(mode === "ALL" ? "plan-all" : "plan-new"); setError(""); try { const result = expiryScope ? await planSavedSionRules(sion, mode, undefined, expiryScope) : await planSavedSionRules(sion, mode); setPreview(await previewSavedSionRules(sion, mode)); setWorkbenchTab("simulation"); toast.success(expiryScope ? `${result.replan_request_ids?.length ?? 0} ${expiryScope === "EXPIRED" ? "expired" : "expiring-soon"} licences queued for ${sionLabel}` : mode === "ALL" ? `${sionLabel} full eligible universe reprocessed` : `${sionLabel} new eligible data planned`); setRules(await fetchSionPlanningRules(sion)); } catch { toast.error("Planning failed"); } finally { setBusy(null); restore(); } };
     const selectedSion = norms.find((row) => row.id === sion); const sionLabel = selectedSion?.norm_class ?? "SION";
     const setUrl = (mutate: (next: URLSearchParams) => void, mode: "push" | "replace" = "replace") => { const next = new URLSearchParams(params); mutate(next); if (next.toString() !== params.toString()) setParams(next, { replace: mode === "replace" }); };
     const selectSion = (next: number | null) => { if (hasUnsavedChanges) { setPendingSion(next); return; } applySion(next); };
@@ -443,20 +445,17 @@ export default function LicensePlanningWorkspace() {
                 activeFilterCount={[normStatusFilter, configFilter, strategyFilter, statusFilter].filter((v) => v !== "all").length}
                 filterActions={<Button variant="ghost" size="sm" onClick={() => { setStrategyFilter("all"); setStatusFilter("all"); setNormStatusFilter("all"); setConfigFilter("all"); setUrl((p) => { p.delete("status"); p.delete("config"); }); }}>Reset</Button>}
                 actions={<>
+                    <GlobalPlanButtons planning={globalPlanning} canPlan={canWrite} />
                     {canWrite && <Button size="sm" onClick={startNewRule} disabled={!sion} title={sion ? `New ${sionLabel} rule` : "Expand a SION norm first"}><Plus className="size-4" />New Rule</Button>}
                     <Button size="sm" variant="outline" onClick={previewSion} disabled={!!busy || !canExecuteSion}><Eye className="size-4" />Preview Impact</Button>
                     <Button size="sm" variant="outline" onClick={runSelectedTest} disabled={!selectedRule?.id || !!busy || hasUnsavedChanges}><CheckCircle2 className="size-4" />Validate</Button>
-                    <ActionMenu trigger="button" label="More planning actions" items={[
-                        ...(canWrite ? [
-                            { id: "plan-expired", label: "Plan all expired licences", icon: Zap, disabled: !!busy || !canExecuteSion, onSelect: () => void planSion("ALL", "EXPIRED") },
-                            { id: "plan-expiring", label: "Plan licences expiring soon", icon: Zap, disabled: !!busy || !canExecuteSion, onSelect: () => void planSion("ALL", "EXPIRING_SOON") },
-                            { id: "replan-all", label: "Re-plan all eligible licences", icon: Zap, disabled: !!busy || !canExecuteSion, onSelect: () => setConfirmForceAll(true) },
-                        ] : []),
+                    <ActionMenu trigger="button" label="More actions" items={[
                         { id: "back", label: "Back", icon: ArrowLeft, onSelect: () => navigate(origin, { state: { fromPlanning: location.pathname + location.search } }) },
                     ]} />
                 </>}
             />
         </div>
+        <GlobalPlanProgress planning={globalPlanning} />
         {normsError && <InlineError error={new Error(normsError)} title="Planning workspace error" onRetry={() => void loadNorms()} />}
         {normsLoading ? <NormSkeleton /> : !filteredNorms.length ? <EmptyState size="page" icon={ClipboardList} title="No SION norms found" description={norms.length ? "Try adjusting your search or filters." : "No active or configured SION norms."} /> : (
             <ul className="flex min-w-0 flex-col gap-1.5" aria-label="SION norms">
@@ -495,7 +494,6 @@ export default function LicensePlanningWorkspace() {
             </ul>
         )}
         {pendingSion !== undefined && <ConfirmDialog show title="Unsaved changes" message="Save or discard the current rule before switching SION norms." severity="warning" confirmText="Discard and switch" onConfirm={() => { setDraft(null); applySion(pendingSion ?? null); }} onCancel={cancelPendingSion} />}
-        <ConfirmDialog show={confirmForceAll} title={`Force re-plan ${sionLabel}?`} message={`This will reprocess all eligible current DFIA entries for ${sionLabel} using the latest saved planning rules.`} severity="danger" confirmText="Force All" onConfirm={() => planSion("ALL")} onCancel={() => setConfirmForceAll(false)} />
         <ConfirmDialog show={!!confirmDeleteRule} title="Delete planning rule?" message={`Delete ${confirmDeleteRule?.name ?? "this rule"}? This cannot be undone.`} severity="danger" confirmText={busy === "delete" ? "Deleting…" : "Delete"} onConfirm={retireRule} onCancel={() => setConfirmDeleteRule(null)} />
     </div>;
 }

@@ -1,0 +1,80 @@
+import { useState } from "react";
+import { Loader2, Zap } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ConfirmDialog";
+import type { GlobalPlanJob, GlobalPlanOperation } from "@/api/planningRuleApi";
+import type { GlobalPlanningState } from "./useGlobalPlanning";
+
+const COPY: Record<GlobalPlanOperation, { label: string; title: string; message: string }> = {
+    PLAN_ALL: {
+        label: "Plan All", title: "Plan All licences?",
+        message: "Plan All will evaluate all eligible registered licences across every SION norm, including expired licences and licences with zero remaining CIF balance. Continue?",
+    },
+    PLAN_ACTIVE: {
+        label: "Plan Active", title: "Plan Active licences?",
+        message: "Plan Active will evaluate all eligible registered licences expiring today or later across every SION norm, including licences with zero remaining CIF balance. Continue?",
+    },
+};
+/** Exactly two global planning actions, each behind a confirmation dialog. */
+export function GlobalPlanButtons({ planning, canPlan }: { planning: GlobalPlanningState; canPlan: boolean }) {
+    const [confirm, setConfirm] = useState<GlobalPlanOperation | null>(null);
+    if (!canPlan) return null;
+    const busyOp = planning.starting ?? (planning.job?.is_active ? planning.job.operation : null);
+    const button = (operation: GlobalPlanOperation) => (
+        <Button size="sm" disabled={planning.running} onClick={() => setConfirm(operation)} aria-label={COPY[operation].label}>
+            {busyOp === operation ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Zap className="size-4" aria-hidden />}
+            {busyOp === operation ? (planning.starting ? "Starting…" : "Running…") : COPY[operation].label}
+        </Button>
+    );
+    return <>
+        {button("PLAN_ALL")}
+        {button("PLAN_ACTIVE")}
+        {confirm && <ConfirmDialog
+            show title={COPY[confirm].title} message={COPY[confirm].message} severity="warning" confirmText={COPY[confirm].label}
+            onConfirm={() => { const operation = confirm; setConfirm(null); void planning.start(operation); }}
+            onCancel={() => setConfirm(null)} />}
+    </>;
+}
+
+const STATUS_LABEL: Record<GlobalPlanJob["status"], string> = {
+    pending: "Starting", running: "Running", succeeded: "Completed", completed_with_errors: "Completed with errors",
+    failed: "Failed", interrupted: "Interrupted",
+};
+const fmt = (value: string | null) => (value ? new Date(value).toLocaleString() : "—");
+
+/** Live progress from the backend job record (never simulated). */
+export function GlobalPlanProgress({ planning }: { planning: GlobalPlanningState }) {
+    const { job, error } = planning;
+    if (!job && !error) return null;
+    const metrics: Array<[string, number]> = job ? [
+        ["Total", job.total], ["Processed", job.processed], ["Successful", job.successful], ["Zero balance", job.zero_balance],
+        ["Skipped", job.skipped], ["Failed", job.failed], ["Pending", job.pending],
+    ] : [];
+    return (
+        <section aria-label="Global planning progress" className="rounded-lg border bg-card p-3 text-sm">
+            {error && <p role="alert" className="text-destructive">{error}</p>}
+            {job && <>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+                    <strong>{job.operation === "PLAN_ALL" ? "Plan All" : "Plan Active"}</strong>
+                    <span className="text-muted-foreground">Job #{job.job_id}</span>
+                    <span data-testid="global-plan-status">{STATUS_LABEL[job.status]}</span>
+                    <span className="text-muted-foreground">Started {fmt(job.started_at ?? job.created_on)}</span>
+                    {job.completed_at && <span className="text-muted-foreground">Completed {fmt(job.completed_at)}</span>}
+                </div>
+                <div className="mt-2 h-2 overflow-hidden rounded bg-muted">
+                    <div role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={job.progress_percent}
+                        aria-label="Planning progress" className="h-full bg-primary transition-all" style={{ width: `${job.progress_percent}%` }} />
+                </div>
+                <p className="mt-1 text-xs text-muted-foreground">{job.progress_percent}% complete</p>
+                <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
+                    {metrics.map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{value.toLocaleString()}</dd></div>)}
+                </dl>
+                {job.error_summary.length > 0 && (
+                    <details className="mt-2"><summary className="cursor-pointer text-destructive">{job.error_summary.length} error(s)</summary>
+                        <ul className="mt-1 list-disc pl-5 text-xs">{job.error_summary.slice(0, 20).map((e, i) => <li key={i}>{e.license_number ? `${e.license_number}: ` : ""}{e.error || e.reason}</li>)}</ul>
+                    </details>
+                )}
+            </>}
+        </section>
+    );
+}

@@ -171,8 +171,20 @@ export async function testSionPlanningRule(id: number, licenseIds?: number[]) {
     const payload = licenseIds?.length ? { license_ids: licenseIds } : {};
     return (await api.post(`sion-planning-rules/${id}/test/`, payload)).data;
 }
-export async function planSavedSionRules(sionId: number, mode: SionPlanningMode = "NEW", licenseIds?: number[], expiryScope?: "EXPIRED" | "EXPIRING_SOON") {
-    return (await api.post("sion-planning-rules/plan-sion/", { ...planningPayload(sionId, mode, licenseIds), ...(expiryScope ? { expiry_scope: expiryScope } : {}) })).data;
+export type GlobalPlanOperation = "PLAN_ALL" | "PLAN_ACTIVE";
+export type GlobalPlanJob = {
+    job_id: number; job_uid: string; operation: GlobalPlanOperation;
+    status: "pending" | "running" | "succeeded" | "completed_with_errors" | "failed" | "interrupted";
+    total: number; processed: number; successful: number; zero_balance: number; skipped: number; failed: number; pending: number;
+    progress_percent: number; requested_by: string; started_at: string | null; created_on: string; completed_at: string | null;
+    is_active: boolean; error_summary: Array<{ license_number?: string; reason?: string; error?: string }>;
+};
+/** Queue a global run over every licence (all SION norms); progress comes from `fetchGlobalPlanStatus`. */
+export async function startGlobalPlan(operation: GlobalPlanOperation): Promise<GlobalPlanJob & { message: string }> {
+    return (await api.post(operation === "PLAN_ALL" ? "sion-planning-rules/plan-all/" : "sion-planning-rules/plan-active/", {})).data;
+}
+export async function fetchGlobalPlanStatus(jobId?: number): Promise<GlobalPlanJob | null> {
+    return (await api.get("sion-planning-rules/global-plan-status/", { params: jobId ? { job_id: jobId } : {} })).data.job;
 }
 export async function previewSavedSionRules(sionId: number, mode: SionPlanningMode = "NEW", licenseIds?: number[]): Promise<SionPlanningPreview> {
     return (await api.post("sion-planning-rules/preview-sion/", planningPayload(sionId, mode, licenseIds))).data;

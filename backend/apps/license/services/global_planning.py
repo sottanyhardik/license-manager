@@ -1,0 +1,299 @@
+"""Global Plan All / Plan Active.
+
+Scope is chosen here at database level; the per-licence calculation is the existing durable replan
+worker (``replan_license_task``), so there is no second planning engine. Every in-scope licence gets one
+``GlobalPlanningJobItem`` outcome, so nothing is silently omitted.
+
+Eligibility policy (documented, see ``classify``):
+* PLAN_ALL    - every licence, any expiry date, any CIF balance (including zero).
+* PLAN_ACTIVE - licences with ``license_expiry_date >= today`` (today in the project timezone), any CIF balance.
+  Licences with NO expiry date are never assumed active: they are recorded as skipped (MISSING_EXPIRY_DATE).
+* A licence with no export items has no entitlement data to plan: SKIPPED / NO_EXPORT_MANIFEST (never a silent drop).
+* The planning engine's existing rule still applies: a non-expired licence whose ``flags.is_active`` is false is
+  not planned (SKIPPED / INACTIVE_NOT_EXPIRED). A licence without any SION norm is SKIPPED / NO_SION_NORMS.
+* The remaining CIF balance is never used as a filter. It is only recorded (``zero_balance``).
+"""
+from __future__ import annotations
+
+import logging
+from datetime import timedelta
+from decimal import Decimal
+
+from django.db import IntegrityError, transaction
+from django.db.models import Q
+from django.utils import timezone
+
+from apps.license.models import GlobalPlanningJob, GlobalPlanningJobItem, LicenseDetailsModel
+
+logger = logging.getLogger(__name__)
+
+BATCH_SIZE = 50
+STALE_AFTER = timedelta(minutes=15)
+MAX_RECORDED_ERRORS = 50
+
+SKIP_MISSING_EXPIRY = "MISSING_EXPIRY_DATE"
+SKIP_INACTIVE_NOT_EXPIRED = "INACTIVE_NOT_EXPIRED"
+SKIP_NO_SION_NORMS = "NO_SION_NORMS"
+SKIP_NO_EXPORT_MANIFEST = "NO_EXPORT_MANIFEST"
+SKIP_IN_PROGRESS = "REPLAN_ALREADY_IN_PROGRESS"
+
+
+class GlobalPlanningConflict(Exception):
+    """Another global planning job is already active."""
+
+    def __init__(self, job):
+        super().__init__(f"Global planning job {job.job_uid} ({job.operation}) is already {job.status}.")
+        self.job = job
+
+
+def scope_queryset(operation: str, today=None):
+    """Licences in scope for ``operation`` (database-level, no balance filter)."""
+    today = today or timezone.localdate()
+    queryset = LicenseDetailsModel.objects.all()
+    if operation == GlobalPlanningJob.OP_PLAN_ACTIVE:
+        # NULL expiry is kept in scope only so it can be reported as skipped, never planned.
+        queryset = queryset.filter(Q(license_expiry_date__gte=today) | Q(license_expiry_date__isnull=True))
+    elif operation != GlobalPlanningJob.OP_PLAN_ALL:
+        raise ValueError(f"Unknown global planning operation: {operation}")
+    return queryset
+
+
+def classify(operation: str, expiry, flags_active, today, has_export=True) -> str:
+    """Documented pre-evaluation skip reason, or '' when the licence is sent to the planning engine."""
+    if not has_export:
+        return SKIP_NO_EXPORT_MANIFEST
+    if operation == GlobalPlanningJob.OP_PLAN_ACTIVE and expiry is None:
+        return SKIP_MISSING_EXPIRY
+    expired = expiry is not None and expiry < today
+    if not flags_active and not expired:
+        return SKIP_INACTIVE_NOT_EXPIRED  # engine rule: inactive non-expired licences are not planned
+    return ""
+
+
+def _scope_rows(operation, today):
+    from django.db.models import Exists, OuterRef
+    from apps.license.models import LicenseExportItemModel
+
+    return scope_queryset(operation, today).annotate(
+        has_export=Exists(LicenseExportItemModel.objects.filter(license_id=OuterRef("pk"))),
+    ).order_by("pk").values_list(
+        "pk", "license_number", "license_expiry_date", "flags__is_active", "has_export",
+    ).iterator(chunk_size=1000)
+
+
+def _balances(license_ids):
+    from apps.license.services.balance_calculator import LicenseBalanceCalculator
+    return LicenseBalanceCalculator.calculate_financial_balance_for_licenses(list(license_ids))
+
+
+def scope_report(today=None) -> dict:
+    """Read-only counts for review before any live run."""
+    today = today or timezone.localdate()
+    report = {
+        "today": today.isoformat(), "total_registered": LicenseDetailsModel.objects.count(),
+        "expired": LicenseDetailsModel.objects.filter(license_expiry_date__lt=today).count(),
+        "missing_expiry": LicenseDetailsModel.objects.filter(license_expiry_date__isnull=True).count(),
+        "no_export_manifest": LicenseDetailsModel.objects.filter(export_license__isnull=True).count(),
+        "no_sion_norms": LicenseDetailsModel.objects.filter(export_license__isnull=False).exclude(export_license__norm_class__isnull=False).count(),
+    }
+    for operation in (GlobalPlanningJob.OP_PLAN_ALL, GlobalPlanningJob.OP_PLAN_ACTIVE):
+        eligible, skipped = [], {}
+        for pk, _number, expiry, flags_active, has_export in _scope_rows(operation, today):
+            reason = classify(operation, expiry, bool(flags_active), today, has_export)
+            if reason:
+                skipped[reason] = skipped.get(reason, 0) + 1
+            else:
+                eligible.append(pk)
+        zero = 0
+        for start in range(0, len(eligible), 500):
+            zero += sum(1 for value in _balances(eligible[start:start + 500]).values() if Decimal(str(value)) <= 0)
+        report[operation] = {"eligible": len(eligible), "zero_cif_balance": zero, "skipped": skipped}
+    return report
+
+
+def mark_stale_jobs_interrupted(now=None) -> int:
+    """A job whose worker died must not hold the lock forever: mark it interrupted and release it."""
+    now = now or timezone.now()
+    cutoff = now - STALE_AFTER
+    stale = GlobalPlanningJob.objects.filter(status__in=GlobalPlanningJob.ACTIVE_STATUSES).filter(
+        Q(last_heartbeat__lt=cutoff) | Q(last_heartbeat__isnull=True, created_on__lt=cutoff),
+    )
+    count = 0
+    for job in stale:
+        _refresh_counters(job)
+        job.status, job.completed_at, job.active_lock = GlobalPlanningJob.STATUS_INTERRUPTED, now, None
+        job.error_summary = [*job.error_summary, {"error": "Worker stopped responding; run marked interrupted. Start a new run to continue."}]
+        job.save(update_fields=["status", "completed_at", "active_lock", "error_summary", *_COUNTER_FIELDS, "modified_on"])
+        _activity(job, "GLOBAL_PLAN_INTERRUPTED", None)
+        count += 1
+    return count
+
+
+def start_job(operation: str, user=None) -> GlobalPlanningJob:
+    """Create the job row (taking the database lock) and queue the worker. Raises GlobalPlanningConflict."""
+    if operation not in (GlobalPlanningJob.OP_PLAN_ALL, GlobalPlanningJob.OP_PLAN_ACTIVE):
+        raise ValueError(f"Unknown global planning operation: {operation}")
+    mark_stale_jobs_interrupted()
+    today = timezone.localdate()
+    total = scope_queryset(operation, today).count()
+    criteria = {
+        "operation": operation, "today": today.isoformat(), "cif_balance_filter": None,
+        "expiry_rule": "none" if operation == GlobalPlanningJob.OP_PLAN_ALL else "license_expiry_date >= today",
+        "missing_expiry_policy": "reported as skipped; never assumed active" if operation == GlobalPlanningJob.OP_PLAN_ACTIVE else "included",
+        "sion_scope": "all norms",
+    }
+    try:
+        with transaction.atomic():
+            job = GlobalPlanningJob.objects.create(
+                operation=operation, total=total, criteria=criteria, active_lock=GlobalPlanningJob.LOCK_KEY,
+                requested_by=user if getattr(user, "pk", None) else None,
+                requested_by_username=getattr(user, "username", "") or "",
+            )
+    except IntegrityError:
+        existing = GlobalPlanningJob.objects.filter(active_lock=GlobalPlanningJob.LOCK_KEY).first()
+        if existing is None:  # lock released between the failed insert and the lookup
+            raise
+        raise GlobalPlanningConflict(existing)
+    _activity(job, "GLOBAL_PLAN_STARTED", user)
+    from apps.license.tasks import run_global_planning_job
+    transaction.on_commit(lambda: run_global_planning_job.delay(job.pk))
+    return job
+
+
+_COUNTER_FIELDS = ("total", "processed", "successful", "zero_balance", "skipped", "failed", "last_heartbeat")
+
+
+def _refresh_counters(job) -> None:
+    """Counters are always recounted from the per-licence rows, so they cannot drift."""
+    items = job.items.all()
+    counts = {status: items.filter(status=status).count() for status in (
+        GlobalPlanningJobItem.STATUS_SUCCEEDED, GlobalPlanningJobItem.STATUS_SKIPPED, GlobalPlanningJobItem.STATUS_FAILED,
+    )}
+    job.total = items.count() or job.total
+    job.successful = counts[GlobalPlanningJobItem.STATUS_SUCCEEDED]
+    job.skipped = counts[GlobalPlanningJobItem.STATUS_SKIPPED]
+    job.failed = counts[GlobalPlanningJobItem.STATUS_FAILED]
+    job.processed = job.successful + job.skipped + job.failed
+    job.zero_balance = items.filter(status=GlobalPlanningJobItem.STATUS_SUCCEEDED, zero_balance=True).count()
+    job.last_heartbeat = timezone.now()
+
+
+def _materialise_items(job, today) -> None:
+    batch = []
+    for pk, number, expiry, flags_active, has_export in _scope_rows(job.operation, today):
+        reason = classify(job.operation, expiry, bool(flags_active), today, has_export)
+        batch.append(GlobalPlanningJobItem(
+            job=job, license_id=pk, license_number=number or "",
+            status=GlobalPlanningJobItem.STATUS_SKIPPED if reason else GlobalPlanningJobItem.STATUS_PENDING,
+            reason=reason, processed_at=timezone.now() if reason else None,
+        ))
+        if len(batch) >= 1000:
+            GlobalPlanningJobItem.objects.bulk_create(batch, ignore_conflicts=True)
+            batch = []
+    if batch:
+        GlobalPlanningJobItem.objects.bulk_create(batch, ignore_conflicts=True)
+
+
+def _plan_one(job, item, balance) -> None:
+    from apps.license.services.replan_requests import request_license_replan
+    from apps.license.tasks import replan_license_task
+    from apps.license.models import LicenseReplanRequest
+
+    item.zero_balance = Decimal(str(balance)) <= 0
+    try:
+        request = request_license_replan(
+            license_id=item.license_id, reason=f"global_{job.operation.lower()}", dispatch=False,
+        )
+        item.replan_request_id = request.pk
+        result = replan_license_task.run(request.pk)
+        status = result.get("status")
+        if status == LicenseReplanRequest.STATUS_SUCCEEDED and result.get("planning_not_applicable"):
+            item.status, item.reason = GlobalPlanningJobItem.STATUS_SKIPPED, SKIP_NO_SION_NORMS
+        elif status in (LicenseReplanRequest.STATUS_SUCCEEDED, LicenseReplanRequest.STATUS_SUPERSEDED) and not result.get("failures"):
+            item.status = GlobalPlanningJobItem.STATUS_SUCCEEDED
+            item.reason = "SUPERSEDED_REQUEUED" if status == LicenseReplanRequest.STATUS_SUPERSEDED else ""
+        elif status in (LicenseReplanRequest.STATUS_RUNNING, LicenseReplanRequest.STATUS_QUEUED, LicenseReplanRequest.STATUS_PENDING):
+            item.status, item.reason = GlobalPlanningJobItem.STATUS_SKIPPED, SKIP_IN_PROGRESS
+        else:
+            item.status, item.reason = GlobalPlanningJobItem.STATUS_FAILED, "PLANNING_FAILED"
+            item.error = str(result.get("error") or result.get("failures") or status)[:2000]
+    except Exception as exc:  # one licence must never stop the batch; the error is recorded, not swallowed
+        logger.exception("global_plan_licence_failed job=%s license=%s", job.pk, item.license_id)
+        item.status, item.reason, item.error = GlobalPlanningJobItem.STATUS_FAILED, type(exc).__name__, str(exc)[:2000]
+    item.processed_at = timezone.now()
+    item.save(update_fields=["status", "reason", "error", "zero_balance", "replan_request_id", "processed_at"])
+
+
+def run_job(job_id: int) -> GlobalPlanningJob:
+    """Worker body. Idempotent: only pending items are processed, so a re-delivery resumes where it stopped."""
+    job = GlobalPlanningJob.objects.get(pk=job_id)
+    if job.status not in GlobalPlanningJob.ACTIVE_STATUSES:
+        return job
+    today = timezone.localdate()
+    try:
+        job.status, job.started_at = GlobalPlanningJob.STATUS_RUNNING, job.started_at or timezone.now()
+        job.save(update_fields=["status", "started_at", "modified_on"])
+        if not job.items.exists():
+            _materialise_items(job, today)
+        _refresh_counters(job)
+        job.save(update_fields=[*_COUNTER_FIELDS, "modified_on"])
+        while True:
+            batch = list(job.items.filter(status=GlobalPlanningJobItem.STATUS_PENDING).order_by("pk")[:BATCH_SIZE])
+            if not batch:
+                break
+            balances = _balances(item.license_id for item in batch)
+            for item in batch:
+                _plan_one(job, item, balances.get(item.license_id, Decimal("0")))
+            _refresh_counters(job)
+            job.save(update_fields=[*_COUNTER_FIELDS, "modified_on"])
+        _finish(job)
+    except Exception as exc:
+        logger.exception("global_plan_job_failed job=%s", job.pk)
+        _refresh_counters(job)
+        job.error_summary = [*job.error_summary, {"error": f"{type(exc).__name__}: {exc}"}]
+        _finish(job, force_failed=True)
+    return job
+
+
+def _finish(job, force_failed=False) -> None:
+    _refresh_counters(job)
+    errors = list(job.items.filter(status=GlobalPlanningJobItem.STATUS_FAILED).values(
+        "license_number", "reason", "error")[:MAX_RECORDED_ERRORS])
+    job.error_summary = [*job.error_summary, *errors]
+    if force_failed or (job.failed and not job.successful):
+        job.status = GlobalPlanningJob.STATUS_FAILED
+    elif job.failed:
+        job.status = GlobalPlanningJob.STATUS_COMPLETED_WITH_ERRORS
+    else:
+        job.status = GlobalPlanningJob.STATUS_SUCCEEDED
+    job.completed_at, job.active_lock = timezone.now(), None
+    job.save(update_fields=["status", "completed_at", "active_lock", "error_summary", *_COUNTER_FIELDS, "modified_on"])
+    _activity(job, "GLOBAL_PLAN_FINISHED", None)
+
+
+def _activity(job, event, user) -> None:
+    from apps.core.models import ActivityLog
+    try:
+        ActivityLog.objects.create(
+            user=user if getattr(user, "pk", None) else None, username=getattr(user, "username", "") or job.requested_by_username,
+            action=ActivityLog.ACTION_UPDATE, module="SION_PLANNING", resource_id=str(job.pk), description=event,
+            endpoint="global-planning", method="POST", status_code=200,
+            extra={"event": event, "job_uid": str(job.job_uid), "operation": job.operation, "status": job.status,
+                   "criteria": job.criteria, "total": job.total, "successful": job.successful,
+                   "zero_balance": job.zero_balance, "skipped": job.skipped, "failed": job.failed},
+        )
+    except Exception:  # audit-log failure must not stop planning; the job row itself is the primary audit record
+        logger.exception("global_plan_activity_log_failed job=%s event=%s", job.pk, event)
+
+
+def job_payload(job) -> dict:
+    pending = max(job.total - job.processed, 0)
+    return {
+        "job_id": job.pk, "job_uid": str(job.job_uid), "operation": job.operation, "status": job.status,
+        "total": job.total, "processed": job.processed, "successful": job.successful, "zero_balance": job.zero_balance,
+        "skipped": job.skipped, "failed": job.failed, "pending": pending,
+        "progress_percent": round(job.processed * 100 / job.total, 1) if job.total else (100.0 if job.completed_at else 0.0),
+        "requested_by": job.requested_by_username, "criteria": job.criteria,
+        "started_at": job.started_at, "created_on": job.created_on, "completed_at": job.completed_at,
+        "is_active": job.status in GlobalPlanningJob.ACTIVE_STATUSES, "error_summary": job.error_summary,
+    }

@@ -122,8 +122,9 @@ export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
                                 <SortableHeader label="Supplier" sortKey="supplier" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                                 <SortableHeader label="Product" sortKey="product" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                                 <SortableHeader label="Invoice Number" sortKey="invoice_no" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
-                                <SortableHeader label="Invoice Date" sortKey="invoice_date" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
+                                <SortableHeader label="Qty" sortKey="qty" activeKey={sort.key} direction={sort.direction} onSort={handleSort} align="right" />
                                 <SortableHeader label="CIF" sortKey="cif_fc" activeKey={sort.key} direction={sort.direction} onSort={handleSort} align="right" />
+                                <SortableHeader label="CIF INR" sortKey="cif_inr" activeKey={sort.key} direction={sort.direction} onSort={handleSort} align="right" />
                                 <SortableHeader label="Status" sortKey="status" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                             </tr>
                         </thead>
@@ -151,8 +152,9 @@ export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
                                     <td className="px-3 py-1.5 text-xs">{b.supplier || "—"}</td>
                                     <td className="px-3 py-1.5 text-xs">{b.product || "—"}</td>
                                     <td className="px-3 py-1.5 text-xs">{b.invoice_no || "—"}</td>
-                                    <td className="whitespace-nowrap px-3 py-1.5 text-xs">{fmtDate(b.invoice_date)}</td>
+                                                                        <td className="px-3 py-1.5 text-right tabular-nums text-xs">{fmtNum(b.qty)}</td>
                                     <td className="px-3 py-1.5 text-right tabular-nums text-xs">{fmtNum(b.cif_fc)}</td>
+                                    <td className="px-3 py-1.5 text-right tabular-nums text-xs">{fmtNum(b.cif_inr)}</td>
                                     <td className="px-3 py-1.5">
                                         <Badge variant={overviewBoeStatusVariant(b.status)}>{b.status}</Badge>
                                     </td>

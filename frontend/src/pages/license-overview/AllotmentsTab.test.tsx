@@ -14,6 +14,7 @@ vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 const STATUSES = ["Linked to BOE", "Approved", "Allotted", "Pending"] as const;
 const make = (n: number): LicenseOverviewAllotmentRow[] =>
     Array.from({ length: n }, (_, i) => ({
+        allotment_id: 100 + i,
         allotment_number: `ALT-${100 + i}`,
         date: `2024-04-${String((i % 28) + 1).padStart(2, "0")}`,
         customer: `Customer ${i}`,
@@ -42,6 +43,7 @@ describe("AllotmentsTab (always table, D3)", () => {
             const w = within(row!);
             // old card field list: number, copy action, status, customer, product, date, qty, rate, CIF
             expect(w.getByText(a.customer!)).toBeInTheDocument();
+            expect(w.getByRole("link", { name: a.allotment_number })).toHaveAttribute("href", `/allotments/${a.allotment_id}/edit`);
             expect(w.getByText(a.product!)).toBeInTheDocument();
             expect(w.getByText(fmtDate(a.date))).toBeInTheDocument();
             expect(w.getByText(fmtNum(a.quantity))).toBeInTheDocument();
@@ -52,12 +54,12 @@ describe("AllotmentsTab (always table, D3)", () => {
         }
     });
 
-    it("shows a dash rate for zero quantity and has no links", () => {
+    it("shows a dash rate for zero quantity and links only the allotment number", () => {
         hook.data = [{ ...make(1)[0], quantity: 0 }];
         render(<AllotmentsTab licenseId={1} isActive />);
         const row = screen.getAllByRole("row")[1];
         expect(within(row).getAllByText("—").length).toBeGreaterThan(0);
-        expect(screen.queryByRole("link")).not.toBeInTheDocument();
+        expect(screen.getAllByRole("link")).toHaveLength(1);
     });
 
     it("footer shows outstanding allotted (excludes BOE-linked) and gross separately", () => {

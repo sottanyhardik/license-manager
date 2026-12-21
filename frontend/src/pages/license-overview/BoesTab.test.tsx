@@ -21,7 +21,9 @@ const make = (n: number): LicenseOverviewBoeRow[] =>
         invoice_no: `INV-${i}`,
         invoice_date: `2024-02-${String((i % 28) + 1).padStart(2, "0")}`,
         product: `Product ${i}`,
+        qty: 10 + i,
         cif_fc: 1234.5 + i,
+        cif_inr: 100000 + i,
         status: STATUSES[i % 4],
     }));
 
@@ -45,7 +47,9 @@ describe("BoesTab (always table, D3)", () => {
             expect(w.getByText(b.port!)).toBeInTheDocument();
             expect(w.getByText(b.invoice_no!)).toBeInTheDocument();
             expect(w.getByText(fmtDate(b.bill_of_entry_date))).toBeInTheDocument();
-            expect(w.getByText(fmtDate(b.invoice_date))).toBeInTheDocument();
+            expect(w.queryByText(fmtDate(b.invoice_date))).not.toBeInTheDocument();
+            expect(w.getByText(fmtNum(b.qty))).toBeInTheDocument();
+            expect(w.getByText(fmtNum(b.cif_inr))).toBeInTheDocument();
             expect(w.getByText(fmtNum(b.cif_fc))).toBeInTheDocument();
             expect(w.getByText(b.status)).toBeInTheDocument();
             expect(w.getByRole("button", { name: "Copy BOE number" })).toBeInTheDocument();

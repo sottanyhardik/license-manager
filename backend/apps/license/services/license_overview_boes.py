@@ -80,6 +80,7 @@ def list_boe_rows(license_obj) -> List[Dict[str, Any]]:
         .annotate(
             cif_fc=Coalesce(Sum("cif_fc"), Value(DEC_0), output_field=DecimalField()),
             qty=Coalesce(Sum("qty"), Value(DEC_000), output_field=DecimalField()),
+            cif_inr=Coalesce(Sum("cif_inr"), Value(DEC_0), output_field=DecimalField()),
             remaining_cif=Coalesce(Sum("remaining_row"), Value(DEC_0), output_field=DecimalField()),
             any_frozen=BoolOr("is_frozen"),
             any_dispute=BoolOr("is_dispute"),
@@ -111,7 +112,9 @@ def list_boe_rows(license_obj) -> List[Dict[str, Any]]:
             "invoice_no": boe.invoice_no,
             "invoice_date": boe.invoice_date,
             "product": boe.product_name or None,
+            "qty": agg["qty"],
             "cif_fc": agg["cif_fc"],
+            "cif_inr": agg["cif_inr"],
             "status": _boe_status(agg),
         })
     return rows

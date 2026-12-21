@@ -68,7 +68,9 @@ export interface LicenseOverviewBoeRow {
     invoice_no: string | null;
     invoice_date: string | null;
     product: string | null;
+    qty: number;
     cif_fc: number;
+    cif_inr: number;
     status: OverviewBoeStatus;
 }
 
@@ -79,6 +81,7 @@ export type OverviewAllotmentStatus = "Linked to BOE" | "Approved" | "Allotted" 
 export interface LicenseOverviewAllotmentRow {
     /** Synthesized `f"ALT-{allotment.id}"` — same convention as
      * `license_balance_ledger_builder.py:379`. */
+    allotment_id: number;
     allotment_number: string;
     date: string | null;
     customer: string | null;

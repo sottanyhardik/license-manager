@@ -96,7 +96,7 @@ export default function AllotmentsTab({ licenseId, isActive }: AllotmentsTabProp
                                 return (
                                 <tr key={a.allotment_number} className="border-t border-border/60 hover:bg-muted/30">
                                     <td className="px-3 py-1.5 font-mono text-xs"><span className="inline-flex items-center gap-1.5">
-                                            {a.allotment_number}
+                                            <a className="text-primary underline-offset-2 hover:underline" href={`/allotments/${a.allotment_id}/edit`} title="Open allotment details">{a.allotment_number}</a>
                                             <button
                                                 type="button"
                                                 onClick={() => copyToClipboard(a.allotment_number)}

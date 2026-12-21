@@ -46,7 +46,7 @@ class LicenseOverviewBoesViewTests(LicenseBalanceLedgerFixtureMixin, TestCase):
         row = rows[0]
         self.assertEqual(set(row.keys()), {
             "bill_of_entry_number", "bill_of_entry_date", "port", "supplier",
-            "invoice_no", "invoice_date", "product", "cif_fc", "status",
+            "invoice_no", "invoice_date", "product", "qty", "cif_fc", "cif_inr", "status",
         })
         self.assertEqual(row["product"], "PALM KERNEL OIL")
         self.assertEqual(row["bill_of_entry_number"], "BOE-1")

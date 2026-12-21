@@ -87,6 +87,7 @@ def list_allotment_rows(license_obj) -> List[Dict[str, Any]]:
     for allotment in allotments:
         agg = by_allotment_id[allotment.id]
         rows.append({
+            "allotment_id": allotment.id,
             "allotment_number": f"ALT-{allotment.id}",
             "date": allotment.estimated_arrival_date,
             "customer": allotment.company.name if allotment.company_id else None,

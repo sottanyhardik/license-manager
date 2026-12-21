@@ -47,10 +47,11 @@ class LicenseOverviewAllotmentsViewTests(LicenseBalanceLedgerFixtureMixin, TestC
         self.assertEqual(len(rows), 1)
         row = rows[0]
         self.assertEqual(set(row.keys()), {
-            "allotment_number", "date", "customer", "product", "quantity", "cif_fc",
+            "allotment_id", "allotment_number", "date", "customer", "product", "quantity", "cif_fc",
             "outstanding_cif_fc", "status",
         })
         self.assertEqual(row["outstanding_cif_fc"], 500.0)
+        self.assertEqual(row["allotment_id"], allotment.id)
         self.assertEqual(row["allotment_number"], f"ALT-{allotment.id}")
         self.assertEqual(row["customer"], company.name)
         self.assertEqual(row["product"], "Test Allotment Item")

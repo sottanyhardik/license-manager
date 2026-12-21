@@ -34,6 +34,8 @@ class LicenseOverviewBoesViewTests(LicenseBalanceLedgerFixtureMixin, TestCase):
         license_obj = self.make_license(company)
         item = self.make_item(license_obj, 1)
         boe = self.make_boe(company, number="BOE-1", invoice_no="INV-1")
+        boe.product_name = "PALM KERNEL OIL"
+        boe.save(update_fields=["product_name"])
         self.make_debit_row(boe, item, cif_fc=Decimal("500.00"), qty=Decimal("50.000"))
 
         resp = self.client.get(f"/api/licenses/{license_obj.id}/overview-boes/")
@@ -46,7 +48,7 @@ class LicenseOverviewBoesViewTests(LicenseBalanceLedgerFixtureMixin, TestCase):
             "bill_of_entry_number", "bill_of_entry_date", "port", "supplier",
             "invoice_no", "invoice_date", "product", "cif_fc", "status",
         })
-        self.assertEqual(row["product"], item.description.strip())
+        self.assertEqual(row["product"], "PALM KERNEL OIL")
         self.assertEqual(row["bill_of_entry_number"], "BOE-1")
         self.assertEqual(row["supplier"], company.name)
         self.assertEqual(row["cif_fc"], 500.0)
@@ -105,7 +107,7 @@ class LicenseOverviewBoesViewTests(LicenseBalanceLedgerFixtureMixin, TestCase):
         item_small = self.make_item(license_small, 1)
         self._make_n_boes(license_small, company_small, item_small, 10)
 
-        with self.assertNumQueries(5):
+        with self.assertNumQueries(4):
             resp_small = self.client.get(f"/api/licenses/{license_small.id}/overview-boes/")
         self.assertEqual(resp_small.status_code, 200, resp_small.data)
         self.assertEqual(len(resp_small.data), 10)
@@ -115,7 +117,7 @@ class LicenseOverviewBoesViewTests(LicenseBalanceLedgerFixtureMixin, TestCase):
         item_large = self.make_item(license_large, 1)
         self._make_n_boes(license_large, company_large, item_large, 50)
 
-        with self.assertNumQueries(5):
+        with self.assertNumQueries(4):
             resp_large = self.client.get(f"/api/licenses/{license_large.id}/overview-boes/")
         self.assertEqual(resp_large.status_code, 200, resp_large.data)
         self.assertEqual(len(resp_large.data), 50)

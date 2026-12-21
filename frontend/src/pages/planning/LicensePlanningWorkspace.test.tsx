@@ -173,7 +173,7 @@ describe("SION planning workspace", () => {
     it("shows exactly Plan All and Plan Active and none of the legacy actions", async () => {
       renderWorkspace(); await ready();
       expect(screen.getByRole("button", { name: "Plan All" })).toBeInTheDocument(); expect(screen.getByRole("button", { name: "Plan Active" })).toBeInTheDocument();
-      await userEvent.click(screen.getByRole("button", { name: "More actions" }));
+      expect(screen.queryByRole("button", { name: "More actions" })).not.toBeInTheDocument();
       for (const legacy of ["Plan all expired licences", "Plan licences expiring soon", "Re-plan all eligible licences"]) expect(screen.queryByText(legacy)).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /force|re-?plan/i })).not.toBeInTheDocument();
     });

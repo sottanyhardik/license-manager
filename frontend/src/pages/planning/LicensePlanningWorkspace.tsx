@@ -1,7 +1,7 @@
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { ArrowDown, ArrowLeft, ArrowUp, ChevronDown, ChevronRight, Eye, MoreHorizontal, Pencil, Plus, Search, CheckCircle2, ClipboardList, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Eye, MoreHorizontal, Pencil, Plus, Search, CheckCircle2, ClipboardList, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { AuthContext } from "@/context/AuthContext";
 import { ROLES } from "@/routes/authorizationRoles";
 import ActiveFilters, { type ActiveFilterItem } from "@/components/ActiveFilters";
@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { WorkspaceToolbar, WorkspaceTitle } from "@/components/workspace/WorkspaceToolbar";
 import { DetailTabs, type DetailTab } from "@/components/workspace/DetailTabs";
-import { ActionMenu, EmptyState, InlineError, LoadingState } from "@/components/shared";
+import { EmptyState, InlineError, LoadingState } from "@/components/shared";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { createSionPlanningRule, deleteSionPlanningRule, fetchSionPlanningRules, previewSavedSionRules, reorderSionPlanningRules, testSionPlanningRule, updateSionPlanningRule, previewScopedSionPlan, fetchSionNormSummaries, fetchSionNormConfiguration, type SionNormSummary, type SionNormConfiguration, type RuleAllocationStrategy, type SionPlanningMode, type SionPlanningPreview, type SionPlanningPreviewLicense, type SionPlanningRule, type ScopedPlanPreview } from "@/api/planningRuleApi";
 import { SplitAllocationPreview } from "./SplitAllocationPreview";
@@ -112,12 +112,11 @@ function matchLogicCounts(group?: SionPlanningRule["expression"]): { conditions:
 }
 
 export default function LicensePlanningWorkspace() {
-    const [params, setParams] = useSearchParams(); const navigate = useNavigate(); const location = useLocation();
+    const [params, setParams] = useSearchParams(); const navigate = useNavigate();
     const { hasRole, isSuperAdmin } = useContext(AuthContext);
     // UI hint only; LicensePermission on the API stays authoritative for every write.
     const canWrite = isSuperAdmin() || hasRole(ROLES.LICENSE_MANAGER);
     const globalPlanning = useGlobalPlanning();
-    const origin = params.get("origin") || "/licenses";
     const [norms, setNorms] = useState<SionNormSummary[]>([]); const [normsError, setNormsError] = useState(""); const [normsLoading, setNormsLoading] = useState(true);
     const [sion, setSion] = useState<number | null>(null); const [rules, setRules] = useState<SionPlanningRule[]>([]); const [draft, setDraft] = useState<SionPlanningRule | null>(null); const [selectedRuleId, setSelectedRuleId] = useState<number | null>(Number(params.get("rule")) || null); const [activeTab, setActiveTab] = useState<NormTabId>(normalizeTab(params.get("view") || params.get("tab"))); const [ruleSearch, setRuleSearch] = useState(""); const [normSearch, setNormSearch] = useState(params.get("q") ?? ""); const [normStatusFilter, setNormStatusFilter] = useState(params.get("status") ?? "all"); const [configFilter, setConfigFilter] = useState(params.get("config") ?? "all"); const [strategyFilter, setStrategyFilter] = useState("all"); const [statusFilter, setStatusFilter] = useState("all"); const [pendingSion, setPendingSion] = useState<number | null | undefined>(undefined); const [confirmDeleteRule, setConfirmDeleteRule] = useState<SionPlanningRule | null>(null); const [busy, setBusy] = useState<"save" | "test" | "preview" | "plan-new" | "plan-all" | "deactivate" | "reorder" | "delete" | null>(null); const [preview, setPreview] = useState<SionPlanningPreview | null>(null); const [error, setError] = useState(""); const [loading, setLoading] = useState(false); const [draggedRuleId, setDraggedRuleId] = useState<number | null>(null);
     const [config, setConfig] = useState<SionNormConfiguration | null>(null);
@@ -449,9 +448,6 @@ export default function LicensePlanningWorkspace() {
                     {canWrite && <Button size="sm" onClick={startNewRule} disabled={!sion} title={sion ? `New ${sionLabel} rule` : "Expand a SION norm first"}><Plus className="size-4" />New Rule</Button>}
                     <Button size="sm" variant="outline" onClick={previewSion} disabled={!!busy || !canExecuteSion}><Eye className="size-4" />Preview Impact</Button>
                     <Button size="sm" variant="outline" onClick={runSelectedTest} disabled={!selectedRule?.id || !!busy || hasUnsavedChanges}><CheckCircle2 className="size-4" />Validate</Button>
-                    <ActionMenu trigger="button" label="More actions" items={[
-                        { id: "back", label: "Back", icon: ArrowLeft, onSelect: () => navigate(origin, { state: { fromPlanning: location.pathname + location.search } }) },
-                    ]} />
                 </>}
             />
         </div>

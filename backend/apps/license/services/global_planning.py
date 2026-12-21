@@ -35,6 +35,7 @@ SKIP_MISSING_EXPIRY = "MISSING_EXPIRY_DATE"
 SKIP_INACTIVE_NOT_EXPIRED = "INACTIVE_NOT_EXPIRED"
 SKIP_NO_SION_NORMS = "NO_SION_NORMS"
 SKIP_NO_EXPORT_MANIFEST = "NO_EXPORT_MANIFEST"
+SKIP_NO_ACTIVE_NORM = "NO_ACTIVE_NORM"
 SKIP_IN_PROGRESS = "REPLAN_ALREADY_IN_PROGRESS"
 
 
@@ -58,10 +59,12 @@ def scope_queryset(operation: str, today=None):
     return queryset
 
 
-def classify(operation: str, expiry, flags_active, today, has_export=True) -> str:
+def classify(operation: str, expiry, flags_active, today, has_export=True, has_active_norm=True) -> str:
     """Documented pre-evaluation skip reason, or '' when the licence is sent to the planning engine."""
     if not has_export:
         return SKIP_NO_EXPORT_MANIFEST
+    if not has_active_norm:
+        return SKIP_NO_ACTIVE_NORM  # only licences with at least one active SION norm are planned
     if operation == GlobalPlanningJob.OP_PLAN_ACTIVE and expiry is None:
         return SKIP_MISSING_EXPIRY
     expired = expiry is not None and expiry < today
@@ -76,8 +79,9 @@ def _scope_rows(operation, today):
 
     return scope_queryset(operation, today).annotate(
         has_export=Exists(LicenseExportItemModel.objects.filter(license_id=OuterRef("pk"))),
+        has_active_norm=Exists(LicenseExportItemModel.objects.filter(license_id=OuterRef("pk"), norm_class__is_active=True)),
     ).order_by("pk").values_list(
-        "pk", "license_number", "license_expiry_date", "flags__is_active", "has_export",
+        "pk", "license_number", "license_expiry_date", "flags__is_active", "has_export", "has_active_norm",
     ).iterator(chunk_size=1000)
 
 
@@ -98,8 +102,8 @@ def scope_report(today=None) -> dict:
     }
     for operation in (GlobalPlanningJob.OP_PLAN_ALL, GlobalPlanningJob.OP_PLAN_ACTIVE):
         eligible, skipped = [], {}
-        for pk, _number, expiry, flags_active, has_export in _scope_rows(operation, today):
-            reason = classify(operation, expiry, bool(flags_active), today, has_export)
+        for pk, _number, expiry, flags_active, has_export, has_active_norm in _scope_rows(operation, today):
+            reason = classify(operation, expiry, bool(flags_active), today, has_export, has_active_norm)
             if reason:
                 skipped[reason] = skipped.get(reason, 0) + 1
             else:
@@ -180,8 +184,8 @@ def _refresh_counters(job) -> None:
 
 def _materialise_items(job, today) -> None:
     batch = []
-    for pk, number, expiry, flags_active, has_export in _scope_rows(job.operation, today):
-        reason = classify(job.operation, expiry, bool(flags_active), today, has_export)
+    for pk, number, expiry, flags_active, has_export, has_active_norm in _scope_rows(job.operation, today):
+        reason = classify(job.operation, expiry, bool(flags_active), today, has_export, has_active_norm)
         batch.append(GlobalPlanningJobItem(
             job=job, license_id=pk, license_number=number or "",
             status=GlobalPlanningJobItem.STATUS_SKIPPED if reason else GlobalPlanningJobItem.STATUS_PENDING,

@@ -152,20 +152,10 @@ describe("SION planning workspace", () => {
     fireEvent.change(screen.getByLabelText("Search rules"), { target: { value: "nothing" } }); expect(screen.getByText("No rules match this search.")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Search rules"), { target: { value: "sugar" } }); expect(screen.getByRole("button", { name: "Select rule Sugar rule" })).toHaveAttribute("aria-current", "true");
   });
-  it("validates a saved rule and renders the authoritative backend preview", async () => {
-    renderWorkspace(); await ready(); await userEvent.click(screen.getByRole("button", { name: "Validate" }));
-    await waitFor(() => expect(rulesApi.testSionPlanningRule).toHaveBeenCalledWith(4)); expect(await screen.findByLabelText("License planning preview")).toBeInTheDocument();
-    await userEvent.click(screen.getByRole("button", { name: "View items for LIC-42" })); expect(screen.getByText("#1 Sugar rule")).toBeInTheDocument(); expect(screen.getByText(/HSN: 1701/)).toBeInTheDocument();
-  });
-  it("previews saved active rules without planning and opens the canonical license plan", async () => {
-    render(wrap(<MemoryRouter initialEntries={["/planning?sion=E5"]}><Routes><Route path="/planning" element={<LicensePlanningWorkspace />} /><Route path="/licenses/:id/overview" element={<p>Canonical license plan</p>} /></Routes></MemoryRouter>));
-    const previewButton = await screen.findByRole("button", { name: "Preview Impact" }); await waitFor(() => expect(previewButton).toBeEnabled()); await userEvent.click(previewButton);
-    await waitFor(() => expect(rulesApi.previewSavedSionRules).toHaveBeenCalledWith(7, "NEW")); expect(rulesApi.startGlobalPlan).not.toHaveBeenCalled(); await userEvent.click(await screen.findByRole("button", { name: "View Plan" })); expect(await screen.findByText("Canonical license plan")).toBeInTheDocument();
-  });
-  it("disables planning actions without an active saved rule", async () => {
+  it("toolbar has no Preview Impact or Validate button", async () => {
     vi.mocked(rulesApi.fetchSionPlanningRules).mockResolvedValue([{ ...rule, is_active: false }]); renderWorkspace();
     await screen.findByRole("button", { name: "Select rule Sugar rule" });
-    expect(screen.getByRole("button", { name: "Preview Impact" })).toBeDisabled(); expect(screen.getByRole("button", { name: "Plan All" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Plan Active" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Preview Impact" })).not.toBeInTheDocument(); expect(screen.queryByRole("button", { name: "Validate" })).not.toBeInTheDocument(); expect(screen.getByRole("button", { name: "Plan All" })).toBeEnabled(); expect(screen.getByRole("button", { name: "Plan Active" })).toBeEnabled();
   });
   describe("global planning actions", () => {
     const job = (over = {}) => ({ job_id: 9, job_uid: "u", operation: "PLAN_ALL", status: "running", total: 200, processed: 50, successful: 40, zero_balance: 3, skipped: 6, failed: 4, pending: 150, progress_percent: 25, requested_by: "m", started_at: "2026-12-21T10:00:00Z", created_on: "2026-12-21T10:00:00Z", completed_at: null, is_active: true, error_summary: [], ...over });
@@ -239,7 +229,6 @@ describe("SION planning workspace", () => {
     expect(screen.queryByRole("button", { name: "New Rule" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit Rule" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Preview Impact" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Plan All" })).not.toBeInTheDocument(); expect(screen.queryByRole("button", { name: "Plan Active" })).not.toBeInTheDocument();
   });
   it("maps legacy ?view=versions to Version History", async () => {

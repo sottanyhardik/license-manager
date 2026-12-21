@@ -120,6 +120,15 @@ def test_licence_without_export_items_is_a_documented_skip_not_a_failure(world):
     assert (item.status, item.reason) == ("skipped", gp.SKIP_NO_EXPORT_MANIFEST) and job.failed == 0
 
 
+def test_licence_whose_norms_are_all_inactive_is_skipped_and_never_planned(world):
+    inactive = world["make"](world["today"], norm=1)
+    active = world["make"](world["today"], norm=0)
+    SionNormClassModel.objects.filter(norm_class="A3627").update(is_active=False)
+    job = _run("PLAN_ALL")
+    assert (job.items.get(license_id=inactive.pk).status, job.items.get(license_id=inactive.pk).reason) == ("skipped", gp.SKIP_NO_ACTIVE_NORM)
+    assert job.items.get(license_id=active.pk).status == "succeeded" and job.failed == 0
+
+
 def test_large_batch_counters_and_idempotent_redelivery(world):
     for _ in range(gp.BATCH_SIZE * 2 + 7):
         world["make"](world["today"])
@@ -212,7 +221,7 @@ def test_api_requires_manager_role(world):
     assert viewer.get("/api/sion-planning-rules/global-plan-status/").status_code == 200
 
 
-def test_real_worker_reports_licence_without_norm_as_not_applicable(world, django_capture_on_commit_callbacks):
+def test_licence_with_only_null_norm_items_is_skipped_before_the_worker(world, django_capture_on_commit_callbacks):
     lic = world["make"](world["today"], norm=None)
     LicenseExportItemModel.objects.create(license=lic, norm_class=None, cif_fc=Decimal("10.00"))
     with patch("apps.license.tasks.run_global_planning_job.delay"):
@@ -221,5 +230,5 @@ def test_real_worker_reports_licence_without_norm_as_not_applicable(world, djang
         gp.run_job(job.pk)  # real replan_license_task, no patching
     job.refresh_from_db()
     item = job.items.get(license_id=lic.pk)
-    assert (item.status, item.reason) == ("skipped", gp.SKIP_NO_SION_NORMS), item.error
-    assert item.replan_request_id
+    assert (item.status, item.reason) == ("skipped", gp.SKIP_NO_ACTIVE_NORM), item.error
+    assert item.replan_request_id is None

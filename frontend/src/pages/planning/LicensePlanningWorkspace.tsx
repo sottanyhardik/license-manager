@@ -1,5 +1,5 @@
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
-import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Eye, MoreHorizontal, Pencil, Plus, Search, CheckCircle2, ClipboardList, Trash2, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Eye, MoreHorizontal, Pencil, Plus, Search, ClipboardList, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AuthContext } from "@/context/AuthContext";
@@ -446,8 +446,6 @@ export default function LicensePlanningWorkspace() {
                 actions={<>
                     <GlobalPlanButtons planning={globalPlanning} canPlan={canWrite} />
                     {canWrite && <Button size="sm" onClick={startNewRule} disabled={!sion} title={sion ? `New ${sionLabel} rule` : "Expand a SION norm first"}><Plus className="size-4" />New Rule</Button>}
-                    <Button size="sm" variant="outline" onClick={previewSion} disabled={!!busy || !canExecuteSion}><Eye className="size-4" />Preview Impact</Button>
-                    <Button size="sm" variant="outline" onClick={runSelectedTest} disabled={!selectedRule?.id || !!busy || hasUnsavedChanges}><CheckCircle2 className="size-4" />Validate</Button>
                 </>}
             />
         </div>

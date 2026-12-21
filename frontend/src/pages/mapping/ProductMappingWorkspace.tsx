@@ -36,7 +36,6 @@ type OperationalRow = {
     status: "NEEDS_MAPPING" | "CONFLICT" | "PENDING" | "CONFIRMED";
 };
 type OperationalDocument = {kind: SourceKind; document_id: number; product_name: string};
-const maxBulkDocuments = 1000;
 type GroupConflict = { kind: SourceKind; id: number; number: string | null; planning_item: ItemName };
 type GroupReview = {
     eligible: SourceCounts; excluded: SourceCounts; already_confirmed: SourceCounts; conflicts: GroupConflict[];
@@ -228,9 +227,9 @@ function MappingRowEditor({ row, canApply, onConfirmed }: {
     );
 }
 
-function OperationalRowEditor({ row, canApply, onConfirmed, operationPending, beginConfirmation, endConfirmation, selected, toggleSelection, selectionFull }: {
+function OperationalRowEditor({ row, canApply, onConfirmed, operationPending, beginConfirmation, endConfirmation, selected, toggleSelection }: {
     row: OperationalRow; canApply: boolean; onConfirmed: (result: BulkResult) => void;
-    selected: boolean; selectionFull: boolean; toggleSelection: (row: OperationalRow) => void;
+    selected: boolean; toggleSelection: (row: OperationalRow) => void;
     operationPending: boolean; beginConfirmation: () => boolean; endConfirmation: () => void;
 }) {
     const { user } = useContext(AuthContext);
@@ -274,7 +273,7 @@ function OperationalRowEditor({ row, canApply, onConfirmed, operationPending, be
     return (
         <tr>
             {canApply && <td><input type="checkbox" aria-label={`Select ${sourceLabels[row.kind]} ${reference}`}
-                                    checked={selected} disabled={!canEdit || operationPending || (selectionFull && !selected)}
+                                    checked={selected} disabled={!canEdit || operationPending}
                                     onChange={() => toggleSelection(row)} /></td>}
             <td>{sourceLabels[row.kind]}</td>
             <td>{reference}</td>
@@ -417,7 +416,7 @@ function OperationalBulkEditor({ documents, clear, onConfirmed, operationPending
     return (
         <section aria-label="Bulk Planning Item mapping" className="my-3 space-y-2 rounded-lg border border-border p-3 text-sm">
             <div className="flex items-center gap-2">
-                <p>{documents.length.toLocaleString()} of {maxBulkDocuments.toLocaleString()} documents selected</p>
+                <p>{documents.length.toLocaleString()} documents selected</p>
                 <Button type="button" size="sm" variant="ghost" disabled={operationPending} onClick={clear}>Clear selected documents</Button>
             </div>
             <p>Eligible linked allotments are included when updating BOEs.</p>
@@ -527,7 +526,7 @@ function MappingQueue({ tab, active }: { tab: Tab; active: boolean }) {
             const added = rows.flatMap((row) => !existing.has(sourceKey(row)) && row.product_name ? [{
                 kind: row.kind, document_id: row.document_id, product_name: row.product_name,
             }] : []);
-            return [...current, ...added].slice(0, maxBulkDocuments);
+            return [...current, ...added];
         });
     }
     const label = tab === "import" ? "Product mappings" : "BOE & Allotment product mapping";
@@ -604,8 +603,7 @@ function MappingQueue({ tab, active }: { tab: Tab; active: boolean }) {
                     <Button type="button" size="sm" variant="outline"
                             disabled={selectingMatches || operationPending || result.isFetching}
                             onClick={() => void selectMatchingDocuments()}>
-                        {selectingMatches ? "Selecting documents…" : total > maxBulkDocuments
-                            ? "Select first 1,000 matching documents" : "Select all matching documents"}
+                        {selectingMatches ? "Selecting documents…" : "Select all matching documents"}
                     </Button>
                 )}
                 activeFilterCount={hsn ? 1 : 0}
@@ -638,7 +636,7 @@ function MappingQueue({ tab, active }: { tab: Tab; active: boolean }) {
                                 {tab === "import" && <colgroup><col className="w-[40%]" /><col className="w-[12%]" /><col className="w-[12%]" /><col className="w-[36%]" /></colgroup>}
                                 <thead className="sticky top-0 z-10"><tr>
                                     {canSelect && <th scope="col"><input type="checkbox" aria-label="Select documents on this page"
-                                        checked={pageSelected} disabled={operationPending || selectingMatches || !pageDocuments.length || (!pageSelected && selectedDocuments.length >= maxBulkDocuments)}
+                                        checked={pageSelected} disabled={operationPending || selectingMatches || !pageDocuments.length}
                                         onChange={(event) => toggleDocuments(pageDocuments, event.target.checked)} /></th>}
                                     {headings.map((heading) => <th scope="col" key={heading}>{heading}</th>)}
                                 </tr></thead>
@@ -651,7 +649,7 @@ function MappingQueue({ tab, active }: { tab: Tab; active: boolean }) {
                                         : (result.data?.rows as OperationalRow[] | undefined)?.map((row) => (
                                             <OperationalRowEditor key={`${sourceKey(row)}:${row.product_name}:${row.planning_item?.id}`} row={row} canApply={!!result.data?.can_apply}
                                                 onConfirmed={operationalConfirmed} operationPending={operationPending || selectingMatches}
-                                                selected={selectedKeys.has(sourceKey(row))} selectionFull={selectedDocuments.length >= maxBulkDocuments}
+                                                selected={selectedKeys.has(sourceKey(row))}
                                                 toggleSelection={(document) => toggleDocuments([document], !selectedKeys.has(sourceKey(document)))}
                                                 beginConfirmation={beginOperationalConfirmation} endConfirmation={endOperationalConfirmation} />
                                         ))}

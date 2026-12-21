@@ -21,6 +21,7 @@ import { DetailTabs } from "@/components/workspace";
 
 import ApprovedMappings from "./ApprovedMappings";
 import DescriptionMapping from "./DescriptionMapping";
+import DictionaryStatus from "./DictionaryStatus";
 import MappingChanges from "./MappingChanges";
 import { SOURCES } from "./mappingSources";
 
@@ -30,6 +31,7 @@ function ImportSection() {
     const views = [["descriptions", "Descriptions"], ["approved", "Approved (Description + HSN)"]] as const;
     return (
         <div className="space-y-2">
+            <DictionaryStatus />
             <div role="group" aria-label="Licence import item view" className="flex items-center gap-1 text-xs">
                 {views.map(([id, label]) => (
                     <Button key={id} type="button" size="sm" variant={view === id ? "default" : "outline"} aria-pressed={view === id} onClick={() => setView(id)}>{label}</Button>

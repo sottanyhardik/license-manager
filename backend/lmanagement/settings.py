@@ -593,6 +593,8 @@ _validate_production_delivery_configuration()
 # ---------------------------------------------------------------------
 EXPIRY_DAY = 60
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 50000
+# Bulk Planning Item confirmation posts every matching document id+name (whole-DB select-all, ~100 B each).
+DATA_UPLOAD_MAX_MEMORY_SIZE = 20 * 1024 * 1024
 
 # Company that owns biscuits-side glass-formers heuristic
 # (used in LicenseDetailsModel.get_glass_formers to scope BOE+allotment debits).

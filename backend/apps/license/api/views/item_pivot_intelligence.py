@@ -138,11 +138,8 @@ class OperationalDocumentSelectionSerializer(serializers.Serializer):
     product_name = serializers.CharField(max_length=255, trim_whitespace=False)
 
 
-MAX_OPERATIONAL_DOCUMENTS = 1000
-
-
 class OperationalBulkSelectionSerializer(serializers.Serializer):
-    documents = OperationalDocumentSelectionSerializer(many=True, max_length=MAX_OPERATIONAL_DOCUMENTS, allow_empty=False)
+    documents = OperationalDocumentSelectionSerializer(many=True, allow_empty=False)
     planning_item_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
     preview = serializers.BooleanField(default=False)
 
@@ -525,6 +522,16 @@ class ItemPivotItemNameMappingMixin:
 
         return Response(counts())
 
+    @action(detail=False, methods=["get"], url_path="matching/item-name-mapping/import/dictionary-stats")
+    def item_name_mapping_dictionary_stats(self, request):
+        """Development-only registry status; 404 in production (explicit DJANGO_ENVIRONMENT, never DEBUG)."""
+        from django.http import Http404
+        from apps.license.services.product_intelligence.dictionary_stats import dictionary_enabled, dictionary_stats
+
+        if not dictionary_enabled():
+            raise Http404
+        return Response(dictionary_stats())
+
     @action(detail=False, methods=["get"], url_path=r"matching/item-name-mapping/(?P<kind>import|boe|allotment)/history")
     def item_name_mapping_history(self, request, kind=None):
         from apps.license.services.product_intelligence.item_name_mapping import history
@@ -664,7 +671,7 @@ class ItemPivotItemNameMappingMixin:
                 if query.validated_data["select_matching"]:
                     if not _can_approve(request.user):
                         return Response({"detail": "Bulk selection requires LICENSE_MANAGER."}, status=status.HTTP_403_FORBIDDEN)
-                    documents = operational_mapping.select_matching(q=options["q"], limit=MAX_OPERATIONAL_DOCUMENTS)
+                    documents = operational_mapping.select_matching(q=options["q"], limit=None)
                     return Response({"documents": documents})
                 data = operational_mapping.workspace_rows(
                     q=options["q"], offset=options["offset"], limit=options["limit"], state=query.validated_data["state"],

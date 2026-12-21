@@ -199,7 +199,7 @@ it("reviews and updates selected BOE and allotment documents in bulk", async () 
     await user.click(within(table).getByRole("checkbox", { name: "Select documents on this page" }));
     await user.click(within(table).getByRole("checkbox", { name: "Select BOE BOE-12" }));
     const bulk = screen.getByRole("region", { name: "Bulk Planning Item mapping" });
-    expect(within(bulk).getByText("2 of 1,000 documents selected")).toBeVisible();
+    expect(within(bulk).getByText("2 documents selected")).toBeVisible();
     await user.type(within(bulk).getByRole("combobox", { name: "Bulk Planning Item Name" }), "olive");
     await user.click(await screen.findByRole("option", { name: secondary.name }));
     expect(within(bulk).queryByRole("button", { name: "Confirm bulk update" })).not.toBeInTheDocument();
@@ -222,21 +222,21 @@ it("reviews and updates selected BOE and allotment documents in bulk", async () 
     expect(listings()).toHaveLength(before);
 });
 
-it("selects matching documents across pages up to the 1,000-document limit", async () => {
+it("selects matching documents across pages with no document limit", async () => {
     const user = setup();
     await screen.findByText(row.description);
     vi.mocked(api.get).mockResolvedValueOnce({
         data: { rows: [operational], total: 1025, counts: count, can_apply: true },
     });
     await user.click(screen.getByRole("tab", { name: "BOE & Allotment (3)" }));
-    const button = await screen.findByRole("button", { name: "Select first 1,000 matching documents" });
+    const button = await screen.findByRole("button", { name: "Select all matching documents" });
     vi.mocked(api.get).mockResolvedValueOnce({
-        data: { documents: Array.from({ length: 1000 }, (_, index) => ({
+        data: { documents: Array.from({ length: 1025 }, (_, index) => ({
             kind: "boe", document_id: operational.document_id + index, product_name: operational.product_name,
         })) },
     });
     await user.click(button);
-    expect(await screen.findByText("1,000 of 1,000 documents selected")).toBeVisible();
+    expect(await screen.findByText("1,025 documents selected")).toBeVisible();
     expect(api.get).toHaveBeenLastCalledWith(expect.stringMatching(/approvals\/$/), expect.objectContaining({
         params: { view: "workspace", tab: "operational", q: "", select_matching: true },
     }));

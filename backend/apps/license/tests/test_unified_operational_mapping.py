@@ -307,7 +307,7 @@ class UnifiedOperationalMappingTests(IntelligenceFixture):
         assert result["updated"] == {"boe": 1, "allotment": 1}
         assert self.financial_snapshot() == before
 
-    def test_select_matching_uses_search_across_pages_and_caps_confirmation_at_1000(self):
+    def test_select_matching_uses_search_across_pages_and_selects_and_confirms_the_whole_queue(self):
         BillOfEntryModel.objects.bulk_create([
             BillOfEntryModel(bill_of_entry_number=f"Cap BOE {index}", product_name="Cap test")
             for index in range(700)
@@ -323,21 +323,21 @@ class UnifiedOperationalMappingTests(IntelligenceFixture):
         })
         assert response.status_code == 200, response.content
         documents = response.json()["documents"]
-        assert len(documents) == 1000
+        assert len(documents) == 1051  # no 1000 cap: every matching pending document
         keys = {(row["kind"], row["document_id"]) for row in documents}
-        assert len(keys) == 1000
+        assert len(keys) == 1051
         assert {kind for kind, _ in keys} == set(KINDS)
         assert ("boe", unrelated.pk) not in keys and ("allotment", blank.pk) not in keys
         assert self.client.post(CONFIRM, {
             "bulk": True, "documents": [*documents, documents[0]], "planning_item_id": self.sugar.pk,
         }, format="json").status_code == 400
         result = self.confirm({"bulk": True, "documents": documents, "planning_item_id": self.sugar.pk})
-        assert sum(result["updated"].values()) == 1000
-        assert self.page(q="Cap test")["total"] == 51
+        assert sum(result["updated"].values()) == 1051
+        assert self.page(q="Cap test")["total"] == 0
         unfiltered = self.client.get(QUEUE, {
             "view": "workspace", "tab": "operational", "select_matching": True,
         }).json()["documents"]
-        assert len(unfiltered) == 52
+        assert len(unfiltered) == 1
         assert ("allotment", blank.pk) not in {(row["kind"], row["document_id"]) for row in unfiltered}
 
     def test_queue_paginates_both_sources_without_per_row_queries(self):

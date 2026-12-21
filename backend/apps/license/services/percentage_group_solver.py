@@ -132,6 +132,7 @@ def solve_balancing_price_group(*, base_qty, members, group_available_cif, group
         row["own_excess_cif"] = max(-row["audit_remaining_cif"], ZERO)
         row["excess_other_item_qty"] = ZERO
         row["excess_other_item_cif"] = ZERO
+        row["target_adjustment_qty"] = ZERO  # signed: + receives allocation, - gives it up
     # Every over-utilised member transfers its excess to the highest-rate
     # eligible recipient; ties follow saved member sequence.  This is a
     # quantity reconciliation, not a new-plan allocation.
@@ -148,11 +149,17 @@ def solve_balancing_price_group(*, base_qty, members, group_available_cif, group
             # price conversion can manufacture or lose historical CIF.
             transfer_cif = min(donor["own_excess_cif"], max(recipient["audit_remaining_cif"] - recipient["excess_other_item_cif"], ZERO))
             recipient["excess_other_item_qty"] += transfer_qty
+            # Combined allocation is preserved: what the donor gains the recipient gives up.
+            donor["target_adjustment_qty"] += transfer_qty
+            recipient["target_adjustment_qty"] -= transfer_qty
             recipient["excess_other_item_cif"] += transfer_cif
             donor["own_excess_qty"] -= transfer_qty
             donor["own_excess_cif"] -= transfer_cif
             if donor["own_excess_qty"] <= ZERO and donor["own_excess_cif"] <= ZERO:
                 break
+    for row in rows:
+        # Baseline percentage target is never overwritten; the revised target is separate.
+        row["adjusted_target_qty"] = row["percentage_target_qty"] + row["target_adjustment_qty"]
     capacity = Decimal(str(group_available_qty)) if group_available_qty is not None else None
     for row in sorted(rows, key=lambda entry: int(entry.get("member_sequence", 0))):
         row["remaining_qty"] = max(row["audit_remaining_qty"] - row["excess_other_item_qty"], ZERO)

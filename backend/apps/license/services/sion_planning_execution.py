@@ -1025,6 +1025,15 @@ class SionPlanningExecutionService:
                         "percentage_base_qty": str(total_planning_quantity),
                         "actual_target_quantity": str(actual_by_target.get(row.import_item_id, Decimal("0"))),
                         "actual_target_cif": str(actual_cif_by_target.get(row.import_item_id, Decimal("0"))),
+                        # Baseline target (theoretical_target_qty) is preserved; the revised
+                        # target nets the engine's donor->recipient excess transfer (sum is unchanged).
+                        "allocation_adjustment_qty": str(solved_member.get("target_adjustment_qty", Decimal("0"))),
+                        "adjusted_target_qty": str(solved_member.get("adjusted_target_qty", nominal)),
+                        "allocation_adjustment_reason": (
+                            "Verified actual BOE utilisation exceeds baseline percentage target; excess "
+                            "re-allocated within the percentage group (combined allocation unchanged)"
+                            if solved_member.get("target_adjustment_qty") else ""
+                        ),
                         "excess_other_item_quantity": str(solved_member.get("excess_other_item_qty", Decimal("0"))),
                         "excess_other_item_cif": str(solved_member.get("excess_other_item_cif", Decimal("0"))),
                         "audit_remaining_quantity": str(solved_member.get("audit_remaining_qty", final_quantity)),

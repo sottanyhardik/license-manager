@@ -235,14 +235,19 @@ class LicenseItemPlanSerializer(serializers.ModelSerializer):
         return self.get_adjusted_planned_cif(obj)
 
     def get_percentage_target_qty(self, obj):
-        return f"{self._provenance_decimal(obj, 'theoretical_target_qty', obj.planned_quantity):.3f}"
+        return f"{self._provenance_decimal(obj, 'adjusted_target_qty', self._provenance_decimal(obj, 'theoretical_target_qty', obj.planned_quantity)):.3f}"
 
     def get_remaining_entitlement_qty(self, obj):
         # This is target minus actual mapped BOE/allotment exactly once.  It
         # is intentionally independent of any CIF-only price adjustment.
         provenance = obj.allocation_provenance or {}
         if 'audit_remaining_quantity' in provenance:
-            value = Decimal(str(provenance['audit_remaining_quantity'])) - Decimal(str(provenance.get('excess_other_item_quantity', 0)))
+            audit = Decimal(str(provenance['audit_remaining_quantity']))
+            if 'adjusted_target_qty' in provenance:
+                # Revised target already nets the in-group transfer (+ for the member that was over-used).
+                value = audit + Decimal(str(provenance.get('allocation_adjustment_qty', 0)))
+            else:
+                value = audit - Decimal(str(provenance.get('excess_other_item_quantity', 0)))
             return f"{value:.3f}"
         value = provenance.get('remaining_percentage_capacity')
         if value is None:
@@ -320,7 +325,8 @@ class LicenseItemPlanSerializer(serializers.ModelSerializer):
         from apps.license.services.plan_actual_utilization import percentage_utilization
 
         provenance = obj.allocation_provenance or {}
-        target_qty = provenance.get("theoretical_target_qty", provenance.get("theoretical_quantity"))
+        # Revised target (baseline +/- approved in-group reallocation) when present.
+        target_qty = provenance.get("adjusted_target_qty", provenance.get("theoretical_target_qty", provenance.get("theoretical_quantity")))
         target_cif = provenance.get("percentage_target_cif", provenance.get("theoretical_cif"))
         # Individual-CIF source lines can each carry a copy of the group target.
         share = provenance.get("source_quantity_share")

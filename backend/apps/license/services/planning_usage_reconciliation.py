@@ -78,7 +78,7 @@ def reconcile_split_allocation(source_qty, theoretical_rows, utilization_by_item
     }
 
 
-def aggregate_license_usage(license_id: int, *, include_boe_diagnostics=False) -> dict:
+def aggregate_license_usage(license_id: int, *, include_boe_diagnostics=False, resolve_groups=True) -> dict:
     """Return usage keyed by persisted source and canonical target identity.
 
     Product-name/family inference is deliberately forbidden.  Ambiguous
@@ -122,6 +122,9 @@ def aggregate_license_usage(license_id: int, *, include_boe_diagnostics=False) -
         scoped_attribution = load_norm_attributions(scoped_boes, scoped_allotments)
 
     invalid_statuses = {"INVALID_PERSISTED_TARGET", "UNMAPPED_AMBIGUOUS", "UNMAPPED_NO_TARGET"}
+    from apps.license.services.group_pool_targets import group_parent_map
+
+    pool_parent = group_parent_map(license_id) if resolve_groups else {}
     for row in boe_rows:
         boe = row.bill_of_entry
         attribution = scoped_attribution.get(("BOE", row.pk))
@@ -130,6 +133,7 @@ def aggregate_license_usage(license_id: int, *, include_boe_diagnostics=False) -
         member_id = attribution.child_membership_id if attribution else None
         if not target and not error and boe and boe.planning_mapping_status not in invalid_statuses:
             target = boe.planning_target_item_id
+        target = pool_parent.get(target, target) if not member_id else target
         if include_boe_diagnostics:
             boe_diagnostics.append({
                 "row_id": row.pk, "boe_id": boe.pk, "boe_number": boe.bill_of_entry_number,
@@ -167,6 +171,7 @@ def aggregate_license_usage(license_id: int, *, include_boe_diagnostics=False) -
         member_id = attribution.child_membership_id if attribution else None
         if not target and not error and allotment and allotment.planning_mapping_status not in invalid_statuses:
             target = allotment.planning_target_item_id
+        target = pool_parent.get(target, target) if not member_id else target
         if not target:
             bucket = unmapped_by_source[row.item_id]
             bucket["unlinked_allotment_quantity"] += row.qty or ZERO

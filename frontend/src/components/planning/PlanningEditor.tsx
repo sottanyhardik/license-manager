@@ -1394,7 +1394,7 @@ export default function PlanningEditor({
                                                     </div>
                                                     {sp.percentage_utilization?.boe_diagnostics && (() => {
                                                         const diagnostic = sp.percentage_utilization.boe_diagnostics;
-                                                        return <details className="mt-2 text-xs">
+                                                        return <details id={`boe-unresolved-${sp.key}`} className="mt-2 text-xs">
                                                             <summary className="cursor-pointer">
                                                                 {diagnostic.count} unresolved BOE {diagnostic.count === 1 ? "debit row" : "debit rows"} · {fmtQty(num(diagnostic.quantity))} · {fmtUsd(num(diagnostic.cif))}
                                                             </summary>
@@ -1432,7 +1432,12 @@ export default function PlanningEditor({
                                                                         <div key={label}>
                                                                             <dt className="text-muted-foreground">{label}</dt>
                                                                             <dd className={cn("font-medium tabular-nums", tone, negative && "text-destructive")}>
-                                                                                {value == null ? unavailable : formatted}
+                                                                                {value == null ? (utilization?.boe_diagnostics ? (
+                                                                                <a href={`#boe-unresolved-${sp.key}`} className="text-amber-700 underline" title={`Show the ${utilization.boe_diagnostics.count} unresolved BOE debit row(s)`}
+                                                                                    onClick={(e) => { e.preventDefault(); const el = document.getElementById(`boe-unresolved-${sp.key}`) as HTMLDetailsElement | null; if (el) { el.open = true; el.scrollIntoView({ block: "nearest" }); } }}>
+                                                                                    {unavailable}
+                                                                                </a>
+                                                                            ) : unavailable) : formatted}
                                                                             </dd>
                                                                         </div>
                                                                     );

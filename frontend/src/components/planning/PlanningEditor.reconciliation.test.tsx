@@ -136,6 +136,10 @@ describe("PlanningEditor reconciliation", () => {
         expect(screen.getByText(/BOE DIAG-BOE/)).toHaveTextContent("No confirmed target among possible matches");
         expect(screen.getByRole("link", { name: "Review BOE" })).toHaveAttribute("href", "/bill-of-entries/87");
         expect(screen.getAllByText("Attribution required")).toHaveLength(4);
+        const cellLink = screen.getAllByRole("link", { name: "Attribution required" })[0];
+        expect(cellLink).toHaveAttribute("href", expect.stringMatching(/^#boe-unresolved-/));
+        fireEvent.click(cellLink);
+        expect(document.getElementById(cellLink.getAttribute("href")!.slice(1))).toHaveAttribute("open");
     });
 
     it("shows only approved percentage-split business fields", async () => {

@@ -306,3 +306,38 @@ def test_failed_global_run_queues_no_snapshot(world, django_capture_on_commit_ca
         raise RuntimeError("planner down")
     job, calls = _queued_snapshots(GlobalPlanningJob.OP_PLAN_ALL, django_capture_on_commit_callbacks, runner=boom)
     assert job.status == GlobalPlanningJob.STATUS_FAILED and calls == []
+
+
+def test_mapping_failure_blocks_planning_for_that_licence_only(world):
+    bad, good = world["make"](world["today"]), world["make"](world["today"])
+    planned = []
+
+    def mapper(license_id, user=None):
+        if license_id == bad.pk:
+            raise RuntimeError("mapping boom")
+        return {}
+
+    def runner(pk):
+        from apps.license.models import LicenseReplanRequest
+        planned.append(LicenseReplanRequest.objects.get(pk=pk).license_id)
+        return OK
+
+    with patch("apps.license.services.product_intelligence.rule_auto_mapping.map_licence_by_rules", mapper):
+        job = _run("PLAN_ALL", runner)
+    assert planned == [good.pk]
+    assert job.items.get(license_id=bad.pk).reason == "MAPPING_FAILED" and job.items.get(license_id=bad.pk).status == "failed"
+    assert job.status == "completed_with_errors" and job.criteria["mapping"]["mapping_failed_licences"] == 1
+
+
+def test_unsaved_mapping_blocks_planning(world):
+    lic = world["make"](world["today"])
+    planned = []
+
+    def runner(pk):
+        planned.append(pk)
+        return OK
+
+    gate = {"checked": 1, "verified": 0, "missing": [99]}
+    with patch("apps.license.services.product_intelligence.rule_auto_mapping.verify_licence_mapping", lambda license_id: gate):
+        job = _run("PLAN_ALL", runner)
+    assert planned == [] and job.items.get(license_id=lic.pk).reason == "MAPPING_NOT_PERSISTED"

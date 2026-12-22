@@ -165,6 +165,11 @@ def mark_stale_jobs_interrupted(now=None) -> int:
     return count
 
 
+def _norm_name(sion_id) -> str:
+    from apps.core.models import SionNormClassModel
+    return (SionNormClassModel.objects.filter(pk=sion_id).values_list("norm_class", flat=True).first() or "") if sion_id else ""
+
+
 def start_job(operation: str, user=None, sion_id=None) -> GlobalPlanningJob:
     """Create the job row (taking the database lock) and queue the worker. Raises GlobalPlanningConflict."""
     if operation not in (GlobalPlanningJob.OP_PLAN_ALL, GlobalPlanningJob.OP_PLAN_ACTIVE):
@@ -177,6 +182,7 @@ def start_job(operation: str, user=None, sion_id=None) -> GlobalPlanningJob:
         "expiry_rule": "none" if operation == GlobalPlanningJob.OP_PLAN_ALL else "license_expiry_date >= today",
         "missing_expiry_policy": "reported as skipped; never assumed active" if operation == GlobalPlanningJob.OP_PLAN_ACTIVE else "included",
         "sion_scope": "all norms" if not sion_id else f"norm {sion_id}", "sion_id": sion_id or None,
+        "sion": _norm_name(sion_id),
     }
     try:
         with transaction.atomic():
@@ -239,12 +245,24 @@ def _plan_one(job, item, balance) -> dict:
     item.zero_balance = Decimal(str(balance)) <= 0
     mapping = {}
     try:
-        from apps.license.services.product_intelligence.rule_auto_mapping import map_licence_by_rules
+        # PHASE 1 - map and verify from the database. A licence whose mapping failed or is not saved is never planned.
+        from apps.license.services.product_intelligence.rule_auto_mapping import map_licence_by_rules, verify_licence_mapping
         try:
             mapping = dict(map_licence_by_rules(item.license_id))
-        except Exception:  # noqa: BLE001 - a mapping failure must never stop the licence from being planned
+            gate = verify_licence_mapping(item.license_id) if not mapping.get("errors") else {"checked": 0, "verified": 0, "missing": []}
+        except Exception as exc:  # noqa: BLE001 - recorded on the licence row below, planning is skipped for it
             logger.exception("global_plan_rule_mapping_failed license=%s", item.license_id)
-            mapping = {"errors": 1}
+            mapping, gate = {"errors": 1}, {"checked": 0, "verified": 0, "missing": [], "exc": str(exc)}
+        mapping.update(mappings_checked=gate["checked"], mappings_persisted=gate["verified"], licences_mapped=1)
+        if mapping.get("errors") or gate["missing"]:
+            mapping["mapping_failed_licences"] = 1
+            item.status = GlobalPlanningJobItem.STATUS_FAILED
+            item.reason = "MAPPING_FAILED" if mapping.get("errors") else "MAPPING_NOT_PERSISTED"
+            item.error = (gate.get("exc") or f"{len(gate['missing'])} rule-matched import item(s) have no saved mapping: {gate['missing'][:20]}")[:2000]
+            item.processed_at = timezone.now()
+            item.save(update_fields=["status", "reason", "error", "zero_balance", "processed_at"])
+            return mapping
+        # PHASE 2 - plan (reads the saved mappings).
         request = request_license_replan(
             license_id=item.license_id, reason=f"global_{job.operation.lower()}", dispatch=False,
         )

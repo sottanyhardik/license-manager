@@ -453,9 +453,9 @@ function OperationalBulkEditor({ documents, clear, onConfirmed, operationPending
 function MappingQueue({ tab, active }: { tab: Tab; active: boolean }) {
     const { user } = useContext(AuthContext);
     const queryClient = useQueryClient();
-    const [search, setSearch] = useState("");
     const [hsn, setHsn] = useState("");
     const [searchParams] = useSearchParams();
+    const [search, setSearch] = useState(() => (searchParams.get("q") ?? "").slice(0, 200));
     const [sion, setSion] = useState(() => (searchParams.get("sion") ?? "").trim().slice(0, 20));
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(25);
@@ -673,7 +673,8 @@ function MappingQueue({ tab, active }: { tab: Tab; active: boolean }) {
 
 export default function ProductMappingWorkspace() {
     const { user } = useContext(AuthContext);
-    const [tab, setTab] = useState<Tab>("import");
+    const [params] = useSearchParams();
+    const [tab, setTab] = useState<Tab>(params.get("tab") === "operational" ? "operational" : "import");
     const counts = useQuery<Counts>({ queryKey: [queryPrefix, user?.id, "counts"], queryFn: skipToken });
     return (
         <div className="min-w-0 space-y-3">

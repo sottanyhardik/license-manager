@@ -248,6 +248,36 @@ function TotalSummaryPopulation({ check }: { check: any }) {
     </p>;
 }
 
+/** Records no planned item carries: click to list them, each linking to the BOE & Allotment mapping tab to resolve. */
+function UnattributedRecords({ records }: { records: any[] }) {
+    const [open, setOpen] = useState(false);
+    return <>
+        <button type="button" className="block text-left text-amber-700 underline dark:text-amber-400" onClick={() => setOpen(true)}>
+            {records.length} BOE / allotment / billed record(s) are not carried by a planned item. Their values remain included in the Item Summary.
+        </button>
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogContent className="max-h-[85vh] max-w-3xl overflow-hidden">
+                <DialogHeader><DialogTitle>Records not carried by a planned item ({records.length})</DialogTitle></DialogHeader>
+                <div className="max-h-[60vh] overflow-auto text-xs">
+                    <table className="w-full border-collapse">
+                        <thead><tr className="text-left"><th className="p-1">Type</th><th className="p-1">Reference</th><th className="p-1">Date</th><th className="p-1">Description</th><th className="p-1 text-right">Qty</th><th className="p-1 text-right">CIF</th><th className="p-1">Why / action</th></tr></thead>
+                        <tbody>{records.map((r, i) => <tr key={`${r.kind}-${r.row_id}-${i}`} className="border-t">
+                            <td className="p-1">{r.kind}</td><td className="p-1">{r.reference || '—'}</td><td className="p-1">{r.date || '—'}</td><td className="p-1">{r.transaction_description || '—'}</td>
+                            <td className="p-1 text-right">{pivotNumber(r.qty, 3)}</td><td className="p-1 text-right">{pivotNumber(r.cif_fc, 2)}</td>
+                            <td className="p-1">{r.reason === 'no_target'
+                                ? <>No planning item mapped · <Link className="underline" to={`/mapping?tab=operational&q=${encodeURIComponent(r.reference || r.transaction_description || '')}`}>Map</Link></>
+                                : r.reason === 'target_not_planned'
+                                    ? <>Mapped, but that item is not planned on this licence · <Link className="underline" to="/planning">Plan</Link></>
+                                    : r.reason === 'target_not_carried' ? 'Mapped, but no plan row carries it' : 'Billed, no planning target'}</td>
+                        </tr>)}</tbody>
+                    </table>
+                </div>
+                <DialogFooter><Button asChild size="sm"><Link to="/mapping?tab=operational">Open BOE &amp; Allotment mapping</Link></Button></DialogFooter>
+            </DialogContent>
+        </Dialog>
+    </>;
+}
+
 /** Item Summary vs Licence Summary for the same licences (backend `reconciliation`): allotted / debited / planned CIF. */
 function ItemSummaryReconciliation({ reconciliation }: { reconciliation: any }) {
     if (!reconciliation?.metrics) return null;
@@ -256,7 +286,7 @@ function ItemSummaryReconciliation({ reconciliation }: { reconciliation: any }) 
     return <div role="status" className={cn('border-t px-3 py-2 text-[11px]', reconciliation.reconciled ? 'text-muted-foreground' : 'text-destructive')}>
         {reconciliation.reconciled ? 'Reconciled with the Licence Summary, licence by licence' : `Does not reconcile with the Licence Summary — ${reconciliation.unreconciled_license_count ?? '?'} of ${reconciliation.license_ids?.length ?? 0} licences differ`} ({reconciliation.license_ids?.length ?? 0} licences):{' '}
         {Object.entries(reconciliation.metrics).map(([key, m]: [string, any]) => `${labels[key] ?? key} ${pivotNumber(m.licence_summary, 2)} / ${pivotNumber(m.item_summary, 2)}${Number(m.difference) ? ` (difference ${pivotNumber(m.difference, 2)})` : ''}`).join(' · ')}
-        {records.length > 0 && <span className="block text-amber-700 dark:text-amber-400">{records.length} BOE / allotment / billed record(s) are not carried by a planned item. Their values remain included in the Item Summary.</span>}
+        {records.length > 0 && <UnattributedRecords records={records} />}
     </div>;
 }
 

@@ -9,6 +9,7 @@ from decimal import Decimal
 
 from django.core.validators import MinValueValidator, MaxValueValidator
 from django.core.exceptions import ValidationError
+from django.core.serializers.json import DjangoJSONEncoder
 from django.db import models
 from django.db.models import Q
 from django.utils import timezone
@@ -1497,3 +1498,16 @@ class GlobalPlanningJobItem(models.Model):
     class Meta:
         ordering = ("id",)
         constraints = [models.UniqueConstraint(fields=("job", "license_id"), name="uniq_global_plan_job_license")]
+
+
+class ItemPivotSnapshot(models.Model):
+    """Last generated Item Pivot payload (default report filters) for one SION norm; "" = all norms.
+
+    Written only by planning completion (`services/item_pivot_snapshot.py`); derived data, never an input to CIF math.
+    """
+    sion_norm = models.CharField(max_length=40, unique=True, blank=True, default="")
+    payload = models.JSONField(encoder=DjangoJSONEncoder)
+    generated_at = models.DateTimeField(auto_now=True)
+    source = models.CharField(max_length=30)
+    source_ref = models.CharField(max_length=64, blank=True, default="")
+    license_count = models.PositiveIntegerField(default=0)

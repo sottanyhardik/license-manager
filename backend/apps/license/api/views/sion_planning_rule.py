@@ -3,6 +3,7 @@ import re
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
+from django.conf import settings
 from django.db import transaction
 from django.db.models import Max, Q
 from rest_framework import serializers, status, viewsets
@@ -353,6 +354,24 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
         except Exception:
             logger.exception("Unable to persist SION planning audit event %s", event)
 
+    def _apply_on_save(self, sion_id):
+        """SAVE = APPLY: queue a durable SION replan once the rule transaction commits.
+
+        Off unless settings.PLANNING_RULE_SAVE_APPLIES (live-plan rewrite needs owner opt-in).
+        """
+        if not getattr(settings, "PLANNING_RULE_SAVE_APPLIES", False):
+            return
+        from apps.license.services.replan_requests import request_license_replan
+        from apps.license.tasks import replan_sion_batch
+        ids = list(LicenseDetailsModel.objects.filter(export_license__norm_class_id=sion_id).values_list("pk", flat=True).distinct())
+        with transaction.atomic():
+            reqs = [request_license_replan(
+                license_id=i, reason="rule_saved", scope=LicenseReplanRequest.SCOPE_SION,
+                sion_id=sion_id, source_model="sion_planning_rule.save", source_pk=sion_id, dispatch=False,
+            ) for i in ids]
+            transaction.on_commit(lambda r=[x.pk for x in reqs]: replan_sion_batch.delay(r))
+        self._audit("SION_REPLAN_QUEUED", sion_id=sion_id, extra={"request_ids": [x.pk for x in reqs], "trigger": "rule_save"})
+
     def perform_create(self, serializer):
         values = serializer.validated_data
         with transaction.atomic():
@@ -361,6 +380,7 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
                 priority=priority, created_by=self.request.user, modified_by=self.request.user,
             )
         self._audit("RULE_CREATED", rule=rule)
+        self._apply_on_save(rule.sion_id)
 
     def update(self, request, *args, **kwargs):
         """Edit the rule in place (same row, id, priority and stable_key)."""
@@ -404,6 +424,7 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
             else "RULE_UPDATED"
         )
         self._audit(event, rule=rule)
+        self._apply_on_save(rule.sion_id)
         return Response(self.get_serializer(rule).data)
 
     def destroy(self, request, *args, **kwargs):
@@ -416,6 +437,7 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
             rule.save(update_fields=("is_active", "modified_on", "modified_by"))
             SionRulePriorityService.normalize(rule.sion_id)
         self._audit("RULE_DEACTIVATED", rule=rule)
+        self._apply_on_save(rule.sion_id)
         return Response(status=status.HTTP_204_NO_CONTENT)
 
     @staticmethod

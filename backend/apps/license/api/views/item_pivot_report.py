@@ -165,6 +165,18 @@ class ItemPivotViewSet(ItemPivotItemNameMappingMixin, ItemPivotMappingChangeMixi
         view = ItemPivotReportView()
         return view.get(request)
 
+    @action(detail=False, methods=['get'], url_path='snapshot')
+    def snapshot(self, request):
+        """Stored Item Pivot written when planning finished (``?sion_norm=`` blank = all norms)."""
+        from apps.license.models import ItemPivotSnapshot
+        row = ItemPivotSnapshot.objects.filter(sion_norm=request.GET.get('sion_norm', '')).first()
+        if row is None:
+            return Response({'detail': 'No snapshot yet; it is created when planning finishes.'}, status=404)
+        return Response({
+            'generated_at': row.generated_at, 'source': row.source, 'source_ref': row.source_ref,
+            'license_count': row.license_count, 'report': row.payload,
+        })
+
     @action(detail=False, methods=['get'], url_path='available-norms')
     def available_norms(self, request):
         """

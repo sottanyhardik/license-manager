@@ -22,7 +22,8 @@ from apps.license.services.c969_product_classifier import (
     C969_NORM,
     UNRECOGNISED,
 )
-from apps.license.services.product_classification import E5_PRODUCT_CONDITIONS, classify_product, pivot_category_sort_key
+from apps.license.services.product_classification import E5_PRODUCT_CONDITIONS, pivot_category_sort_key
+from apps.license.services.classification_facade import product_group
 
 ZERO_QTY = Decimal("0.000")
 ZERO_CIF = Decimal("0.00")
@@ -249,7 +250,7 @@ def _canonical_categories(licenses, plans_by_license) -> dict:
             source_items = [items[i] for i in sources if i in items]
             description = next((i.description for i in source_items if i.description), plan.item_name.name)
             hsn = next((i.hs_code.hs_code for i in source_items if i.hs_code_id), "")
-            category = classify_product(hsn, description, default_sion)
+            category = product_group(hsn, description, default_sion)
             if category:
                 sion = (plan.allocation_provenance or {}).get("sion") or default_sion
                 counts[(plan.item_name_id, sion)][category] += 1
@@ -506,7 +507,7 @@ class ItemPivotService:
         """``trace_rows`` additionally puts every carried transaction row on its cell / identity part (``usage_rows``) so
         the product drill-down can trace a figure to its BOE / allotment / invoice rows; off by default (payload size)."""
         # Identical HSN, description and norm combinations recur across licences.
-        classify = cache(classify_product)
+        classify = cache(product_group)
         licenses = list(licenses)
         ids = [license_obj.id for license_obj in licenses]
         plans = LicenseItemPlan.objects.filter(
@@ -1635,7 +1636,7 @@ def _c969_entitlement_report(licenses, usage_totals):
             description = (item.description or "").strip()
             hsn = item.hs_code.hs_code if item.hs_code_id else ""
             # Classification reads the product name only; HSN is reported, never used.
-            category = classify_product(hsn, description, C969_NORM)
+            category = product_group(hsn, description, C969_NORM)
             row = bucket(category)
             row["total_qty"] += _decimal(item.quantity)
             row["allotted_qty"] += allot_qty

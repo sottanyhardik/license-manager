@@ -27,6 +27,7 @@ from .planning import (  # noqa: F401,E402
     AllocationTarget,
     GlobalPlanningJob,
     GlobalPlanningJobItem,
+    ItemPivotSnapshot,
     ImportItemGroup,
     ImportItemGroupMember,
     LicenceAllocationConfiguration,

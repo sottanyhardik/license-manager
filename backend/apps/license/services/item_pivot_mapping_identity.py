@@ -13,6 +13,7 @@ class SourceNames:
     ids: frozenset[int]
     unique: bool
     reason: str = ""
+    source: str = ""  # which precedence tier decided (additive; "" = legacy/none)
 
 
 @dataclass(frozen=True)
@@ -77,24 +78,24 @@ def load_source_identities(sources, *, scoped_names=None):
         pk = source.pk
         linked = frozenset(links.get(pk, ()))
         if source.mapping_reapproval_required:
-            resolved[pk] = SourceNames(frozenset(), False, "approval_requires_review")
+            resolved[pk] = SourceNames(frozenset(), False, "approval_requires_review", "REAPPROVAL")
         elif source.confirmed_norm_parent_id:
             parent_id, norm = configured.get(source.confirmed_norm_parent_id, (None, None))
             allowed = confirmed_licence_norms.get(source.license_id, ()) if configured else ()
             verified = linked == {parent_id} and parent_id in active_ids and (not allowed or norm in allowed)
             resolved[pk] = SourceNames(linked if verified else frozenset(), verified,
-                                       "" if verified else "norm_parent_requires_review")
+                                       "" if verified else "norm_parent_requires_review", "NORM_APPROVAL")
         elif pk in overrides:
             confirmed = linked & active_ids if linked == set(overrides[pk]) else frozenset()
-            resolved[pk] = SourceNames(confirmed, len(confirmed) == len(linked) == 1, "override_requires_review" if linked else "no_item_name")
+            resolved[pk] = SourceNames(confirmed, len(confirmed) == len(linked) == 1, "override_requires_review" if linked else "no_item_name", "ROW_OVERRIDE")
         elif pk in applicable:
             confirmed = frozenset(valid[pk].approved_item_ids) if pk in valid else frozenset()
-            resolved[pk] = SourceNames(confirmed, len(confirmed) == 1, "approval_requires_review" if not confirmed else "ambiguous_item_name")
+            resolved[pk] = SourceNames(confirmed, len(confirmed) == 1, "approval_requires_review" if not confirmed else "ambiguous_item_name", "APPROVAL")
         else:
             # Legacy sources can have direct canonical links. A report-scoped
             # prefetch may hide other links, so the raw count controls uniqueness.
             scoped = scoped_names.get(pk, set())
             eligible = linked & (scoped | unrestricted) & active_ids
             reason = "no_item_name" if not linked else "item_name_not_valid_for_norm" if not eligible else "ambiguous_item_name"
-            resolved[pk] = SourceNames(eligible, len(eligible) == len(linked) == 1, reason)
+            resolved[pk] = SourceNames(eligible, len(eligible) == len(linked) == 1, reason, "LEGACY_LINK")
     return ReportingIdentities(resolved, names)

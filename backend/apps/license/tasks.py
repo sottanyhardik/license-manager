@@ -149,13 +149,30 @@ def dispatch_replan_requests(request_ids: list[int]):
     return {"dispatched": dispatched}
 
 
+def _snapshot_after_sion_batch(request_ids) -> None:
+    """Planning and the Item Pivot finish together: store the pivot for each SION this batch replanned."""
+    from apps.core.models import SionNormClassModel
+    from apps.license.services.item_pivot_snapshot import schedule_snapshot
+    sion_ids = set(LicenseReplanRequest.objects.filter(pk__in=request_ids, sion_id__isnull=False).values_list("sion_id", flat=True))
+    for norm in SionNormClassModel.objects.filter(pk__in=sion_ids).values_list("norm_class", flat=True):
+        schedule_snapshot(norm, source="SION_REPLAN")
+
+
 @shared_task(name="planning.replan_sion_batch", queue=QUEUE, acks_late=True, reject_on_worker_lost=True)
 def replan_sion_batch(request_ids: list[int]):
     """Run one SION-wide user request serially, in the supplied licence order."""
     results = []
     for request_id in tuple(dict.fromkeys(int(pk) for pk in request_ids)):
         results.append(replan_license_task.run(request_id))
+    _snapshot_after_sion_batch(request_ids)
     return {"processed": len(results), "results": results}
+
+
+@shared_task(name="planning.refresh_item_pivot_snapshot", queue=QUEUE, acks_late=True)
+def refresh_item_pivot_snapshot(sion_norm: str = "", source: str = "MANUAL", source_ref: str = ""):
+    from apps.license.services.item_pivot_snapshot import refresh_snapshot
+    row = refresh_snapshot(sion_norm, source=source, source_ref=source_ref)
+    return {"sion_norm": row.sion_norm, "license_count": row.license_count}
 
 
 @shared_task(bind=True, name="planning.replan_license", queue=QUEUE, acks_late=True, reject_on_worker_lost=True)

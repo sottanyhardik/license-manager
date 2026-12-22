@@ -232,3 +232,27 @@ def test_licence_with_only_null_norm_items_is_skipped_before_the_worker(world, d
     item = job.items.get(license_id=lic.pk)
     assert (item.status, item.reason) == ("skipped", gp.SKIP_NO_ACTIVE_NORM), item.error
     assert item.replan_request_id is None
+
+
+def _queued_snapshots(operation, django_capture_on_commit_callbacks, runner=None):
+    calls = []
+    with patch("apps.license.tasks.refresh_item_pivot_snapshot.delay", lambda *a: calls.append(a)):
+        with django_capture_on_commit_callbacks(execute=True):
+            job = _run(operation, runner)
+    return job, calls
+
+
+def test_global_run_refreshes_all_norms_and_each_planned_norm_snapshot(world, django_capture_on_commit_callbacks):
+    world["make"](world["today"] + timedelta(days=10), norm=0)
+    world["make"](world["today"] + timedelta(days=10), norm=1)
+    _job, calls = _queued_snapshots(GlobalPlanningJob.OP_PLAN_ALL, django_capture_on_commit_callbacks)
+    assert sorted(c[0] for c in calls) == ["", "A3627", "E132"]
+    assert {c[1] for c in calls} == {"GLOBAL_JOB"}
+
+
+def test_failed_global_run_queues_no_snapshot(world, django_capture_on_commit_callbacks):
+    world["make"](world["today"] + timedelta(days=10), norm=0)
+    def boom(pk):
+        raise RuntimeError("planner down")
+    job, calls = _queued_snapshots(GlobalPlanningJob.OP_PLAN_ALL, django_capture_on_commit_callbacks, runner=boom)
+    assert job.status == GlobalPlanningJob.STATUS_FAILED and calls == []

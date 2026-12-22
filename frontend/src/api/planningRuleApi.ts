@@ -290,3 +290,17 @@ export type LicenseReconciliation = {
 export async function fetchLicenseReconciliation(licenseId: number): Promise<LicenseReconciliation> {
     return (await api.get("sion-planning-rules/license-reconciliation/", { params: { license_id: licenseId } })).data;
 }
+
+export type ItemPivotSnapshot = {
+    generated_at: string; source: string; source_ref: string; license_count: number;
+    report: { summary?: Record<string, string | number> };
+};
+/** Pivot stored when planning last finished; `null` when none exists yet (404). */
+export async function fetchItemPivotSnapshot(sionNorm: string): Promise<ItemPivotSnapshot | null> {
+    try {
+        return (await api.get("item-pivot/snapshot/", { params: { sion_norm: sionNorm } })).data;
+    } catch (error) {
+        if ((error as { response?: { status?: number } }).response?.status === 404) return null;
+        throw error;
+    }
+}

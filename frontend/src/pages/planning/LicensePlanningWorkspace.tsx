@@ -23,6 +23,7 @@ import { ExpressionTreeEditor } from "./ExpressionTreeEditor";
 import { emptyRuleCondition } from "./expressionTreeUtils";
 import { displayDate, normalizeTab, TAB_LABELS, validateNormConfiguration, visibleNormTabs, type NormTabId } from "./workspace/normConfig";
 import { OverviewTab, ProductMappingTab, RegistryRulesPanel, SplitConfigurationTab, ValidationTab } from "./workspace/NormTabs";
+import { PivotSnapshotPanel } from "./workspace/PivotSnapshotPanel";
 import { AllocationConfigurationTab } from "./workspace/AllocationConfigurationTab";
 import { SionNormRow } from "./workspace/SionNormRow";
 import { GlobalPlanButtons, GlobalPlanProgress } from "./GlobalPlanning";
@@ -431,7 +432,7 @@ export default function LicensePlanningWorkspace() {
     const simulationTab = <div className="space-y-4">{requestedLicenseNumber && requestedSion && <EntitlementPlanningReport licenseNumber={requestedLicenseNumber} sion={requestedSion} />}{requestedLicenseNumber && requestedSion && scopedPreview ? <ScopedPreview preview={scopedPreview} /> : preview ? <LicensePreview preview={preview} onViewPlan={(licenseId) => navigate(`/licenses/${licenseId}/overview?tab=planning`)} /> : <section className="rounded-lg border border-border/70 bg-card p-8 text-center"><Eye className="mx-auto size-7 text-muted-foreground" /><h3 className="mt-2 font-semibold">Run a safe simulation</h3><p className="mt-1 text-sm text-muted-foreground">Preview matched licences, availability and proposed planning CIF without saving plans.</p><Button className="mt-4" variant="outline" onClick={previewSion} disabled={!canExecuteSion}>Preview impact</Button></section>}</div>;
 
     const renderTab: Record<NormTabId, () => ReactNode> = {
-        overview: () => <OverviewTab summary={selectedSion} rules={rules} config={config} issues={issues} onOpenTab={setWorkbenchTab} />,
+        overview: () => <div className="space-y-3"><OverviewTab summary={selectedSion} rules={rules} config={config} issues={issues} onOpenTab={setWorkbenchTab} /><PivotSnapshotPanel sionNorm={selectedSion?.norm_class} /></div>,
         rules: () => rulesTab,
         allocation: () => <AllocationConfigurationTab
             key={`${sion}:${requestedLicenseId}`}

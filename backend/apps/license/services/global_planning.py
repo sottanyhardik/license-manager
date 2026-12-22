@@ -273,6 +273,15 @@ def _finish(job, force_failed=False) -> None:
     job.completed_at, job.active_lock = timezone.now(), None
     job.save(update_fields=["status", "completed_at", "active_lock", "error_summary", *_COUNTER_FIELDS, "modified_on"])
     _activity(job, "GLOBAL_PLAN_FINISHED", None)
+    if job.status != GlobalPlanningJob.STATUS_FAILED:
+        from apps.license.models import LicenseExportItemModel
+        from apps.license.services.item_pivot_snapshot import schedule_snapshot
+        norms = LicenseExportItemModel.objects.filter(
+            license_id__in=job.items.values("license_id"), norm_class__isnull=False,
+        ).values_list("norm_class__norm_class", flat=True).distinct()
+        # "" = all norms; the Planning panel reads one row per norm, so refresh each planned norm too.
+        for norm in ("", *sorted(set(norms))):
+            schedule_snapshot(norm, source="GLOBAL_JOB", source_ref=str(job.job_uid))
 
 
 def _activity(job, event, user) -> None:

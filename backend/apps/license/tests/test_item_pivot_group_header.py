@@ -80,3 +80,36 @@ class GroupHeaderTests(TestCase):
         sync_group_members(self.sion, self.cheese, [self.butter])
         sync_group_members(self.sion, self.cheese, [])
         assert dict(ItemNameModel.objects.values_list("pk", "name")) == names
+
+
+class RuleNameGroupTests(TestCase):
+    """The rule name is the group name for a rule that plans several items (e.g. RUTILE over RUTILE + RUTILE 3.5)."""
+
+    def test_unit_value_rule_name_labels_all_its_items(self):
+        from apps.license.models import SionPlanningRule, SionPlanningUnitValueRow
+        head = HeadSIONNormsModel.objects.create(name="rule group")
+        sion = SionNormClassModel.objects.create(head_norm=head, norm_class="RG1", is_active=True)
+        rutile, rutile35, other = (ItemNameModel.objects.create(name=n, sion_norm_class=sion) for n in ("RG RUTILE", "RG RUTILE 3.5", "RG OTHER"))
+        rule = SionPlanningRule.objects.create(sion=sion, name="RUTILE", strategy="SPLIT_BY_UNIT_VALUE", unit="KG",
+                                               max_unit_price=Decimal("3.50"), priority=1, expression={})
+        for item, lo, hi in ((rutile, "0", "2.50"), (rutile35, "2.50", "3.50")):
+            SionPlanningUnitValueRow.objects.create(rule=rule, import_item=item, min_unit_price=Decimal(lo), max_unit_price=Decimal(hi), preferred_unit_price=Decimal(hi))
+        labels = group_labels([sion.pk])
+        want = {"planning_group_id": rule.pk, "planning_group_name": "RUTILE"}
+        assert labels[(sion.pk, rutile.pk)] == labels[(sion.pk, rutile35.pk)] == want
+        assert (sion.pk, other.pk) not in labels
+        assert ItemNameModel.objects.get(pk=rutile.pk).name == "RG RUTILE"  # item names untouched
+
+    def test_category_column_named_like_a_multi_item_rule_gets_the_rule_name(self):
+        from apps.license.models import SionPlanningRule, SionPlanningUnitValueRow
+        from apps.license.services.planning_group_labels import category_labels
+        head = HeadSIONNormsModel.objects.create(name="rule cat")
+        sion = SionNormClassModel.objects.create(head_norm=head, norm_class="RC1", is_active=True)
+        a, b = (ItemNameModel.objects.create(name=n, sion_norm_class=sion) for n in ("RC RUTILE", "RC RUTILE 3.5"))
+        rule = SionPlanningRule.objects.create(sion=sion, name="rutile", strategy="SPLIT_BY_UNIT_VALUE", unit="KG",
+                                               max_unit_price=Decimal("3.50"), priority=1, expression={})
+        for item, lo, hi in ((a, "0", "2.50"), (b, "2.50", "3.50")):
+            SionPlanningUnitValueRow.objects.create(rule=rule, import_item=item, min_unit_price=Decimal(lo), max_unit_price=Decimal(hi), preferred_unit_price=Decimal(hi))
+        labels = category_labels([sion.pk])
+        assert labels[(sion.pk, "RUTILE")] == {"planning_group_id": rule.pk, "planning_group_name": "rutile"}
+        assert (sion.pk, "OTHER") not in labels

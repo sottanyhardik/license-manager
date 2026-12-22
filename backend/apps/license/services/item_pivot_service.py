@@ -301,15 +301,19 @@ def _walk_identity_dicts(node):
 def _annotate_planning_groups(*roots):
     """Header-only: add planning_group_id/name to every dict carrying (canonical_item_id, sion). Nothing else changes."""
     from apps.core.models import SionNormClassModel
-    from apps.license.services.planning_group_labels import group_labels
+    from apps.license.services.planning_group_labels import category_labels, group_labels
 
     nodes = [n for root in roots for n in _walk_identity_dicts(root if isinstance(root, (dict, list)) else [root])]
     codes = {c for n in nodes for c in _row_sions(n)}
     by_code = dict(SionNormClassModel.objects.filter(norm_class__in=codes).values_list("norm_class", "id"))
     labels = group_labels(by_code.values())
+    by_category = category_labels(by_code.values())
     for node in nodes:
         found = {tuple(labels[(by_code[c], node["canonical_item_id"])].items()) for c in _row_sions(node)
                  if c in by_code and (by_code[c], node["canonical_item_id"]) in labels}
+        if not found and node.get("product_category"):  # category-keyed column named like a multi-item rule
+            found = {tuple(by_category[(by_code[c], str(node["product_category"]).strip().upper())].items()) for c in _row_sions(node)
+                     if c in by_code and (by_code[c], str(node["product_category"]).strip().upper()) in by_category}
         info = dict(next(iter(found))) if len(found) == 1 else {}
         node["planning_group_id"] = info.get("planning_group_id")
         node["planning_group_name"] = info.get("planning_group_name")

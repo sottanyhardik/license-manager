@@ -89,8 +89,8 @@ class ImportItemMappingApproval(models.Model):
     ``ImportDescriptionMapping`` > automatic writers. Classification only: never quantity / CIF / debits / balances."""
     USER_APPROVED, USER_APPROVED_CLEAR = "USER_APPROVED", "USER_APPROVED_CLEAR"
     STATUSES = [(USER_APPROVED, "Approved"), (USER_APPROVED_CLEAR, "Approved - no Item Name")]
-    LICENCE_DETAIL, MAPPING_WORKSPACE, CONSOLIDATION = "LICENCE_DETAIL", "MAPPING_WORKSPACE", "CONSOLIDATION"
-    SOURCES = [(LICENCE_DETAIL, "Licence Detail"), (MAPPING_WORKSPACE, "Mapping workspace"), (CONSOLIDATION, "Consolidation")]
+    LICENCE_DETAIL, MAPPING_WORKSPACE, CONSOLIDATION, PLANNING_RULE = "LICENCE_DETAIL", "MAPPING_WORKSPACE", "CONSOLIDATION", "PLANNING_RULE"
+    SOURCES = [(LICENCE_DETAIL, "Licence Detail"), (MAPPING_WORKSPACE, "Mapping workspace"), (CONSOLIDATION, "Consolidation"), (PLANNING_RULE, "Planning rule")]
 
     description_key = models.TextField(help_text="Strictly normalised original description (identity, with hsn_code)")
     key_hash = models.CharField(max_length=64, help_text="sha256 of description_key")

@@ -117,32 +117,6 @@ export default function ItemsTab({ licenseId, isActive }: ItemsTabProps) {
             prev ? { ...prev, rows } : prev);
     };
 
-    const setDraft = (importItemId: number, itemId: number | null, label: string | null) => {
-        const row = nameById.get(importItemId);
-        const current = row ? rowItemIds(row) : [];
-        const unchanged = itemId === null ? current.length === 0 : current.length === 1 && current[0] === itemId;
-        setDrafts((prev) => {
-            const next = { ...prev };
-            if (unchanged) {
-                delete next[importItemId];
-            } else {
-                const scope: ImportItemNameScope = prev[importItemId]?.scope ?? (canBeGlobal(row) ? "global" : "record");
-                next[importItemId] = { itemId, label, scope };
-                // Two global changes on one combination are a server 400: the other rows now follow this one.
-                const key = row ? combinationKey(row) : null;
-                if (scope === "global" && key) {
-                    for (const idText of Object.keys(next)) {
-                        const other = Number(idText);
-                        const otherRow = nameById.get(other);
-                        if (other !== importItemId && next[other].scope === "global" && otherRow && combinationKey(otherRow) === key) delete next[other];
-                    }
-                }
-            }
-            return next;
-        });
-        setConflictIds((prev) => prev.filter((id) => id !== importItemId));
-    };
-
     const setScope = (importItemId: number, scope: ImportItemNameScope) => {
         setDrafts((prev) => {
             const cur = prev[importItemId];
@@ -194,8 +168,18 @@ export default function ItemsTab({ licenseId, isActive }: ItemsTabProps) {
         void loadPreview();
     };
 
-    const performSave = async () => {
-        if (licenseId === undefined || licenseId === "" || draftCount === 0) return;
+    /** Saves on select: the chosen Item Name applies to all matching records (Description + HSN) straight away. */
+    const selectAndSave = (importItemId: number, itemId: number | null, label: string | null) => {
+        const row = nameById.get(importItemId);
+        const current = row ? rowItemIds(row) : [];
+        if (!row || (itemId === null ? current.length === 0 : current.length === 1 && current[0] === itemId)) return;
+        const scope: ImportItemNameScope = canBeGlobal(row) ? "global" : "record";
+        void performSave({ [importItemId]: { itemId, label, scope } });
+    };
+
+    const performSave = async (source: typeof drafts = drafts) => {
+        if (licenseId === undefined || licenseId === "" || Object.keys(source).length === 0) return;
+        const drafts = source;
         const ids = Object.keys(drafts).map(Number);
         const changes: ImportItemNameChange[] = ids.map((id) => {
             const row = nameById.get(id) as ImportItemNameRow;
@@ -218,7 +202,7 @@ export default function ItemsTab({ licenseId, isActive }: ItemsTabProps) {
             toast.success(propagation.length > 0 ? propagationSummary(propagation) : `Saved ${result.saved} Item Name change${result.saved === 1 ? "" : "s"}`);
             setConflictReport(propagation.filter((p) => p.conflicts > 0));
             applyRows(result.rows);
-            setDrafts({});
+            setDrafts((prev) => Object.fromEntries(Object.entries(prev).filter(([id]) => !ids.includes(Number(id)))));
             setReviewing(false);
             await refreshAll();
         } catch (err) {
@@ -390,7 +374,7 @@ export default function ItemsTab({ licenseId, isActive }: ItemsTabProps) {
                                     followsLabel={followers.has(row.id) ? (nameById.get(followers.get(row.id) as number)?.description ?? "") : null}
                                     canGlobal={canBeGlobal(nameById.get(row.id))}
                                     onScope={(scope) => setScope(row.id, scope)}
-                                    onDraft={(itemId, label) => setDraft(row.id, itemId, label)}
+                                    onDraft={(itemId, label) => selectAndSave(row.id, itemId, label)}
                                     onRetry={() => { void names.refetch(); }}
                                     onHistory={() => setHistoryId(row.id)}
                                     onRevert={() => setRevertId(row.id)}

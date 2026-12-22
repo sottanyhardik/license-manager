@@ -78,22 +78,6 @@ beforeEach(() => {
     };
 });
 
-const previewFor = (id: number, over: Record<string, unknown> = {}) => ({
-    import_item_id: id, combination: { description: `Desc ${id}`, hsn_code: "7208" }, records: 37, licences: 12, overridden: 2,
-    licence_numbers: ["0310000001", "0310000002"], current_item_sets: { Zinc: 30, "": 7 }, ...over,
-});
-
-/** Save all → (global drafts) preview dialog → confirm. */
-async function saveAllAndConfirm(user: ReturnType<typeof userEvent.setup>, previews: unknown[] = []) {
-    h.post.mockImplementation(async (url: string) => {
-        if (url.endsWith("/preview/")) return { data: { previews } };
-        return saveResponse;
-    });
-    await user.click(screen.getByRole("button", { name: "Save all" }));
-    const dialog = await screen.findByRole("dialog");
-    await within(dialog).findByLabelText("Affected combinations");
-    await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
-}
 let saveResponse: { data: unknown };
 const saveCalls = () => h.post.mock.calls.filter((c) => String(c[0]).endsWith("/save/"));
 
@@ -137,37 +121,24 @@ describe("ItemsTab Item Name column", () => {
         expect(screen.getByText("Desc 1")).toBeInTheDocument();
     });
 
-    it("marks drafts unsaved, discards, and saves several rows in one request", async () => {
+    it("saves on select: applies to all matching records in one request, no dialog and no Save all", async () => {
         const user = userEvent.setup();
         setup();
         await screen.findByText("Zinc");
+        h.post.mockResolvedValue({ data: { saved: 1, unchanged: 0, mapping_change: null, rows: [] } });
         await user.click(editBtn(1));
         await user.click(screen.getByText("pick-steel"));
-        await user.click(editBtn(2));
-        await user.click(screen.getByText("pick-copper"));
-        expect(screen.getAllByText(/● Unsaved/).length).toBe(2);
-        expect(screen.getByText("2 unsaved changes")).toBeInTheDocument();
-
-        await user.click(screen.getByRole("button", { name: "Discard" }));
-        expect(screen.queryByText("2 unsaved changes")).toBeNull();
-        expect(screen.getByText("Zinc")).toBeInTheDocument();
-
-        await user.click(editBtn(1));
-        await user.click(screen.getByText("pick-steel"));
-        await user.click(editBtn(3));
-        await user.click(screen.getByText("pick-clear"));
-        saveResponse = { data: { saved: 2, unchanged: 0, mapping_change: null, rows: [] } };
-        await saveAllAndConfirm(user, [previewFor(1), previewFor(3)]);
         await waitFor(() => expect(saveCalls()).toHaveLength(1));
         expect(saveCalls()[0][0]).toBe("licenses/5/import-item-names/save/");
-        expect(saveCalls()[0][1]).toEqual({
-            changes: [
-                { import_item_id: 1, item_id: 9, expected_item_ids: [1], scope: "global" },
-                { import_item_id: 3, item_id: null, expected_item_ids: [4, 5], scope: "global" },
-            ],
-        });
+        expect(saveCalls()[0][1]).toEqual({ changes: [{ import_item_id: 1, item_id: 9, expected_item_ids: [1], scope: "global" }] });
+        expect(screen.queryByRole("dialog")).toBeNull();
+        expect(screen.queryByRole("button", { name: "Save all" })).toBeNull();
         await waitFor(() => expect(h.toastSuccess).toHaveBeenCalled());
-        await waitFor(() => expect(screen.queryByText(/unsaved changes/)).toBeNull());
+        h.post.mockClear();
+        await user.click(editBtn(3));
+        await user.click(screen.getByText("pick-clear"));
+        await waitFor(() => expect(saveCalls()).toHaveLength(1));
+        expect(saveCalls()[0][1]).toEqual({ changes: [{ import_item_id: 3, item_id: null, expected_item_ids: [4, 5], scope: "global" }] });
     });
 
     it("cancels an edit with Escape and returns focus to the cell", async () => {
@@ -182,42 +153,25 @@ describe("ItemsTab Item Name column", () => {
         expect(screen.queryByText(/unsaved/i)).toBeNull();
     });
 
-    it("on 409 keeps drafts, highlights rows and reloads only the listed rows", async () => {
+    it("on 409 highlights the changed row and shows the message", async () => {
         const user = userEvent.setup();
         setup();
         await screen.findByText("Zinc");
+        h.post.mockRejectedValue({ response: { status: 409, data: { detail: "Rows changed", import_item_ids: [1] } } });
         await user.click(editBtn(1));
         await user.click(screen.getByText("pick-steel"));
-        await user.click(editBtn(2));
-        await user.click(screen.getByText("pick-copper"));
-        h.post.mockImplementation(async (url: string) => {
-            if (url.endsWith("/preview/")) return { data: { previews: [previewFor(1), previewFor(2)] } };
-            throw { response: { status: 409, data: { detail: "Rows changed", import_item_ids: [1] } } };
-        });
-        await user.click(screen.getByRole("button", { name: "Save all" }));
-        await user.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Save changes" }));
         expect(await screen.findByText("Rows changed")).toBeInTheDocument();
         expect(screen.getByText("Changed by someone else")).toBeInTheDocument();
-        expect(screen.getByText("2 unsaved changes")).toBeInTheDocument();
-        await user.click(screen.getByRole("button", { name: "Reload these rows" }));
-        await waitFor(() => expect(screen.getByText("1 unsaved change")).toBeInTheDocument());
-        expect(screen.queryByText("Rows changed")).toBeNull();
     });
 
     it("shows the detail on a 400", async () => {
         const user = userEvent.setup();
         setup();
         await screen.findByText("Zinc");
+        h.post.mockRejectedValue({ response: { status: 400, data: { detail: "Item is inactive" } } });
         await user.click(editBtn(2));
         await user.click(screen.getByText("pick-steel"));
-        h.post.mockImplementation(async (url: string) => {
-            if (url.endsWith("/preview/")) return { data: { previews: [previewFor(2)] } };
-            throw { response: { status: 400, data: { detail: "Item is inactive" } } };
-        });
-        await user.click(screen.getByRole("button", { name: "Save all" }));
-        await user.click(await within(await screen.findByRole("dialog")).findByRole("button", { name: "Save changes" }));
         expect(await screen.findByText("Item is inactive")).toBeInTheDocument();
-        expect(screen.getByText("1 unsaved change")).toBeInTheDocument();
     });
 
     it("reverts an override after confirmation", async () => {
@@ -247,21 +201,16 @@ describe("ItemsTab Item Name column", () => {
         expect(within(dialog).getByText(/Not Mapped → Steel/)).toBeInTheDocument();
     });
 
-    it("record-only scope is sent as scope=record and saves without a preview", async () => {
+    it("a row without a usable Description + HSN saves as scope=record", async () => {
         const user = userEvent.setup();
+        namesPayload.rows[0] = nameRow(1, { description: null, items: [{ id: 1, name: "Zinc" }], status: "MAPPED", source: "DESCRIPTION_MAPPING" });
         setup();
         await screen.findByText("Zinc");
-        await user.click(editBtn(1));
-        await user.click(screen.getByText("pick-steel"));
-        const group = screen.getByRole("group", { name: "Scope for Desc 1" });
-        expect(within(group).getByRole("button", { name: "All matching records" })).toHaveAttribute("aria-pressed", "true");
-        await user.click(within(group).getByRole("button", { name: "This record only" }));
-        expect(within(group).getByRole("button", { name: "This record only" })).toHaveAttribute("aria-pressed", "true");
         h.post.mockResolvedValue(saveResponse);
-        await user.click(screen.getByRole("button", { name: "Save all" }));
-        await waitFor(() => expect(h.post).toHaveBeenCalledTimes(1));
-        expect(h.post.mock.calls[0][0]).toBe("licenses/5/import-item-names/save/");
-        expect(h.post.mock.calls[0][1]).toEqual({ changes: [{ import_item_id: 1, item_id: 9, expected_item_ids: [1], scope: "record" }] });
+        await user.click(screen.getByRole("button", { name: "Edit Item Name for import item 1" }));
+        await user.click(screen.getByText("pick-steel"));
+        await waitFor(() => expect(saveCalls()).toHaveLength(1));
+        expect(saveCalls()[0][1]).toEqual({ changes: [{ import_item_id: 1, item_id: 9, expected_item_ids: [1], scope: "record" }] });
     });
 
     it("shows every approved Item Name when a licence source has several approved names", async () => {
@@ -276,7 +225,7 @@ describe("ItemsTab Item Name column", () => {
         expect(screen.getByText("Approved v3")).toBeVisible();
     });
 
-    it("sends expected_approval_version for an approved row and shows records, licences and overridden in the preview", async () => {
+    it("sends expected_approval_version for an approved row", async () => {
         const user = userEvent.setup();
         namesPayload.rows[0] = nameRow(1, {
             items: [{ id: 1, name: "Zinc" }], status: "MAPPED", source: "APPROVAL",
@@ -285,22 +234,9 @@ describe("ItemsTab Item Name column", () => {
         setup();
         await screen.findByText("Zinc");
         expect(screen.getByText("Approved v3")).toHaveAttribute("title", expect.stringContaining("5 records on 2 licences"));
+        h.post.mockResolvedValue(saveResponse);
         await user.click(editBtn(1));
         await user.click(screen.getByText("pick-steel"));
-        h.post.mockImplementation(async (url: string) => {
-            if (url.endsWith("/preview/")) return { data: { previews: [previewFor(1)] } };
-            return saveResponse;
-        });
-        await user.click(screen.getByRole("button", { name: "Save all" }));
-        const dialog = await screen.findByRole("dialog");
-        expect(h.post.mock.calls[0][1]).toEqual({ changes: [{ import_item_id: 1, item_id: 9 }] });
-        expect(await within(dialog).findByText("37 records")).toBeInTheDocument();
-        expect(within(dialog).getByText("12 licences")).toBeInTheDocument();
-        expect(within(dialog).getByText("2 overridden")).toBeInTheDocument();
-        expect(within(dialog).getByText(/0310000001, 0310000002/)).toBeInTheDocument();
-        expect(within(dialog).getByText(/Zinc × 30, Not Mapped × 7/)).toBeInTheDocument();
-        expect(within(dialog).getByText("Steel")).toBeInTheDocument();
-        await user.click(within(dialog).getByRole("button", { name: "Save changes" }));
         await waitFor(() => expect(saveCalls()).toHaveLength(1));
         expect(saveCalls()[0][1]).toEqual({ changes: [{ import_item_id: 1, item_id: 9, expected_item_ids: [1], scope: "global", expected_approval_version: 3 }] });
     });
@@ -309,12 +245,12 @@ describe("ItemsTab Item Name column", () => {
         const user = userEvent.setup();
         setup();
         await screen.findByText("Zinc");
-        await user.click(editBtn(1));
-        await user.click(screen.getByText("pick-steel"));
         saveResponse = { data: { saved: 1, unchanged: 0, mapping_change: null, rows: [], propagation: [{
             import_item_id: 1, combination: { description: "Desc 1", hsn_code: "7208" }, records: 40, licences: 12, applied: 37, unchanged: 0, overridden: 2, conflicts: 1,
             conflict_licences: [{ id: 3, license_number: "0310000099" }] }] } };
-        await saveAllAndConfirm(user, [previewFor(1)]);
+        h.post.mockResolvedValue(saveResponse);
+        await user.click(editBtn(1));
+        await user.click(screen.getByText("pick-steel"));
         await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith("Applied to 37 records on 12 licences; 2 overridden; 1 conflict"));
         const alert = await screen.findByRole("status", { name: "Item Name conflicts" });
         expect(within(alert).getByText(/0310000099/)).toBeInTheDocument();
@@ -330,20 +266,5 @@ describe("ItemsTab Item Name column", () => {
         expect(screen.getByText("Cleared")).toBeInTheDocument();
         expect(screen.getByText("Cleared · approved v1")).toBeInTheDocument();
         expect(screen.queryByText("Not Mapped")).toBeNull();
-    });
-
-    it("rows sharing Description + HSN with a global draft show 'will follow' and are not editable", async () => {
-        const user = userEvent.setup();
-        namesPayload.rows[1] = nameRow(2, { description: "Desc 1" });
-        setup();
-        await screen.findByText("Zinc");
-        const edits = screen.getAllByRole("button", { name: "Edit Item Name for Desc 1" });
-        expect(edits).toHaveLength(2);
-        await user.click(edits[0]);
-        await user.click(screen.getByText("pick-steel"));
-        expect(screen.getByText("will follow")).toBeInTheDocument();
-        expect(screen.getAllByRole("button", { name: "Edit Item Name for Desc 1" })).toHaveLength(1);
-        await user.click(within(screen.getAllByRole("group", { name: "Scope for Desc 1" })[0]).getByRole("button", { name: "This record only" }));
-        expect(screen.queryByText("will follow")).toBeNull();
     });
 });

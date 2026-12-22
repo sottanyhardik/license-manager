@@ -26,6 +26,14 @@ class RuleAutoMappingTests(ApprovalFixture):
         assert self.links(self.diff_hsn) == []  # a licence not being planned and another HSN identity: untouched
         assert map_licence_by_rules(self.lic.pk)["mapped"] == 0  # idempotent
 
+    def test_legacy_links_on_the_target_get_a_rule_approval_so_they_leave_pending(self):
+        from apps.license.models import ImportItemMappingApproval as A
+        for r in (self.r1, self.r2):
+            r.items.add(self.pko)  # linked by legacy data, no approval row
+        assert not A.objects.filter(source="PLANNING_RULE").exists()
+        map_licence_by_rules(self.lic.pk)
+        assert A.objects.filter(source="PLANNING_RULE", is_active=True).exists() and self.links(self.r1) == [self.pko.pk]
+
     def test_a_human_approval_is_overridden_by_the_rule(self):
         # Owner decision 2026-12-22: no protected approvals; the saved planning rule wins.
         self.approve(self.olive)

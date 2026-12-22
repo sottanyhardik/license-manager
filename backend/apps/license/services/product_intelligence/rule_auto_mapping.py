@@ -39,9 +39,17 @@ def _map_identity(description, hsn, ids, user) -> str:
     records = ia.records_for(description, hsn)
     links = ia._current_links(r.pk for r in records)
     current = {r.pk: sorted(links.get(r.pk, [])) for r in records}
-    if records and all(c == ids for c in current.values()):
-        return "already_mapped"
     existing = ia.decisions_for({(description, hsn)}, active_only=False).get((description, hsn))
+    if records and all(c == ids for c in current.values()):
+        # Linked but never approved (e.g. legacy links): record the rule's approval so Product Mapping stops listing it pending.
+        if existing is None or not existing.is_active or sorted(existing.approved_item_ids) != ids:
+            try:
+                ia.approve(description=description, hsn=hsn, user=user, source=A.PLANNING_RULE, allow_new_hsn_chapter=True,
+                           expected_version=existing.version if existing else 0,
+                           **({"item_ids": ids, "allow_multiple": True} if len(ids) > 1 else {"item_id": ids[0]}))
+            except (ia.ApprovalConcurrencyError, ia.MatchValidationError):
+                return "conflicts"
+        return "already_mapped"
     # The records approve() will actually touch: it skips row overrides, norm-configured and reapproval-required rows.
     skipped = set(ImportItemNameOverride.objects.filter(import_item_id__in=current).values_list("import_item_id", flat=True))
     skipped |= set(configured_source_ids(records))

@@ -103,6 +103,7 @@ class MappingWorkspaceQuerySerializer(serializers.Serializer):
     tab = serializers.ChoiceField(choices=("import", "boe", "allotment", "operational"), default="import")
     q = serializers.CharField(allow_blank=True, default="", max_length=200)
     hsn = serializers.CharField(allow_blank=True, default="", max_length=20)
+    sion = serializers.CharField(allow_blank=True, default="", max_length=20)
     offset = serializers.IntegerField(min_value=0, max_value=2**63 - 201, default=0)
     limit = serializers.IntegerField(min_value=1, max_value=200, default=50)
     state = serializers.ChoiceField(choices=("pending", "confirmed"), default="pending")
@@ -679,7 +680,7 @@ class ItemPivotItemNameMappingMixin:
                 data["counts"]["import"] = workspace_rows(count_only=True)
                 return Response({**data, "can_apply": _can_approve(request.user)})
             if tab == "import":
-                data = workspace_rows(**options)
+                data = workspace_rows(**options, sion=query.validated_data["sion"].strip())
                 count = data.pop("pending_count")
                 if query.validated_data["unified"]:
                     return Response({

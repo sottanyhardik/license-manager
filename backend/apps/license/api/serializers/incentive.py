@@ -479,10 +479,11 @@ class SionPlanningUnitValueRowSerializer(serializers.ModelSerializer):
     cif_restriction_percentage = serializers.DecimalField(
         max_digits=4, decimal_places=2, required=False, allow_null=True
     )
+    item_name = serializers.CharField(source="import_item.name", read_only=True)
 
     class Meta:
         model = SionPlanningUnitValueRow
-        fields = ("id", "import_item", "min_unit_price", "max_unit_price", "preferred_unit_price",
+        fields = ("id", "import_item", "item_name", "min_unit_price", "max_unit_price", "preferred_unit_price",
                   "cif_restriction_percentage", "priority")
 
     def validate_cif_restriction_percentage(self, value):

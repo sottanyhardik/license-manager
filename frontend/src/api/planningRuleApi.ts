@@ -24,6 +24,7 @@ export type RuleAllocationStrategy = {
 export type UnitValueRow = {
     id?: number;
     import_item: number;
+    item_name?: string;
     min_unit_price: string;
     max_unit_price: string;
     preferred_unit_price: string;
@@ -188,10 +189,15 @@ export type GlobalPlanJob = {
     total: number; processed: number; successful: number; zero_balance: number; skipped: number; failed: number; pending: number;
     progress_percent: number; requested_by: string; started_at: string | null; created_on: string; completed_at: string | null;
     is_active: boolean; error_summary: Array<{ license_number?: string; reason?: string; error?: string }>;
+    /** Database-derived outcome, present once the job has finished. */
+    criteria?: { verification?: GlobalPlanVerification };
+};
+export type GlobalPlanVerification = {
+    licences_with_saved_plan: number; saved_plan_lines: number; licences_no_plan_lines: number; persistence_failures: number;
 };
 /** Queue a global run over every licence (all SION norms); progress comes from `fetchGlobalPlanStatus`. */
-export async function startGlobalPlan(operation: GlobalPlanOperation): Promise<GlobalPlanJob & { message: string }> {
-    return (await api.post(operation === "PLAN_ALL" ? "sion-planning-rules/plan-all/" : "sion-planning-rules/plan-active/", {})).data;
+export async function startGlobalPlan(operation: GlobalPlanOperation, sionId?: number | null): Promise<GlobalPlanJob & { message: string }> {
+    return (await api.post(operation === "PLAN_ALL" ? "sion-planning-rules/plan-all/" : "sion-planning-rules/plan-active/", sionId ? { sion_id: sionId } : {})).data;
 }
 export async function fetchGlobalPlanStatus(jobId?: number): Promise<GlobalPlanJob | null> {
     return (await api.get("sion-planning-rules/global-plan-status/", { params: jobId ? { job_id: jobId } : {} })).data.job;

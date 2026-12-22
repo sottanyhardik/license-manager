@@ -99,11 +99,15 @@ def _similar(page, groups):
     return result
 
 
-def workspace_rows(*, q="", hsn="", offset=0, limit=50, count_only=False):
+def workspace_rows(*, q="", hsn="", sion="", offset=0, limit=50, count_only=False):
     offset, limit = max(0, offset), max(1, min(limit, 200))
     groups, decisions, pending = _groups()
     if count_only:
         return len(pending)
+    if sion:
+        by_licence = dm._licence_sions(member.licence_id for records in pending.values() for member in records)
+        pending = {identity: records for identity, records in pending.items()
+                   if any(sion in by_licence.get(member.licence_id, ()) for member in records)}
     query = dm.description_key(q)
     licence_query = q.casefold()
     keys = sorted(

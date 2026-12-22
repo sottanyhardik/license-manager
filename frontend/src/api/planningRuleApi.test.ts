@@ -29,6 +29,9 @@ describe("SION planning request payloads", () => {
 
         expect(api.post).toHaveBeenNthCalledWith(1, "sion-planning-rules/plan-all/", {});
         expect(api.post).toHaveBeenNthCalledWith(2, "sion-planning-rules/plan-active/", {});
+
+        await startGlobalPlan("PLAN_ACTIVE", 7);
+        expect(api.post).toHaveBeenNthCalledWith(3, "sion-planning-rules/plan-active/", { sion_id: 7 });
     });
 
     it("reads global job status, optionally for one job", async () => {

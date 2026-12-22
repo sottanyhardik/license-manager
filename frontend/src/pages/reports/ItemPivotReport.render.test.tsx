@@ -612,7 +612,7 @@ describe("ItemPivotReport — canonical Item Summary across report views", () =>
         ];
         mockApi({ ...ITEM_SUMMARY_PAYLOAD, grand_total: { ...ITEM_SUMMARY_PAYLOAD.grand_total, item_summary: rows } });
 
-        render(<ItemPivotReport />);
+        render(<MemoryRouter><ItemPivotReport /></MemoryRouter>);
         fireEvent.click((await screen.findAllByRole("button", { name: /E1/ }))[0]);
 
         const summary = (await screen.findByText("TOTAL SUMMARY — ALL NOTIFICATIONS")).closest("div.mt-4") as HTMLElement;
@@ -632,7 +632,7 @@ describe("ItemPivotReport — canonical Item Summary across report views", () =>
             item_summary_totals: { ...ITEM_SUMMARY_PAYLOAD.grand_total.item_summary_totals, total_qty: "175050.125", balance_qty: "175050.125" },
         } });
 
-        render(<ItemPivotReport />);
+        render(<MemoryRouter><ItemPivotReport /></MemoryRouter>);
         fireEvent.click((await screen.findAllByRole("button", { name: /E1/ }))[0]);
 
         const summary = (await screen.findByText("TOTAL SUMMARY — ALL NOTIFICATIONS")).closest("div.mt-4") as HTMLElement;
@@ -649,7 +649,7 @@ describe("ItemPivotReport — canonical Item Summary across report views", () =>
             ...ITEM_SUMMARY_PAYLOAD.grand_total, item_summary: [unmapped, ITEM_SUMMARY_OLIVE],
         } });
 
-        render(<ItemPivotReport />);
+        render(<MemoryRouter><ItemPivotReport /></MemoryRouter>);
         fireEvent.click((await screen.findAllByRole("button", { name: /E1/ }))[0]);
 
         const summary = (await screen.findByText("TOTAL SUMMARY — ALL NOTIFICATIONS")).closest("div.mt-4") as HTMLElement;

@@ -16,7 +16,7 @@ const COPY: Record<GlobalPlanOperation, { label: string; title: string; message:
     },
 };
 /** Exactly two global planning actions, each behind a confirmation dialog. */
-export function GlobalPlanButtons({ planning, canPlan }: { planning: GlobalPlanningState; canPlan: boolean }) {
+export function GlobalPlanButtons({ planning, canPlan, sionId, sionLabel }: { planning: GlobalPlanningState; canPlan: boolean; sionId?: number | null; sionLabel?: string }) {
     const [confirm, setConfirm] = useState<GlobalPlanOperation | null>(null);
     if (!canPlan) return null;
     const busyOp = planning.starting ?? (planning.job?.is_active ? planning.job.operation : null);
@@ -30,8 +30,9 @@ export function GlobalPlanButtons({ planning, canPlan }: { planning: GlobalPlann
         {button("PLAN_ALL")}
         {button("PLAN_ACTIVE")}
         {confirm && <ConfirmDialog
-            show title={COPY[confirm].title} message={COPY[confirm].message} severity="warning" confirmText={COPY[confirm].label}
-            onConfirm={() => { const operation = confirm; setConfirm(null); void planning.start(operation); }}
+            show title={COPY[confirm].title} severity="warning"
+            message={sionId ? COPY[confirm].message.replace("across every SION norm", `for SION norm ${sionLabel ?? sionId} only`) : COPY[confirm].message} confirmText={COPY[confirm].label}
+            onConfirm={() => { const operation = confirm; setConfirm(null); void planning.start(operation, sionId); }}
             onCancel={() => setConfirm(null)} />}
     </>;
 }
@@ -69,6 +70,13 @@ export function GlobalPlanProgress({ planning }: { planning: GlobalPlanningState
                 <dl className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:grid-cols-7">
                     {metrics.map(([label, value]) => <div key={label}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{value.toLocaleString()}</dd></div>)}
                 </dl>
+                {job.criteria?.verification && (
+                    <dl aria-label="Saved plan verification" className="mt-2 grid grid-cols-2 gap-2 border-t pt-2 sm:grid-cols-4">
+                        {([["Licences with saved plan", "licences_with_saved_plan"], ["Saved plan lines", "saved_plan_lines"],
+                            ["No plan lines (no match / no CIF)", "licences_no_plan_lines"], ["Not persisted", "persistence_failures"]] as const).map(([label, key]) => (
+                            <div key={key}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{job.criteria!.verification![key].toLocaleString()}</dd></div>))}
+                    </dl>
+                )}
                 {job.error_summary.length > 0 && (
                     <details className="mt-2"><summary className="cursor-pointer text-destructive">{job.error_summary.length} error(s)</summary>
                         <ul className="mt-1 list-disc pl-5 text-xs">{job.error_summary.slice(0, 20).map((e, i) => <li key={i}>{e.license_number ? `${e.license_number}: ` : ""}{e.error || e.reason}</li>)}</ul>

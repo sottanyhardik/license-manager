@@ -59,6 +59,15 @@ class MappingWorkspaceTests(ApprovalFixture):
         assert filtered["counts"] == unfiltered["counts"]
         assert {row["hsn"] for row in filtered["rows"]} == {HSN}
 
+    def test_sion_filter_keeps_only_pending_rows_of_licences_with_that_norm(self):
+        unfiltered = self.read()
+        assert self.read(sion="NO-SUCH-NORM")["rows"] == []
+        sions = sorted({code for row in unfiltered["rows"] for code in row["sions"]})
+        assert sions, "fixture rows must carry a SION"
+        filtered = self.read(sion=sions[0])
+        assert filtered["rows"] and all(sions[0] in row["sions"] for row in filtered["rows"])
+        assert filtered["counts"] == unfiltered["counts"]
+
     def test_pending_exact_propagation_future_matching_and_unchanged_retry(self):
         similar = self.item(self.lic, 23, HSN, "PALM KERNEL OIL ", "1")
         page = self.read()

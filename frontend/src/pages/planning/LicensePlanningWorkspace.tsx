@@ -119,6 +119,7 @@ export default function LicensePlanningWorkspace() {
     // UI hint only; LicensePermission on the API stays authoritative for every write.
     const canWrite = isSuperAdmin() || hasRole(ROLES.LICENSE_MANAGER);
     const globalPlanning = useGlobalPlanning();
+    const [replanAfterSave, setReplanAfterSave] = useState<number | null>(null);
     const [norms, setNorms] = useState<SionNormSummary[]>([]); const [normsError, setNormsError] = useState(""); const [normsLoading, setNormsLoading] = useState(true);
     const [sion, setSion] = useState<number | null>(null); const [rules, setRules] = useState<SionPlanningRule[]>([]); const [draft, setDraft] = useState<SionPlanningRule | null>(null); const [selectedRuleId, setSelectedRuleId] = useState<number | null>(Number(params.get("rule")) || null); const [activeTab, setActiveTab] = useState<NormTabId>(normalizeTab(params.get("view") || params.get("tab"))); const [ruleSearch, setRuleSearch] = useState(""); const [normSearch, setNormSearch] = useState(params.get("q") ?? ""); const [normStatusFilter, setNormStatusFilter] = useState(params.get("status") ?? "all"); const [configFilter, setConfigFilter] = useState(params.get("config") ?? "all"); const [strategyFilter, setStrategyFilter] = useState("all"); const [statusFilter, setStatusFilter] = useState("all"); const [pendingSion, setPendingSion] = useState<number | null | undefined>(undefined); const [confirmDeleteRule, setConfirmDeleteRule] = useState<SionPlanningRule | null>(null); const [busy, setBusy] = useState<"save" | "test" | "preview" | "plan-new" | "plan-all" | "deactivate" | "reorder" | "delete" | null>(null); const [preview, setPreview] = useState<SionPlanningPreview | null>(null); const [error, setError] = useState(""); const [loading, setLoading] = useState(false); const [draggedRuleId, setDraggedRuleId] = useState<number | null>(null);
     const [config, setConfig] = useState<SionNormConfiguration | null>(null);
@@ -258,6 +259,7 @@ export default function LicensePlanningWorkspace() {
             selectRule(persisted.id ?? null);
             refreshAfterWrite(saved.sion);
             toast.success("Rule saved");
+            if (canWrite && !globalPlanning.running) setReplanAfterSave(saved.sion);
             return persisted;
         } catch (reason) {
             const message = saveErrorMessage(reason);
@@ -419,7 +421,7 @@ export default function LicensePlanningWorkspace() {
                 </> : selectedRule ? <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5">
                     <section><h3 className="text-sm font-semibold">Overview</h3><dl className="mt-2 grid grid-cols-2 gap-4 text-sm"><div><dt className="text-xs text-muted-foreground">Rule Name</dt><dd className="font-medium">{selectedRule.name}</dd></div><div><dt className="text-xs text-muted-foreground">Maximum Price</dt><dd className="font-medium">${selectedRule.max_unit_price}/{selectedRule.unit}</dd></div><div><dt className="text-xs text-muted-foreground">Status</dt><dd><Badge variant={selectedRule.is_active ? "default" : "secondary"}>{selectedRule.is_active ? "Active" : "Draft"}</Badge></dd></div><div><dt className="text-xs text-muted-foreground">Priority</dt><dd>#{selectedRule.priority}</dd></div><div className="col-span-2"><dt className="text-xs text-muted-foreground">Stable identifier</dt><dd className="font-mono text-xs">{selectedRule.stable_key ?? "Not assigned"}</dd></div></dl></section>
                     <section><h3 className="text-sm font-semibold">Strategy</h3><p className="mt-2 text-sm">{strategyLabel(selectedRule.strategy)}{selectedRule.standard_item_name ? ` — ${selectedRule.standard_item_name}` : ""}</p></section>
-                    <section><h3 className="text-sm font-semibold">Import Items / Allocations</h3>{selectedRule.percentage_rows?.length ? <table className="mt-2 w-full text-sm"><thead className="text-left text-xs text-muted-foreground"><tr><th>Item</th><th>Percentage</th><th>Unit Price</th></tr></thead><tbody>{selectedRule.percentage_rows.map((row, index) => <tr key={index} className="border-t"><td className="py-2">Item #{row.import_item}</td><td>{row.percentage}%</td><td>${row.unit_price}/{selectedRule.unit}</td></tr>)}</tbody></table> : <p className="mt-2 text-sm">{selectedRule.standard_item_name ?? "No import item configured."}</p>}</section>
+                    <section><h3 className="text-sm font-semibold">Import Items / Allocations</h3>{selectedRule.percentage_rows?.length ? <table className="mt-2 w-full text-sm"><thead className="text-left text-xs text-muted-foreground"><tr><th>Item</th><th>Percentage</th><th>Unit Price</th></tr></thead><tbody>{selectedRule.percentage_rows.map((row, index) => <tr key={index} className="border-t"><td className="py-2">Item #{row.import_item}</td><td>{row.percentage}%</td><td>${row.unit_price}/{selectedRule.unit}</td></tr>)}</tbody></table> : selectedRule.unit_value_rows?.length ? <table className="mt-2 w-full text-sm"><thead className="text-left text-xs text-muted-foreground"><tr><th>Item</th><th>Min price</th><th>Max price</th><th>Preferred</th></tr></thead><tbody>{selectedRule.unit_value_rows.map((row, index) => <tr key={row.id ?? index} className="border-t"><td className="py-2">{row.item_name ?? `Item #${row.import_item}`}</td><td>${row.min_unit_price}/{selectedRule.unit}</td><td>${row.max_unit_price}/{selectedRule.unit}</td><td>${row.preferred_unit_price}/{selectedRule.unit}</td></tr>)}</tbody></table> : <p className="mt-2 text-sm">{selectedRule.standard_item_name ?? "No import item configured."}</p>}</section>
                     <section><h3 className="text-sm font-semibold">Match Logic</h3><div className="mt-2 rounded-lg bg-muted/30 p-3"><MatchLogicView group={selectedRule.expression} /></div></section>
                     <section><h3 className="text-sm font-semibold">Validation</h3>{hasValidationErrors(selectedRuleErrors) ? <p className="mt-2 text-sm text-destructive">Needs attention · {Object.values(selectedRuleErrors).filter((v) => typeof v === "string").join(" ")}</p> : <p className="mt-2 text-sm text-emerald-700">Passed · Required fields complete</p>}</section>
                     <section><h3 className="text-sm font-semibold">Metadata</h3><dl className="mt-2 grid grid-cols-2 gap-3 text-sm"><div><dt className="text-xs text-muted-foreground">Last modified by</dt><dd>{selectedRule.modified_by_username ?? "Not available"}</dd></div><div><dt className="text-xs text-muted-foreground">Last modified at</dt><dd>{displayDate(selectedRule.modified_on)}</dd></div></dl></section>
@@ -471,7 +473,7 @@ export default function LicensePlanningWorkspace() {
                 activeFilterCount={[normStatusFilter, configFilter, strategyFilter, statusFilter].filter((v) => v !== "all").length}
                 filterActions={<Button variant="ghost" size="sm" onClick={() => { setStrategyFilter("all"); setStatusFilter("all"); setNormStatusFilter("all"); setConfigFilter("all"); setUrl((p) => { p.delete("status"); p.delete("config"); }); }}>Reset</Button>}
                 actions={<>
-                    <GlobalPlanButtons planning={globalPlanning} canPlan={canWrite} />
+                    <GlobalPlanButtons planning={globalPlanning} canPlan={canWrite} sionId={sion} sionLabel={sionLabel} />
                     {canWrite && <Button size="sm" onClick={startNewRule} disabled={!sion} title={sion ? `New ${sionLabel} rule` : "Expand a SION norm first"}><Plus className="size-4" />New Rule</Button>}
                 </>}
             />
@@ -514,6 +516,10 @@ export default function LicensePlanningWorkspace() {
             </ul>
         )}
         {pendingSion !== undefined && <ConfirmDialog show title="Unsaved changes" message="Save or discard the current rule before switching SION norms." severity="warning" confirmText="Discard and switch" onConfirm={() => { setDraft(null); applySion(pendingSion ?? null); }} onCancel={cancelPendingSion} />}
+        <ConfirmDialog show={replanAfterSave !== null} title="Replan this norm now?" severity="warning" confirmText="Plan All" cancelText="Not now"
+            message={`The rule is saved, but existing plans are unchanged until licences are replanned. Plan All licences of SION norm ${norms.find((row) => row.id === replanAfterSave)?.norm_class ?? replanAfterSave} now?`}
+            onConfirm={() => { const target = replanAfterSave; setReplanAfterSave(null); void globalPlanning.start("PLAN_ALL", target); }}
+            onCancel={() => setReplanAfterSave(null)} />
         <ConfirmDialog show={!!confirmDeleteRule} title="Delete planning rule?" message={`Delete ${confirmDeleteRule?.name ?? "this rule"}? This cannot be undone.`} severity="danger" confirmText={busy === "delete" ? "Deleting…" : "Delete"} onConfirm={retireRule} onCancel={() => setConfirmDeleteRule(null)} />
     </div>;
 }

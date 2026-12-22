@@ -37,6 +37,33 @@ SKIP_NO_SION_NORMS = "NO_SION_NORMS"
 SKIP_NO_EXPORT_MANIFEST = "NO_EXPORT_MANIFEST"
 SKIP_NO_ACTIVE_NORM = "NO_ACTIVE_NORM"
 SKIP_IN_PROGRESS = "REPLAN_ALREADY_IN_PROGRESS"
+REASON_NO_PLAN_LINES = "NO_PLAN_LINES"  # succeeded, but no rule produced a line (e.g. CIF exhausted / no match)
+REASON_NOT_PERSISTED = "PERSISTENCE_NOT_VERIFIED"
+
+
+def _active_plan_lines(license_id, sion_id=None):
+    from apps.license.models import LicenseItemPlan
+    lines = LicenseItemPlan.objects.filter(license_id=license_id, is_active=True, is_deleted=False, is_cancelled=False)
+    return lines.filter(planning_rule__sion_id=sion_id) if sion_id else lines
+
+
+def verification_counts(job) -> dict:
+    """Database-derived outcome of a finished job (never taken from the worker's own return values)."""
+    from apps.license.models import LicenseItemPlan
+    done = job.items.filter(status=GlobalPlanningJobItem.STATUS_SUCCEEDED)
+    ids = list(done.values_list("license_id", flat=True))
+    lines = LicenseItemPlan.objects.filter(license_id__in=ids, is_active=True, is_deleted=False, is_cancelled=False)
+    sion_id = (job.criteria or {}).get("sion_id")
+    if sion_id:
+        lines = lines.filter(planning_rule__sion_id=sion_id)
+    return {
+        "licences_processed": job.processed,
+        "licences_with_saved_plan": lines.values("license_id").distinct().count(),
+        "saved_plan_lines": lines.count(),
+        "licences_no_plan_lines": done.filter(reason=REASON_NO_PLAN_LINES).count(),
+        "persistence_failures": job.items.filter(reason=REASON_NOT_PERSISTED).count(),
+        "zero_balance": job.zero_balance, "skipped": job.skipped, "failed": job.failed,
+    }
 
 
 class GlobalPlanningConflict(Exception):
@@ -47,10 +74,14 @@ class GlobalPlanningConflict(Exception):
         self.job = job
 
 
-def scope_queryset(operation: str, today=None):
-    """Licences in scope for ``operation`` (database-level, no balance filter)."""
+def scope_queryset(operation: str, today=None, sion_id=None):
+    """Licences in scope for ``operation`` (database-level, no balance filter); ``sion_id`` limits to one norm."""
     today = today or timezone.localdate()
     queryset = LicenseDetailsModel.objects.all()
+    if sion_id:
+        from django.db.models import Exists, OuterRef
+        from apps.license.models import LicenseExportItemModel
+        queryset = queryset.filter(Exists(LicenseExportItemModel.objects.filter(license_id=OuterRef("pk"), norm_class_id=sion_id)))
     if operation == GlobalPlanningJob.OP_PLAN_ACTIVE:
         # NULL expiry is kept in scope only so it can be reported as skipped, never planned.
         queryset = queryset.filter(Q(license_expiry_date__gte=today) | Q(license_expiry_date__isnull=True))
@@ -73,11 +104,11 @@ def classify(operation: str, expiry, flags_active, today, has_export=True, has_a
     return ""
 
 
-def _scope_rows(operation, today):
+def _scope_rows(operation, today, sion_id=None):
     from django.db.models import Exists, OuterRef
     from apps.license.models import LicenseExportItemModel
 
-    return scope_queryset(operation, today).annotate(
+    return scope_queryset(operation, today, sion_id).annotate(
         has_export=Exists(LicenseExportItemModel.objects.filter(license_id=OuterRef("pk"))),
         has_active_norm=Exists(LicenseExportItemModel.objects.filter(license_id=OuterRef("pk"), norm_class__is_active=True)),
     ).order_by("pk").values_list(
@@ -133,18 +164,18 @@ def mark_stale_jobs_interrupted(now=None) -> int:
     return count
 
 
-def start_job(operation: str, user=None) -> GlobalPlanningJob:
+def start_job(operation: str, user=None, sion_id=None) -> GlobalPlanningJob:
     """Create the job row (taking the database lock) and queue the worker. Raises GlobalPlanningConflict."""
     if operation not in (GlobalPlanningJob.OP_PLAN_ALL, GlobalPlanningJob.OP_PLAN_ACTIVE):
         raise ValueError(f"Unknown global planning operation: {operation}")
     mark_stale_jobs_interrupted()
     today = timezone.localdate()
-    total = scope_queryset(operation, today).count()
+    total = scope_queryset(operation, today, sion_id).count()
     criteria = {
         "operation": operation, "today": today.isoformat(), "cif_balance_filter": None,
         "expiry_rule": "none" if operation == GlobalPlanningJob.OP_PLAN_ALL else "license_expiry_date >= today",
         "missing_expiry_policy": "reported as skipped; never assumed active" if operation == GlobalPlanningJob.OP_PLAN_ACTIVE else "included",
-        "sion_scope": "all norms",
+        "sion_scope": "all norms" if not sion_id else f"norm {sion_id}", "sion_id": sion_id or None,
     }
     try:
         with transaction.atomic():
@@ -184,7 +215,7 @@ def _refresh_counters(job) -> None:
 
 def _materialise_items(job, today) -> None:
     batch = []
-    for pk, number, expiry, flags_active, has_export, has_active_norm in _scope_rows(job.operation, today):
+    for pk, number, expiry, flags_active, has_export, has_active_norm in _scope_rows(job.operation, today, (job.criteria or {}).get("sion_id")):
         reason = classify(job.operation, expiry, bool(flags_active), today, has_export, has_active_norm)
         batch.append(GlobalPlanningJobItem(
             job=job, license_id=pk, license_number=number or "",
@@ -205,6 +236,8 @@ def _plan_one(job, item, balance) -> None:
 
     item.zero_balance = Decimal(str(balance)) <= 0
     try:
+        from apps.license.services.product_intelligence.rule_auto_mapping import map_licence_by_rules
+        logger.info("global_plan_rule_mapping license=%s %s", item.license_id, dict(map_licence_by_rules(item.license_id)))
         request = request_license_replan(
             license_id=item.license_id, reason=f"global_{job.operation.lower()}", dispatch=False,
         )
@@ -216,6 +249,13 @@ def _plan_one(job, item, balance) -> None:
         elif status in (LicenseReplanRequest.STATUS_SUCCEEDED, LicenseReplanRequest.STATUS_SUPERSEDED) and not result.get("failures"):
             item.status = GlobalPlanningJobItem.STATUS_SUCCEEDED
             item.reason = "SUPERSEDED_REQUEUED" if status == LicenseReplanRequest.STATUS_SUPERSEDED else ""
+            if status == LicenseReplanRequest.STATUS_SUCCEEDED:
+                # A returned task is not proof of a saved plan: check the database.
+                if not result.get("planned_norms"):
+                    item.reason = REASON_NO_PLAN_LINES
+                elif not _active_plan_lines(item.license_id).exists():
+                    item.status, item.reason = GlobalPlanningJobItem.STATUS_FAILED, REASON_NOT_PERSISTED
+                    item.error = "The engine reported a planned norm but no active plan line exists for this licence."
         elif status in (LicenseReplanRequest.STATUS_RUNNING, LicenseReplanRequest.STATUS_QUEUED, LicenseReplanRequest.STATUS_PENDING):
             item.status, item.reason = GlobalPlanningJobItem.STATUS_SKIPPED, SKIP_IN_PROGRESS
         else:
@@ -271,7 +311,8 @@ def _finish(job, force_failed=False) -> None:
     else:
         job.status = GlobalPlanningJob.STATUS_SUCCEEDED
     job.completed_at, job.active_lock = timezone.now(), None
-    job.save(update_fields=["status", "completed_at", "active_lock", "error_summary", *_COUNTER_FIELDS, "modified_on"])
+    job.criteria = {**(job.criteria or {}), "verification": verification_counts(job)}
+    job.save(update_fields=["status", "completed_at", "active_lock", "error_summary", "criteria", *_COUNTER_FIELDS, "modified_on"])
     _activity(job, "GLOBAL_PLAN_FINISHED", None)
     if job.status != GlobalPlanningJob.STATUS_FAILED:
         from apps.license.models import LicenseExportItemModel

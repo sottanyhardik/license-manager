@@ -54,6 +54,18 @@ def _run(operation, runner=None, user=None):
         return gp.run_job(job.pk)
 
 
+def test_norm_scoped_job_plans_only_licences_of_that_norm(world):
+    make, today = world["make"], world["today"]
+    a3627, e132, no_norm = make(today, norm=1), make(today, norm=0), make(today, norm=None)
+    norm_id = LicenseExportItemModel.objects.get(license=a3627).norm_class_id
+    scoped = set(gp.scope_queryset("PLAN_ALL", today, norm_id).values_list("license_number", flat=True))
+    assert scoped == {a3627.license_number} and e132.license_number not in scoped and no_norm.license_number not in scoped
+    with patch("apps.license.tasks.run_global_planning_job.delay"):
+        job = gp.start_job("PLAN_ALL", None, norm_id)
+    assert job.total == 1 and job.criteria["sion_id"] == norm_id
+    assert list(gp._scope_rows("PLAN_ALL", today, norm_id)) and len(list(gp._scope_rows("PLAN_ALL", today, norm_id))) == 1
+
+
 def test_plan_all_scope_ignores_expiry_balance_and_norm(world):
     make, today = world["make"], world["today"]
     expired, now_, future = make(today - timedelta(days=5)), make(today), make(today + timedelta(days=5))
@@ -205,13 +217,50 @@ def test_api_start_status_and_conflict_ignore_ui_filters(world):
     world["make"](world["today"]); world["make"](world["today"] - timedelta(days=3))
     client = _client("LICENSE_MANAGER")
     with patch("apps.license.tasks.run_global_planning_job.delay"):
-        response = client.post("/api/sion-planning-rules/plan-all/?sion=1&status=active", {"sion_id": 1}, format="json")
+        response = client.post("/api/sion-planning-rules/plan-all/?sion=1&status=active", {}, format="json")
         assert response.status_code == 202
         assert response.data["operation"] == "PLAN_ALL" and response.data["total"] == 2 and response.data["job_id"]
         again = client.post("/api/sion-planning-rules/plan-active/", {}, format="json")
     assert again.status_code == 409 and again.data["code"] == "GLOBAL_PLANNING_ALREADY_RUNNING"
     status = client.get("/api/sion-planning-rules/global-plan-status/").data["job"]
     assert status["job_id"] == response.data["job_id"] and status["pending"] == 2 and status["is_active"]
+
+
+def test_api_sion_id_scopes_the_job_and_rejects_bad_values(world):
+    make, today = world["make"], world["today"]
+    a3627, _e132 = make(today, norm=1), make(today, norm=0)
+    norm_id = LicenseExportItemModel.objects.get(license=a3627).norm_class_id
+    client = _client("LICENSE_MANAGER")
+    assert client.post("/api/sion-planning-rules/plan-all/", {"sion_id": "x"}, format="json").status_code == 400
+    with patch("apps.license.tasks.run_global_planning_job.delay"):
+        response = client.post("/api/sion-planning-rules/plan-all/", {"sion_id": norm_id}, format="json")
+    assert response.status_code == 202 and response.data["total"] == 1
+
+
+def test_job_verifies_persistence_against_the_database(world):
+    from apps.license.models import LicenseItemPlan
+    make, today = world["make"], world["today"]
+    saved, ghost, none = make(today), make(today), make(today)
+    from apps.license.models import LicenseImportItemsModel
+    import_item = LicenseImportItemsModel.objects.create(license=saved, serial_number=1, description="Test item", quantity=Decimal("10"))
+
+    def runner(request_id):
+        from apps.license.models import LicenseReplanRequest
+        lid = LicenseReplanRequest.objects.get(pk=request_id).license_id
+        if lid == saved.pk:  # engine says planned AND a line really exists
+            LicenseItemPlan.objects.create(license=saved, import_item=import_item, planned_quantity=Decimal("1"), unit_price=Decimal("1"), planned_cif_fc=Decimal("1"),
+                                           planned_cif_inr=Decimal("1"), remaining_quantity=Decimal("1"), remaining_cif_fc=Decimal("1"))
+            return {**OK, "planned_norms": 1}
+        return {**OK, "planned_norms": 1} if lid == ghost.pk else {**OK, "planned_norms": 0}  # ghost: claims a plan, saved nothing
+
+    job = _run("PLAN_ALL", runner)
+    by = {i.license_number: i for i in job.items.all()}
+    assert by[saved.license_number].status == "succeeded" and by[saved.license_number].reason == ""
+    assert by[ghost.license_number].status == "failed" and by[ghost.license_number].reason == "PERSISTENCE_NOT_VERIFIED"
+    assert by[none.license_number].status == "succeeded" and by[none.license_number].reason == "NO_PLAN_LINES"
+    v = job.criteria["verification"]
+    assert v["licences_with_saved_plan"] == 1 and v["saved_plan_lines"] == 1 and v["licences_no_plan_lines"] == 1 and v["persistence_failures"] == 1
+    assert job.status == GlobalPlanningJob.STATUS_COMPLETED_WITH_ERRORS
 
 
 def test_api_requires_manager_role(world):

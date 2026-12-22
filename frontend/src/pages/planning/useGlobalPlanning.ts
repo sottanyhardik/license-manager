@@ -30,10 +30,10 @@ export function useGlobalPlanning() {
         return () => { if (timer.current) clearTimeout(timer.current); };
     }, [job, refresh]);
 
-    const start = useCallback(async (operation: GlobalPlanOperation) => {
+    const start = useCallback(async (operation: GlobalPlanOperation, sionId?: number | null) => {
         setStarting(operation); setError("");
         try {
-            const started = await startGlobalPlan(operation);
+            const started = await startGlobalPlan(operation, sionId);
             setJob(started);
             toast.success(started.message);
         } catch (e) {

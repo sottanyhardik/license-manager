@@ -587,8 +587,11 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
     def _start_global_plan(self, request, operation):
         from apps.license.services.global_planning import GlobalPlanningConflict, job_payload, start_job
 
+        raw = request.data.get("sion_id")
+        if raw not in (None, "") and not (isinstance(raw, int) and not isinstance(raw, bool) and raw > 0):
+            return Response({"detail": "sion_id must be a positive integer."}, status=status.HTTP_400_BAD_REQUEST)
         try:
-            job = start_job(operation, request.user)
+            job = start_job(operation, request.user, raw or None)
         except GlobalPlanningConflict as conflict:
             return Response({
                 "code": "GLOBAL_PLANNING_ALREADY_RUNNING",
@@ -598,7 +601,7 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
         payload = job_payload(job)
         return Response({
             **payload,
-            "message": f"{job.get_operation_display()} queued for {job.total} licences across all SION norms.",
+            "message": f"{job.get_operation_display()} queued for {job.total} licences {'in the selected SION norm' if raw else 'across all SION norms'}.",
         }, status=status.HTTP_202_ACCEPTED)
 
     @action(detail=False, methods=("post",), url_path="plan-all")

@@ -167,13 +167,19 @@ describe("SION planning workspace", () => {
       for (const legacy of ["Plan all expired licences", "Plan licences expiring soon", "Re-plan all eligible licences"]) expect(screen.queryByText(legacy)).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /force|re-?plan/i })).not.toBeInTheDocument();
     });
-    it.each([["Plan All", "PLAN_ALL", /including expired licences and licences with zero remaining CIF balance/], ["Plan Active", "PLAN_ACTIVE", /expiring today or later across every SION norm, including licences with zero remaining CIF balance/]])("%s confirms, then starts %s", async (name, operation, text) => {
+    it.each([["Plan All", "PLAN_ALL", /including expired licences and licences with zero remaining CIF balance/], ["Plan Active", "PLAN_ACTIVE", /expiring today or later for SION norm .* only, including licences with zero remaining CIF balance/]])("%s confirms, then starts %s", async (name, operation, text) => {
       vi.mocked(rulesApi.startGlobalPlan).mockResolvedValue({ ...job({ operation }), message: "queued" } as never);
       renderWorkspace(); await ready();
       await userEvent.click(screen.getByRole("button", { name: name as string }));
-      expect(screen.getByText(text as RegExp)).toBeInTheDocument(); expect(rulesApi.startGlobalPlan).not.toHaveBeenCalled();
+      expect(screen.getByRole("alertdialog")).toHaveTextContent(/only/); expect(screen.getByText(text as RegExp)).toBeInTheDocument(); expect(rulesApi.startGlobalPlan).not.toHaveBeenCalled();
       await userEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: name as string }));
-      await waitFor(() => expect(rulesApi.startGlobalPlan).toHaveBeenCalledWith(operation)); expect(rulesApi.startGlobalPlan).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(rulesApi.startGlobalPlan).toHaveBeenCalledWith(operation, 7)); expect(rulesApi.startGlobalPlan).toHaveBeenCalledTimes(1);
+    });
+    it("shows the database-verified saved-plan counters of a finished job", async () => {
+      vi.mocked(rulesApi.fetchGlobalPlanStatus).mockResolvedValue(job({ status: "succeeded", is_active: false, completed_at: "2026-12-22T10:09:00Z", progress_percent: 100, criteria: { verification: { licences_with_saved_plan: 75, saved_plan_lines: 95, licences_no_plan_lines: 151, persistence_failures: 0 } } }) as never);
+      renderWorkspace(); await ready();
+      const panel = await screen.findByRole("group", { name: "Saved plan verification" }).catch(() => screen.getByLabelText("Saved plan verification"));
+      expect(panel).toHaveTextContent("Saved plan lines"); expect(panel).toHaveTextContent("95"); expect(panel).toHaveTextContent("Not persisted");
     });
     it("cancelling the confirmation starts nothing", async () => {
       renderWorkspace(); await ready(); await userEvent.click(screen.getByRole("button", { name: "Plan All" })); await userEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -207,6 +213,18 @@ describe("SION planning workspace", () => {
     expect(vi.mocked(rulesApi.updateSionPlanningRule).mock.calls[0][1]).not.toHaveProperty("stable_key");
     expect(screen.getByLabelText("Rule detail")).toBeInTheDocument();
     await waitFor(() => expect(rulesApi.fetchSionNormSummaries).toHaveBeenCalledTimes(2));
+  });
+  it("after saving a rule asks to replan the norm; confirming starts a norm-scoped Plan All, declining starts nothing", async () => {
+    vi.mocked(rulesApi.startGlobalPlan).mockResolvedValue({ job_id: 9, job_uid: "u", operation: "PLAN_ALL", is_active: true, status: "running", total: 1, processed: 0, successful: 0, zero_balance: 0, skipped: 0, failed: 0, pending: 1, progress_percent: 0, requested_by: "t", started_at: null, created_on: "2026-12-22T10:00:00Z", completed_at: null, error_summary: [], message: "queued" } as never);
+    renderWorkspace(); await openEdit(); fireEvent.change(screen.getByLabelText("Rule name"), { target: { value: "Updated sugar rule" } }); await userEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    const dialog = await screen.findByRole("alertdialog"); expect(dialog).toHaveTextContent(/Plan All licences of SION norm/); expect(rulesApi.startGlobalPlan).not.toHaveBeenCalled();
+    await userEvent.click(within(dialog).getByRole("button", { name: "Plan All" }));
+    await waitFor(() => expect(rulesApi.startGlobalPlan).toHaveBeenCalledWith("PLAN_ALL", 7));
+  });
+  it("declining the post-save replan prompt starts nothing", async () => {
+    renderWorkspace(); await openEdit(); fireEvent.change(screen.getByLabelText("Rule name"), { target: { value: "Another name" } }); await userEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: "Not now" }));
+    expect(rulesApi.startGlobalPlan).not.toHaveBeenCalled(); expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
   });
   it("keeps a rejected draft open and shows backend validation", async () => {
     vi.mocked(rulesApi.updateSionPlanningRule).mockRejectedValue({ response: { data: { unit_value_rows: ["Price ranges overlap."] } } }); renderWorkspace(); await openEdit(); fireEvent.change(screen.getByLabelText("Rule name"), { target: { value: "Rejected rule" } }); await userEvent.click(screen.getByRole("button", { name: "Save Changes" })); expect(await screen.findByRole("alert")).toHaveTextContent("Price ranges overlap."); expect(screen.getByLabelText("Rule editor")).toBeInTheDocument(); expect(screen.getByText("Unsaved changes")).toBeInTheDocument();

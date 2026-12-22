@@ -243,6 +243,11 @@ def replan_license_task(self, request_id: int):
             summary = {
                 "sion_ids": sion_ids,
                 "write_results": sum(len(result.get("write_results", [])) for result in results),
+                # Norms the engine actually planned (not skipped); lets a caller verify the plan lines were persisted.
+                "planned_norms": sum(
+                    1 for result in results for write in result.get("write_results", [])
+                    if not str(write.get("status", "")).upper().startswith("SKIPPED")
+                ),
                 "rules_executed": [rule for result in results for rule in result.get("rules_executed", [])],
                 "failures": failures,
             }

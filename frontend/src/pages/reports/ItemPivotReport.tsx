@@ -314,7 +314,7 @@ function ItemSummaryTable({ group }: { group: any }) {
         <tr key={item.identity_key ?? `${item.canonical_item_id ?? "unmapped"}:${item.sion ?? index}`} className="hover:bg-muted/30">
             <td className="border p-2 font-semibold">
                 <a className="text-primary underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                   href={buildItemPivotItemReportUrl({ canonicalItemId: item.canonical_item_id, itemName: itemSummaryName(item), sion: item.sion })}
+                   href={item.canonical_item_id == null ? `/mapping${item.sion ? `?sion=${encodeURIComponent(item.sion)}` : ""}` : buildItemPivotItemReportUrl({ canonicalItemId: item.canonical_item_id, itemName: itemSummaryName(item), sion: item.sion })}
                    target="_blank" rel="noreferrer">
                     {itemSummaryName(item)}
                 </a>
@@ -351,7 +351,7 @@ function ItemSummaryTable({ group }: { group: any }) {
                     <tbody>{mapped.map(renderRow)}</tbody>
                     {unmapped.length > 0 && (
                         <tbody aria-label="Unmapped Items">
-                            <tr className="bg-muted/50"><th scope="rowgroup" colSpan={4 + columns.length} className="border p-2 text-left">Unmapped Items</th></tr>
+                            <tr className="bg-muted/50"><th scope="rowgroup" colSpan={4 + columns.length} className="border p-2 text-left">Unmapped Items <Link to="/mapping" className="ml-2 text-xs font-normal text-primary underline">Open in mapping</Link></th></tr>
                             {unmapped.map(renderRow)}
                         </tbody>
                     )}

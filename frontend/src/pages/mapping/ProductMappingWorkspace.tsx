@@ -1,5 +1,5 @@
 import { useContext, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/api/axios";
 import DataPagination from "@/components/DataPagination";
@@ -455,6 +455,8 @@ function MappingQueue({ tab, active }: { tab: Tab; active: boolean }) {
     const queryClient = useQueryClient();
     const [search, setSearch] = useState("");
     const [hsn, setHsn] = useState("");
+    const [searchParams] = useSearchParams();
+    const [sion, setSion] = useState(() => (searchParams.get("sion") ?? "").trim().slice(0, 20));
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(25);
     const [feedback, setFeedback] = useState("");
@@ -466,13 +468,13 @@ function MappingQueue({ tab, active }: { tab: Tab; active: boolean }) {
     const [operationPending, setOperationPending] = useState(false);
     const operationalLock = useRef(false);
     const scope = [queryPrefix, user?.id] as const;
-    const queryKey = [...scope, tab, "pending", search, hsn, page, pageSize] as const;
+    const queryKey = [...scope, tab, "pending", search, hsn, sion, page, pageSize] as const;
     const result = useQuery({
         queryKey,
         enabled: active,
         queryFn: async ({ signal }) => {
             const { data } = await api.get<MappingPage>(approvalsPath, {
-                signal, params: { view: "workspace", tab, q: search, ...(hsn ? { hsn } : {}),
+                signal, params: { view: "workspace", tab, q: search, ...(hsn ? { hsn } : {}), ...(tab === "import" && sion ? { sion } : {}),
                     ...(tab === "operational" ? { state: "pending" } : { unified: true }), offset: (page - 1) * pageSize, limit: pageSize },
             });
             if (!signal.aborted) queryClient.setQueryData([...scope, "counts"], data.counts);
@@ -606,9 +608,13 @@ function MappingQueue({ tab, active }: { tab: Tab; active: boolean }) {
                         {selectingMatches ? "Selecting documents…" : "Select all matching documents"}
                     </Button>
                 )}
-                activeFilterCount={hsn ? 1 : 0}
-                filters={tab === "import" && <SearchInput label="Exact HSN code" placeholder="Exact HSN code"
-                                      value={hsn} onChange={(value) => { setHsn(value.trim().slice(0, 20)); setPage(1); }} />}
+                activeFilterCount={(hsn ? 1 : 0) + (sion ? 1 : 0)}
+                filters={tab === "import" && <>
+                    <SearchInput label="Exact HSN code" placeholder="Exact HSN code"
+                                 value={hsn} onChange={(value) => { setHsn(value.trim().slice(0, 20)); setPage(1); }} />
+                    <SearchInput label="Norm (SION)" placeholder="Norm (SION), e.g. A3627"
+                                 value={sion} onChange={(value) => { setSion(value.trim().slice(0, 20)); setPage(1); }} />
+                </>}
             />
             {feedback && <p role={feedbackWarning ? "alert" : "status"} className="my-2 text-sm">{feedback}</p>}
             <ConflictList conflicts={groupConflicts} />

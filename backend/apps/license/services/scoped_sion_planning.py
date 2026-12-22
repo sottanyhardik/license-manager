@@ -61,7 +61,7 @@ class ScopedSionPlanningService:
 
     @classmethod
     def _calculate(cls, licence, sion) -> dict[str, Any]:
-        rules = list(SionPlanningRule.objects.effective_on().filter(sion=sion, is_active=True).prefetch_related(
+        rules = list(SionPlanningRule.objects.filter(sion=sion, is_active=True).prefetch_related(
             "percentage_rows__import_item", "import_item"
         ).order_by("priority", "pk"))
         if not rules:

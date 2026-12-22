@@ -71,11 +71,11 @@ def test_plain_standard_rule_has_no_group(world):
     assert not ItemNameChildMembership.objects.filter(norm_parent__norm=sion).exists()
 
 
-def test_new_rule_with_an_existing_name_gets_the_next_version(world):
+def test_new_rule_with_an_existing_name_is_rejected_cleanly(world):
     sion, parent, _members, client = world
     body = _body(sion, parent, [])
     first = client.post("/api/sion-planning-rules/", body, format="json")
     assert first.status_code == 201, first.data
     second = client.post("/api/sion-planning-rules/", body, format="json")
-    assert second.status_code == 201, second.data
-    assert (first.data["version"], second.data["version"]) == (1, 2)
+    assert second.status_code == 400, second.data
+    assert "must make a unique set" in str(second.data)

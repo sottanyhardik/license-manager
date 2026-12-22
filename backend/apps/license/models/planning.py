@@ -198,7 +198,6 @@ class LicenseItemPlan(AuditModel):
         "license.SionPlanningRule", on_delete=models.PROTECT,
         related_name="generated_plan_lines", null=True, blank=True,
     )
-    planning_rule_version = models.PositiveIntegerField(null=True, blank=True)
     planning_rule_priority = models.PositiveIntegerField(null=True, blank=True)
     planning_group = models.ForeignKey(
         "license.PlanningGroup", on_delete=models.PROTECT,
@@ -531,26 +530,13 @@ class PlanningGroupConfirmation(AuditModel):
         return f"{self.group_id}:{self.idempotency_key}"
 
 
-class SionPlanningRuleQuerySet(models.QuerySet):
-    def effective_on(self, on_date=None):
-        """Rules whose ``effective_from`` has been reached.
-
-        NULL means "no date gate" (legacy behaviour, always effective).
-        """
-        from django.utils import timezone
-        on_date = on_date or timezone.localdate()
-        return self.filter(
-            models.Q(effective_from__isnull=True) | models.Q(effective_from__lte=on_date)
-        )
-
-
 class SionPlanningRule(AuditModel):
-    """Versioned, data-driven rule used to select SION planning lines.
+    """Data-driven rule used to select SION planning lines.
 
     ``expression`` is interpreted only by the bounded evaluator in
     ``services.sion_rule_engine``; it is never evaluated as Python/SQL.
-    Historical versions remain rows for auditability, while only active rules
-    participate in planning.
+    Rules are edited in place (no versioning); only active rules participate
+    in planning.
     """
     sion = models.ForeignKey(
         "core.SionNormClassModel", on_delete=models.PROTECT,
@@ -567,7 +553,6 @@ class SionPlanningRule(AuditModel):
         help_text="Import item this rule plans (STANDARD strategy)",
     )
     name = models.CharField(max_length=255)
-    version = models.PositiveIntegerField(default=1)
     expression = models.JSONField(default=dict)
     max_unit_price = models.DecimalField(
         max_digits=15, decimal_places=2, validators=[MinValueValidator(DEC_0)],
@@ -615,24 +600,18 @@ class SionPlanningRule(AuditModel):
         help_text="Max CIF % of each matched import item's total CIF that can be planned "
                   "(debited + allotted). Allowed values: 2, 3, 5, 10, or NULL (no restriction).",
     )
-    effective_from = models.DateField(
-        null=True, blank=True, db_index=True,
-        help_text="First date this rule participates in planning. NULL = no date gate (legacy).",
-    )
-
-    objects = SionPlanningRuleQuerySet.as_manager()
 
     class Meta:
-        ordering = ("sion_id", "priority", "name", "-version")
+        ordering = ("sion_id", "priority", "name")
         constraints = [
             models.UniqueConstraint(
-                fields=("sion", "stable_key", "version"),
+                fields=("sion", "stable_key"),
                 condition=models.Q(stable_key__isnull=False),
-                name="uniq_sion_rule_stable_key_version",
+                name="uniq_sion_rule_stable_key",
             ),
             models.UniqueConstraint(
-                fields=("sion", "name", "version"),
-                name="uniq_sion_planning_rule_version",
+                fields=("sion", "name"),
+                name="uniq_sion_planning_rule_name",
             ),
             models.CheckConstraint(
                 condition=models.Q(max_unit_price__gte=DEC_0),
@@ -646,7 +625,7 @@ class SionPlanningRule(AuditModel):
         indexes = [models.Index(fields=("sion", "is_active", "priority"))]
 
     def __str__(self):
-        return f"{self.sion.norm_class}: {self.name} v{self.version}"
+        return f"{self.sion.norm_class}: {self.name}"
 
 
 class SionPlanningUnitValueRow(AuditModel):
@@ -824,22 +803,18 @@ class SionPlanningProfile(AuditModel):
     stable_key = models.CharField(max_length=100, unique=True)
     strategy_type = models.CharField(max_length=50, default="ACTION_PIPELINE")
     config = models.JSONField(default=dict, blank=True)
-    version = models.PositiveIntegerField(default=1)
     is_active = models.BooleanField(default=False, db_index=True)
 
     class Meta:
-        ordering = ("sion_id", "-is_active", "-version")
+        ordering = ("sion_id", "-is_active", "-pk")
         constraints = [
             models.UniqueConstraint(
                 fields=("sion",), condition=models.Q(is_active=True),
                 name="uniq_active_sion_planning_profile",
             ),
-            models.CheckConstraint(
-                condition=models.Q(version__gte=1), name="sion_profile_version_gte_1",
-            ),
         ]
 
-    admin_list_display = ("stable_key", "sion", "strategy_type", "version", "is_active", "modified_on")
+    admin_list_display = ("stable_key", "sion", "strategy_type", "is_active", "modified_on")
     admin_search_fields = ("stable_key", "sion__norm_class")
     list_filter = ("strategy_type", "is_active")
 
@@ -851,7 +826,7 @@ class SionPlanningProfile(AuditModel):
             raise ValidationError({"is_active": "An active profile requires an active action."})
 
     def __str__(self):
-        return f"{self.sion.norm_class}: {self.stable_key} v{self.version}"
+        return f"{self.sion.norm_class}: {self.stable_key}"
 
 
 class SionPlanningAction(AuditModel):
@@ -864,7 +839,6 @@ class SionPlanningAction(AuditModel):
     action_type = models.CharField(max_length=20, choices=PLANNING_ACTION_TYPES)
     priority = models.PositiveIntegerField(default=1)
     config = models.JSONField(default=dict)
-    version = models.PositiveIntegerField(default=1)
     is_active = models.BooleanField(default=True, db_index=True)
 
     class Meta:
@@ -880,12 +854,9 @@ class SionPlanningAction(AuditModel):
             models.CheckConstraint(
                 condition=models.Q(priority__gte=1), name="sion_action_priority_gte_1",
             ),
-            models.CheckConstraint(
-                condition=models.Q(version__gte=1), name="sion_action_version_gte_1",
-            ),
         ]
 
-    admin_list_display = ("stable_key", "profile", "action_type", "priority", "version", "is_active")
+    admin_list_display = ("stable_key", "profile", "action_type", "priority", "is_active")
     admin_search_fields = ("stable_key", "profile__stable_key")
     list_filter = ("action_type", "is_active")
 
@@ -923,7 +894,6 @@ class SionPlanningOutputMapping(AuditModel):
     unit = models.CharField(max_length=10, choices=UNIT_CHOICES)
     priority = models.PositiveIntegerField(default=1)
     config = models.JSONField(default=dict, blank=True)
-    version = models.PositiveIntegerField(default=1)
     is_active = models.BooleanField(default=True, db_index=True)
 
     class Meta:
@@ -946,14 +916,11 @@ class SionPlanningOutputMapping(AuditModel):
             models.CheckConstraint(
                 condition=models.Q(priority__gte=1), name="sion_mapping_priority_gte_1",
             ),
-            models.CheckConstraint(
-                condition=models.Q(version__gte=1), name="sion_mapping_version_gte_1",
-            ),
         ]
 
     admin_list_display = (
         "stable_key", "profile", "output_item", "conversion_factor", "rate",
-        "unit", "priority", "version", "is_active",
+        "unit", "priority", "is_active",
     )
     admin_search_fields = ("stable_key", "profile__stable_key", "output_item__name")
     list_filter = ("unit", "is_active")
@@ -980,7 +947,6 @@ class SionPlanningRun(AuditModel):
         "core.SionNormClassModel", on_delete=models.PROTECT,
         related_name="planning_runs",
     )
-    profile_version = models.PositiveIntegerField()
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="PENDING", db_index=True)
     started_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
@@ -992,7 +958,7 @@ class SionPlanningRun(AuditModel):
         indexes = [models.Index(fields=("sion", "status", "created_on"))]
 
     admin_list_display = (
-        "run_uid", "sion", "profile", "profile_version", "status",
+        "run_uid", "sion", "profile", "status",
         "started_at", "completed_at",
     )
     admin_search_fields = ("run_uid", "profile__stable_key", "sion__norm_class")
@@ -1004,8 +970,6 @@ class SionPlanningRun(AuditModel):
         _validate_planning_json(self.result_summary, "Result summary")
         if self.profile_id and self.sion_id and self.profile.sion_id != self.sion_id:
             raise ValidationError({"sion": "Run SION must match its profile SION."})
-        if self.profile_id and self.profile_version != self.profile.version:
-            raise ValidationError({"profile_version": "Profile version must match at run creation."})
         if self.completed_at and not self.started_at:
             raise ValidationError({"completed_at": "A completed run requires started_at."})
 

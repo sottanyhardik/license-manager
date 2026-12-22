@@ -3,7 +3,7 @@ import type { SionNormConfiguration, SionPlanningRule } from "@/api/planningRule
 import { deriveSplits, normalizeTab, ratioToPercent, toMicros, validateNormConfiguration, visibleNormTabs } from "./normConfig";
 
 const config = (targets: Record<string, string>, productEntitlement = "OLIVE OIL"): SionNormConfiguration => ({
-    sion: { id: 1, norm_class: "X1", is_active: true }, rule_versions: [], profiles: [], audit: [],
+    sion: { id: 1, norm_class: "X1", is_active: true }, profiles: [], audit: [],
     registry: {
         source: "r",
         rules: [{ stable_key: "X1:RULE:1", name: "Split src", priority: 1, expression: { field: "HSN", comparator: "STARTS_WITH", value: "15" }, max_unit_price: "5", unit: "KG", output_key: "SRC" }],
@@ -52,7 +52,7 @@ describe("normConfig", () => {
     });
 
     it("reads unit-value bucket splits from the active DB profile", () => {
-        const cfg = { ...config({ A: "0.5", B: "0.5" }), registry: null, entitlement_profile: null, profiles: [{ id: 1, stable_key: "P", strategy_type: "ACTION_PIPELINE", version: 1, is_active: true, modified_on: null, output_mappings: [], actions: [{ stable_key: "P:SPLIT", priority: 1, action_type: "SPLIT", is_active: true, config: { basis: "BALANCE_CIF_PER_QUANTITY", category: "MILK", buckets: [{ code: "SWP", min_price: "0.00", max_price: "1.50", reference_price: "1.50" }, { code: "DWP", min_price: "1.50", max_price: "6.50", reference_price: "6.50" }] } }] }] };
+        const cfg = { ...config({ A: "0.5", B: "0.5" }), registry: null, entitlement_profile: null, profiles: [{ id: 1, stable_key: "P", strategy_type: "ACTION_PIPELINE", is_active: true, modified_on: null, output_mappings: [], actions: [{ stable_key: "P:SPLIT", priority: 1, action_type: "SPLIT", is_active: true, config: { basis: "BALANCE_CIF_PER_QUANTITY", category: "MILK", buckets: [{ code: "SWP", min_price: "0.00", max_price: "1.50", reference_price: "1.50" }, { code: "DWP", min_price: "1.50", max_price: "6.50", reference_price: "6.50" }] } }] }] };
         const [split] = deriveSplits([], cfg);
         expect(split).toMatchObject({ kind: "unit_value", totalValid: true, sourceRuleName: "MILK" });
         expect(split.targets.map((t) => t.share)).toEqual(["$0.00 – $1.50", "$1.50 – $6.50"]);
@@ -63,7 +63,8 @@ describe("normConfig", () => {
     it("shows only tabs with meaningful content", () => {
         expect(visibleNormTabs({ rules: [], config: null, hasSimulation: false })).toEqual(["overview", "rules", "allocation", "reconciliation", "validation"]);
         expect(visibleNormTabs({ rules: [], config: config({ A: "0.5", B: "0.5" }), hasSimulation: true })).toEqual(["overview", "rules", "allocation", "split", "mapping", "reconciliation", "validation", "simulation"]);
-        expect(normalizeTab("audit")).toBe("history");
+        expect(normalizeTab("versions")).toBe("overview");
+        expect(normalizeTab("audit")).toBe("overview");
         expect(normalizeTab("nonsense")).toBe("overview");
     });
 });

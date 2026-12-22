@@ -321,7 +321,7 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
 
     @action(detail=False, methods=("get",), url_path="norm-configuration")
     def norm_configuration(self, request):
-        """Read-only: rule versions, profiles, registry split config, entitlement mapping and audit for one norm."""
+        """Read-only: rules, profiles, registry split config, entitlement mapping and audit for one norm."""
         from apps.license.services.sion_planning_workspace import norm_configuration
         try:
             sion_id = int(request.query_params.get("sion", ""))
@@ -347,7 +347,7 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
                 status_code=200, extra={
                     "event": event, "sion_id": getattr(rule, "sion_id", sion_id),
                     "rule_id": getattr(rule, "pk", None),
-                    "rule_version": getattr(rule, "version", None), **(extra or {}),
+                    **(extra or {}),
                 },
             )
         except Exception:
@@ -357,77 +357,57 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
         values = serializer.validated_data
         with transaction.atomic():
             priority = SionRulePriorityService.next_priority(values["sion"].pk)
-            latest = SionPlanningRule.objects.filter(sion=values["sion"], name=values["name"]).aggregate(v=Max("version"))["v"]
             rule = serializer.save(
-                version=(latest or 0) + 1, priority=priority, created_by=self.request.user,
-                modified_by=self.request.user,
+                priority=priority, created_by=self.request.user, modified_by=self.request.user,
             )
         self._audit("RULE_CREATED", rule=rule)
 
     def update(self, request, *args, **kwargs):
-        """Edits append a version; the prior audit row is never overwritten."""
-        current = self.get_object()
-        was_active = current.is_active
-        serializer = self.get_serializer(current, data=request.data, partial=kwargs.pop("partial", False))
+        """Edit the rule in place (same row, id, priority and stable_key)."""
+        rule = self.get_object()
+        was_active = rule.is_active
+        serializer = self.get_serializer(rule, data=request.data, partial=kwargs.pop("partial", False))
         serializer.is_valid(raise_exception=True)
         unit_value_rows = serializer.validated_data.get("unit_value_rows")
         percentage_rows = serializer.validated_data.get("percentage_rows")
-        values = {
-            field: serializer.validated_data.get(field, getattr(current, field))
+        with transaction.atomic():
+            SionRulePriorityService._lock_sion(rule.sion_id)
             for field in (
                 "name", "expression", "max_unit_price", "unit", "is_active",
                 "execution_output", "import_item", "strategy",
                 "percentage_constraint", "rule_type",
                 "cif_restriction_percentage", "rule_group_id",
-            )
-        }
-        with transaction.atomic():
-            SionRulePriorityService._lock_sion(current.sion_id)
-            current.is_active = False
-            current.modified_by = request.user
-            current.save(update_fields=("is_active", "modified_on", "modified_by"))
-            created = SionPlanningRule.objects.create(
-                **values, sion=current.sion, stable_key=current.stable_key,
-                priority=current.priority,
-                version=current.version + 1,
-                created_by=request.user, modified_by=request.user,
-            )
-            if not created.is_active:
-                SionRulePriorityService.normalize(current.sion_id)
-            if created.strategy == "STANDARD" and created.import_item_id:
+            ):
+                if field in serializer.validated_data:
+                    setattr(rule, field, serializer.validated_data[field])
+            rule.modified_by = request.user
+            rule.save()
+            if not rule.is_active:
+                SionRulePriorityService.normalize(rule.sion_id)
+            if rule.strategy == "STANDARD" and rule.import_item_id:
                 from apps.license.services.group_membership_sync import sync_group_members
-                sync_group_members(created.sion, created.import_item, serializer.validated_data.get("group_members"), request.user)
-            if unit_value_rows is None:
-                unit_value_rows = [
-                    {"import_item": row.import_item, "min_unit_price": row.min_unit_price,
-                     "max_unit_price": row.max_unit_price, "preferred_unit_price": row.preferred_unit_price,
-                     "priority": row.priority}
-                    for row in current.unit_value_rows.all()
-                ]
-            if percentage_rows is None:
-                percentage_rows = [
-                    {"import_item": row.import_item, "percentage": row.percentage,
-                     "unit_price": row.unit_price, "max_quantity": row.max_quantity,
-                     "priority": row.priority}
-                    for row in current.percentage_rows.all()
-                ]
-            for row_data in unit_value_rows:
-                created.unit_value_rows.create(**row_data)
-            from apps.license.services.group_membership_sync import split_group_members, sync_group_members
-            for row_data in percentage_rows:
-                fields, members = split_group_members(row_data)
-                row = created.percentage_rows.create(**fields)
-                sync_group_members(created.sion, row.import_item, members, request.user)
+                sync_group_members(rule.sion, rule.import_item, serializer.validated_data.get("group_members"), request.user)
+            if unit_value_rows is not None:
+                rule.unit_value_rows.all().delete()
+                for row_data in unit_value_rows:
+                    rule.unit_value_rows.create(**row_data)
+            if percentage_rows is not None:
+                from apps.license.services.group_membership_sync import split_group_members, sync_group_members
+                rule.percentage_rows.all().delete()
+                for row_data in percentage_rows:
+                    fields, members = split_group_members(row_data)
+                    row = rule.percentage_rows.create(**fields)
+                    sync_group_members(rule.sion, row.import_item, members, request.user)
         event = (
-            "RULE_DEACTIVATED" if not created.is_active
+            "RULE_DEACTIVATED" if not rule.is_active
             else "RULE_ACTIVATED" if not was_active
             else "RULE_UPDATED"
         )
-        self._audit(event, rule=created)
-        return Response(self.get_serializer(created).data)
+        self._audit(event, rule=rule)
+        return Response(self.get_serializer(rule).data)
 
     def destroy(self, request, *args, **kwargs):
-        """Retire a rule; audit versions are intentionally never deleted."""
+        """Retire (deactivate) a rule; the row is kept."""
         with transaction.atomic():
             rule = self.get_object()
             SionRulePriorityService._lock_sion(rule.sion_id)
@@ -442,7 +422,7 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
     def _allocation_action_for(rule):
         profile = SionPlanningProfile.objects.filter(
             sion_id=rule.sion_id, is_active=True,
-        ).order_by("-version", "-pk").first()
+        ).order_by("-pk").first()
         if not profile:
             return None
         actions = list(SionPlanningAction.objects.filter(
@@ -479,7 +459,7 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
         """Read or update the legacy strategy-editor projection.
 
         The planning editor still uses this small endpoint while it migrates
-        to versioned rule rows.  Persist the configuration in the canonical
+        to rule rows.  Persist the configuration in the canonical
         profile action model; never attach an ad-hoc strategy blob to a rule.
         """
         rule = self.get_object()
@@ -494,7 +474,6 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
                 "action_id": action.pk,
                 "strategy": (action.config or {}).get("algorithm", "STANDARD"),
                 "config": action.config or {},
-                "version": action.version,
             })
 
         payload = RuleAllocationStrategySerializer(data=request.data)
@@ -506,7 +485,7 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
             if action is None:
                 profile = SionPlanningProfile.objects.filter(
                     sion_id=rule.sion_id, is_active=True,
-                ).order_by("-version", "-pk").first()
+                ).order_by("-pk").first()
                 if profile is None:
                     profile = SionPlanningProfile.objects.create(
                         sion_id=rule.sion_id,
@@ -548,9 +527,8 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
             config.setdefault("category", rule.execution_output or rule.name)
             config.setdefault("granularity", "ITEM_SEQUENTIAL")
             action.config = config
-            action.version += 1
             action.is_active = True
-            action.save(update_fields=("config", "version", "is_active", "modified_on"))
+            action.save(update_fields=("config", "is_active", "modified_on"))
             if not profile.is_active:
                 # The action now exists, satisfying the profile invariant.
                 profile.is_active = True
@@ -560,7 +538,6 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
             "action_id": action.pk,
             "strategy": values["strategy"],
             "config": action.config,
-            "version": action.version,
         })
 
     @action(detail=True, methods=("post",), url_path="test")

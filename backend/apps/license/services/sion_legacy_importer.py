@@ -30,7 +30,6 @@ def import_planner_definition(norm_code: str, definition: dict, *, user=None) ->
             "sion": sion,
             "strategy_type": profile_data["strategy_type"],
             "config": profile_data["config"],
-            "version": profile_data["version"],
             "is_active": False,
             **({"created_by": user, "modified_by": user} if user else {}),
         },
@@ -42,7 +41,7 @@ def import_planner_definition(norm_code: str, definition: dict, *, user=None) ->
         rule, created = SionPlanningRule.objects.update_or_create(
             stable_key=data["stable_key"],
             defaults={
-                "sion": sion, "name": data["name"], "version": 1,
+                "sion": sion, "name": data["name"],
                 "expression": data["expression"],
                 "max_unit_price": Decimal(data["max_unit_price"]),
                 "unit": data["unit"],
@@ -66,7 +65,7 @@ def import_planner_definition(norm_code: str, definition: dict, *, user=None) ->
             profile=profile, stable_key=data["stable_key"],
             defaults={
                 "action_type": data["action_type"], "priority": data["priority"],
-                "config": action_config, "version": 1, "is_active": True,
+                "config": action_config, "is_active": True,
                 **({"created_by": user, "modified_by": user} if user else {}),
             },
         )
@@ -90,7 +89,7 @@ def import_planner_definition(norm_code: str, definition: dict, *, user=None) ->
                     "source_key": data["source_key"], "output_name": data["output_name"],
                     "source_rule_stable_key": source_rule_key,
                 },
-                "version": 1, "is_active": True,
+                "is_active": True,
                 **({"created_by": user, "modified_by": user} if user else {}),
             },
         )

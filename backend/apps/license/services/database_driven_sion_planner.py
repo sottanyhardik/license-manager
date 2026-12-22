@@ -65,7 +65,7 @@ class DatabaseDrivenSionPlanner:
         mappings = list(profile.output_mappings.filter(is_active=True).select_related("source_rule").order_by("priority", "pk"))
         rule_query = SionPlanningRule.objects.filter(sion_id=profile.sion_id)
         if not include_inactive_rules:
-            rule_query = rule_query.effective_on().filter(is_active=True)
+            rule_query = rule_query.filter(is_active=True)
         output_by_rule = {
             str(mapping.source_rule.stable_key): mapping.config.get("source_key")
             for mapping in mappings if mapping.source_rule_id
@@ -82,7 +82,7 @@ class DatabaseDrivenSionPlanner:
             "output_key": output_by_rule.get(rule.stable_key),
         } for rule in rule_query.order_by("priority", "pk") if output_by_rule.get(rule.stable_key)]
         definition = {
-            "profile": {"stable_key": profile.stable_key, "config": profile.config, "version": profile.version},
+            "profile": {"stable_key": profile.stable_key, "config": profile.config},
             "rules": rules,
             "actions": [{"stable_key": row.stable_key, "action_type": row.action_type, "priority": row.priority, "config": row.config} for row in actions],
             "mappings": [{

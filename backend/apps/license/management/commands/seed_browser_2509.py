@@ -211,7 +211,6 @@ class Command(BaseCommand):
                 "sion": sion,
                 "strategy_type": "ACTION_PIPELINE",
                 "config": {"allocation": {"mode": "SEQUENTIAL_WATERFALL"}},
-                "version": 1,
                 "is_active": False,
             },
         )
@@ -258,7 +257,6 @@ class Command(BaseCommand):
                 "action_type": "ALLOCATE",
                 "priority": 1,
                 "config": {"mode": "SEQUENTIAL_WATERFALL"},
-                "version": 1,
                 "is_active": True,
             },
         )
@@ -294,7 +292,6 @@ class Command(BaseCommand):
             license=license_obj,
             item_name=item_name,
             planning_rule=rule,
-            planning_rule_version=rule.version,
             planning_rule_priority=rule.priority,
             planned_quantity=MAX_QUANTITY,
             planned_cif_fc=MAX_CIF,
@@ -499,7 +496,6 @@ class Command(BaseCommand):
                 license=queue_license,
                 item_name=queue_item_name,
                 planning_rule=queue_rule,
-                planning_rule_version=queue_rule.version,
                 planning_rule_priority=queue_rule.priority,
                 planned_quantity=QUEUE_POSITION_QUANTITY,
                 planned_cif_fc=QUEUE_POSITION_CIF,

@@ -32,11 +32,11 @@ def norms():
     e126 = SionNormClassModel.objects.get_or_create(norm_class="E126", defaults={"head_norm": head, "is_active": False})[0]
     v1 = SionPlanningRule.objects.create(
         sion=active, name="Sugar", unit="kg", max_unit_price=Decimal("2.50"), priority=1,
-        expression=EXPR, stable_key="W1:RULE:001", version=1, is_active=False,
+        expression=EXPR, stable_key="W1:RULE:001", is_active=False,
     )
     v2 = SionPlanningRule.objects.create(
         sion=active, name="Sugar v2", unit="kg", max_unit_price=Decimal("2.60"), priority=1,
-        expression=EXPR, stable_key="W1:RULE:001", version=2, is_active=True,
+        expression=EXPR, stable_key="W1:RULE:002", is_active=True,
     )
     return active, unconfigured, e126, v1, v2
 
@@ -49,8 +49,7 @@ def test_norm_summary_lists_active_and_configured_norms_only(norms):
     by_norm = {row["norm_class"]: row for row in response.json()}
     assert "W9" not in by_norm
     assert by_norm["W1"]["active_rule_count"] == 1
-    assert by_norm["W1"]["rule_version_count"] == 2
-    assert by_norm["W1"]["max_rule_version"] == 2
+    assert "rule_version_count" not in by_norm["W1"] and "max_rule_version" not in by_norm["W1"]
     # A rule without an explicit split strategy is never counted as a split.
     assert by_norm["W1"]["split_rule_count"] == 0
     assert by_norm["W1"]["profile_split_count"] == 0
@@ -76,21 +75,23 @@ def test_norm_configuration_reads_actual_e126_split_and_mapping(norms):
     }
 
 
-def test_norm_configuration_returns_every_rule_version_and_audit(norms):
+def test_norm_configuration_returns_every_rule_and_audit(norms):
     active, *_ = norms
     client, user = _client()
     ActivityLog.objects.create(
         user=user, username=user.username, action=ActivityLog.ACTION_UPDATE, module="SION_PLANNING",
-        description="RULE_UPDATED", extra={"event": "RULE_UPDATED", "sion_id": active.pk, "rule_id": 5, "rule_version": 2},
+        description="RULE_UPDATED", extra={"event": "RULE_UPDATED", "sion_id": active.pk, "rule_id": 5, "rule_id": 5},
     )
     ActivityLog.objects.create(
         user=user, username=user.username, action=ActivityLog.ACTION_UPDATE, module="SION_PLANNING",
         description="RULE_UPDATED", extra={"event": "RULE_UPDATED", "sion_id": active.pk + 999},
     )
     data = client.get("/api/sion-planning-rules/norm-configuration/", {"sion": active.pk}).json()
-    assert [(r["version"], r["is_active"]) for r in data["rule_versions"]] == [(2, True), (1, False)]
+    assert sorted((r["name"], r["is_active"]) for r in data["rules"]) == [("Sugar", False), ("Sugar v2", True)]
+    assert "rule_versions" not in data and all("version" not in r for r in data["rules"])
     assert data["registry"] is None and data["entitlement_profile"] is None
-    assert [(a["event"], a["rule_version"]) for a in data["audit"]] == [("RULE_UPDATED", 2)]
+    assert [a["event"] for a in data["audit"]] == ["RULE_UPDATED"]
+    assert all("rule_version" not in a for a in data["audit"])
 
 
 def test_norm_configuration_validates_sion_param(norms):
@@ -113,4 +114,4 @@ def test_rule_list_exposes_read_only_stable_key(norms):
     client, _ = _client()
     rows = client.get("/api/sion-planning-rules/", {"sion": active.pk, "is_active": True}).json()
     rows = rows.get("results", rows)
-    assert rows[0]["stable_key"] == "W1:RULE:001"
+    assert rows[0]["stable_key"] == "W1:RULE:002"

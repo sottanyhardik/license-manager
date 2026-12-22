@@ -522,7 +522,6 @@ def test_allocation_strategy_api_reads_and_updates_canonical_action(rule_world):
     assert action.config["buckets"][1]["max_price"] == "6.75"
     assert action.config["category"] == "MILK PRODUCTS"
     assert action.config["granularity"] == "ITEM_SEQUENTIAL"
-    assert action.version == 2
 
 
 def test_allocation_strategy_api_rejects_invalid_band(rule_world):
@@ -900,7 +899,7 @@ def test_plan_sion_rejects_an_inactive_sion_with_structured_error(rule_world):
     }
 
 
-def test_crud_versions_and_delete_retires_history(rule_world):
+def test_crud_edits_in_place_and_delete_retires(rule_world):
     company, sion, _license_obj, _item, _rule = rule_world
     client, user = _client(company)
     payload = {
@@ -913,19 +912,20 @@ def test_crud_versions_and_delete_retires_history(rule_world):
     created = client.post("/api/sion-planning-rules/", payload, format="json")
     assert created.status_code == 201, created.data
     first_id = created.data["id"]
-    assert created.data["version"] == 1
+    assert "version" not in created.data
     assert SionPlanningRule.objects.get(pk=first_id).created_by == user
     updated = client.patch(f"/api/sion-planning-rules/{first_id}/", {"max_unit_price": "3.10"}, format="json")
     assert updated.status_code == 200, updated.data
-    assert updated.data["id"] != first_id and updated.data["version"] == 2
-    assert SionPlanningRule.objects.get(pk=first_id).is_active is False
+    assert updated.data["id"] == first_id and "version" not in updated.data
+    assert SionPlanningRule.objects.get(pk=first_id).is_active is True
+    assert SionPlanningRule.objects.get(pk=first_id).max_unit_price == Decimal("3.10")
     retired = client.delete(f"/api/sion-planning-rules/{updated.data['id']}/")
     assert retired.status_code == 204
     assert SionPlanningRule.objects.filter(pk=updated.data["id"], is_active=False).exists()
-    assert SionPlanningRule.objects.filter(name="API Rule").count() == 2
+    assert SionPlanningRule.objects.filter(name="API Rule").count() == 1
 
 
-def test_versioned_edit_preserves_constraint_and_cif_restriction(rule_world):
+def test_edit_preserves_constraint_and_cif_restriction(rule_world):
     company, _sion, _license_obj, _item, rule = rule_world
     rule.percentage_constraint = Decimal("50.00")
     rule.rule_type = "SPLIT_BY_PERCENTAGE"
@@ -944,7 +944,7 @@ def test_versioned_edit_preserves_constraint_and_cif_restriction(rule_world):
 
     assert response.status_code == 200, response.data
     replacement = SionPlanningRule.objects.get(pk=response.data["id"])
-    assert replacement.version == rule.version + 1
+    assert replacement.pk == rule.pk
     assert replacement.max_unit_price == Decimal("3.10")
     assert replacement.percentage_constraint == Decimal("50.00")
     assert replacement.rule_type == "SPLIT_BY_PERCENTAGE"
@@ -956,10 +956,10 @@ def test_versioned_edit_preserves_constraint_and_cif_restriction(rule_world):
     assert audit.resource_id == str(replacement.pk)
     assert audit.user_id == user.pk
     assert audit.extra["rule_id"] == replacement.pk
-    assert audit.extra["rule_version"] == replacement.version
+    assert "rule_version" not in audit.extra
 
 
-def test_versioned_edit_preserves_execution_mapping_identity(rule_world):
+def test_edit_preserves_execution_mapping_identity(rule_world):
     company, _sion, _license_obj, _item, rule = rule_world
     rule.stable_key = "TEST:RULE:001"
     rule.save(update_fields=("stable_key",))
@@ -972,13 +972,13 @@ def test_versioned_edit_preserves_execution_mapping_identity(rule_world):
     assert SionPlanningRule.objects.get(pk=response.data["id"]).stable_key == rule.stable_key
 
 
-def test_versioned_clear_expression_is_match_none_and_preserves_execution_output(rule_world):
+def test_clear_expression_is_match_none_and_preserves_execution_output(rule_world):
     company, sion, _license_obj, _item, rule = rule_world
     rule.stable_key = "TEST:RULE:CLEAR"
     rule.execution_output = "OTHER CONFECTIONERY INGREDIENTS"
     rule.save(update_fields=("stable_key", "execution_output"))
     untouched = SionPlanningRule.objects.create(
-        sion=sion, stable_key="TEST:RULE:OTHER", name="Other", version=1,
+        sion=sion, stable_key="TEST:RULE:OTHER", name="Other",
         unit="kg", max_unit_price=Decimal("9.00"), priority=2,
         execution_output="EGG ALBUMIN",
         expression={"field": "HSN", "comparator": "CONTAINS", "value": "3502"},
@@ -995,7 +995,7 @@ def test_versioned_clear_expression_is_match_none_and_preserves_execution_output
 
     assert response.status_code == 200, response.data
     replacement = SionPlanningRule.objects.get(pk=response.data["id"])
-    assert replacement.version == rule.version + 1
+    assert replacement.pk == rule.pk
     assert replacement.expression == {"operator": "AND", "conditions": []}
     assert replacement.execution_output == "OTHER CONFECTIONERY INGREDIENTS"
     assert evaluate_expression(replacement.expression, {
@@ -1018,7 +1018,7 @@ def test_versioned_clear_expression_is_match_none_and_preserves_execution_output
     assert not LicenseItemPlan.objects.filter(license=_license_obj).exists()
     rule.refresh_from_db()
     untouched.refresh_from_db()
-    assert rule.is_active is False
+    assert rule.is_active is True
     assert untouched.is_active is True
     assert untouched.expression == {
         "field": "HSN", "comparator": "CONTAINS", "value": "3502",
@@ -1101,7 +1101,7 @@ def test_sion_preview_is_read_only_database_driven_and_isolated(rule_world):
     }, format="json")
     assert response.status_code == 200, response.data
     assert response.data["rules_processed"] == [{
-        "id": rule.pk, "version": rule.version, "priority": rule.priority,
+        "id": rule.pk, "priority": rule.priority,
     }]
     # The canonical preview distinguishes a saved rule that matched no live
     # source from a generic unplanned licence.
@@ -1149,3 +1149,18 @@ def test_norm_preview_runs_canonical_waterfall_in_saved_priority_order(rule_worl
     assert quantities == [Decimal("0"), Decimal("0")]
     assert result["licenses"][0]["change_status"] == "SHORTAGE"
     assert not LicenseItemPlan.objects.exists()
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_rule_save_queues_sion_replan_only_when_enabled(rule_world, settings, monkeypatch, django_capture_on_commit_callbacks, enabled):
+    company, _sion, license_obj, _item, rule = rule_world
+    settings.PLANNING_RULE_SAVE_APPLIES = enabled
+    queued = []
+    monkeypatch.setattr("apps.license.tasks.replan_sion_batch.delay", lambda ids: queued.append(ids))
+    client, _user = _client(company)
+    with django_capture_on_commit_callbacks(execute=True):
+        response = client.patch(f"/api/sion-planning-rules/{rule.pk}/", {"max_unit_price": "3.10"}, format="json")
+    assert response.status_code == 200, response.data
+    requests = LicenseReplanRequest.objects.filter(license_id=license_obj.pk, reason="rule_saved")
+    assert requests.exists() is enabled
+    assert bool(queued) is enabled

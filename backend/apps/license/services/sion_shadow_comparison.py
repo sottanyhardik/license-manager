@@ -146,7 +146,7 @@ def latest_planning_profile_for_norm(norm: str):
 
     return (
         SionPlanningProfile.objects.filter(sion__norm_class__iexact=norm)
-        .order_by("-is_active", "-version", "-pk")
+        .order_by("-is_active", "-pk")
         .first()
     )
 

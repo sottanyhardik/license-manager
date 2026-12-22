@@ -9,7 +9,7 @@ expressions, with these guards:
 - exactly one active A3627 row must exist per target name, or the command aborts;
 - every new expression must pass the real SION validator before anything is written;
 - the old expressions are written to a JSON backup before any change;
-- all rows change in one transaction, and only ``expression`` and ``version`` change.
+- all rows change in one transaction, and only ``expression`` changes.
 """
 import json
 from datetime import datetime
@@ -52,7 +52,7 @@ class Command(BaseCommand):
             plan.append((rows[0], new_expression))
 
         for rule, new_expression in plan:
-            self.stdout.write(f"rule id={rule.id} name={rule.name!r} priority={rule.priority} version={rule.version}")
+            self.stdout.write(f"rule id={rule.id} name={rule.name!r} priority={rule.priority}")
             self.stdout.write(f"  old: {json.dumps(rule.expression, sort_keys=True)}")
             self.stdout.write(f"  new: {json.dumps(new_expression, sort_keys=True)}")
 
@@ -64,7 +64,7 @@ class Command(BaseCommand):
         backup_dir.mkdir(parents=True, exist_ok=True)
         backup_path = backup_dir / f"a3627_active_rules_{datetime.now():%Y%m%d_%H%M%S}.json"
         backup_path.write_text(json.dumps(
-            [{"id": rule.id, "name": rule.name, "version": rule.version, "expression": rule.expression}
+            [{"id": rule.id, "name": rule.name, "expression": rule.expression}
              for rule, _ in plan],
             indent=2, sort_keys=True,
         ))
@@ -74,6 +74,5 @@ class Command(BaseCommand):
             for rule, new_expression in plan:
                 locked = SionPlanningRule.objects.select_for_update().get(pk=rule.pk)
                 locked.expression = new_expression
-                locked.version = locked.version + 1
-                locked.save(update_fields=["expression", "version"])
+                locked.save(update_fields=["expression"])
         self.stdout.write(self.style.SUCCESS(f"Updated {len(plan)} active A3627 rule(s)."))

@@ -53,17 +53,15 @@ export function OverviewTab({ summary, rules, config, issues, onOpenTab }: {
     const outputs = new Set([...active.map((r) => r.standard_item_name).filter(Boolean), ...(config?.registry?.mappings.map((m) => m.output_name) ?? [])]);
     const errors = issues.filter((i) => i.severity === "error").length;
     const warnings = issues.filter((i) => i.severity === "warning").length;
-    const version = Math.max(0, ...rules.map((r) => r.version ?? 0), profile?.version ?? 0);
     const lastUpdated = [...rules.map((r) => r.modified_on), summary?.last_updated, profile?.modified_on].filter(Boolean).sort().pop();
-    const sources = [active.length ? "Database rules" : null, profile ? `DB profile ${profile.stable_key} v${profile.version}` : null, config?.registry ? "Code registry" : null, config?.entitlement_profile ? "Entitlement profile" : null].filter(Boolean);
+    const sources = [active.length ? "Database rules" : null, profile ? `DB profile ${profile.stable_key}` : null, config?.registry ? "Code registry" : null, config?.entitlement_profile ? "Entitlement profile" : null].filter(Boolean);
     return (
         <div className="space-y-3">
-            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-5">
                 <Stat label="Active Rules" value={active.length || (config?.registry?.rules.length ? `${config.registry.rules.length} (registry)` : 0)} onClick={() => onOpenTab("rules")} />
                 <Stat label="Actions" value={actionCount} />
                 <Stat label="Product Groups" value={groups.length || outputs.size} onClick={groups.length ? () => onOpenTab("mapping") : undefined} />
                 <Stat label="Validation" value={errors ? `${errors} error${errors === 1 ? "" : "s"}` : warnings ? `${warnings} warning${warnings === 1 ? "" : "s"}` : "Passed"} onClick={() => onOpenTab("validation")} />
-                <Stat label="Version" value={version || "Not available"} />
                 <Stat label="Last Updated" value={<span className="text-sm">{displayDate(lastUpdated)}</span>} />
             </div>
             <Panel title="Configuration summary" description={sources.length ? `Sources: ${sources.join(" · ")}` : "No planning configuration recorded for this norm."}>
@@ -216,37 +214,3 @@ export function ValidationTab({ issues, selectedRuleName, onRunTest, canRunTest,
         </div>
     );
 }
-
-// ── Version history ─────────────────────────────────────────────────────────
-const EVENT_LABELS: Record<string, string> = { RULE_CREATED: "Rule created", RULE_UPDATED: "Rule updated", RULE_ACTIVATED: "Rule activated", RULE_DEACTIVATED: "Rule deactivated" };
-
-export function VersionHistoryTab({ config }: { config: SionNormConfiguration | null }) {
-    if (!config) return null;
-    const { rule_versions: versions, profiles, audit } = config;
-    return (
-        <div className="space-y-3">
-            {versions.length > 0 && (
-                <Panel title="Rule versions" description="Every saved version; edits append a new version and retire the previous one.">
-                    <table className={TABLE}><thead className="bg-muted/50"><tr><th className={TH}>Stable key</th><th className={TH}>Rule</th><th className={TH}>Version</th><th className={TH}>Status</th><th className={TH}>Modified</th><th className={TH}>By</th></tr></thead>
-                        <tbody>{versions.map((v) => <tr key={v.id} className="border-t border-border/60"><td className={TD}><Keys value={v.stable_key} /></td><td className={cn(TD, "font-medium")}>{v.name}</td><td className={cn(TD, "tabular-nums")}>v{v.version}</td><td className={TD}><StatusBadge tone={v.is_active ? "success" : "neutral"} label={v.is_active ? "Current" : "Superseded"} /></td><td className={cn(TD, "whitespace-nowrap")}>{displayDate(v.modified_on)}</td><td className={TD}>{v.modified_by_username ?? "—"}</td></tr>)}</tbody>
-                    </table>
-                </Panel>
-            )}
-            {profiles.length > 0 && (
-                <Panel title="Planning profile versions">
-                    <table className={TABLE}><thead className="bg-muted/50"><tr><th className={TH}>Profile</th><th className={TH}>Version</th><th className={TH}>Status</th><th className={TH}>Actions</th><th className={TH}>Modified</th></tr></thead>
-                        <tbody>{profiles.map((p) => <tr key={p.id} className="border-t border-border/60"><td className={TD}><Keys value={p.stable_key} /></td><td className={TD}>v{p.version}</td><td className={TD}><StatusBadge tone={p.is_active ? "success" : "neutral"} label={p.is_active ? "Active" : "Inactive"} /></td><td className={cn(TD, "text-xs")}>{p.actions.filter((a) => a.is_active !== false).map((a) => a.action_type).join(" → ") || "—"}</td><td className={TD}>{displayDate(p.modified_on)}</td></tr>)}</tbody>
-                    </table>
-                </Panel>
-            )}
-            <Panel title="Audit log" description="SION planning audit events recorded on rule changes.">
-                {audit.length ? (
-                    <table className={TABLE}><thead className="bg-muted/50"><tr><th className={TH}>Timestamp</th><th className={TH}>User</th><th className={TH}>Event</th><th className={TH}>Rule</th></tr></thead>
-                        <tbody>{audit.map((a) => <tr key={a.id} className="border-t border-border/60"><td className={cn(TD, "whitespace-nowrap")}>{displayDate(a.timestamp)}</td><td className={TD}>{a.username ?? "—"}</td><td className={TD}>{EVENT_LABELS[a.event] ?? a.event}</td><td className={TD}>{a.rule_id ? `#${a.rule_id}${a.rule_version ? ` v${a.rule_version}` : ""}` : "—"}</td></tr>)}</tbody>
-                    </table>
-                ) : <p className="p-3 text-sm text-muted-foreground">No audit events recorded for this norm.</p>}
-            </Panel>
-        </div>
-    );
-}
-

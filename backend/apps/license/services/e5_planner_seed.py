@@ -23,8 +23,8 @@ class E5SeedResult:
 
 def _canonical_profile_matches(profile: SionPlanningProfile) -> bool:
     """Compare all persisted, active execution inputs without modifying them."""
-    if (profile.stable_key, profile.strategy_type, profile.version, profile.config) != (
-        E5_PROFILE["stable_key"], E5_PROFILE["strategy_type"], E5_PROFILE["version"], E5_PROFILE["config"],
+    if (profile.stable_key, profile.strategy_type, profile.config) != (
+        E5_PROFILE["stable_key"], E5_PROFILE["strategy_type"], E5_PROFILE["config"],
     ):
         return False
     actions = list(profile.actions.filter(is_active=True).order_by("priority", "pk"))
@@ -39,11 +39,11 @@ def _canonical_profile_matches(profile: SionPlanningProfile) -> bool:
                 f"E5:RULE:{priority:03d}": rule["category"]
                 for priority, rule in enumerate(expected["config"]["rules"], start=1)
             }
-        if (actual.stable_key, actual.action_type, actual.priority, actual.version, actual.config) != (
-            expected["stable_key"], expected["action_type"], expected["priority"], E5_PROFILE["version"], expected_config,
+        if (actual.stable_key, actual.action_type, actual.priority, actual.config) != (
+            expected["stable_key"], expected["action_type"], expected["priority"], expected_config,
         ):
             return False
-    rules = list(SionPlanningRule.objects.effective_on().filter(sion=profile.sion, is_active=True).order_by("priority", "pk"))
+    rules = list(SionPlanningRule.objects.filter(sion=profile.sion, is_active=True).order_by("priority", "pk"))
     expected_rules = next(action["config"]["rules"] for action in expected_actions if action["action_type"] == "MATCH")
     if len(rules) != len(expected_rules):
         return False

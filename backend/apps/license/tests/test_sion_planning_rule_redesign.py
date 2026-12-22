@@ -150,7 +150,7 @@ class TestStrategySerializerValidation:
 class TestPercentageRuleVersionedUpdate:
     def _rule(self, setup):
         rule = SionPlanningRule.objects.create(
-            sion=setup["sion"], name="PKO & OIL", version=2, priority=1,
+            sion=setup["sion"], name="PKO & OIL", priority=1,
             strategy="SPLIT_BY_PERCENT", expression={"operator": "AND", "conditions": []},
             max_unit_price=Decimal("10.00"), unit="kg", is_active=True,
         )
@@ -178,7 +178,7 @@ class TestPercentageRuleVersionedUpdate:
             ],
         }
 
-    def test_patch_creates_active_version_with_edited_decimal_rows(self, redesign_setup):
+    def test_patch_edits_in_place_with_edited_decimal_rows(self, redesign_setup):
         current = self._rule(redesign_setup)
         response = redesign_setup["client"].patch(
             f"/api/sion-planning-rules/{current.pk}/",
@@ -186,10 +186,8 @@ class TestPercentageRuleVersionedUpdate:
         )
         assert response.status_code == 200, response.data
         created = SionPlanningRule.objects.get(pk=response.data["id"])
-        current.refresh_from_db()
-        assert current.is_active is False
+        assert created.pk == current.pk
         assert created.is_active is True
-        assert created.version == 3
         assert list(created.percentage_rows.order_by("priority").values_list("percentage", "unit_price")) == [
             (Decimal("40.00"), Decimal("1.80")),
             (Decimal("60.00"), Decimal("5.00")),
@@ -201,7 +199,7 @@ class TestPercentageRuleVersionedUpdate:
         )
         assert changed_back.status_code == 200, changed_back.data
         newest = SionPlanningRule.objects.get(pk=changed_back.data["id"])
-        assert newest.version == 4
+        assert newest.pk == current.pk
         assert list(newest.percentage_rows.order_by("priority").values_list("percentage", flat=True)) == [
             Decimal("50.00"), Decimal("50.00"),
         ]

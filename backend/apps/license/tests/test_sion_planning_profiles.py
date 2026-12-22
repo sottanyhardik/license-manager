@@ -38,7 +38,7 @@ def test_profile_activation_is_unique_and_snapshot_is_json_safe(profile):
     assert snapshot["profile"]["uid"] == str(active.uid)
 
     replacement = SionPlanningProfile.objects.create(
-        sion=profile.sion, stable_key="CFG1:PROFILE:V2", version=2,
+        sion=profile.sion, stable_key="CFG1:PROFILE:V2",
     )
     SionPlanningAction.objects.create(
         profile=replacement, stable_key="CFG1:ACTION:V2:001", action_type="ROUND",
@@ -82,19 +82,16 @@ def test_configuration_rejects_unsafe_formula_and_cross_sion_mapping(profile):
     mapping.full_clean()
 
 
-def test_run_validates_profile_identity_version_and_lifecycle(profile):
+def test_run_validates_profile_identity_and_lifecycle(profile):
     run = SionPlanningRun(
-        profile=profile, sion=profile.sion, profile_version=profile.version,
+        profile=profile, sion=profile.sion,
         config_snapshot=SionPlanningProfileService.snapshot(profile), result_summary={},
         started_at=timezone.now(), completed_at=timezone.now() + timedelta(seconds=1),
         status="COMPLETED",
     )
     run.full_clean()
     run.save()
-
-    run.profile_version += 1
-    with pytest.raises(ValidationError, match="Profile version"):
-        run.full_clean()
+    assert run.pk
 
 
 def test_output_mapping_decimal_precision_is_preserved(profile):

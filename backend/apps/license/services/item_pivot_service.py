@@ -592,7 +592,7 @@ class ItemPivotService:
         if active_rules is None:
             from apps.license.models import SionPlanningRule
             active_rules = list(
-                SionPlanningRule.objects.effective_on().filter(is_active=True)
+                SionPlanningRule.objects.filter(is_active=True)
                 .select_related("sion")
                 .prefetch_related("unit_value_rows", "percentage_rows")
             )

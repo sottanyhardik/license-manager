@@ -66,7 +66,7 @@ def _configuration_report(sion) -> dict:
     all_rules = list(
         SionPlanningRule.objects.filter(sion=sion)
         .select_related("import_item")
-        .order_by("priority", "-version", "-pk")
+        .order_by("priority", "-pk")
     )
     active_rows = [rule for rule in all_rules if rule.is_active]
     selected = {}
@@ -84,7 +84,7 @@ def _configuration_report(sion) -> dict:
     profile = list(
         SionPlanningProfile.objects.filter(sion=sion)
         .prefetch_related("actions")
-        .order_by("-is_active", "-version", "-pk")
+        .order_by("-is_active", "-pk")
     )
     selected_profile = profile[0] if profile else None
     active_actions = (
@@ -96,7 +96,6 @@ def _configuration_report(sion) -> dict:
         profile_report = {
             "id": selected_profile.pk,
             "stable_key": selected_profile.stable_key,
-            "version": selected_profile.version,
             "is_active": selected_profile.is_active,
             "strategy_type": selected_profile.strategy_type,
             "action_count": len(active_actions),
@@ -105,21 +104,19 @@ def _configuration_report(sion) -> dict:
                 "stable_key": action.stable_key,
                 "action_type": action.action_type,
                 "priority": action.priority,
-                "version": action.version,
                 "config": _json_safe(action.config),
             } for action in active_actions],
         }
 
     fingerprint_payload = {
         "rules": [
-            [rule.pk, rule.version, rule.priority, rule.stable_key or ""]
+            [rule.pk, rule.priority, rule.stable_key or ""]
             for rule in resolved_rules
         ],
         "profile": None if selected_profile is None else {
             "id": selected_profile.pk,
-            "version": selected_profile.version,
             "actions": [
-                [action.pk, action.version, action.priority, action.stable_key]
+                [action.pk, action.priority, action.stable_key]
                 for action in active_actions
             ],
         },
@@ -137,7 +134,6 @@ def _configuration_report(sion) -> dict:
             "id": rule.pk,
             "name": rule.name,
             "stable_key": rule.stable_key,
-            "version": rule.version,
             "priority": rule.priority,
             "rule_type": rule.rule_type,
             "strategy": rule.strategy,
@@ -162,7 +158,6 @@ def _configuration_report(sion) -> dict:
         "ignored_duplicate_active_rules": [{
             "id": rule.pk,
             "stable_key": rule.stable_key,
-            "version": rule.version,
             "priority": rule.priority,
         } for rule in ignored_duplicates],
         "profile": profile_report,
@@ -203,7 +198,6 @@ def _active_plan_lines(plans) -> list:
         ),
         "note": plan.note or "",
         "planning_rule_id": plan.planning_rule_id,
-        "planning_rule_version": plan.planning_rule_version,
         "planning_rule_priority": plan.planning_rule_priority,
         "planning_group_id": plan.planning_group_id,
         "allocation_provenance": _json_safe(plan.allocation_provenance or {}),
@@ -248,7 +242,6 @@ def _proposed_plan_summary(raw) -> dict:
             "planned_cif_fc": _money(cif),
             "note": line.get("note") or "",
             "planning_rule_id": line.get("planning_rule_id"),
-            "planning_rule_version": line.get("planning_rule_version"),
             "planning_rule_priority": line.get("planning_rule_priority"),
             "allocation_provenance": _json_safe(line.get("allocation_provenance") or {}),
         })

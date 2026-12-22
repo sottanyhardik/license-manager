@@ -45,7 +45,6 @@ class SionBackfillDryRunTests(LicenseBalanceLedgerFixtureMixin, TestCase):
             sion=self.sion,
             stable_key="E132:DRY:001",
             name="E132 Dry Rule",
-            version=1,
             expression={"operator": "AND", "conditions": [
                 {"field": "HSN", "comparator": "CONTAINS", "value": "1701"},
             ]},
@@ -77,7 +76,7 @@ class SionBackfillDryRunTests(LicenseBalanceLedgerFixtureMixin, TestCase):
         return license_obj, item
 
     def _make_plan(self, license_obj, item, *, quantity, price=Decimal("2.00"),
-                   rule=None, planning_rule_version=1, planning_rule_priority=1):
+                   rule=None, planning_rule_priority=1):
         return LicenseItemPlan.objects.create(
             license=license_obj,
             import_item=item,
@@ -86,7 +85,6 @@ class SionBackfillDryRunTests(LicenseBalanceLedgerFixtureMixin, TestCase):
             unit_price=price,
             planned_cif_fc=quantity * price,
             planning_rule=rule or self.rule,
-            planning_rule_version=planning_rule_version,
             planning_rule_priority=planning_rule_priority,
         )
 
@@ -103,7 +101,7 @@ class SionBackfillDryRunTests(LicenseBalanceLedgerFixtureMixin, TestCase):
         return list(LicenseItemPlan.objects.order_by("pk").values(
             "pk", "license_id", "import_item_id", "planned_quantity",
             "unit_price", "planned_cif_fc", "is_active", "is_deleted",
-            "is_cancelled", "planning_rule_id", "planning_rule_version",
+            "is_cancelled", "planning_rule_id",
             "allocation_provenance",
         ))
 
@@ -124,7 +122,7 @@ class SionBackfillDryRunTests(LicenseBalanceLedgerFixtureMixin, TestCase):
         activity_before = ActivityLog.objects.count()
         rules_before = list(
             SionPlanningRule.objects.order_by("pk").values(
-                "pk", "version", "is_active", "percentage_constraint",
+                "pk", "is_active", "percentage_constraint",
                 "cif_restriction_percentage", "rule_type", "rule_group_id",
             )
         )
@@ -137,7 +135,7 @@ class SionBackfillDryRunTests(LicenseBalanceLedgerFixtureMixin, TestCase):
         assert self._plan_snapshot() == plans_before
         assert ActivityLog.objects.count() == activity_before
         assert list(SionPlanningRule.objects.order_by("pk").values(
-            "pk", "version", "is_active", "percentage_constraint",
+            "pk", "is_active", "percentage_constraint",
             "cif_restriction_percentage", "rule_type", "rule_group_id",
         )) == rules_before
 

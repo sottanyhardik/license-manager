@@ -36,7 +36,6 @@ def import_profile_document(document, *, activate=False):
             "sion": sion,
             "strategy_type": document["strategy_type"],
             "config": document["config"],
-            "version": document["version"],
             "is_active": False,
         },
     )
@@ -67,7 +66,6 @@ def import_profile_document(document, *, activate=False):
             defaults={
                 "sion": sion,
                 "name": f"{index:03d} {category}",
-                "version": document["version"],
                 "expression": spec["expression"],
                 "max_unit_price": Decimal(category_rates.get(category, "0")),
                 "unit": KG,
@@ -92,7 +90,6 @@ def import_profile_document(document, *, activate=False):
                 "action_type": spec["action_type"],
                 "priority": spec["priority"],
                 "config": config,
-                "version": document["version"],
                 "is_active": True,
             },
         )
@@ -113,7 +110,6 @@ def import_profile_document(document, *, activate=False):
                 "unit": KG,
                 "priority": spec["priority"],
                 "config": {"source": spec["source"], "output_key": spec["output_key"]},
-                "version": document["version"],
                 "is_active": True,
             },
         )

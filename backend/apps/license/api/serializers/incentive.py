@@ -421,32 +421,10 @@ class LicenseItemPlanSerializer(serializers.ModelSerializer):
         return bool((obj.allocation_provenance or {}).get("item_name_review"))
 
     def get_needs_rebuild(self, obj):
-        """A saved plan is stale when its versioned rule has a newer active version."""
+        """A saved plan needs a rebuild only when its item-name mapping needs review (rules are edited in place)."""
         if self.get_item_name_review_required(obj):
             return True
-        if not obj.planning_rule_id:
-            return False
-        rule = obj.planning_rule
-        # ``stable_key`` is not populated on older rules.  Filtering NULL
-        # stable keys alone groups every unrelated active rule together and
-        # makes every such plan permanently display "Needs Rebuild".
-        # Active rules are loaded once per serializer context (one query per
-        # request) and matched in Python with the same predicates.
-        active = self.context.get("active_planning_rules")
-        if active is None:
-            active = list(SionPlanningRule.objects.filter(is_active=True))
-            self.context["active_planning_rules"] = active
-        if rule.stable_key:
-            return any(
-                r.pk != obj.planning_rule_id and r.stable_key == rule.stable_key
-                for r in active
-            )
-        return any(
-            r.pk != obj.planning_rule_id
-            and r.sion_id == rule.sion_id and r.name == rule.name
-            and r.priority == rule.priority and r.strategy == rule.strategy
-            for r in active
-        )
+        return False
 
     class Meta:
         model = LicenseItemPlan
@@ -564,27 +542,21 @@ class SionPlanningRuleSerializer(serializers.ModelSerializer):
     group_members = serializers.PrimaryKeyRelatedField(
         many=True, required=False, queryset=ItemNameModel.objects.filter(is_active=True, is_tombstone=False),
     )
-    # ISO out (the <input type="date"> needs it; the global DD-MM-YYYY made it blank and failed on save); both accepted in.
-    effective_from = serializers.DateField(
-        format="%Y-%m-%d", input_formats=["%Y-%m-%d", "%d-%m-%Y"], required=False, allow_null=True
-    )
 
     class Meta:
         model = SionPlanningRule
         fields = (
-            "id", "sion", "sion_code", "stable_key", "name", "version", "expression",
+            "id", "sion", "sion_code", "stable_key", "name", "expression",
             "max_unit_price", "unit", "priority", "is_active", "execution_output",
             "strategy", "import_item", "standard_item_name", "unit_value_rows", "percentage_rows",
             "percentage_constraint", "rule_type", "cif_restriction_percentage",
-            "effective_from", "created_on", "created_by_username", "modified_on",
+            "created_on", "created_by_username", "modified_on",
             "modified_by_username", "group_members",
         )
         read_only_fields = (
-            "stable_key", "version", "priority", "created_on", "created_by_username", "modified_on",
+            "stable_key", "priority", "created_on", "created_by_username", "modified_on",
             "modified_by_username", "standard_item_name",
         )
-        # Version is server-managed; DRF's (sion, name, version) unique-together check would fail on its default of 1.
-        validators = []
 
     def validate_cif_restriction_percentage(self, value):
         return _validate_cif_restriction(value, "cif_restriction_percentage")
@@ -749,8 +721,7 @@ class SionPlanningRuleSerializer(serializers.ModelSerializer):
         percentage_rows = validated_data.pop("percentage_rows", None)
         group_members = validated_data.pop("group_members", None)
 
-        # Update main fields (but not via super, since we're in version-append workflow)
-        # The view handles version-append; serializer just saves the core fields
+        # Rules are edited in place.
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
         instance.save()

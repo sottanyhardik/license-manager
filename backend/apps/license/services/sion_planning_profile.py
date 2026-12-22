@@ -44,7 +44,6 @@ class SionPlanningProfileService:
                 "uid": str(profile.uid),
                 "stable_key": profile.stable_key,
                 "strategy_type": profile.strategy_type,
-                "version": profile.version,
                 "config": profile.config,
             },
             "actions": [{
@@ -52,7 +51,6 @@ class SionPlanningProfileService:
                 "stable_key": action.stable_key,
                 "type": action.action_type,
                 "priority": action.priority,
-                "version": action.version,
                 "config": action.config,
             } for action in profile.actions.filter(is_active=True).order_by("priority", "pk")],
             "output_mappings": [{
@@ -64,7 +62,6 @@ class SionPlanningProfileService:
                 "rate": str(mapping.rate) if mapping.rate is not None else None,
                 "unit": mapping.unit,
                 "priority": mapping.priority,
-                "version": mapping.version,
                 "config": mapping.config,
             } for mapping in profile.output_mappings.filter(is_active=True).order_by("priority", "pk")],
         }

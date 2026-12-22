@@ -1,7 +1,7 @@
 """Read-only SION historical backfill dry run.
 
 Prints the complete before/after plan proposal and reconciliation exceptions
-from saved database rules.  This command never writes plans, rule versions or
+from saved database rules.  This command never writes plans, rules or
 audit rows; review its output before any separate backfill approval.
 """
 import json
@@ -110,7 +110,7 @@ class Command(BaseCommand):
         profile = configuration["profile"]
         self.stdout.write(
             "  Planning profile           : "
-            + (f"id={profile['id']} v{profile['version']} "
+            + (f"id={profile['id']} "
                f"actions={profile['action_count']}"
                if profile else "absent (rule expressions only)")
         )

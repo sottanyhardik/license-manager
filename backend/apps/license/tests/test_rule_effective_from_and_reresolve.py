@@ -1,4 +1,3 @@
-from datetime import date, timedelta
 from decimal import Decimal
 from io import StringIO
 
@@ -19,28 +18,6 @@ def _rule(sion, name, priority, **kw):
         sion=sion, name=name, priority=priority, max_unit_price=Decimal("5.50"),
         unit="KG", is_active=True, expression={}, **kw,
     )
-
-
-@pytest.mark.django_db
-def test_effective_on_null_past_future_and_boundary():
-    sion = _sion()
-    legacy = _rule(sion, "legacy", 1)
-    past = _rule(sion, "past", 2, effective_from=date(2026, 1, 1))
-    today = _rule(sion, "today", 3, effective_from=date(2026, 12, 21))
-    future = _rule(sion, "future", 4, effective_from=date(2027, 1, 1))
-    got = set(SionPlanningRule.objects.effective_on(date(2026, 12, 21)).values_list("pk", flat=True))
-    assert got == {legacy.pk, past.pk, today.pk}
-    assert future.pk not in got
-    assert future.pk in set(SionPlanningRule.objects.effective_on(date(2027, 1, 1)).values_list("pk", flat=True))
-
-
-@pytest.mark.django_db
-def test_future_rule_excluded_from_planning_selection_and_legacy_unchanged():
-    from apps.license.services.sion_rule_engine import SionRulePlanningService
-    sion = _sion()
-    legacy = _rule(sion, "legacy", 1)
-    _rule(sion, "future", 2, effective_from=date.today() + timedelta(days=30))
-    assert [r.pk for r in SionRulePlanningService._saved_rules(sion)] == [legacy.pk]
 
 
 @pytest.mark.django_db

@@ -36,7 +36,7 @@ export function LicenseReconciliationPanel({ licenseId }: { licenseId: number | 
                 <tbody>
                     {items.map((item) => <tr key={item.plan_id} className="border-b">
                         <td className="p-2">{item.item_name ?? "—"}</td>
-                        <td>{item.rule_name ?? "—"}{item.rule_effective_from ? ` (${item.rule_effective_from})` : ""}</td>
+                        <td>{item.rule_name ?? "—"}</td>
                         <td>{item.planned_quantity}</td><td>{item.remaining_quantity}</td><td>{item.unit_price}</td><td>{item.planned_cif_fc}</td>
                         <td>{item.actual_boe_quantity} / {item.actual_boe_cif}</td><td>{item.allotment_quantity} / {item.allotment_cif}</td>
                     </tr>)}

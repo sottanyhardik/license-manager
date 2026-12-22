@@ -23,7 +23,7 @@ export interface SionNormRowProps {
     norm: SionNormSummary;
     expanded: boolean;
     onToggle: (id: number) => void;
-    /** Inline detail strip shown under the header while expanded (actions, version). */
+    /** Inline detail strip shown under the header while expanded (actions). */
     detailBar?: ReactNode;
     /** Expanded workspace body; rendered only while expanded. */
     children?: ReactNode;
@@ -45,7 +45,6 @@ export const SionNormRow = memo(function SionNormRow({ norm, expanded, onToggle,
     const ruleSource = norm.active_rule_count ? "" : norm.registry_rule_count ? " (registry)" : "";
     const actionCount = norm.profile_action_count || norm.registry_action_count;
     const splitCount = norm.split_rule_count + norm.registry_split_count + (norm.profile_split_count ?? 0);
-    const version = norm.max_rule_version ?? norm.profile_version;
 
     return (
         <article
@@ -80,7 +79,6 @@ export const SionNormRow = memo(function SionNormRow({ norm, expanded, onToggle,
                 </div>
 
                 <div className="ml-auto flex shrink-0 items-center gap-3">
-                    {version != null && <span className="text-xs tabular-nums text-muted-foreground">v{version}</span>}
                     <StatusBadge tone={norm.is_active ? "success" : "neutral"} label={norm.is_active ? "Active" : "Inactive"} />
                 </div>
             </div>

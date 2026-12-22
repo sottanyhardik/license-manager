@@ -3,7 +3,7 @@
 Never writes and never executes planning.  It only gathers what already
 exists so the UI can show it without hardcoding norm-specific values:
 
-* DB planning rules (``SionPlanningRule``, every version incl. retired rows);
+* DB planning rules (``SionPlanningRule``, incl. inactive rows);
 * DB planning profiles / actions / output mappings (``SionPlanningProfile``);
 * the code registry (``sion_legacy_configurations.LEGACY_PLANNER_CONFIGURATIONS``)
   — the generic split engine's declared rules, actions and output mappings;
@@ -52,8 +52,6 @@ def norm_summaries() -> list[dict[str, Any]]:
                 & Q(planning_rules__strategy__in=("SPLIT_BY_PERCENT", "SPLIT_BY_UNIT_VALUE")),
                 distinct=True,
             ),
-            rule_row_count=Count("planning_rules", distinct=True),
-            max_rule_version=Max("planning_rules__version"),
             last_rule_change=Max("planning_rules__modified_on"),
         )
         .order_by("norm_class")
@@ -78,10 +76,7 @@ def norm_summaries() -> list[dict[str, Any]]:
             "is_active": sion.is_active,
             "active_rule_count": sion.active_rule_count,
             "split_rule_count": sion.split_rule_count,
-            "rule_version_count": sion.rule_row_count,
-            "max_rule_version": sion.max_rule_version,
             "last_updated": _iso(sion.last_rule_change),
-            "profile_version": profile.version if profile else None,
             "profile_action_count": profile.active_action_count if profile else 0,
             "registry_rule_count": len((registry or {}).get("rules", [])),
             "registry_action_count": len(registry_actions),
@@ -97,7 +92,6 @@ def _rule_row(rule: SionPlanningRule) -> dict[str, Any]:
         "id": rule.pk,
         "stable_key": rule.stable_key,
         "name": rule.name,
-        "version": rule.version,
         "priority": rule.priority,
         "is_active": rule.is_active,
         "strategy": rule.strategy,
@@ -113,12 +107,11 @@ def _profile_row(profile: SionPlanningProfile) -> dict[str, Any]:
         "id": profile.pk,
         "stable_key": profile.stable_key,
         "strategy_type": profile.strategy_type,
-        "version": profile.version,
         "is_active": profile.is_active,
         "modified_on": _iso(profile.modified_on),
         "actions": [
             {"stable_key": a.stable_key, "action_type": a.action_type, "priority": a.priority,
-             "version": a.version, "is_active": a.is_active, "config": a.config}
+             "is_active": a.is_active, "config": a.config}
             for a in profile.actions.all().order_by("-is_active", "priority", "pk")
         ],
         "output_mappings": [
@@ -180,7 +173,7 @@ def _audit(sion_id: int) -> list[dict[str, Any]]:
         {
             "id": log.pk, "timestamp": _iso(log.timestamp), "username": log.username or None,
             "event": (log.extra or {}).get("event") or log.description,
-            "rule_id": (log.extra or {}).get("rule_id"), "rule_version": (log.extra or {}).get("rule_version"),
+            "rule_id": (log.extra or {}).get("rule_id"),
         }
         for log in logs
     ]
@@ -189,12 +182,12 @@ def _audit(sion_id: int) -> list[dict[str, Any]]:
 def norm_configuration(sion: SionNormClassModel) -> dict[str, Any]:
     norm = sion.norm_class.upper()
     rules = SionPlanningRule.objects.filter(sion=sion).select_related("created_by", "modified_by").order_by(
-        "stable_key", "-version", "-pk",
+        "stable_key", "-pk",
     )
-    profiles = SionPlanningProfile.objects.filter(sion=sion).prefetch_related("actions").order_by("-is_active", "-version")
+    profiles = SionPlanningProfile.objects.filter(sion=sion).prefetch_related("actions").order_by("-is_active", "-pk")
     return {
         "sion": {"id": sion.pk, "norm_class": sion.norm_class, "description": sion.description, "is_active": sion.is_active},
-        "rule_versions": [_rule_row(rule) for rule in rules],
+        "rules": [_rule_row(rule) for rule in rules],
         "profiles": [_profile_row(p) for p in profiles],
         "registry": _registry_view(norm),
         "entitlement_profile": _entitlement_view(norm),

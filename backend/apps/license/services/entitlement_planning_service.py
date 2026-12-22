@@ -143,7 +143,7 @@ class EntitlementPlanningService:
     # -- groups --------------------------------------------------------------
     @classmethod
     def _groups(cls, licence, sion, norm, profile, issues):
-        rules = list(SionPlanningRule.objects.effective_on().filter(sion=sion, is_active=True)
+        rules = list(SionPlanningRule.objects.filter(sion=sion, is_active=True)
                      .select_related("import_item")
                      .prefetch_related("percentage_rows__import_item")
                      .order_by("priority", "pk"))

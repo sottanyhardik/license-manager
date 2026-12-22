@@ -15,12 +15,12 @@ vi.mock("@/api/axios", () => ({ default: { get: vi.fn().mockResolvedValue({ data
 vi.mock("@/api/planningRuleApi", () => ({ fetchSionPlanningRules: vi.fn(), createSionPlanningRule: vi.fn(), updateSionPlanningRule: vi.fn(), deleteSionPlanningRule: vi.fn(), searchSionImportItems: vi.fn(), fetchSionImportItem: vi.fn(), testSionPlanningRule: vi.fn(), previewSavedSionRules: vi.fn(), startGlobalPlan: vi.fn(), fetchGlobalPlanStatus: vi.fn(), reorderSionPlanningRules: vi.fn(), previewScopedSionPlan: vi.fn(), saveScopedSionPlan: vi.fn(), fetchSionNormSummaries: vi.fn(), fetchSionNormConfiguration: vi.fn() }));
 vi.mock("@/api/allocationConfigurationApi", () => ({ fetchAllocationConfigurations: vi.fn(), createAllocationConfiguration: vi.fn(), updateAllocationConfiguration: vi.fn(), publishAllocationConfiguration: vi.fn(), simulateAllocationConfiguration: vi.fn() }));
 
-const summary = (id: number, norm_class: string, extra: Partial<rulesApi.SionNormSummary> = {}): rulesApi.SionNormSummary => ({ id, norm_class, description: `${norm_class} norm`, is_active: true, active_rule_count: 0, split_rule_count: 0, rule_version_count: 0, max_rule_version: null, last_updated: null, profile_version: null, profile_action_count: 0, registry_rule_count: 0, registry_action_count: 0, registry_split_count: 0, has_entitlement_profile: false, ...extra });
-const norms = [summary(6, "E1"), summary(7, "E5", { active_rule_count: 1, max_rule_version: 1 }), summary(5, "E126", { is_active: false, registry_rule_count: 4, registry_action_count: 7, registry_split_count: 1, has_entitlement_profile: true })];
-const emptyConfig = (id: number, norm_class: string): rulesApi.SionNormConfiguration => ({ sion: { id, norm_class, is_active: true }, rule_versions: [], profiles: [], registry: null, entitlement_profile: null, audit: [] });
+const summary = (id: number, norm_class: string, extra: Partial<rulesApi.SionNormSummary> = {}): rulesApi.SionNormSummary => ({ id, norm_class, description: `${norm_class} norm`, is_active: true, active_rule_count: 0, split_rule_count: 0, last_updated: null, profile_action_count: 0, registry_rule_count: 0, registry_action_count: 0, registry_split_count: 0, has_entitlement_profile: false, ...extra });
+const norms = [summary(6, "E1"), summary(7, "E5", { active_rule_count: 1 }), summary(5, "E126", { is_active: false, registry_rule_count: 4, registry_action_count: 7, registry_split_count: 1, has_entitlement_profile: true })];
+const emptyConfig = (id: number, norm_class: string): rulesApi.SionNormConfiguration => ({ sion: { id, norm_class, is_active: true }, profiles: [], registry: null, entitlement_profile: null, audit: [] });
 const e126Config: rulesApi.SionNormConfiguration = {
   sion: { id: 5, norm_class: "E126", description: "Pickles in oil", is_active: false },
-  rule_versions: [], profiles: [], audit: [],
+  profiles: [], audit: [],
   registry: {
     source: "registry",
     rules: [
@@ -37,7 +37,7 @@ const e126Config: rulesApi.SionNormConfiguration = {
   },
 };
 
-const rule = { id: 4, sion: 7, name: "Sugar rule", stable_key: "E5:RULE:001", expression: { operator: "AND" as const, conditions: [{ field: "HSN" as const, comparator: "CONTAINS" as const, value: "1701" }] }, max_unit_price: "2.70", unit: "KG", priority: 10, is_active: true, strategy: "STANDARD" as const, import_item: 101, standard_item_name: "Sugar - E5", unit_value_rows: [], percentage_rows: [], version: 1 };
+const rule = { id: 4, sion: 7, name: "Sugar rule", stable_key: "E5:RULE:001", expression: { operator: "AND" as const, conditions: [{ field: "HSN" as const, comparator: "CONTAINS" as const, value: "1701" }] }, max_unit_price: "2.70", unit: "KG", priority: 10, is_active: true, strategy: "STANDARD" as const, import_item: 101, standard_item_name: "Sugar - E5", unit_value_rows: [], percentage_rows: [] };
 const preview = { sion: "E5", mode: "NEW" as const, rules_processed: 1, summary: { licenses_matched: 1, licenses_new: 0, licenses_changed: 1, licenses_unchanged: 0, licenses_shortage: 0, rules_processed: 1 }, licenses: [{ license_id: 42, license_number: "LIC-42", sion: "E5", matched_item_count: 1, matched_rule_count: 1, matched_rule_priorities: [1], existing_plan_summary: "10 KG", proposed_plan_summary: "12 KG", existing_plan: {}, proposed_plan: {}, change_status: "CHANGE" as const, has_shortage: false, status: "FEASIBLE", items: [{ item_id: 1, rule_priority: 1, rule_name: "Sugar rule", item_name: "Sugar", hsn_code: "1701", unit: "KG", available_qty: "10.000", existing_planned_qty: "8.000", proposed_planned_qty: "10.000", max_unit_price: "2.70" }] }], conflicts: [] };
 
 const auth = (roles: string[]): AuthContextValue => ({ user: null, loading: false, loginSuccess: () => {}, updateUser: () => {}, logout: async () => {}, hasRole: (r: string) => roles.includes(r), hasAnyRole: (rs: readonly string[]) => rs.some((r) => roles.includes(r)), isSuperAdmin: () => false, canManageUsers: () => false });
@@ -231,10 +231,9 @@ describe("SION planning workspace", () => {
     expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Plan All" })).not.toBeInTheDocument(); expect(screen.queryByRole("button", { name: "Plan Active" })).not.toBeInTheDocument();
   });
-  it("maps legacy ?view=versions to Version History", async () => {
-    vi.mocked(rulesApi.fetchSionNormConfiguration).mockResolvedValue({ ...emptyConfig(7, "E5"), rule_versions: [{ id: 4, stable_key: "E5:RULE:001", name: "Sugar rule", version: 1, priority: 10, is_active: true, created_on: null, created_by_username: null, modified_on: "2026-08-20T15:39:50Z", modified_by_username: "owner" }] });
+  it("falls back to the default tab for legacy ?view=versions", async () => {
     renderWorkspace("/planning?sion=E5&view=versions");
-    expect(await screen.findByRole("tab", { name: "Version History" })).toHaveAttribute("aria-selected", "true");
-    expect(within(screen.getByRole("region", { name: "Rule versions" })).getByText("owner")).toBeInTheDocument();
+    expect(await screen.findByRole("tab", { name: "Overview" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.queryByRole("tab", { name: "Version History" })).not.toBeInTheDocument();
   });
 });

@@ -79,7 +79,6 @@ def reconcile_license_planning(license_id: int) -> dict:
             "allotment_cif": _cif(used.get("allot_cif", ZERO)),
             "rule_id": plan.planning_rule_id,
             "rule_name": getattr(rule, "name", None),
-            "rule_effective_from": getattr(rule, "effective_from", None),
         })
 
     accounted = actual_used + planned_cif_total

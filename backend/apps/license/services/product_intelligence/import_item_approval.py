@@ -547,7 +547,7 @@ def _result(approval, action, result) -> dict:
 def approve(*, description, hsn, item_id=None, item_ids=None, user, source: str = A.LICENCE_DETAIL, expected_version: int | None = None,
             expected_links: dict[int, list[int]] | None = None, extend_sion=False,
             workspace_source: tuple[int, int] | None = None, reapproval_sources=None, lock_licence_rows=True,
-            workspace_members: dict[int, int] | None = None, allow_multiple=False) -> dict:
+            workspace_members: dict[int, int] | None = None, allow_multiple=False, allow_new_hsn_chapter=False) -> dict:
     """Create or revise the approval for (description, HSN) and apply it to every matching record. ``item_id=None`` is a
     deliberate clear. Idempotent (same item + status = UNCHANGED, no new MappingChange unless a record had drifted)."""
     key, kh, hsn = _identity(description, hsn)
@@ -628,7 +628,7 @@ def approve(*, description, hsn, item_id=None, item_ids=None, user, source: str 
                 raise ApprovalConcurrencyError(approval.version, approval.pk, stale)
             confirm_ids.update(versions)
         result = _apply_records(approval, records, user=user, extend_sion=extend_sion, confirm_ids=confirm_ids,
-                                allow_new_hsn_chapter=workspace_source is not None,
+                                allow_new_hsn_chapter=workspace_source is not None or allow_new_hsn_chapter,
                                 change_detail={"action": action, "previous_item_id": previous_item, "source": source})
         if workspace_source and source_id not in result["affected_record_ids"] and not (
                 result["applied"] or result["reapproved_ids"]

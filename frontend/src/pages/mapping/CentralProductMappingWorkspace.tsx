@@ -98,7 +98,7 @@ function MappingRowEditor({ row, canApply, onConfirmed }: {
     const { user } = useContext(AuthContext);
     const [initialItems] = useState(() => row.reapproval || row.items.length !== 1 ? [] : row.items);
     const [draft, setDraft] = useState<number[]>(() => initialItems.map(({ id }) => id));
-    const [included, setIncluded] = useState<string[]>([]);
+    const [excluded, setExcluded] = useState<string[]>([]); // similar descriptions are included by default
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState("");
     const locked = useRef(false);
@@ -106,7 +106,7 @@ function MappingRowEditor({ row, canApply, onConfirmed }: {
     const hasDescription = !!row.description.trim();
     const isEligible = (candidate: Candidate) => candidate.pending && (!candidate.approved || candidate.reapproval)
         && !candidate.mixed && candidate.hsn === row.hsn;
-    const selectedCandidates = candidates.filter((candidate) => included.includes(candidate.key) && isEligible(candidate));
+    const selectedCandidates = candidates.filter((candidate) => !excluded.includes(candidate.key) && isEligible(candidate)).slice(0, 10);
 
     async function confirm() {
         if (!canApply || locked.current || !draft.length || !hasDescription) return;
@@ -147,7 +147,7 @@ function MappingRowEditor({ row, canApply, onConfirmed }: {
                         <summary className="cursor-pointer font-medium">Similar descriptions ({candidates.length})</summary>
                         <ul className="mt-2 space-y-2">
                             {candidates.map((candidate) => {
-                                const selected = included.includes(candidate.key);
+                                const selected = selectedCandidates.some((c) => c.key === candidate.key);
                                 const differentHsn = candidate.hsn !== row.hsn;
                                 return (
                                     <li key={candidate.key} className="rounded border p-2">
@@ -169,8 +169,8 @@ function MappingRowEditor({ row, canApply, onConfirmed }: {
                                             <label className="flex items-center gap-2">
                                                 <input type="checkbox" checked={selected}
                                                     disabled={saving || (!selected && selectedCandidates.length >= 10)}
-                                                    onChange={(event) => setIncluded((keys) => event.target.checked
-                                                        ? [...keys, candidate.key] : keys.filter((key) => key !== candidate.key))} />
+                                                    onChange={(event) => setExcluded((keys) => event.target.checked
+                                                        ? keys.filter((key) => key !== candidate.key) : [...keys, candidate.key])} />
                                                 Include in confirmation<span className="sr-only"> for {candidate.description}</span>
                                             </label>
                                         )}

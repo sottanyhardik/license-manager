@@ -26,11 +26,12 @@ class RuleAutoMappingTests(ApprovalFixture):
         assert self.links(self.diff_hsn) == []  # a licence not being planned and another HSN identity: untouched
         assert map_licence_by_rules(self.lic.pk)["mapped"] == 0  # idempotent
 
-    def test_existing_human_approval_is_never_changed(self):
+    def test_a_human_approval_is_overridden_by_the_rule(self):
+        # Owner decision 2026-12-22: no protected approvals; the saved planning rule wins.
         self.approve(self.olive)
         counts = map_licence_by_rules(self.lic.pk)
-        assert counts["mapped"] == 2  # only the other identities (no-HSN, "Refined"); the approved one is skipped
-        assert self.links(self.r1) == self.links(self.r2) == self.links(self.foreign) == [self.olive.pk]
+        assert counts["overridden"] >= 1 and counts["manual_kept"] == 0
+        assert self.links(self.r1) == self.links(self.r2) == self.links(self.foreign) == [self.pko.pk]
 
     def test_identity_with_a_different_unprotected_link_is_overridden_by_the_rule(self):
         self.foreign.items.add(self.olive)
@@ -80,31 +81,16 @@ class RuleAutoMappingTests(ApprovalFixture):
         self.r1.hs_code.unit_price = Decimal(value)
         self.r1.hs_code.save(update_fields=["unit_price"])
 
-    def test_split_by_unit_value_maps_to_the_price_band_item(self):
+    def test_split_by_unit_value_maps_to_every_configured_price_row_whatever_the_source_price(self):
+        # The planner splits quantity across the price rows to fit the CIF, so the source line is tied to all of them.
         self._rutile_rule()
-        self._price("3.0")
-        map_licence_by_rules(self.lic.pk)
-        assert self.links(self.r1) == [self.olive.pk]
-
-    def test_split_by_unit_value_boundary_takes_lower_band_and_no_price_is_unmapped(self):
-        self._rutile_rule()
-        self._price("2.5")
-        map_licence_by_rules(self.lic.pk)
-        assert self.links(self.r1) == [self.pko.pk]
-        self._price("0")
-        self.diff_desc.items.clear()
-        counts = map_licence_by_rules(self.lic.pk)
-        assert counts["multi_target"] >= 1 and self.links(self.diff_desc) == []
-
-    def test_upper_band_boundary_and_above_maximum(self):
-        self._rutile_rule()
-        self._price("3.5")
-        map_licence_by_rules(self.lic.pk)
-        assert self.links(self.r1) == [self.olive.pk]  # exact upper boundary stays in the upper band
-        self._price("3.51")
-        self.r1.items.clear()
-        counts = map_licence_by_rules(self.lic.pk)
-        assert self.links(self.r1) == [] and counts["multi_target"] >= 1  # above the maximum: mapped to neither band
+        for price in ("3.0", "2.5", "0", "3.51"):
+            self._price(price)
+            self.r1.items.clear()
+            counts = map_licence_by_rules(self.lic.pk)
+            assert sorted(self.links(self.r1)) == sorted([self.pko.pk, self.olive.pk]), price
+            assert counts["multi_target"] == 0 and counts["errors"] == 0
+        assert map_licence_by_rules(self.lic.pk)["mapped"] == 0  # idempotent: no duplicate approvals
 
     def test_hsn_condition_is_not_satisfied_by_a_code_in_the_description(self):
         from apps.license.services.sion_rule_engine import _item_context
@@ -123,15 +109,15 @@ class RuleAutoMappingTests(ApprovalFixture):
         assert all(self.links(r) == [self.pko.pk] for r in (self.r1, self.r2, self.foreign)) or counts["conflicts"] >= 1
         assert A.objects.count() >= before
 
-    def test_rule_made_approval_follows_a_changed_rule_until_a_human_confirms(self):
+    def test_mapping_follows_a_changed_rule_even_after_a_human_confirms(self):
         map_licence_by_rules(self.lic.pk)
         assert self.links(self.r1) == [self.pko.pk]
         self.rule.import_item = self.olive
         self.rule.save()
         counts = map_licence_by_rules(self.lic.pk)
         assert counts["overridden"] >= 1 and self.links(self.r1) == [self.olive.pk]
-        self.approve(self.olive)  # a human confirms the rule-made mapping: it now belongs to the human
+        self.approve(self.olive)  # a human confirms; the rule still wins on the next run
         self.rule.import_item = self.pko
         self.rule.save()
-        counts = map_licence_by_rules(self.lic.pk)
-        assert self.links(self.r1) == [self.olive.pk] and counts["manual_kept"] >= 1
+        map_licence_by_rules(self.lic.pk)
+        assert self.links(self.r1) == [self.pko.pk]

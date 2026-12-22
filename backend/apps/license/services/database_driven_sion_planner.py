@@ -325,8 +325,10 @@ class DatabaseDrivenSionPlanner:
         state.prices.update({key: decimal(value) for key, value in config.get("prices", {}).items()})
         conditional = config["conditional"]
         aggregate = conditional["aggregate"]
-        numerator = sum((decimal(row.get(aggregate["numerator"])) for row in state.records if row.get("matched_output")), ZERO)
-        denominator = sum((decimal(row.get(aggregate["denominator"])) for row in state.records if row.get("matched_output")), ZERO)
+        excluded = set(aggregate.get("exclude_outputs", ()))  # outputs that must not move the conditional price
+        counted = [row for row in state.records if row.get("matched_output") and row["matched_output"] not in excluded]
+        numerator = sum((decimal(row.get(aggregate["numerator"])) for row in counted), ZERO)
+        denominator = sum((decimal(row.get(aggregate["denominator"])) for row in counted), ZERO)
         value = numerator / denominator if denominator else ZERO
         for branch in conditional["branches"]:
             if _compare(value, branch["operator"], decimal(branch["value"])):

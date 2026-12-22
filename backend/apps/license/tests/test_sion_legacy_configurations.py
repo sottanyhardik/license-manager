@@ -49,6 +49,7 @@ def test_a3627_dynamic_price_and_floor_are_configuration_not_code_defaults():
         "numerator": "cif_fc",
         "denominator": "quantity",
         "scope": "ALL_MATCHED_SOURCE_ROWS",
+        "exclude_outputs": ["ALUMINIUM_OXIDE"],  # owner decision 2026-12-22
     }
     assert conditional["branches"] == [
         {"operator": "LT", "value": "3.00", "price": "2.50"},
@@ -196,3 +197,43 @@ def test_a3627_rutile_and_titanium_are_mutually_exclusive(description, hs_code):
     titanium = evaluate_expression(_a3627_rule("TITANIUM")["expression"], context)
 
     assert not (rutile and titanium)
+
+
+@pytest.mark.parametrize("description, hs_code, expected_output", [
+    ("Intermediates namely Aluminium Oxide", "28182000", "ALUMINIUM_OXIDE"),
+    ("ALUMINUM OXIDE powder", "28182000", "ALUMINIUM_OXIDE"),
+    ("Calcined oxide grade", "28182000", "ALUMINIUM_OXIDE"),
+    # Names both: classifier SR6 calls this AMBIGUOUS, so the Aluminium Oxide rule must not claim it (stays unplanned).
+    ("Intermediates namely (a) Aluminium Oxide (b) Zinc Oxide (c) RUTILE", "28182000", None),
+    ("Zinc Oxide", "28170010", None),
+    ("Zirconium Oxide", "28256010", None),
+    ("Aluminium Oxide with rutile", "28182000", None),
+    ("Soda Ash", "28362000", "SODA_ASH"),
+])
+def test_a3627_aluminium_oxide_rule_matches_by_name_or_hsn_and_never_steals_other_outputs(description, hs_code, expected_output):
+    from apps.license.services.sion_rule_engine import evaluate_expression
+
+    rules = sorted(LEGACY_PLANNER_CONFIGURATIONS["A3627"]["rules"], key=lambda row: row["priority"])
+    context = {"description": description, "hs_code": hs_code}
+    first_match = next((row["output_key"] for row in rules if evaluate_expression(row["expression"], context)), None)
+
+    assert first_match == expected_output
+
+
+def test_a3627_aluminium_oxide_is_priced_ordered_last_and_mapped_consistently():
+    definition = LEGACY_PLANNER_CONFIGURATIONS["A3627"]
+    rule = _a3627_rule("ALUMINIUM_OXIDE")
+    assert (rule["priority"], rule["max_unit_price"], rule["unit"]) == (5, "2.00", "KG")
+    assert max(r["priority"] for r in definition["rules"]) == rule["priority"]
+    price = next(a for a in definition["actions"] if a["action_type"] == "PRICE")["config"]
+    assert price["prices"]["ALUMINIUM_OXIDE"] == "2.00"
+    allocate = next(a for a in definition["actions"] if a["action_type"] == "ALLOCATE")["config"]
+    assert allocate["order"] == ["RUTILE", "TITANIUM", "SODA_ASH", "PP", "ALUMINIUM_OXIDE"]
+    mapping = next(m for m in definition["mappings"] if m["source_key"] == "ALUMINIUM_OXIDE")
+    assert (mapping["output_name"], mapping["rate"]) == ("ALUMINIUM OXIDE - A3627", "2.00")
+
+
+def test_a3627_aluminium_oxide_expression_passes_the_real_validator():
+    from apps.license.services.sion_rule_engine import normalize_expression, validate_expression
+
+    validate_expression(normalize_expression(_a3627_rule("ALUMINIUM_OXIDE")["expression"]))

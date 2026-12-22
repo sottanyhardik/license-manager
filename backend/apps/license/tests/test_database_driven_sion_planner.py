@@ -104,3 +104,18 @@ def test_source_contains_no_norm_dispatch_branch():
     for code in ("E1", "E5", "E126", "E132", "A3627"):
         assert f'== "{code}"' not in source
         assert f"== '{code}'" not in source
+
+
+def test_aggregate_exclude_outputs_is_opt_in_and_default_behaviour_is_unchanged():
+    """Without `exclude_outputs` every matched row feeds the weighted price (legacy behaviour); with it, that output is ignored."""
+    from copy import deepcopy
+
+    definition = deepcopy(LEGACY_PLANNER_CONFIGURATIONS["A3627"])
+    case = next(c for c in GOLDEN_CASES["A3627"] if c["name"] == "aluminium_oxide_excluded_from_rutile_price_low")
+    price = next(a for a in definition["actions"] if a["action_type"] == "PRICE")["config"]["conditional"]["aggregate"]
+    planner = DatabaseDrivenSionPlanner()
+    excluded = planner.execute(definition, case["records"], case["balance_cif"])
+    assert next(r for r in excluded.rows if r.output_key == "RUTILE").unit_price == Decimal("2.50")
+    del price["exclude_outputs"]
+    counted = planner.execute(definition, case["records"], case["balance_cif"])
+    assert next(r for r in counted.rows if r.output_key == "RUTILE").unit_price == Decimal("3.50")

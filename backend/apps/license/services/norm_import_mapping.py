@@ -5,7 +5,7 @@ from django.db import transaction
 from django.db.models import F
 
 from apps.core.cache_utils import invalidate_cache, invalidate_item_pivot_on_commit
-from apps.core.models import ItemNameModel, ItemNameNormMembership, SionNormClassModel
+from apps.core.models import ItemNameChildMembership, ItemNameModel, ItemNameNormMembership, SionNormClassModel
 from apps.license.models import (
     ImportItemNameOverride, LicenseExportItemModel, LicenseImportItemsModel,
     LicenseItemPlan, NormImportApproval, ProductIntelAuditEvent,
@@ -22,10 +22,15 @@ def _eligible_parents():
 
 
 
-def configured_source_ids(records):
-    """Sources governed by the norm workflow, including ambiguous recorded norms."""
+def configured_source_ids(records, confirmed_only=False):
+    """Sources governed by the norm workflow, including ambiguous recorded norms.
+
+    ``confirmed_only``: just the rows with a saved norm decision (planning rules may write the other norm-governed rows).
+    """
     if not records:
         return set()
+    if confirmed_only:
+        return {row.pk for row in records if row.confirmed_norm_parent_id}
     licence_ids = set(LicenseExportItemModel.objects.filter(
         license_id__in={row.license_id for row in records},
         norm_class_id__in=_eligible_parents().values("norm_id"),
@@ -240,6 +245,13 @@ def apply_inherited(records):
             import_item_id__in=[row.pk for row in rows],
         ).values_list("import_item_id", flat=True))
         links = legacy._current_links(row.pk for row in rows)
+        # A norm parent plus its own planning-group members is one decision (a rule links the whole group to a line).
+        allowed = defaultdict(set)
+        for membership_id, product_id in ItemNameChildMembership.objects.filter(
+            is_active=True, norm_parent_id__in=list(parents),
+        ).values_list("norm_parent_id", "product_id"):
+            allowed[membership_id].add(product_id)
+        fits = lambda ids, p: p.parent_id in ids and set(ids) <= {p.parent_id} | allowed[p.pk]
         for row in rows:
             if row.mapping_reapproval_required or row.confirmed_norm_parent_id or row.pk in override_ids or not row.description:
                 continue
@@ -249,11 +261,11 @@ def apply_inherited(records):
                 parent = parents.get(entry.norm_parent_id)
             else:
                 candidates = [p for p in parents.values()
-                              if p.norm_id == norm_id and older and older.approved_item_ids == [p.parent_id]]
+                              if p.norm_id == norm_id and older and fits(older.approved_item_ids, p)]
                 parent = candidates[0] if len(candidates) == 1 and all(_key(row)) else None
-            conflict = bool(entry and parent is None) or bool(older and len(older.approved_item_ids) > 1)
-            if parent and ((older and older.approved_item_ids != [parent.parent_id])
-                           or (links.get(row.pk) and links[row.pk] != [parent.parent_id])):
+            conflict = bool(entry and parent is None) or bool(older and len(older.approved_item_ids) > 1 and not (parent and fits(older.approved_item_ids, parent)))
+            if parent and ((older and not fits(older.approved_item_ids, parent))
+                           or (links.get(row.pk) and not fits(links[row.pk], parent))):
                 conflict = True
             if conflict:
                 LicenseImportItemsModel.objects.filter(pk=row.pk).update(mapping_reapproval_required=True)

@@ -98,9 +98,8 @@ export default function ImportItemNameCell({
     } else if (status === "CLEARED") {
         content = <Badge variant="secondary" title="Deliberately cleared — distinct from Not Mapped">Cleared</Badge>;
     } else if (status === "MULTIPLE") {
-        content = approvedNames
-            ? <span className="flex flex-wrap gap-1">{shownItems.map((item) => <Badge key={item.id} variant="secondary">{item.name}</Badge>)}</span>
-            : <Badge variant="warning" title={shownName}>Multiple (ambiguous)</Badge>;
+        // Always list every linked Item Name; an unapproved set keeps the warning colour and the tooltip.
+        content = <span className="flex flex-wrap gap-1">{shownItems.map((item) => <Badge key={item.id} variant={approvedNames ? "secondary" : "warning"}>{item.name}</Badge>)}</span>;
     } else if (status === "CONFLICT") {
         content = <Badge variant="destructive" title={row.note}>Conflict{row.note ? `: ${row.note}` : ""}</Badge>;
     } else {

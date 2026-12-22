@@ -89,8 +89,9 @@ describe("ItemsTab Item Name column", () => {
         expect(await screen.findByText("Zinc")).toBeInTheDocument();
         expect(screen.getByText("Description mapping")).toBeInTheDocument();
         expect(screen.getByText("Not Mapped")).toBeInTheDocument();
-        const multi = screen.getByText("Multiple (ambiguous)");
-        expect(multi).toHaveAttribute("title", "A, B");
+        expect(screen.queryByText("Multiple (ambiguous)")).not.toBeInTheDocument();
+        expect(screen.getByText("A")).toBeInTheDocument();  // every linked Item Name is listed
+        expect(screen.getByText("B")).toBeInTheDocument();
         const headers = container.querySelectorAll("thead th");
         expect(headers[1]).toHaveTextContent("Item Name");
         const footerCell = container.querySelector("tfoot td") as HTMLElement;

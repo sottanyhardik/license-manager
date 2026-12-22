@@ -727,6 +727,8 @@ class SionPlanningExecutionService:
                         else "WATERFALL_CIF_EXHAUSTED"
                     ),
                 })
+                # First match owns the source item even when nothing could be funded.
+                claimed_source_item_ids.update(item.pk for item in group)
                 continue
             if strategy == "STANDARD":
                 # The source predicate is independent from the *target* item.
@@ -737,6 +739,7 @@ class SionPlanningExecutionService:
                 # unreachable and a legitimate first execution could never
                 # create its target item.
                 group = source_group(rule, rule.import_item_id)
+                claimed_source_item_ids.update(item.pk for item in group)
                 # A source entitlement has exactly one highest-priority SION
                 # rule owner.  This matters for legacy descriptions/HSNs that
                 # happen to satisfy more than one configured rule (for
@@ -854,6 +857,7 @@ class SionPlanningExecutionService:
                 matched_source = source_group(
                     rule, configured_rows[0].import_item_id if configured_rows else None,
                 )
+                claimed_source_item_ids.update(item.pk for item in matched_source)
                 for source_item in matched_source:
                     if remaining_waterfall_qty <= 0:
                         break
@@ -908,6 +912,7 @@ class SionPlanningExecutionService:
                 # All rows in one percentage rule describe alternate labels for the
                 # same entitlement group. Count each physical import row once.
                 matched_source = source_group(rule, configured[0].import_item_id if configured else None)
+                claimed_source_item_ids.update(item.pk for item in matched_source)
                 matched_by_row = {row.pk: matched_source for row in configured}
                 # Percentage theory is based on original source quantity.  A
                 # parent BOE/allotment target reserves historical use first;

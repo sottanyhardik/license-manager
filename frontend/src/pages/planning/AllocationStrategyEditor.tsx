@@ -25,7 +25,7 @@ export function AllocationStrategyEditor({
   const strategy = value.strategy || "STANDARD";
   // UI-only mode: the three group modes are all STANDARD rules whose item carries group members.
   const [groupMode, setGroupMode] = useState<GroupMode | null>(null);
-  const mode: StrategyMode = strategy !== "STANDARD" ? strategy : groupMode ?? (value.group_members?.length ? "ITEM_GROUP" : "STANDARD");
+  const mode: StrategyMode = strategy !== "STANDARD" ? strategy : groupMode ?? "STANDARD";
   const handleModeChange = (next: StrategyMode) => {
     if (next === "ITEM_GROUP" || next === "EXISTING_GROUP" || next === "CUSTOM_GROUP" || next === "STANDARD") {
       setGroupMode(next === "STANDARD" ? null : next);
@@ -100,11 +100,14 @@ export function AllocationStrategyEditor({
         <StandardStrategySection
           sionId={sionId ?? 0}
           importItem={value.import_item || null}
-          onChange={(importItem) => onChange({ ...value, import_item: importItem })}
+          onChange={(importItem) => onChange({ ...value, strategy: "STANDARD", import_item: importItem })}
           onItemSelected={onStandardItemSelected}
           disabled={disabled}
           error={errors.import_item}
           className="max-w-md"
+          members={value.group_members ?? []}
+          memberNames={value.group_member_names ?? []}
+          onMembers={(ids, names) => onChange({ ...value, strategy: "STANDARD", group_members: ids, group_member_names: names })}
         />
       )}
 
@@ -236,6 +239,9 @@ interface StandardStrategySectionProps {
   disabled?: boolean;
   error?: string;
   className?: string;
+  members?: number[];
+  memberNames?: string[];
+  onMembers?: (ids: number[], names: string[]) => void;
 }
 
 function StandardStrategySection({
@@ -246,6 +252,9 @@ function StandardStrategySection({
   error,
   className,
   onItemSelected,
+  members = [],
+  memberNames = [],
+  onMembers,
 }: StandardStrategySectionProps) {
   return (
     <div className={`space-y-2 ${className || ""}`}>
@@ -262,6 +271,16 @@ function StandardStrategySection({
         placeholder="Search import item..."
       />
       <p className="text-xs text-muted-foreground">Rule name will be auto-derived from the selected item.</p>
+      {onMembers && (
+        <GroupMembersSelect
+          value={members}
+          names={memberNames}
+          excludeIds={importItem ? [importItem] : []}
+          disabled={disabled}
+          ariaLabel="Group items"
+          onChange={onMembers}
+        />
+      )}
     </div>
   );
 }

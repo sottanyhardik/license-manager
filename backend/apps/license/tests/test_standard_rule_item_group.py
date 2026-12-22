@@ -69,3 +69,13 @@ def test_plain_standard_rule_has_no_group(world):
     assert r.status_code == 201, r.data
     assert r.data["group_members"] == []
     assert not ItemNameChildMembership.objects.filter(norm_parent__norm=sion).exists()
+
+
+def test_new_rule_with_an_existing_name_gets_the_next_version(world):
+    sion, parent, _members, client = world
+    body = _body(sion, parent, [])
+    first = client.post("/api/sion-planning-rules/", body, format="json")
+    assert first.status_code == 201, first.data
+    second = client.post("/api/sion-planning-rules/", body, format="json")
+    assert second.status_code == 201, second.data
+    assert (first.data["version"], second.data["version"]) == (1, 2)

@@ -241,7 +241,7 @@ export default function LicensePlanningWorkspace() {
             ...ruleFields,
             strategy: allocationDraft.strategy,
             import_item: allocationDraft.import_item,
-            ...(allocationDraft.strategy === "STANDARD" ? { group_members: allocationDraft.group_members ?? [] } : {}),
+            ...((allocationDraft.strategy ?? "STANDARD") === "STANDARD" ? { group_members: allocationDraft.group_members ?? [] } : {}),
             unit_value_rows: allocationDraft.unit_value_rows,
             percentage_rows: percentageRows,
         };

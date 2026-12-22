@@ -583,6 +583,8 @@ class SionPlanningRuleSerializer(serializers.ModelSerializer):
             "stable_key", "version", "priority", "created_on", "created_by_username", "modified_on",
             "modified_by_username", "standard_item_name",
         )
+        # Version is server-managed; DRF's (sion, name, version) unique-together check would fail on its default of 1.
+        validators = []
 
     def validate_cif_restriction_percentage(self, value):
         return _validate_cif_restriction(value, "cif_restriction_percentage")

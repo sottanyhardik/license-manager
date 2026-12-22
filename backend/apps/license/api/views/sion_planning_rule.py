@@ -357,8 +357,9 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
         values = serializer.validated_data
         with transaction.atomic():
             priority = SionRulePriorityService.next_priority(values["sion"].pk)
+            latest = SionPlanningRule.objects.filter(sion=values["sion"], name=values["name"]).aggregate(v=Max("version"))["v"]
             rule = serializer.save(
-                version=1, priority=priority, created_by=self.request.user,
+                version=(latest or 0) + 1, priority=priority, created_by=self.request.user,
                 modified_by=self.request.user,
             )
         self._audit("RULE_CREATED", rule=rule)

@@ -31,8 +31,8 @@ A new step **before** the existing per-licence replan, run inside `global_planni
    `MappingChange`, audit trail, HSN/SION "Not verified" policy and replan propagation are reused, not re-implemented.
 4. Never touch: records with an active `USER_APPROVED` / `USER_APPROVED_CLEAR` approval from a human source, records with an
    `ImportItemNameOverride`, or records whose link already equals the target (idempotent, no new version).
-5. Conflicts (human approval points at a different Item Name than the rule) are **reported, not changed**
-   (`MAPPING_CONFLICT_MANUAL_WINS`) and listed on the job.
+5. Owner decision 2026-12-22 (later): an unprotected identity whose link differs from the rule is **overridden** by the rule
+   match (counted `overridden`); approvals/overrides stay protected; rejected writes remain `conflicts`.
 6. Unmatched items (no rule matches) are counted and listed; no link is created.
 7. The mapping step never starts its own replan: it runs first, and the per-licence replan that follows consumes the result
    (suppress the `MappingChange` auto-replan for mappings created by the job to avoid recursion / double planning).
@@ -63,3 +63,9 @@ already mapped, conflicts (manual wins), unmatched, plan lines saved, licences w
   `NO_PLAN_LINES` / `PERSISTENCE_NOT_VERIFIED`), norm-scoped Plan All/Active, split-rule item list, post-save replan confirm.
 - Next (after §5 answers): mapping step + counters, Product Mapping "source" column, Rules-tab matched/allocated figures,
   A3627 regression test (real data, local test DB), auditor review, then gates.
+
+## 7. Implemented (owner answers 2026-12-22)
+Per-licence step in Plan All/Active before the replan: `product_intelligence/rule_auto_mapping.py` (source `PLANNING_RULE`,
+migration 0089, choices only). No manual approval needed for lines no human decided. Lines with a human approval, override or
+any different link are never changed; identities with a different unprotected link are overridden (`overridden`). Split/group rules
+(no single Item Name) are counted as `multi_target` and not mapped yet. Rule balance conditions see 0 in this step.

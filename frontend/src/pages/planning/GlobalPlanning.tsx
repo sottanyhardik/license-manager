@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { Loader2, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -75,6 +76,17 @@ export function GlobalPlanProgress({ planning }: { planning: GlobalPlanningState
                         {([["Licences with saved plan", "licences_with_saved_plan"], ["Saved plan lines", "saved_plan_lines"],
                             ["No plan lines (no match / no CIF)", "licences_no_plan_lines"], ["Not persisted", "persistence_failures"]] as const).map(([label, key]) => (
                             <div key={key}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{job.criteria!.verification![key].toLocaleString()}</dd></div>))}
+                    </dl>
+                )}
+                {job.criteria?.mapping && (
+                    <dl aria-label="Automatic product mapping" className="mt-2 grid grid-cols-2 gap-2 border-t pt-2 sm:grid-cols-4 lg:grid-cols-8">
+                        {([["Import items evaluated", "evaluated"], ["Matched a rule", "matched"], ["Newly mapped", "mapped"], ["Re-pointed by rule", "overridden"], ["Already mapped", "already_mapped"],
+                            ["Overridden by rule", "overridden"], ["Conflicts (left as is)", "conflicts"], ["Unmatched", "unmatched"], ["Split/group rules", "multi_target"]] as const).map(([label, key]) => (
+                            <div key={key}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{(() => {
+                                const n = (job.criteria!.mapping![key] ?? 0).toLocaleString();
+                                return key === "conflicts" && n !== "0"
+                                    ? <Link to={`/mapping${job.criteria!.sion ? `?sion=${encodeURIComponent(job.criteria!.sion)}` : ""}`} className="text-primary underline" title="Open in mapping">{n}</Link> : n;
+                            })()}</dd></div>))}
                     </dl>
                 )}
                 {job.error_summary.length > 0 && (

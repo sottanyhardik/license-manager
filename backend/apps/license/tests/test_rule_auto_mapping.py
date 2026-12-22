@@ -6,6 +6,9 @@ from apps.license.services.product_intelligence.rule_auto_mapping import map_lic
 from apps.license.tests.test_import_item_mapping_approval import DESC, ApprovalFixture
 
 
+from apps.license.services.sion_rule_engine import evaluate_expression
+
+
 class RuleAutoMappingTests(ApprovalFixture):
     def setUp(self):
         super().setUp()
@@ -57,11 +60,10 @@ class RuleAutoMappingTests(ApprovalFixture):
 
         job = GlobalPlanningJob.objects.create(operation="PLAN_ALL", status="RUNNING", criteria={})
         row = GlobalPlanningJobItem.objects.create(job=job, license_id=self.lic.pk, license_number="X")
-        with patch("apps.license.services.product_intelligence.rule_auto_mapping.map_licence_by_rules", side_effect=RuntimeError("boom")), \
-                patch("apps.license.tasks.replan_license_task.run") as plan:
-            counts = gp._plan_one(job, row, Decimal("1"))
-        plan.assert_not_called()
-        assert counts["errors"] == 1 and row.reason == "MAPPING_FAILED" and row.status == "failed"
+        with patch("apps.license.services.product_intelligence.rule_auto_mapping.map_licence_by_rules", side_effect=RuntimeError("boom")):
+            counts = gp._map_one(row)
+        row.refresh_from_db()
+        assert counts["errors"] == 1 and row.reason == "MAPPING_FAILED" and row.status == "failed"  # never reaches planning
 
     def _rutile_rule(self):
         from apps.license.models import SionPlanningUnitValueRow
@@ -93,6 +95,23 @@ class RuleAutoMappingTests(ApprovalFixture):
         self.diff_desc.items.clear()
         counts = map_licence_by_rules(self.lic.pk)
         assert counts["multi_target"] >= 1 and self.links(self.diff_desc) == []
+
+    def test_upper_band_boundary_and_above_maximum(self):
+        self._rutile_rule()
+        self._price("3.5")
+        map_licence_by_rules(self.lic.pk)
+        assert self.links(self.r1) == [self.olive.pk]  # exact upper boundary stays in the upper band
+        self._price("3.51")
+        self.r1.items.clear()
+        counts = map_licence_by_rules(self.lic.pk)
+        assert self.links(self.r1) == [] and counts["multi_target"] >= 1  # above the maximum: mapped to neither band
+
+    def test_hsn_condition_is_not_satisfied_by_a_code_in_the_description(self):
+        from apps.license.services.sion_rule_engine import _item_context
+        self.r1.description = "Palm Kernel Oil 39021000"
+        ctx = _item_context(self.r1, Decimal("0"))
+        assert not evaluate_expression({"field": "hs_code", "op": "equals", "value": "39021000"}, ctx)
+        assert evaluate_expression({"field": "description", "op": "contains", "value": "39021000"}, ctx)
 
     def test_partly_linked_identity_with_chapter_conflict_writes_no_dead_approval(self):
         # r1 already on PKO vouches for the chapter only if the pre-check uses a smaller record set than approve().

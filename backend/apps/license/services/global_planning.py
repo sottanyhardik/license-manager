@@ -236,33 +236,55 @@ def _materialise_items(job, today) -> None:
         GlobalPlanningJobItem.objects.bulk_create(batch, ignore_conflicts=True)
 
 
-def _plan_one(job, item, balance) -> dict:
-    """Plans one licence; returns the rule-mapping counters for the job total."""
+def _fail_mapping(item, reason, error) -> None:
+    item.status, item.reason, item.error, item.processed_at = GlobalPlanningJobItem.STATUS_FAILED, reason, str(error)[:2000], timezone.now()
+    item.save(update_fields=["status", "reason", "error", "processed_at"])
+
+
+def _map_one(item) -> dict:
+    """Phase 1 for one licence: map its import items with the planning rules. A failure marks the licence failed (never planned)."""
+    from apps.license.services.product_intelligence.rule_auto_mapping import map_licence_by_rules
+    try:
+        mapping = dict(map_licence_by_rules(item.license_id))
+    except Exception as exc:  # noqa: BLE001 - recorded on the licence row; other licences continue
+        logger.exception("global_plan_rule_mapping_failed license=%s", item.license_id)
+        _fail_mapping(item, "MAPPING_FAILED", exc)
+        return {"errors": 1, "mapping_failed_licences": 1, "licences_mapped": 1}
+    failed = bool(mapping.get("errors"))
+    if failed:
+        _fail_mapping(item, "MAPPING_FAILED", f"{mapping['errors']} import item identity(ies) could not be mapped")
+    mapping.update(licences_mapped=1, mapping_failed_licences=int(failed))
+    return mapping
+
+
+def _verify_mappings(job) -> dict:
+    """Phase C: re-read every still-pending licence's mappings from the database; unsaved ones fail the licence."""
+    from apps.license.services.product_intelligence.rule_auto_mapping import verify_licence_mapping
+    out = Counter()
+    for item in job.items.filter(status=GlobalPlanningJobItem.STATUS_PENDING).order_by("pk").iterator():
+        gate = verify_licence_mapping(item.license_id)
+        out["mappings_checked"] += gate["checked"]
+        out["mappings_persisted"] += gate["verified"]
+        if gate["missing"]:
+            out["mapping_failed_licences"] += 1
+            _fail_mapping(item, "MAPPING_NOT_PERSISTED",
+                          f"{len(gate['missing'])} rule-matched import item(s) have no saved mapping: {gate['missing'][:20]}")
+    return dict(out)
+
+
+def _set_phase(job, phase, **extra) -> None:
+    job.criteria = {**(job.criteria or {}), "phase": phase, **extra}
+    job.save(update_fields=["criteria", "modified_on"])
+
+
+def _plan_one(job, item, balance) -> None:
+    """Phase 2 for one licence: plan from the saved mappings (the licence passed the mapping gate)."""
     from apps.license.services.replan_requests import request_license_replan
     from apps.license.tasks import replan_license_task
     from apps.license.models import LicenseReplanRequest
 
     item.zero_balance = Decimal(str(balance)) <= 0
-    mapping = {}
     try:
-        # PHASE 1 - map and verify from the database. A licence whose mapping failed or is not saved is never planned.
-        from apps.license.services.product_intelligence.rule_auto_mapping import map_licence_by_rules, verify_licence_mapping
-        try:
-            mapping = dict(map_licence_by_rules(item.license_id))
-            gate = verify_licence_mapping(item.license_id) if not mapping.get("errors") else {"checked": 0, "verified": 0, "missing": []}
-        except Exception as exc:  # noqa: BLE001 - recorded on the licence row below, planning is skipped for it
-            logger.exception("global_plan_rule_mapping_failed license=%s", item.license_id)
-            mapping, gate = {"errors": 1}, {"checked": 0, "verified": 0, "missing": [], "exc": str(exc)}
-        mapping.update(mappings_checked=gate["checked"], mappings_persisted=gate["verified"], licences_mapped=1)
-        if mapping.get("errors") or gate["missing"]:
-            mapping["mapping_failed_licences"] = 1
-            item.status = GlobalPlanningJobItem.STATUS_FAILED
-            item.reason = "MAPPING_FAILED" if mapping.get("errors") else "MAPPING_NOT_PERSISTED"
-            item.error = (gate.get("exc") or f"{len(gate['missing'])} rule-matched import item(s) have no saved mapping: {gate['missing'][:20]}")[:2000]
-            item.processed_at = timezone.now()
-            item.save(update_fields=["status", "reason", "error", "zero_balance", "processed_at"])
-            return mapping
-        # PHASE 2 - plan (reads the saved mappings).
         request = request_license_replan(
             license_id=item.license_id, reason=f"global_{job.operation.lower()}", dispatch=False,
         )
@@ -294,7 +316,6 @@ def _plan_one(job, item, balance) -> dict:
         item.status, item.reason, item.error = GlobalPlanningJobItem.STATUS_FAILED, type(exc).__name__, str(exc)[:2000]
     item.processed_at = timezone.now()
     item.save(update_fields=["status", "reason", "error", "zero_balance", "replan_request_id", "processed_at"])
-    return mapping
 
 
 def run_job(job_id: int) -> GlobalPlanningJob:
@@ -310,17 +331,31 @@ def run_job(job_id: int) -> GlobalPlanningJob:
             _materialise_items(job, today)
         _refresh_counters(job)
         job.save(update_fields=[*_COUNTER_FIELDS, "modified_on"])
+        if (job.criteria or {}).get("phase") != "PLANNING":
+            # PHASE 1 - map EVERY eligible licence first, then verify from the database; only then plan anything.
+            _set_phase(job, "MAPPING")
+            totals, last = Counter(), 0
+            while True:
+                batch = list(job.items.filter(status=GlobalPlanningJobItem.STATUS_PENDING, pk__gt=last).order_by("pk")[:BATCH_SIZE])
+                if not batch:
+                    break
+                for item in batch:
+                    totals.update(_map_one(item))
+                last = batch[-1].pk
+            _set_phase(job, "MAPPING_VERIFICATION")
+            totals.update(_verify_mappings(job))
+            _refresh_counters(job)
+            _set_phase(job, "PLANNING", mapping=dict(totals), mapping_completed_at=timezone.now().isoformat())
+        # PHASE 2 - replan the licences that passed the mapping gate, one by one in pk order.
         while True:
             batch = list(job.items.filter(status=GlobalPlanningJobItem.STATUS_PENDING).order_by("pk")[:BATCH_SIZE])
             if not batch:
                 break
             balances = _balances(item.license_id for item in batch)
-            totals = Counter((job.criteria or {}).get("mapping") or {})
             for item in batch:
-                totals.update(_plan_one(job, item, balances.get(item.license_id, Decimal("0"))))
-            job.criteria = {**(job.criteria or {}), "mapping": dict(totals)}  # saved per batch, so a re-delivery keeps the sum
+                _plan_one(job, item, balances.get(item.license_id, Decimal("0")))
             _refresh_counters(job)
-            job.save(update_fields=[*_COUNTER_FIELDS, "criteria", "modified_on"])
+            job.save(update_fields=[*_COUNTER_FIELDS, "modified_on"])
         _finish(job)
     except Exception as exc:
         logger.exception("global_plan_job_failed job=%s", job.pk)
@@ -342,7 +377,7 @@ def _finish(job, force_failed=False) -> None:
     else:
         job.status = GlobalPlanningJob.STATUS_SUCCEEDED
     job.completed_at, job.active_lock = timezone.now(), None
-    job.criteria = {**(job.criteria or {}), "verification": verification_counts(job)}
+    job.criteria = {**(job.criteria or {}), "phase": "DONE", "verification": verification_counts(job)}
     job.save(update_fields=["status", "completed_at", "active_lock", "error_summary", "criteria", *_COUNTER_FIELDS, "modified_on"])
     _activity(job, "GLOBAL_PLAN_FINISHED", None)
     if job.status != GlobalPlanningJob.STATUS_FAILED:

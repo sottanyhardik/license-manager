@@ -341,3 +341,23 @@ def test_unsaved_mapping_blocks_planning(world):
     with patch("apps.license.services.product_intelligence.rule_auto_mapping.verify_licence_mapping", lambda license_id: gate):
         job = _run("PLAN_ALL", runner)
     assert planned == [] and job.items.get(license_id=lic.pk).reason == "MAPPING_NOT_PERSISTED"
+
+
+def test_no_licence_is_planned_until_every_licence_is_mapped_and_verified(world):
+    lics = [world["make"](world["today"]) for _ in range(3)]
+    events = []
+
+    def mapper(license_id, user=None):
+        events.append(("map", license_id))
+        return {}
+
+    def runner(pk):
+        events.append(("plan", pk))
+        return OK
+
+    with patch("apps.license.services.product_intelligence.rule_auto_mapping.map_licence_by_rules", mapper):
+        job = _run("PLAN_ALL", runner)
+    kinds = [kind for kind, _ in events]
+    assert kinds == ["map"] * 3 + ["plan"] * 3
+    assert [pk for kind, pk in events if kind == "map"] == sorted(x.pk for x in lics)
+    assert job.criteria["phase"] == "DONE" and job.criteria["mapping"]["licences_mapped"] == 3 and job.criteria["mapping_completed_at"]

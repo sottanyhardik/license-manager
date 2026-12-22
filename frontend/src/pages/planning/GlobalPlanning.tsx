@@ -78,10 +78,16 @@ export function GlobalPlanProgress({ planning }: { planning: GlobalPlanningState
                             <div key={key}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{job.criteria!.verification![key].toLocaleString()}</dd></div>))}
                     </dl>
                 )}
+                {job.criteria?.phase && (
+                    <p className="mt-2 text-xs text-muted-foreground" aria-label="Execution phase">
+                        Phase 1 Mapping: {job.criteria.phase === "MAPPING" ? "running" : job.criteria.phase === "MAPPING_VERIFICATION" ? "verifying" : "complete"}
+                        {" · "}Phase 2 Planning: {job.criteria.phase === "PLANNING" ? "running" : job.criteria.phase === "DONE" ? "complete" : "waiting for all licences to be mapped"}
+                    </p>
+                )}
                 {job.criteria?.mapping && (
                     <dl aria-label="Automatic product mapping" className="mt-2 grid grid-cols-2 gap-2 border-t pt-2 sm:grid-cols-4 lg:grid-cols-8">
-                        {([["Import items evaluated", "evaluated"], ["Matched a rule", "matched"], ["Newly mapped", "mapped"], ["Already mapped", "already_mapped"],
-                            ["Overridden by rule", "overridden"], ["Conflicts (left as is)", "conflicts"], ["Kept (human decision)", "manual_kept"], ["Errors", "errors"], ["Unmatched", "unmatched"], ["Split/group rules", "multi_target"]] as const).map(([label, key]) => (
+                        {([["Licences mapped", "licences_mapped"], ["Import items evaluated", "evaluated"], ["Matched a rule", "matched"], ["Newly mapped", "mapped"], ["Already mapped", "already_mapped"],
+                            ["Overridden by rule", "overridden"], ["Conflicts (left as is)", "conflicts"], ["Kept (human decision)", "manual_kept"], ["Errors", "errors"], ["Mappings verified", "mappings_persisted"], ["Licences failed mapping", "mapping_failed_licences"], ["Unmatched", "unmatched"], ["Split/group rules", "multi_target"]] as const).map(([label, key]) => (
                             <div key={key}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{(() => {
                                 const n = (job.criteria!.mapping![key] ?? 0).toLocaleString();
                                 return key === "conflicts" && n !== "0"

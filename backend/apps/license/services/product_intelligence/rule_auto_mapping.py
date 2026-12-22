@@ -56,6 +56,10 @@ def _map_identity(description, hsn, item_id, user) -> str:
     legit, chapters = dm._legit_sions(items), dm._chapters([item_id], [r.pk for r in eligible])
     sions = dm._licence_sions(r.license_id for r in eligible)
     if all(dm._conflict(r, items, legit, chapters, sions)[0] for r in todo):
+        # The same description+HSN on a licence of ANOTHER norm (Item Name not legitimate there) is not this norm's conflict:
+        # its own norm's rules decide it. Only a conflict with nothing linked to the target is a real one.
+        if any(current[r.pk] == [item_id] for r in eligible):
+            return "already_mapped"
         return "conflicts"  # nothing would link: approve() would store an approval that links nothing
     try:
         result = ia.approve(description=description, hsn=hsn, item_id=item_id, user=user, source=A.PLANNING_RULE,

@@ -16,6 +16,7 @@ Eligibility policy (documented, see ``classify``):
 from __future__ import annotations
 
 import logging
+from collections import Counter
 from datetime import timedelta
 from decimal import Decimal
 
@@ -229,20 +230,29 @@ def _materialise_items(job, today) -> None:
         GlobalPlanningJobItem.objects.bulk_create(batch, ignore_conflicts=True)
 
 
-def _plan_one(job, item, balance) -> None:
+def _plan_one(job, item, balance) -> dict:
+    """Plans one licence; returns the rule-mapping counters for the job total."""
     from apps.license.services.replan_requests import request_license_replan
     from apps.license.tasks import replan_license_task
     from apps.license.models import LicenseReplanRequest
 
     item.zero_balance = Decimal(str(balance)) <= 0
+    mapping = {}
     try:
         from apps.license.services.product_intelligence.rule_auto_mapping import map_licence_by_rules
-        logger.info("global_plan_rule_mapping license=%s %s", item.license_id, dict(map_licence_by_rules(item.license_id)))
+        try:
+            mapping = dict(map_licence_by_rules(item.license_id))
+        except Exception:  # noqa: BLE001 - a mapping failure must never stop the licence from being planned
+            logger.exception("global_plan_rule_mapping_failed license=%s", item.license_id)
+            mapping = {"errors": 1}
         request = request_license_replan(
             license_id=item.license_id, reason=f"global_{job.operation.lower()}", dispatch=False,
         )
         item.replan_request_id = request.pk
         result = replan_license_task.run(request.pk)
+        if result.get("idempotent"):  # a worker already ran this request: use its stored result, not the empty stub
+            request.refresh_from_db()
+            result = {**(request.result or {}), "status": request.status}
         status = result.get("status")
         if status == LicenseReplanRequest.STATUS_SUCCEEDED and result.get("planning_not_applicable"):
             item.status, item.reason = GlobalPlanningJobItem.STATUS_SKIPPED, SKIP_NO_SION_NORMS
@@ -266,6 +276,7 @@ def _plan_one(job, item, balance) -> None:
         item.status, item.reason, item.error = GlobalPlanningJobItem.STATUS_FAILED, type(exc).__name__, str(exc)[:2000]
     item.processed_at = timezone.now()
     item.save(update_fields=["status", "reason", "error", "zero_balance", "replan_request_id", "processed_at"])
+    return mapping
 
 
 def run_job(job_id: int) -> GlobalPlanningJob:
@@ -286,10 +297,12 @@ def run_job(job_id: int) -> GlobalPlanningJob:
             if not batch:
                 break
             balances = _balances(item.license_id for item in batch)
+            totals = Counter((job.criteria or {}).get("mapping") or {})
             for item in batch:
-                _plan_one(job, item, balances.get(item.license_id, Decimal("0")))
+                totals.update(_plan_one(job, item, balances.get(item.license_id, Decimal("0"))))
+            job.criteria = {**(job.criteria or {}), "mapping": dict(totals)}  # saved per batch, so a re-delivery keeps the sum
             _refresh_counters(job)
-            job.save(update_fields=[*_COUNTER_FIELDS, "modified_on"])
+            job.save(update_fields=[*_COUNTER_FIELDS, "criteria", "modified_on"])
         _finish(job)
     except Exception as exc:
         logger.exception("global_plan_job_failed job=%s", job.pk)

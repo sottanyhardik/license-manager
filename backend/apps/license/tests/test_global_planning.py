@@ -261,6 +261,7 @@ def test_job_verifies_persistence_against_the_database(world):
     v = job.criteria["verification"]
     assert v["licences_with_saved_plan"] == 1 and v["saved_plan_lines"] == 1 and v["licences_no_plan_lines"] == 1 and v["persistence_failures"] == 1
     assert job.status == GlobalPlanningJob.STATUS_COMPLETED_WITH_ERRORS
+    assert job.criteria["mapping"]["evaluated"] == 1  # one import item on `saved`; counters are persisted on the job
 
 
 def test_api_requires_manager_role(world):

@@ -1,4 +1,6 @@
 import json
+
+import pytest
 from unittest.mock import Mock
 
 from django.core.cache import cache
@@ -7,6 +9,7 @@ from django.test import RequestFactory
 from apps.license.views.item_pivot_report import ItemPivotReportView
 
 
+@pytest.mark.django_db
 def test_item_pivot_json_response_cache_reuses_identical_complete_query():
     """The cache is keyed by every supplied query value, not just a subset.
 
@@ -31,6 +34,7 @@ def test_item_pivot_json_response_cache_reuses_identical_complete_query():
         cache.clear()
 
 
+@pytest.mark.django_db
 def test_item_pivot_json_response_cache_misses_when_a_query_value_changes():
     cache.clear()
     try:

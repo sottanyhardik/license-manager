@@ -262,6 +262,8 @@ function ItemSummaryReconciliation({ reconciliation }: { reconciliation: any }) 
 
 type ItemSummaryRow = {
     canonical_item_id?: number | null;
+    planning_group_id?: number | null;
+    planning_group_name?: string | null;
     identity_key?: string;
     item_name?: string | null;
     sion?: string;
@@ -427,6 +429,16 @@ function CanonicalPivot({ groups, onCondition, onTransfer, onReplan, onIssue, se
                 categorySpans.push({ category: cat, span, start: j });
                 j += count;
             }
+            // Planning-group header: classification only; item columns are never renamed or merged.
+            const groupSpans: { name: string | null; span: number }[] = [];
+            group.item_groups.forEach((item) => {
+                const name = item.planning_group_name || null;
+                const span = visibleItemFields(item, group).length;
+                const last = groupSpans[groupSpans.length - 1];
+                if (last && name && last.name === name) last.span += span;
+                else groupSpans.push({ name, span });
+            });
+            const hasPlanningGroups = groupSpans.some((g) => g.name);
             const visibleLicenses = group.licenses.filter((license) => !exceptionOnly || license.issues?.some((issue) => !selectedItem || issue.item_key === selectedItem));
             return visibleLicenses.length ? <Card key={`${group.notification_number}-${group.purchase_status?.id ?? group.purchase_status?.name}`} data-item-pivot-sticky-stack>
                 <CardHeader data-item-pivot-notification className="sticky top-0 z-30 flex-row items-center justify-between text-primary-foreground shadow-sm" style={{background: 'linear-gradient(135deg, var(--tb-brand), var(--tb-brand-hover))'}}>
@@ -434,6 +446,12 @@ function CanonicalPivot({ groups, onCondition, onTransfer, onReplan, onIssue, se
                     <span className="flex size-9 items-center justify-center rounded-full bg-white/20 font-bold">{group.license_count}</span>
                 </CardHeader>
                 <CardContent className="p-0"><div className="overflow-x-auto" data-item-pivot-scroll-container><table className="w-max min-w-full border-collapse text-sm"><thead className="bg-muted">
+                    {hasPlanningGroups && <tr data-item-pivot-header-tier data-testid="planning-group-header-row">
+                        <th colSpan={fixed.length} aria-hidden="true" />
+                        {groupSpans.map((g, i) => g.name
+                            ? <th key={`pg-${i}`} colSpan={g.span} scope="colgroup" className="border p-2 text-center text-xs font-bold uppercase tracking-wider">{g.name}</th>
+                            : <th key={`pg-${i}`} colSpan={g.span} aria-hidden="true" />)}
+                    </tr>}
                     {/* Row 1: Product category headers */}
                     <tr data-item-pivot-header-tier>
                         {fixed.map((name, i) => <th key={name} rowSpan={2} className={cn('border p-2 text-left whitespace-nowrap', i < 2 && 'sticky z-30 bg-muted')} style={i === 0 ? {left: 0} : i === 1 ? {left: 58} : {}}>{name}</th>)}

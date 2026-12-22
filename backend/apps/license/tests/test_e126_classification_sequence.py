@@ -197,6 +197,7 @@ def test_excel_headers_follow_the_same_e126_order(e126_licence):
 
 # --- Cache invalidation ---------------------------------------------------------
 
+@pytest.mark.django_db
 def test_registry_version_change_misses_the_pivot_json_cache():
     """A changed registry version (classification or display order) cannot serve the old pivot."""
     cache.clear()
@@ -219,6 +220,7 @@ def test_registry_version_change_misses_the_pivot_json_cache():
         cache.clear()
 
 
+@pytest.mark.django_db
 def test_same_registry_version_reuses_the_pivot_json_cache():
     cache.clear()
     try:

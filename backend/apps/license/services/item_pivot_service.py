@@ -284,6 +284,37 @@ _PART_META_FIELDS = ("product_category", "sion", "planning_priority", "priority_
                      "planning_strategy", "priority_source")
 
 
+def _row_sions(node):
+    return node.get("sions") or [c.strip() for c in str(node["sion"] or "").split(",") if c.strip()]
+
+
+def _walk_identity_dicts(node):
+    if isinstance(node, dict):
+        if "canonical_item_id" in node and "sion" in node:
+            yield node
+        node = node.values()
+    for child in node:
+        if isinstance(child, (dict, list)):
+            yield from _walk_identity_dicts(child)
+
+
+def _annotate_planning_groups(*roots):
+    """Header-only: add planning_group_id/name to every dict carrying (canonical_item_id, sion). Nothing else changes."""
+    from apps.core.models import SionNormClassModel
+    from apps.license.services.planning_group_labels import group_labels
+
+    nodes = [n for root in roots for n in _walk_identity_dicts(root if isinstance(root, (dict, list)) else [root])]
+    codes = {c for n in nodes for c in _row_sions(n)}
+    by_code = dict(SionNormClassModel.objects.filter(norm_class__in=codes).values_list("norm_class", "id"))
+    labels = group_labels(by_code.values())
+    for node in nodes:
+        found = {tuple(labels[(by_code[c], node["canonical_item_id"])].items()) for c in _row_sions(node)
+                 if c in by_code and (by_code[c], node["canonical_item_id"]) in labels}
+        info = dict(next(iter(found))) if len(found) == 1 else {}
+        node["planning_group_id"] = info.get("planning_group_id")
+        node["planning_group_name"] = info.get("planning_group_name")
+
+
 def _identity_part(cell, *, canonical_item_id, item_name, reason=None):
     """One canonical identity's own contribution to a matrix cell (Item Name × SION, or an explicit unmapped identity).
 
@@ -1524,6 +1555,7 @@ class ItemPivotService:
             abs(_decimal(m["difference"])) <= _half_unit(f) * (group_rows + total_rows)
             and abs(_decimal(m.get("difference_to_cells", 0))) <= _half_unit(f) * total_rows
             for f, m in grand_projection["summary_check"]["metrics"].items())
+        _annotate_planning_groups(groups, items, grand_projection)
         report = {"groups": groups, "notification_groups": groups, "summary": global_summary,
                 "global_summary": global_summary, "items": items, "item_columns": [{"key": row["key"], "name": row["item_name"], "sion": row["sion"]} for row in items],
                 "grand_total": {"notification_count": len(groups), "license_count": global_summary["license_count"], "summary": global_summary, **grand_projection},

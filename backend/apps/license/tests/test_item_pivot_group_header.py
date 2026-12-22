@@ -1,0 +1,82 @@
+"""A planning group name is an Item Pivot header only: it never renames items nor changes any total."""
+from datetime import date, timedelta
+from decimal import Decimal
+
+from django.test import TestCase
+
+from apps.core.constants import GE
+from apps.core.models import (CompanyModel, HeadSIONNormsModel, HSCodeModel, ItemNameChildMembership, ItemNameModel,
+                              ItemNameNormMembership, NotificationNumber, PurchaseStatus, SionNormClassModel)
+from apps.license.api.views.item_pivot_report import ItemPivotReportView
+from apps.license.models import LicenseDetailsModel, LicenseExportItemModel, LicenseImportItemsModel, LicenseItemPlan
+from apps.license.services.group_membership_sync import sync_group_members
+from apps.license.services.planning_group_labels import group_labels
+
+
+class GroupHeaderTests(TestCase):
+    def setUp(self):
+        self.company = CompanyModel.objects.create(iec="PGHDR", name="Group Header Exporter")
+        self.status, _ = PurchaseStatus.objects.get_or_create(code=GE, defaults={"label": "Global Exim"})
+        head = HeadSIONNormsModel.objects.create(name="group header")
+        self.sion, _ = SionNormClassModel.objects.get_or_create(norm_class="E1", defaults={"head_norm": head, "is_active": True})
+        self.sion2, _ = SionNormClassModel.objects.get_or_create(norm_class="E2", defaults={"head_norm": head, "is_active": True})
+        self.hsn, _ = HSCodeModel.objects.get_or_create(hs_code="04069000")
+        mk = lambda n: ItemNameModel.objects.get_or_create(name=n, defaults={"sion_norm_class": self.sion})[0]
+        self.cheese, self.cream, self.butter, self.milk = mk("CHEESE PGH"), mk("CREAM PGH"), mk("BUTTER PGH"), mk("MILK PGH")
+        code, _ = NotificationNumber.objects.get_or_create(code="PGH/1", defaults={"label": "PGH/1"})
+        self.lic = LicenseDetailsModel.objects.create(
+            license_number="PGH-001", license_date=date.today() - timedelta(days=1), license_expiry_date=date.today() + timedelta(days=60),
+            exporter=self.company, purchase_status=self.status, notification_number=code)
+        LicenseExportItemModel.objects.create(license=self.lic, norm_class=self.sion, cif_fc=Decimal("10000"))
+        for serial, item, qty, cif in ((1, self.cheese, "1000", "5000"), (2, self.cream, "400", "2000")):
+            src = LicenseImportItemsModel.objects.create(license=self.lic, serial_number=serial, hs_code=self.hsn, description=item.name,
+                                                         quantity=Decimal(qty), available_quantity=Decimal(qty), cif_fc=Decimal(cif))
+            src.items.set([item])
+            LicenseItemPlan.objects.create(license=self.lic, import_item=src, item_name=item, planned_quantity=Decimal("100"),
+                                           planned_cif_fc=Decimal("500"),
+                                           allocation_provenance={"strategy": "STANDARD", "source_item_ids": [src.pk], "sion": "E1"})
+
+    def report(self):
+        return ItemPivotReportView().generate_report(min_balance=-10 ** 9, license_status="all", sion_norm="E1")
+
+    def cells(self, data):
+        return [c for g in data["notification_groups"] for r in g["licenses"] if r["license_id"] == self.lic.pk for c in r["items"].values()]
+
+    def test_labels_for_parent_and_children_ambiguous_and_childless(self):
+        sync_group_members(self.sion, self.cheese, [self.cream, self.butter])
+        lone = ItemNameNormMembership.objects.create(norm=self.sion, parent=self.milk)  # no children: skipped
+        labels = group_labels([self.sion.pk])
+        gid = ItemNameNormMembership.objects.get(norm=self.sion, parent=self.cheese).pk
+        want = {"planning_group_id": gid, "planning_group_name": "CHEESE PGH BUTTER PGH CREAM PGH GROUP"}
+        assert labels[(self.sion.pk, self.cheese.pk)] == labels[(self.sion.pk, self.cream.pk)] == labels[(self.sion.pk, self.butter.pk)] == want
+        assert (self.sion.pk, self.milk.pk) not in labels and lone.pk != gid
+        # cream also a child of MILK's group in the same SION -> ambiguous, omitted
+        sync_group_members(self.sion, self.milk, [self.cream])
+        labels = group_labels([self.sion.pk])
+        assert (self.sion.pk, self.cream.pk) not in labels and (self.sion.pk, self.butter.pk) in labels
+        assert group_labels([self.sion2.pk]) == {}
+
+    def test_pivot_carries_header_without_changing_identity_or_totals(self):
+        before = self.report()
+        sync_group_members(self.sion, self.cheese, [self.cream])
+        after = self.report()
+        # matrix cells are category columns that may merge items; each item's own identity part carries its header
+        names = {p["item_name"]: p for c in self.cells(after) for p in c.get("identity_parts", [])}
+        for n in ("CHEESE PGH", "CREAM PGH"):
+            assert names[n]["planning_group_name"] == "CHEESE PGH CREAM PGH GROUP", names[n]["planning_group_name"]
+        ids = lambda d: {p["canonical_item_id"] for c in self.cells(d) for p in c.get("identity_parts", [])}
+        assert ids(after) == ids(before) >= {self.cheese.pk, self.cream.pk}
+        assert all(c["planning_group_name"] is None for c in self.cells(before))
+        rows = {r["item_name"]: r for r in after["grand_total"]["item_summary"]}
+        assert rows["CHEESE PGH"]["planning_group_id"] == rows["CREAM PGH"]["planning_group_id"] is not None
+        strip = lambda d: [{k: v for k, v in r.items() if not k.startswith("planning_group")} for r in d["grand_total"]["item_summary"]]
+        # grand totals (quantity and CIF) identical with the membership deactivated
+        ItemNameChildMembership.objects.update(is_active=False)
+        assert strip(self.report()) == strip(after)
+
+    def test_editing_members_never_renames_items(self):
+        names = dict(ItemNameModel.objects.values_list("pk", "name"))
+        sync_group_members(self.sion, self.cheese, [self.cream, self.butter])
+        sync_group_members(self.sion, self.cheese, [self.butter])
+        sync_group_members(self.sion, self.cheese, [])
+        assert dict(ItemNameModel.objects.values_list("pk", "name")) == names

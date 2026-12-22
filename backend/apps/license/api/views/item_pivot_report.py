@@ -32,6 +32,7 @@ from apps.license.models import (
     LicenseExportItemModel, LicenseTransferModel,  # noqa: F401  re-export: facade module, names consumed via old view-module path/patches
 )
 from apps.license.services.a3627_classifier import registry_version
+from apps.license.services.planning_group_labels import membership_version
 from apps.license.services.plan_grouping import (
     merge_planned_import_items as _merge_planned_import_items,  # noqa: F401  re-export: facade module, names consumed via old view-module path/patches
     merge_items_for_classification as _merge_items_for_classification,  # noqa: F401  re-export: facade module, names consumed via old view-module path/patches
@@ -126,7 +127,7 @@ class ItemPivotReportView(ItemPivotGenerateMixin, ItemPivotRowMixin, ItemPivotEx
         cache_parts = tuple(sorted((key, tuple(request.GET.getlist(key))) for key in request.GET))
         # The classification registry version is part of the key: a changed rule or label
         # misses the cache at once instead of serving a pivot built by the old rules.
-        cache_key = f"view:item_pivot:canonical-summary-v5:{registry_version()}:{hashlib.sha256(repr(cache_parts).encode()).hexdigest()}"
+        cache_key = f"view:item_pivot:canonical-summary-v6:{registry_version()}:{membership_version()}:{hashlib.sha256(repr(cache_parts).encode()).hexdigest()}"
         cached_report = cache.get(cache_key)
         if cached_report is not None:
             return JsonResponse(cached_report, safe=False)

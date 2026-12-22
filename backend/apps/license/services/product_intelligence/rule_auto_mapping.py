@@ -85,10 +85,13 @@ def _target_ids(rule, item) -> tuple:
 
     Single-item rule: its Item Name. Split-by-unit-value rule: the lowest configured price row. A source line carries ONE
     Item Name (Item Pivot and reports read a single link; two links show as "Unmapped Item"); the planner still splits the
-    quantity across all price rows through the plan lines. Percentage / group rules with no single Item Name: () = owner.
+    quantity across all price rows through the plan lines. Split-by-%: the highest-percentage row. Rules with no single Item Name: () = owner.
     """
     if rule.import_item_id is not None:
         return (rule.import_item_id,)
+    if rule.strategy == "SPLIT_BY_PERCENT":  # highest share, ties by row order; the planner still splits by percentage
+        rows = sorted((r for r in rule.percentage_rows.all() if r.import_item_id), key=lambda r: (-r.percentage, r.priority, r.pk))
+        return (rows[0].import_item_id,) if rows else ()
     if rule.strategy != "SPLIT_BY_UNIT_VALUE":
         return ()
     rows = sorted((r for r in rule.unit_value_rows.all() if r.import_item_id),
@@ -104,7 +107,7 @@ def map_licence_by_rules(license_id: int, user=None) -> Counter:
     sion_ids = set(LicenseImportItemsModel.objects.filter(license_id=license_id)
                    .values_list("license__export_license__norm_class_id", flat=True)) - {None}
     rules = list(SionPlanningRule.objects.filter(sion_id__in=sion_ids, is_active=True).order_by("priority", "pk")
-                 .prefetch_related("unit_value_rows"))
+                 .prefetch_related("unit_value_rows", "percentage_rows"))
     protected = _human_protected(items)
     targets = {}
     for item in items:
@@ -147,7 +150,7 @@ def verify_licence_mapping(license_id: int) -> dict:
     sion_ids = set(LicenseImportItemsModel.objects.filter(license_id=license_id)
                    .values_list("license__export_license__norm_class_id", flat=True)) - {None}
     rules = list(SionPlanningRule.objects.filter(sion_id__in=sion_ids, is_active=True).order_by("priority", "pk")
-                 .prefetch_related("unit_value_rows"))
+                 .prefetch_related("unit_value_rows", "percentage_rows"))
     protected = _human_protected(items)
     checked, missing = 0, []
     for item in items:

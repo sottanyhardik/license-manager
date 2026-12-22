@@ -207,11 +207,11 @@ function MappingRowEditor({ row, canApply, onConfirmed }: {
                         <div className="min-w-0 flex-1">
                             <DebouncedAsyncSelect
                                 endpoint="masters/item-names/?is_active=true" portalMenu
-                                value={initialItems[0] ?? null} isDisabled={saving || !hasDescription} searchCacheScope={user?.id}
+                                isMulti closeMenuOnSelect={false} value={initialItems} isDisabled={saving || !hasDescription} searchCacheScope={user?.id}
                                 ariaLabel={`Select Item Names for ${row.description} (${row.hsn || "no HSN"})`}
                                 placeholder="Search Item Names…"
                                 onChange={(value: unknown) => {
-                                    setDraft(value == null ? [] : [Number(value)]);
+                                    setDraft(Array.isArray(value) ? value.map(Number) : []);
                                     setError("");
                                 }}
                             />

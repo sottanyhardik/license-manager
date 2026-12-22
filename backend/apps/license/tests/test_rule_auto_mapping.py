@@ -100,6 +100,19 @@ class RuleAutoMappingTests(ApprovalFixture):
             assert counts["multi_target"] == 0 and counts["errors"] == 0
         assert map_licence_by_rules(self.lic.pk)["mapped"] == 0  # idempotent: no duplicate approvals
 
+    def test_split_by_percent_maps_to_the_highest_percentage_row_ties_by_row_order(self):
+        from apps.license.models import SionPlanningPercentageRow
+        self._rutile_rule()
+        rule = SionPlanningRule.objects.get(name="RUTILE")
+        rule.strategy = "SPLIT_BY_PERCENT"
+        rule.save(update_fields=["strategy"])
+        rule.unit_value_rows.all().delete()
+        for prio, item in enumerate((self.pko, self.olive)):  # 50/50 tie: first row wins
+            SionPlanningPercentageRow.objects.create(rule=rule, import_item=item, percentage=Decimal("50"),
+                                                     unit_price=Decimal("1"), priority=prio)
+        counts = map_licence_by_rules(self.lic.pk)
+        assert self.links(self.r1) == [self.pko.pk] and counts["multi_target"] == 0
+
     def test_hsn_condition_is_not_satisfied_by_a_code_in_the_description(self):
         from apps.license.services.sion_rule_engine import _item_context
         self.r1.description = "Palm Kernel Oil 39021000"

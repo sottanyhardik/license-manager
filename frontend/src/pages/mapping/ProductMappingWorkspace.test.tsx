@@ -103,7 +103,7 @@ it("shows exactly two counted tabs and confirms one canonical name and an explic
     await waitFor(() => expect(importRow).not.toBeInTheDocument());
     expect(api.post).toHaveBeenCalledExactlyOnceWith(expect.stringMatching(/approvals\/save\/$/), {
         workspace: true, source_id: 42, source_revision: 1, description: row.description, hsn_code: row.hsn,
-        item_ids: [8], expected_version: 2,
+        item_ids: [primary.id, 8], expected_version: 2,
         candidates: [{ source_id: 44, source_revision: 1, description: similar.description, hsn_code: similar.hsn, expected_version: 2 }],
     });
     expect(screen.getByRole("tab", { name: "Licence Import Item (25)" })).toBeInTheDocument();
@@ -309,8 +309,7 @@ it("requires at least one Item Name while keeping the active filter", async () =
     expect(confirm).toBeDisabled();
     await user.type(within(table).getByRole("combobox"), "olive");
     await user.click(await screen.findByRole("option", { name: secondary.name }));
-    await user.click(within(filteredRow).getByRole("combobox"));
-    await user.keyboard("{Backspace}{Escape}");
+    await user.keyboard("{Escape}{Backspace}");
     expect(confirm).toBeDisabled();
     expect(search).toHaveValue("09083190");
     expect(api.post).not.toHaveBeenCalled();

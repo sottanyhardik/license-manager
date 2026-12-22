@@ -30,6 +30,7 @@ import { resolveMasterColumns } from "./masterColumns";
 import { formatTruthyInr } from "./masterDisplayFormatters";
 import { NestedRows } from "./tables/NestedRows";
 import MasterForm from "./MasterForm";
+import ItemNameRules from "./ItemNameRules";
 import ItemNameNormMemberships from "./ItemNameNormMemberships";
 
 interface ActivityLogRow {
@@ -139,6 +140,12 @@ export default function MasterRecordPanel({ entity, lookup, label, initialTab, t
             label: "Norm memberships",
             visible: entity === "item-names",
             render: () => <ItemNameNormMemberships itemId={Number(lookup)} canWrite={canWrite} />,
+        },
+        {
+            id: "rules",
+            label: "Rules",
+            visible: entity === "item-names",
+            render: () => <ItemNameRules itemId={Number(lookup)} norms={Array.isArray(data.norms) ? (data.norms as number[]) : []} canWrite={canWrite} />,
         },
         {
             id: "edit",

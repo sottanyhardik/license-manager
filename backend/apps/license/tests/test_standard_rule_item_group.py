@@ -78,4 +78,4 @@ def test_new_rule_with_an_existing_name_is_rejected_cleanly(world):
     assert first.status_code == 201, first.data
     second = client.post("/api/sion-planning-rules/", body, format="json")
     assert second.status_code == 400, second.data
-    assert "must make a unique set" in str(second.data)
+    assert "already exists on this SION" in str(second.data)

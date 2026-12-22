@@ -6,6 +6,7 @@ reference the core licence serializers.
 from decimal import Decimal
 
 from rest_framework import serializers
+from rest_framework.validators import UniqueTogetherValidator
 
 from apps.core.models import ItemNameModel
 from apps.core.serializers.fields import IndianDateField
@@ -557,6 +558,10 @@ class SionPlanningRuleSerializer(serializers.ModelSerializer):
             "stable_key", "priority", "created_on", "created_by_username", "modified_on",
             "modified_by_username", "standard_item_name",
         )
+        validators = [UniqueTogetherValidator(
+            queryset=SionPlanningRule.objects.all(), fields=("sion", "name"),
+            message="A rule with this name already exists on this SION. Open it to edit, or choose another name.",
+        )]
 
     def validate_cif_restriction_percentage(self, value):
         return _validate_cif_restriction(value, "cif_restriction_percentage")

@@ -1,3 +1,4 @@
+import api from "@/api/axios";
 import { Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, ChevronDown, ChevronRight, Eye, MoreHorizontal, Pencil, Plus, Search, ClipboardList, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -302,6 +303,24 @@ export default function LicensePlanningWorkspace() {
     const selectRule = (id: number | null) => { setSelectedRuleId(id); setUrl((p) => { if (id) p.set("rule", String(id)); else p.delete("rule"); }); };
     const beginEdit = (rule: SionPlanningRule) => { if (!canWrite) return; selectRule(rule.id ?? null); setDraft(rule); };
     const startNewRule = () => { if (!sion || !canWrite) return; const next = { ...emptyRule(sion), priority: Math.max(0, ...rules.map((rule) => rule.priority)) + 1 }; setWorkbenchTab("rules"); setDraft(next); selectRule(null); requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[aria-label='Rule name']")?.focus()); };
+    // Deep link from Masters > Item Names > Rules: /planning?sion=..&new_rule=1&item=<id> opens a prefilled New Rule form.
+    const sawRulesLoading = useRef(false);
+    const newRuleHandled = useRef(false);
+    useEffect(() => { if (loading) sawRulesLoading.current = true; }, [loading]);
+    useEffect(() => {
+        const itemId = Number(params.get("item")) || null;
+        if (params.get("new_rule") !== "1" || !itemId || newRuleHandled.current || !sion || !canWrite || loading || !sawRulesLoading.current) return;
+        newRuleHandled.current = true;
+        api.get(`masters/item-names/${itemId}/`).then(({ data }) => {
+            setWorkbenchTab("rules");
+            const name = String(data?.name ?? "").toUpperCase();
+            const existing = rules.find((rule) => rule.name.toUpperCase() === name);
+            if (existing) { selectRule(existing.id ?? null); setUrl((p) => { p.delete("new_rule"); p.delete("item"); }); return; } // same name = same rule: open it
+            setDraft({ ...emptyRule(sion), name, strategy: "STANDARD", import_item: itemId, priority: Math.max(0, ...rules.map((rule) => rule.priority)) + 1 });
+            selectRule(null);
+            setUrl((p) => { p.delete("new_rule"); p.delete("item"); });
+        }).catch(() => setError("Unable to prefill the new rule from the item."));
+    });
     const runSelectedTest = async () => { if (!selectedRule?.id || busy) return; setBusy("test"); try { setPreview(await testSionPlanningRule(selectedRule.id)); setWorkbenchTab("simulation"); toast.success("Rule test completed"); } catch { toast.error("Rule test failed"); } finally { setBusy(null); } };
     const retireRule = async () => { const rule = confirmDeleteRule; if (!rule?.id || busy) return; setBusy("delete"); try { await deleteSionPlanningRule(rule.id); setRules((rows) => rows.filter((row) => row.id !== rule.id)); setDraft(null); selectRule(null); refreshAfterWrite(rule.sion); toast.success("Rule deleted"); } catch { toast.error("Unable to delete rule"); } finally { setBusy(null); setConfirmDeleteRule(null); } };
     useEffect(() => {

@@ -113,6 +113,16 @@ it("shows exactly two counted tabs and confirms one canonical name and an explic
     expect(region.scrollLeft).toBe(48);
 });
 
+it("keeps the Active licences only switch on by default and drops active_only when turned off", async () => {
+    const user = setup();
+    await screen.findByRole("table", { name: "Product mappings" });
+    const toggle = screen.getByRole("switch", { name: "Active licences only" });
+    expect(toggle).toBeChecked();
+    expect(listings().slice(-1)[0]?.[1]?.params).toMatchObject({ active_only: true });
+    await user.click(toggle);
+    await waitFor(() => expect(listings().slice(-1)[0]?.[1]?.params).not.toHaveProperty("active_only"));
+});
+
 it("sends the exact HSN filter and retains the overall tab counts", async () => {
     const user = setup();
     await screen.findByRole("table", { name: "Product mappings" });
@@ -357,7 +367,7 @@ it.each([
     await user.click(screen.getByRole("button", { name: "Retry" }));
     expect(within(screen.getByRole("tabpanel")).getByRole("status")).toHaveTextContent("Loading pending records…");
     expect(listings().slice(-1)[0]?.[1]?.params).toEqual({
-        view: "workspace", tab, q: "", offset: 0, limit: 25, ...(tab === "import" ? { unified: true } : { state: "pending" }),
+        view: "workspace", tab, q: "", offset: 0, limit: 25, ...(tab === "import" ? { unified: true, active_only: true } : { state: "pending" }),
     });
     finishRequest();
     const table = await screen.findByRole("table", { name: tableName });

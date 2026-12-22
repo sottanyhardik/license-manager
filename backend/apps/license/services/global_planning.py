@@ -29,7 +29,7 @@ from apps.license.models import GlobalPlanningJob, GlobalPlanningJobItem, Licens
 logger = logging.getLogger(__name__)
 
 BATCH_SIZE = 50
-STALE_AFTER = timedelta(minutes=15)
+STALE_AFTER = timedelta(minutes=5)  # a heartbeat is written after every licence, so 5 quiet minutes means a dead worker
 MAX_RECORDED_ERRORS = 50
 
 SKIP_MISSING_EXPIRY = "MISSING_EXPIRY_DATE"
@@ -236,6 +236,10 @@ def _materialise_items(job, today) -> None:
         GlobalPlanningJobItem.objects.bulk_create(batch, ignore_conflicts=True)
 
 
+def _beat(job) -> None:
+    GlobalPlanningJob.objects.filter(pk=job.pk).update(last_heartbeat=timezone.now())
+
+
 def _fail_mapping(item, reason, error) -> None:
     item.status, item.reason, item.error, item.processed_at = GlobalPlanningJobItem.STATUS_FAILED, reason, str(error)[:2000], timezone.now()
     item.save(update_fields=["status", "reason", "error", "processed_at"])
@@ -262,6 +266,7 @@ def _verify_mappings(job) -> dict:
     from apps.license.services.product_intelligence.rule_auto_mapping import verify_licence_mapping
     out = Counter()
     for item in job.items.filter(status=GlobalPlanningJobItem.STATUS_PENDING).order_by("pk").iterator():
+        _beat(job)
         gate = verify_licence_mapping(item.license_id)
         out["mappings_checked"] += gate["checked"]
         out["mappings_persisted"] += gate["verified"]
@@ -341,7 +346,11 @@ def run_job(job_id: int) -> GlobalPlanningJob:
                     break
                 for item in batch:
                     totals.update(_map_one(item))
+                    _beat(job)
                 last = batch[-1].pk
+                job.criteria = {**(job.criteria or {}), "mapping_progress": {"done": totals["licences_mapped"], "total": job.total}}
+                job.last_heartbeat = timezone.now()
+                job.save(update_fields=["criteria", "last_heartbeat", "modified_on"])
             _set_phase(job, "MAPPING_VERIFICATION")
             totals.update(_verify_mappings(job))
             _refresh_counters(job)
@@ -354,6 +363,7 @@ def run_job(job_id: int) -> GlobalPlanningJob:
             balances = _balances(item.license_id for item in batch)
             for item in batch:
                 _plan_one(job, item, balances.get(item.license_id, Decimal("0")))
+                _beat(job)
             _refresh_counters(job)
             job.save(update_fields=[*_COUNTER_FIELDS, "modified_on"])
         _finish(job)
@@ -406,13 +416,24 @@ def _activity(job, event, user) -> None:
         logger.exception("global_plan_activity_log_failed job=%s event=%s", job.pk, event)
 
 
+def _progress(job) -> float:
+    if not job.total:
+        return 100.0 if job.completed_at else 0.0
+    phase = (job.criteria or {}).get("phase")
+    if phase in ("MAPPING", "MAPPING_VERIFICATION"):  # mapping is the first half of the work
+        return round(((job.criteria or {}).get("mapping_progress") or {}).get("done", 0) * 50 / job.total, 1)
+    if phase == "PLANNING":
+        return round(50 + job.processed * 50 / job.total, 1) if job.processed else 50.0
+    return round(job.processed * 100 / job.total, 1)
+
+
 def job_payload(job) -> dict:
     pending = max(job.total - job.processed, 0)
     return {
         "job_id": job.pk, "job_uid": str(job.job_uid), "operation": job.operation, "status": job.status,
         "total": job.total, "processed": job.processed, "successful": job.successful, "zero_balance": job.zero_balance,
         "skipped": job.skipped, "failed": job.failed, "pending": pending,
-        "progress_percent": round(job.processed * 100 / job.total, 1) if job.total else (100.0 if job.completed_at else 0.0),
+        "progress_percent": _progress(job),
         "requested_by": job.requested_by_username, "criteria": job.criteria,
         "started_at": job.started_at, "created_on": job.created_on, "completed_at": job.completed_at,
         "is_active": job.status in GlobalPlanningJob.ACTIVE_STATUSES, "error_summary": job.error_summary,

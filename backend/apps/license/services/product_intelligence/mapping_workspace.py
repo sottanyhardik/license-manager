@@ -99,9 +99,15 @@ def _similar(page, groups):
     return result
 
 
-def workspace_rows(*, q="", hsn="", sion="", offset=0, limit=50, count_only=False):
+def workspace_rows(*, q="", hsn="", sion="", offset=0, limit=50, count_only=False, active_only=False):
     offset, limit = max(0, offset), max(1, min(limit, 200))
     groups, decisions, pending = _groups()
+    if active_only:  # only records on licences that have not expired (same definition as Plan Active)
+        from django.utils import timezone
+        from apps.license.models import LicenseDetailsModel
+        live = set(LicenseDetailsModel.objects.filter(license_expiry_date__gte=timezone.localdate()).values_list("pk", flat=True))
+        pending = {identity: kept for identity, records in pending.items()
+                   if (kept := [m for m in records if m.licence_id in live])}
     if count_only:
         return len(pending)
     if sion:

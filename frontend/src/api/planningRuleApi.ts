@@ -190,7 +190,7 @@ export type GlobalPlanJob = {
     progress_percent: number; requested_by: string; started_at: string | null; created_on: string; completed_at: string | null;
     is_active: boolean; error_summary: Array<{ license_number?: string; reason?: string; error?: string }>;
     /** Database-derived outcome, present once the job has finished. */
-    criteria?: { sion?: string | null; phase?: "MAPPING" | "MAPPING_VERIFICATION" | "PLANNING" | "DONE"; mapping_completed_at?: string; verification?: GlobalPlanVerification; mapping?: Partial<Record<"evaluated" | "matched" | "mapped" | "overridden" | "already_mapped" | "manual_kept" | "errors" | "conflicts" | "unmatched" | "multi_target" | "licences_mapped" | "mappings_checked" | "mappings_persisted" | "mapping_failed_licences", number>> };
+    criteria?: { sion?: string | null; phase?: "MAPPING" | "MAPPING_VERIFICATION" | "PLANNING" | "DONE"; mapping_completed_at?: string; mapping_progress?: { done: number; total: number }; verification?: GlobalPlanVerification; mapping?: Partial<Record<"evaluated" | "matched" | "mapped" | "overridden" | "already_mapped" | "manual_kept" | "errors" | "conflicts" | "unmatched" | "multi_target" | "licences_mapped" | "mappings_checked" | "mappings_persisted" | "mapping_failed_licences", number>> };
 };
 export type GlobalPlanVerification = {
     licences_with_saved_plan: number; saved_plan_lines: number; licences_no_plan_lines: number; persistence_failures: number;

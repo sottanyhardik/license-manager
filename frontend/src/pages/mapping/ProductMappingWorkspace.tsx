@@ -7,6 +7,7 @@ import DebouncedAsyncSelect from "@/components/DebouncedAsyncSelect";
 import { EmptyState, SearchInput } from "@/components/shared";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WorkspaceTitle, WorkspaceToolbar } from "@/components/workspace/WorkspaceToolbar";
 import { AuthContext } from "@/context/AuthContext";
@@ -457,6 +458,7 @@ function MappingQueue({ tab, active }: { tab: Tab; active: boolean }) {
     const [searchParams] = useSearchParams();
     const [search, setSearch] = useState(() => (searchParams.get("q") ?? "").slice(0, 200));
     const [sion, setSion] = useState(() => (searchParams.get("sion") ?? "").trim().slice(0, 20));
+    const [activeOnly, setActiveOnly] = useState(true); // always starts on: only licences that have not expired
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(25);
     const [feedback, setFeedback] = useState("");
@@ -468,13 +470,13 @@ function MappingQueue({ tab, active }: { tab: Tab; active: boolean }) {
     const [operationPending, setOperationPending] = useState(false);
     const operationalLock = useRef(false);
     const scope = [queryPrefix, user?.id] as const;
-    const queryKey = [...scope, tab, "pending", search, hsn, sion, page, pageSize] as const;
+    const queryKey = [...scope, tab, "pending", search, hsn, sion, activeOnly, page, pageSize] as const;
     const result = useQuery({
         queryKey,
         enabled: active,
         queryFn: async ({ signal }) => {
             const { data } = await api.get<MappingPage>(approvalsPath, {
-                signal, params: { view: "workspace", tab, q: search, ...(hsn ? { hsn } : {}), ...(tab === "import" && sion ? { sion } : {}),
+                signal, params: { view: "workspace", tab, q: search, ...(hsn ? { hsn } : {}), ...(tab === "import" && sion ? { sion } : {}), ...(tab === "import" && activeOnly ? { active_only: true } : {}),
                     ...(tab === "operational" ? { state: "pending" } : { unified: true }), offset: (page - 1) * pageSize, limit: pageSize },
             });
             if (!signal.aborted) queryClient.setQueryData([...scope, "counts"], data.counts);
@@ -616,6 +618,12 @@ function MappingQueue({ tab, active }: { tab: Tab; active: boolean }) {
                                  value={sion} onChange={(value) => { setSion(value.trim().slice(0, 20)); setPage(1); }} />
                 </>}
             />
+            {tab === "import" && (
+                <label className="my-2 flex items-center gap-2 text-sm">
+                    <Switch checked={activeOnly} onCheckedChange={(on) => { setActiveOnly(on); setPage(1); }} aria-label="Active licences only" />
+                    Active licences only <span className="text-muted-foreground">(not expired)</span>
+                </label>
+            )}
             {feedback && <p role={feedbackWarning ? "alert" : "status"} className="my-2 text-sm">{feedback}</p>}
             <ConflictList conflicts={groupConflicts} />
             {canSelect && selectedDocuments.length > 0 && (

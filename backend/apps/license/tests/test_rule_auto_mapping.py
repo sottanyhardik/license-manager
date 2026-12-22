@@ -89,14 +89,14 @@ class RuleAutoMappingTests(ApprovalFixture):
         self.r1.hs_code.unit_price = Decimal(value)
         self.r1.hs_code.save(update_fields=["unit_price"])
 
-    def test_split_by_unit_value_maps_to_every_configured_price_row_whatever_the_source_price(self):
-        # The planner splits quantity across the price rows to fit the CIF, so the source line is tied to all of them.
+    def test_split_by_unit_value_maps_to_the_lowest_price_row_whatever_the_source_price(self):
+        # One Item Name per source line (the pivot treats two links as Unmapped); the planner splits across the rows.
         self._rutile_rule()
         for price in ("3.0", "2.5", "0", "3.51"):
             self._price(price)
             self.r1.items.clear()
             counts = map_licence_by_rules(self.lic.pk)
-            assert sorted(self.links(self.r1)) == sorted([self.pko.pk, self.olive.pk]), price
+            assert self.links(self.r1) == [self.pko.pk], price
             assert counts["multi_target"] == 0 and counts["errors"] == 0
         assert map_licence_by_rules(self.lic.pk)["mapped"] == 0  # idempotent: no duplicate approvals
 

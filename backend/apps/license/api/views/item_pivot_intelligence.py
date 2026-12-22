@@ -109,6 +109,7 @@ class MappingWorkspaceQuerySerializer(serializers.Serializer):
     state = serializers.ChoiceField(choices=("pending", "confirmed"), default="pending")
     unified = serializers.BooleanField(default=False)
     select_matching = serializers.BooleanField(default=False)
+    active_only = serializers.BooleanField(default=False)  # import tab: only unexpired licences
 
 
 
@@ -680,7 +681,7 @@ class ItemPivotItemNameMappingMixin:
                 data["counts"]["import"] = workspace_rows(count_only=True)
                 return Response({**data, "can_apply": _can_approve(request.user)})
             if tab == "import":
-                data = workspace_rows(**options, sion=query.validated_data["sion"].strip())
+                data = workspace_rows(**options, sion=query.validated_data["sion"].strip(), active_only=query.validated_data["active_only"])
                 count = data.pop("pending_count")
                 if query.validated_data["unified"]:
                     return Response({

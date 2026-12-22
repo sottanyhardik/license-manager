@@ -46,7 +46,7 @@ def _map_identity(description, hsn, ids, user) -> str:
             try:
                 ia.approve(description=description, hsn=hsn, user=user, source=A.PLANNING_RULE, allow_new_hsn_chapter=True,
                            expected_version=existing.version if existing else 0,
-                           **({"item_ids": ids, "allow_multiple": True} if len(ids) > 1 else {"item_id": ids[0]}))
+                           item_ids=ids, allow_multiple=True)  # item_ids also replaces an earlier multi-name approval
             except (ia.ApprovalConcurrencyError, ia.MatchValidationError):
                 return "conflicts"
         return "already_mapped"
@@ -72,7 +72,7 @@ def _map_identity(description, hsn, ids, user) -> str:
     try:
         result = ia.approve(description=description, hsn=hsn, user=user, source=A.PLANNING_RULE, allow_new_hsn_chapter=True,
                             expected_version=existing.version if existing else 0,
-                            **({"item_ids": ids, "allow_multiple": True} if len(ids) > 1 else {"item_id": ids[0]}))
+                            item_ids=ids, allow_multiple=True)  # item_ids also replaces an earlier multi-name approval
     except (ia.ApprovalConcurrencyError, ia.MatchValidationError):
         return "conflicts"
     if not result["applied"]:
@@ -81,17 +81,19 @@ def _map_identity(description, hsn, ids, user) -> str:
 
 
 def _target_ids(rule, item) -> tuple:
-    """Configured destination Item Name ids of the matched rule (never derived from the rule name).
+    """Configured destination Item Name id of the matched rule (never derived from the rule name).
 
-    Single-item rule: its Item Name. Split-by-unit-value rule: every configured price row's Item Name - the planner
-    splits the quantity across the price rows to fit the CIF, so the source line is not tied to one band by its price.
-    Percentage / group rules without a single configured set: () = left to the owner.
+    Single-item rule: its Item Name. Split-by-unit-value rule: the lowest configured price row. A source line carries ONE
+    Item Name (Item Pivot and reports read a single link; two links show as "Unmapped Item"); the planner still splits the
+    quantity across all price rows through the plan lines. Percentage / group rules with no single Item Name: () = owner.
     """
     if rule.import_item_id is not None:
         return (rule.import_item_id,)
     if rule.strategy != "SPLIT_BY_UNIT_VALUE":
         return ()
-    return tuple(sorted({r.import_item_id for r in rule.unit_value_rows.all() if r.import_item_id}))
+    rows = sorted((r for r in rule.unit_value_rows.all() if r.import_item_id),
+                  key=lambda r: (r.max_unit_price, r.min_unit_price, r.pk))
+    return (rows[0].import_item_id,) if rows else ()
 
 
 def map_licence_by_rules(license_id: int, user=None) -> Counter:

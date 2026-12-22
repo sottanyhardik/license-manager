@@ -266,8 +266,13 @@ def _split_target_category(target_name: str):
     return name or None
 
 
-def _unplanned_identity_key(product_category, sion, canonical_item_id):
+def _unplanned_identity_key(product_category, sion, canonical_item_id, canonical_category=None):
     category = product_category or "UNCLASSIFIED"
+    # An Item Name whose category in this report is this very category has ONE column: the same key the plan cells of
+    # other licences use ("<category>:<sion>"), so a licence without a plan line for it adds to that column instead of
+    # opening a second column for the same item identity.
+    if canonical_item_id and canonical_category and canonical_category.get((canonical_item_id, sion)) == category:
+        return f"{category}:{sion}"
     if canonical_item_id:
         return f"ITEM:{canonical_item_id}:{category}:{sion}"
     return f"{category}:{sion}"
@@ -1105,9 +1110,9 @@ class ItemPivotService:
                 unplanned_text = (item.description or "").strip() if default_sion == "C969" else item_name_str
                 unplanned_product_category = classify(hsn_str, unplanned_text, default_sion)
                 grouped = grouped_items.get(item.pk)
-                first_item_name_id = None
+                first_item_name_id, first_item_name = None, None
                 for attached in item.items.all():
-                    first_item_name_id = attached.id
+                    first_item_name_id, first_item_name = attached.id, attached.name
                     break
                 if grouped:
                     sion_str = grouped.get("norm", sion_str)
@@ -1116,7 +1121,7 @@ class ItemPivotService:
                 else:
                     unplanned_key = legacy_keys_by_identity.get(
                         (unplanned_product_category, sion_str, first_item_name_id),
-                        _unplanned_identity_key(unplanned_product_category, sion_str, first_item_name_id),
+                        _unplanned_identity_key(unplanned_product_category, sion_str, first_item_name_id, canonical_category),
                     )
                 # This item's own transactions not carried by another cell. Merged into a cell that already holds this
                 # source (a plan's secondary source), it carries nothing: rows that plan did not take are NOT ATTRIBUTED,
@@ -1166,7 +1171,7 @@ class ItemPivotService:
                 # Merge with existing cell if another unplanned item has the
                 # same product category key, otherwise create a new one.
                 unplanned_candidate = {
-                    "canonical_item_id": first_item_name_id, "item_name": item_name_str, "sion": sion_str,
+                    "canonical_item_id": first_item_name_id, "item_name": first_item_name or item_name_str, "sion": sion_str,
                     "product_category": unplanned_product_category,
                     "hsn_code": hsn_str, "description": item_name_str,
                     "total_qty": _text(item_total_qty),
@@ -1266,9 +1271,9 @@ class ItemPivotService:
                 unplanned_text = (item.description or "").strip() if default_sion == "C969" else item_name_str
                 unplanned_product_category = classify(hsn_str, unplanned_text, default_sion)
                 grouped = grouped_items.get(item.pk)
-                first_item_name_id = None
+                first_item_name_id, first_item_name = None, None
                 for attached in item.items.all():
-                    first_item_name_id = attached.id
+                    first_item_name_id, first_item_name = attached.id, attached.name
                     break
                 if grouped:
                     sion_str = grouped.get("norm", sion_str)
@@ -1277,12 +1282,12 @@ class ItemPivotService:
                 else:
                     unplanned_key = legacy_keys_by_identity.get(
                         (unplanned_product_category, sion_str, first_item_name_id),
-                        _unplanned_identity_key(unplanned_product_category, sion_str, first_item_name_id),
+                        _unplanned_identity_key(unplanned_product_category, sion_str, first_item_name_id, canonical_category),
                     )
                 if grouped:
                     first_item_name_id = grouped["parent_item_name_id"]
                     item_name_str = grouped["parent_name"]
-                group["item_groups"].setdefault(unplanned_key, {"key": unplanned_key, "canonical_item_id": first_item_name_id, "name": item_name_str, "sion": sion_str, "product_category": unplanned_product_category, "priority": 999999, "sequence": item.id})
+                group["item_groups"].setdefault(unplanned_key, {"key": unplanned_key, "canonical_item_id": first_item_name_id, "name": first_item_name or item_name_str, "sion": sion_str, "product_category": unplanned_product_category, "priority": 999999, "sequence": item.id})
             # Usage that no item cell carries — BOE / allotment rows whose header has no planning target, or a target with
             # no plan on this licence's source, — is listed row by row and
             # shown once as NOT ATTRIBUTED, never dropped and never guessed onto an item. Exact rows, no netting.

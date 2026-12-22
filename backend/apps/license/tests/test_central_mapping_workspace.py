@@ -68,6 +68,17 @@ class MappingWorkspaceTests(ApprovalFixture):
         assert filtered["rows"] and all(sions[0] in row["sions"] for row in filtered["rows"])
         assert filtered["counts"] == unfiltered["counts"]
 
+    def test_active_only_hides_pending_rows_of_expired_licences(self):
+        from datetime import date, timedelta
+        from apps.license.models import LicenseDetailsModel
+        everything = self.read()
+        assert everything["rows"]
+        LicenseDetailsModel.objects.update(license_expiry_date=date.today() - timedelta(days=1))
+        assert self.read()["rows"], "the default (switch off) still lists expired licences"
+        assert self.read(active_only="true")["rows"] == []
+        LicenseDetailsModel.objects.update(license_expiry_date=date.today() + timedelta(days=30))
+        assert len(self.read(active_only="true")["rows"]) == len(everything["rows"])
+
     def test_pending_exact_propagation_future_matching_and_unchanged_retry(self):
         similar = self.item(self.lic, 23, HSN, "PALM KERNEL OIL ", "1")
         page = self.read()

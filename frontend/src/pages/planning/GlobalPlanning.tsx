@@ -80,7 +80,7 @@ export function GlobalPlanProgress({ planning }: { planning: GlobalPlanningState
                 )}
                 {job.criteria?.phase && (
                     <p className="mt-2 text-xs text-muted-foreground" aria-label="Execution phase">
-                        Phase 1 Mapping: {job.criteria.phase === "MAPPING" ? "running" : job.criteria.phase === "MAPPING_VERIFICATION" ? "verifying" : "complete"}
+                        Phase 1 Mapping: {job.criteria.phase === "MAPPING" ? `running${job.criteria.mapping_progress ? ` (${job.criteria.mapping_progress.done}/${job.criteria.mapping_progress.total} licences)` : ""}` : job.criteria.phase === "MAPPING_VERIFICATION" ? "verifying" : "complete"}
                         {" · "}Phase 2 Planning: {job.criteria.phase === "PLANNING" ? "running" : job.criteria.phase === "DONE" ? "complete" : "waiting for all licences to be mapped"}
                     </p>
                 )}
@@ -90,8 +90,8 @@ export function GlobalPlanProgress({ planning }: { planning: GlobalPlanningState
                             ["Overridden by rule", "overridden"], ["Conflicts (left as is)", "conflicts"], ["Kept (human decision)", "manual_kept"], ["Errors", "errors"], ["Mappings verified", "mappings_persisted"], ["Licences failed mapping", "mapping_failed_licences"], ["Unmatched", "unmatched"], ["Split/group rules", "multi_target"]] as const).map(([label, key]) => (
                             <div key={key}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{(() => {
                                 const n = (job.criteria!.mapping![key] ?? 0).toLocaleString();
-                                return key === "conflicts" && n !== "0"
-                                    ? <Link to={`/mapping${job.criteria!.sion ? `?sion=${encodeURIComponent(job.criteria!.sion)}` : ""}`} className="text-primary underline" title="Open in mapping">{n}</Link> : n;
+                                return (key === "conflicts" || key === "unmatched") && n !== "0"
+                                    ? <Link to={`/mapping${job.criteria!.sion ? `?sion=${encodeURIComponent(job.criteria!.sion)}` : ""}`} className="text-primary underline" title={key === "unmatched" ? "Open the pending (unmatched) items in Product Mapping" : "Open in mapping"}>{n}</Link> : n;
                             })()}</dd></div>))}
                     </dl>
                 )}

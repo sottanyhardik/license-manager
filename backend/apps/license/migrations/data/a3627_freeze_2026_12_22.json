@@ -1,0 +1,664 @@
+{
+ "approvals": [
+  {
+   "description": "1. 39021000 - PP 2. 48070030 - BB-Board 2/S Glazed-900 gsm in sheet form, 3. 48115900 - PP Laminated board-380 gsm to 580 gsm roll form, 4. 48041100 - Kraft Liner-135 gsm to 160 gsm roll  form - (3,40,531.72) 5. Wooden sheets / Pallets - (2,07,125.75)",
+   "description_key": "1. 39021000 - PP 2. 48070030 - BB-BOARD 2/S GLAZED-900 GSM IN SHEET FORM, 3. 48115900 - PP LAMINATED BOARD-380 GSM TO 580 GSM ROLL FORM, 4. 48041100 - KRAFT LINER-135 GSM TO 160 GSM ROLL FORM - (3,40,531.72) 5. WOODEN SHEETS / PALLETS - (2,07,125.75)",
+   "hsn_code": "39021000",
+   "item": {
+    "name": "PP",
+    "norm": "A3627"
+   },
+   "key_hash": "75ad1d50304adf390f81b1910fbddbe62b234bb19676418fadc17153fcdc0e15",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "1. 39021000 - PP 2. 48070030 - BB-Board 2/S Glazed-900 gsm in sheet form, 3. 48115900 - PP Laminated board-380 gsm to 580 gsm roll form, 4. 48041100 - Kraft Liner-135 gsm to 160 gsm roll  form - (2,25,407.17) 5. Wooden sheets / Pallets - (1,86,774.25)",
+   "description_key": "1. 39021000 - PP 2. 48070030 - BB-BOARD 2/S GLAZED-900 GSM IN SHEET FORM, 3. 48115900 - PP LAMINATED BOARD-380 GSM TO 580 GSM ROLL FORM, 4. 48041100 - KRAFT LINER-135 GSM TO 160 GSM ROLL FORM - (2,25,407.17) 5. WOODEN SHEETS / PALLETS - (1,86,774.25)",
+   "hsn_code": "39021000",
+   "item": {
+    "name": "PP",
+    "norm": "A3627"
+   },
+   "key_hash": "d216c2dab63f350df2e7d83961e84948406326c9c51a3d733b1d43e776483846",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "(a) Aluminium Oxide 28182000 (b) Zinc Oxide 28170010 (c) Zirconium Oxide 28256010",
+   "description_key": "(A) ALUMINIUM OXIDE 28182000 (B) ZINC OXIDE 28170010 (C) ZIRCONIUM OXIDE 28256010",
+   "hsn_code": "28256010",
+   "item": {
+    "name": "ALUMINIUM OXIDE, ZINC OXIDE, ZIRCONIUM OXIDE",
+    "norm": "A3627"
+   },
+   "key_hash": "62292e30ba2a42e96144444807cafbfaec0106bae28b939e90ff5ccb54cd1984",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "1. 39021000 - PP 2. 48070030 - BB-Board 2/S Glazed-900 gsm in sheet form, 3. 48115900 - PP Laminated board-380 gsm to 580 gsm roll form, 4. 48041100 - Kraft Liner-135 gsm to 160 gsm roll form - (1,26,842.18) 5. Wooden sheets / Pallets - (86,809.50)",
+   "description_key": "1. 39021000 - PP 2. 48070030 - BB-BOARD 2/S GLAZED-900 GSM IN SHEET FORM, 3. 48115900 - PP LAMINATED BOARD-380 GSM TO 580 GSM ROLL FORM, 4. 48041100 - KRAFT LINER-135 GSM TO 160 GSM ROLL FORM - (1,26,842.18) 5. WOODEN SHEETS / PALLETS - (86,809.50)",
+   "hsn_code": "39021000",
+   "item": {
+    "name": "PP",
+    "norm": "A3627"
+   },
+   "key_hash": "3945f15cfacac6e107ad408f933aa7fee1e86cce3827fad36963a30ff3b0f689",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "1. 39021000 - PP 2. 48070030 - BB-Board 2/S Glazed-900 gsm in sheet form, 3. 48115900 - PP Laminated board-380 gsm to 580 gsm roll form, 4. 48041100 - Kraft Liner-135 gsm to 160 gsm roll form - (1,44,421.12) 5. Wooden sheets / Pallets - (1,19,508.25)",
+   "description_key": "1. 39021000 - PP 2. 48070030 - BB-BOARD 2/S GLAZED-900 GSM IN SHEET FORM, 3. 48115900 - PP LAMINATED BOARD-380 GSM TO 580 GSM ROLL FORM, 4. 48041100 - KRAFT LINER-135 GSM TO 160 GSM ROLL FORM - (1,44,421.12) 5. WOODEN SHEETS / PALLETS - (1,19,508.25)",
+   "hsn_code": "39021000",
+   "item": {
+    "name": "PP",
+    "norm": "A3627"
+   },
+   "key_hash": "b45aa64f58521bf3382414361480cae9731d208f94c620420040d05a928a6b8f",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "1. 39021000 - PP 2. 48070030 - BB-Board 2/S Glazed-900 gsm in sheet form, 3. 48115900 - PP Laminated board-380 gsm to 580 gsm roll form, 4. 48041100 - Kraft Liner-135 gsm to 160 gsm roll form - (1,45,559.93) 5. Wooden sheets / Pallets - (98,601.25)",
+   "description_key": "1. 39021000 - PP 2. 48070030 - BB-BOARD 2/S GLAZED-900 GSM IN SHEET FORM, 3. 48115900 - PP LAMINATED BOARD-380 GSM TO 580 GSM ROLL FORM, 4. 48041100 - KRAFT LINER-135 GSM TO 160 GSM ROLL FORM - (1,45,559.93) 5. WOODEN SHEETS / PALLETS - (98,601.25)",
+   "hsn_code": "39021000",
+   "item": {
+    "name": "PP",
+    "norm": "A3627"
+   },
+   "key_hash": "d5a71311a9c25b763ea8e665ad956f57cf2c69b6f4830a7f69167a99ec56301a",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "1. 39021000 - PP 2. 48070030 - BB-Board 2/S Glazed-900 gsm in sheet form, 3. 48115900 - PP Laminated board-380 gsm to 580 gsm roll form, 4. 48041100 - Kraft Liner-135 gsm to 160 gsm roll form - (1,50,008.47) 5. Wooden sheets / Pallets - (1,03,121.00)",
+   "description_key": "1. 39021000 - PP 2. 48070030 - BB-BOARD 2/S GLAZED-900 GSM IN SHEET FORM, 3. 48115900 - PP LAMINATED BOARD-380 GSM TO 580 GSM ROLL FORM, 4. 48041100 - KRAFT LINER-135 GSM TO 160 GSM ROLL FORM - (1,50,008.47) 5. WOODEN SHEETS / PALLETS - (1,03,121.00)",
+   "hsn_code": "39021000",
+   "item": {
+    "name": "PP",
+    "norm": "A3627"
+   },
+   "key_hash": "9229e4599bb9018cfb155e09389279c9b7b73006323da9e54fce81e206584b63",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "1. 39021000 - PP 2. 48070030 - BB-Board 2/S Glazed-900 gsm in sheet form, 3. 48115900 - PP Laminated board-380 gsm to 580 gsm roll form, 4. 48041100 - Kraft Liner-135 gsm to 160 gsm roll form - (1,60,013.46) 5. Wooden sheets / Pallets - (1,32,941.25)",
+   "description_key": "1. 39021000 - PP 2. 48070030 - BB-BOARD 2/S GLAZED-900 GSM IN SHEET FORM, 3. 48115900 - PP LAMINATED BOARD-380 GSM TO 580 GSM ROLL FORM, 4. 48041100 - KRAFT LINER-135 GSM TO 160 GSM ROLL FORM - (1,60,013.46) 5. WOODEN SHEETS / PALLETS - (1,32,941.25)",
+   "hsn_code": "39021000",
+   "item": {
+    "name": "PP",
+    "norm": "A3627"
+   },
+   "key_hash": "f76eae34d50f24d6bef9ab78a202679e324519d57913c89052c4dc61146425ae",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "1. 39021000 - PP 2. 48070030 - BB-Board 2/S Glazed-900 gsm in sheet form, 3. 48115900 - PP Laminated board-380 gsm to 580 gsm roll form, 4. 48041100 - Kraft Liner-135 gsm to 160 gsm roll form - (1,61,658.82) 5. Wooden sheets / Pallets - (1,44,202.75)",
+   "description_key": "1. 39021000 - PP 2. 48070030 - BB-BOARD 2/S GLAZED-900 GSM IN SHEET FORM, 3. 48115900 - PP LAMINATED BOARD-380 GSM TO 580 GSM ROLL FORM, 4. 48041100 - KRAFT LINER-135 GSM TO 160 GSM ROLL FORM - (1,61,658.82) 5. WOODEN SHEETS / PALLETS - (1,44,202.75)",
+   "hsn_code": "39021000",
+   "item": {
+    "name": "PP",
+    "norm": "A3627"
+   },
+   "key_hash": "d43661771430cf8fa7590baf2b19825b07d638978b957e61646b3204fff43740",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "1. 39021000 - PP 2. 48070030 - BB-Board 2/S Glazed-900 gsm in sheet form, 3. 48115900 - PP Laminated board-380 gsm to 580 gsm roll form, 4. 48041100 - Kraft Liner-135 gsm to 160 gsm roll form - (1,63,975.57) 5. Wooden sheets / Pallets - (1,45,238.00)",
+   "description_key": "1. 39021000 - PP 2. 48070030 - BB-BOARD 2/S GLAZED-900 GSM IN SHEET FORM, 3. 48115900 - PP LAMINATED BOARD-380 GSM TO 580 GSM ROLL FORM, 4. 48041100 - KRAFT LINER-135 GSM TO 160 GSM ROLL FORM - (1,63,975.57) 5. WOODEN SHEETS / PALLETS - (1,45,238.00)",
+   "hsn_code": "39021000",
+   "item": {
+    "name": "PP",
+    "norm": "A3627"
+   },
+   "key_hash": "767b1a11cb207f03ad55349822492e5ee91ebb28f9f0c0e31829b29cb3fa0e17",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "1. 39021000 - PP 2. 48070030 - BB-Board 2/S Glazed-900 gsm in sheet form, 3. 48115900 - PP Laminated board-380 gsm to 580 gsm roll form, 4. 48041100 - Kraft Liner-135 gsm to 160 gsm roll form - (1,65,598.46) 5. Wooden sheets / Pallets - (1,05,595.50)",
+   "description_key": "1. 39021000 - PP 2. 48070030 - BB-BOARD 2/S GLAZED-900 GSM IN SHEET FORM, 3. 48115900 - PP LAMINATED BOARD-380 GSM TO 580 GSM ROLL FORM, 4. 48041100 - KRAFT LINER-135 GSM TO 160 GSM ROLL FORM - (1,65,598.46) 5. WOODEN SHEETS / PALLETS - (1,05,595.50)",
+   "hsn_code": "39021000",
+   "item": {
+    "name": "PP",
+    "norm": "A3627"
+   },
+   "key_hash": "fc22851fd8b487e51ea5f21adb8d092049080f9ac6a0c79a3050313965517569",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "1. 39021000 - PP 2. 48070030 - BB-Board 2/S Glazed-900 gsm in sheet form, 3. 48115900 - PP Laminated board-380 gsm to 580 gsm roll form, 4. 48041100 - Kraft Liner-135 gsm to 160 gsm roll form - (1,71,112.29) 5. Wooden sheets / Pallets - (1,29,936.50)",
+   "description_key": "1. 39021000 - PP 2. 48070030 - BB-BOARD 2/S GLAZED-900 GSM IN SHEET FORM, 3. 48115900 - PP LAMINATED BOARD-380 GSM TO 580 GSM ROLL FORM, 4. 48041100 - KRAFT LINER-135 GSM TO 160 GSM ROLL FORM - (1,71,112.29) 5. WOODEN SHEETS / PALLETS - (1,29,936.50)",
+   "hsn_code": "39021000",
+   "item": {
+    "name": "PP",
+    "norm": "A3627"
+   },
+   "key_hash": "4d4f27874176c445776131a64132284320d6c1f1671b3aa75dd95ccf7e8af770",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "1. 39021000 - PP 2. 48070030 - BB-Board 2/S Glazed-900 gsm in sheet form, 3. 48115900 - PP Laminated board-380 gsm to 580 gsm roll form, 4. 48041100 - Kraft Liner-135 gsm to 160 gsm roll form - (1,90,654.37) 5. Wooden sheets / Pallets - (1,20,518.25)",
+   "description_key": "1. 39021000 - PP 2. 48070030 - BB-BOARD 2/S GLAZED-900 GSM IN SHEET FORM, 3. 48115900 - PP LAMINATED BOARD-380 GSM TO 580 GSM ROLL FORM, 4. 48041100 - KRAFT LINER-135 GSM TO 160 GSM ROLL FORM - (1,90,654.37) 5. WOODEN SHEETS / PALLETS - (1,20,518.25)",
+   "hsn_code": "39021000",
+   "item": {
+    "name": "PP",
+    "norm": "A3627"
+   },
+   "key_hash": "0c9d99ebee7c848922852250ca097f519126e41334f48f5ce24173e6206df231",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "1. 39021000 - PP 2. 48070030 - BB-Board 2/S Glazed-900 gsm in sheet form, 3. 48115900 - PP Laminated board-380 gsm to 580 gsm roll form, 4. 48041100 - Kraft Liner-135 gsm to 160 gsm roll form - (2,05,142.61) 5. Wooden sheets / Pallets - (1,84,325.00)",
+   "description_key": "1. 39021000 - PP 2. 48070030 - BB-BOARD 2/S GLAZED-900 GSM IN SHEET FORM, 3. 48115900 - PP LAMINATED BOARD-380 GSM TO 580 GSM ROLL FORM, 4. 48041100 - KRAFT LINER-135 GSM TO 160 GSM ROLL FORM - (2,05,142.61) 5. WOODEN SHEETS / PALLETS - (1,84,325.00)",
+   "hsn_code": "39021000",
+   "item": {
+    "name": "PP",
+    "norm": "A3627"
+   },
+   "key_hash": "f4c8dfc91031ef7ba60855959294ae776b2dcc549565dfaaf71bf7decd5d6c30",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "1. 39021000 - PP 2. 48070030 - BB-Board 2/S Glazed-900 gsm in sheet form, 3. 48115900 - PP Laminated board-380 gsm to 580 gsm roll form, 4. 48041100 - Kraft Liner-135 gsm to 160 gsm roll form - (2,19,577.22) 5. Wooden sheets / Pallets - (1,86,976.25)",
+   "description_key": "1. 39021000 - PP 2. 48070030 - BB-BOARD 2/S GLAZED-900 GSM IN SHEET FORM, 3. 48115900 - PP LAMINATED BOARD-380 GSM TO 580 GSM ROLL FORM, 4. 48041100 - KRAFT LINER-135 GSM TO 160 GSM ROLL FORM - (2,19,577.22) 5. WOODEN SHEETS / PALLETS - (1,86,976.25)",
+   "hsn_code": "39021000",
+   "item": {
+    "name": "PP",
+    "norm": "A3627"
+   },
+   "key_hash": "48520781d788f990f20d2e2e130ebb93a0ebcbd119bae38974eb416ccef2bb1c",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "1. 39021000 - PP 2. 48070030 - BB-Board 2/S Glazed-900 gsm in sheet form, 3. 48115900 - PP Laminated board-380 gsm to 580 gsm roll form, 4. 48041100 - Kraft Liner-135 gsm to 160 gsm roll form - (2,68,301.19) 5. Wooden sheets / Pallets - (2,03,717.00)",
+   "description_key": "1. 39021000 - PP 2. 48070030 - BB-BOARD 2/S GLAZED-900 GSM IN SHEET FORM, 3. 48115900 - PP LAMINATED BOARD-380 GSM TO 580 GSM ROLL FORM, 4. 48041100 - KRAFT LINER-135 GSM TO 160 GSM ROLL FORM - (2,68,301.19) 5. WOODEN SHEETS / PALLETS - (2,03,717.00)",
+   "hsn_code": "39021000",
+   "item": {
+    "name": "PP",
+    "norm": "A3627"
+   },
+   "key_hash": "260997a822e28739c50f85e991b19b17f5361f920f10249830f1b6ba28e378c4",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "(a) Aluminium Oxide 28182000 (b) Zinc Oxide 28170010 (c) Zirconium Oxide 28256010",
+   "description_key": "(A) ALUMINIUM OXIDE 28182000 (B) ZINC OXIDE 28170010 (C) ZIRCONIUM OXIDE 28256010",
+   "hsn_code": "28170010",
+   "item": {
+    "name": "ALUMINIUM OXIDE, ZINC OXIDE, ZIRCONIUM OXIDE",
+    "norm": "A3627"
+   },
+   "key_hash": "62292e30ba2a42e96144444807cafbfaec0106bae28b939e90ff5ccb54cd1984",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "(a) Magnesium Oxide 25199040 (b) Soda Ash 28362010 (c) Sodium Nitrate 28342990 (d) Potash  28152000 (e) Potassium Nitrate 28342100",
+   "description_key": "(A) MAGNESIUM OXIDE 25199040 (B) SODA ASH 28362010 (C) SODIUM NITRATE 28342990 (D) POTASH 28152000 (E) POTASSIUM NITRATE 28342100",
+   "hsn_code": "28362010",
+   "item": {
+    "name": "SODA ASH",
+    "norm": "A3627"
+   },
+   "key_hash": "b9ab994393b5c4fdb92127b693f8b833f42037ee2bacf127f558ec193aa1880d",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "(a) Clay 25080000 (b) Selenium 28049000 (c) Nucleating Agents (Titanium Dioxide other than Rutile Grade) 32061110 (d) Barium carbonate 28366000",
+   "description_key": "(A) CLAY 25080000 (B) SELENIUM 28049000 (C) NUCLEATING AGENTS (TITANIUM DIOXIDE OTHER THAN RUTILE GRADE) 32061110 (D) BARIUM CARBONATE 28366000",
+   "hsn_code": "32061110",
+   "item": {
+    "name": "TITANIUM DIOXIDE",
+    "norm": "A3627"
+   },
+   "key_hash": "3f6df30c979419cabad74be7ac4074ca0ec49c3f0b21dca682898908fe365822",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "(a) Clay 25080000 (b) Selenium 28049000 (c) Nucleating Agents (Titanium Dioxide other than 17 Rutile Grade) 32061110 (d) Barium carbonate 28366000",
+   "description_key": "(A) CLAY 25080000 (B) SELENIUM 28049000 (C) NUCLEATING AGENTS (TITANIUM DIOXIDE OTHER THAN 17 RUTILE GRADE) 32061110 (D) BARIUM CARBONATE 28366000",
+   "hsn_code": "32061110",
+   "item": {
+    "name": "TITANIUM DIOXIDE",
+    "norm": "A3627"
+   },
+   "key_hash": "b2249fad24da0568ef99c9d761a878f4c17730fdb4a3ee32b54099f05257f22e",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "(a) Clay 25080000 (b) Selenium 28049000 (c) Nucleating Agents (Titanium Dioxide other than  Rutile Garde) 32061110 (d) Barium carbonate 28366000",
+   "description_key": "(A) CLAY 25080000 (B) SELENIUM 28049000 (C) NUCLEATING AGENTS (TITANIUM DIOXIDE OTHER THAN RUTILE GARDE) 32061110 (D) BARIUM CARBONATE 28366000",
+   "hsn_code": "32061110",
+   "item": {
+    "name": "TITANIUM DIOXIDE",
+    "norm": "A3627"
+   },
+   "key_hash": "33e88f0ad6fb70b485cf97e539ae8f737dc0ea063d5785ca5c60d83bad8b5942",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "(A) ALUMINIUM OXIDE 28182000 (B) ZINC OXIDE 28170000 (C) ZIRCONIUM OXIDE 28256010",
+   "description_key": "(A) ALUMINIUM OXIDE 28182000 (B) ZINC OXIDE 28170000 (C) ZIRCONIUM OXIDE 28256010",
+   "hsn_code": "28182000",
+   "item": {
+    "name": "ALUMINIUM OXIDE, ZINC OXIDE, ZIRCONIUM OXIDE",
+    "norm": "A3627"
+   },
+   "key_hash": "3ec1283186a85d91daa4980aa0d08a253f56fe33632bae89aabc4f39b6f801d9",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  },
+  {
+   "description": "(a) Clay 25080000 (b) Selenium 28049000 (c) Nucleating Agents (Titanium Dioxide other than Rutile Garde) 32061110 (d) Barium carbonate 28366000",
+   "description_key": "(A) CLAY 25080000 (B) SELENIUM 28049000 (C) NUCLEATING AGENTS (TITANIUM DIOXIDE OTHER THAN RUTILE GARDE) 32061110 (D) BARIUM CARBONATE 28366000",
+   "hsn_code": "32061110",
+   "item": {
+    "name": "TITANIUM DIOXIDE",
+    "norm": "A3627"
+   },
+   "key_hash": "00776f541efd0167f092c8cc386bef7e69549e30c808d9003bc306697a5354de",
+   "source": "MAPPING_WORKSPACE",
+   "status": "USER_APPROVED"
+  }
+ ],
+ "items": [
+  {
+   "display_order": 1,
+   "is_active": false,
+   "name": "BORAX",
+   "norm": "A3627",
+   "norms": [
+    "A3627"
+   ],
+   "restriction_percentage": "0.00"
+  },
+  {
+   "display_order": 1,
+   "is_active": true,
+   "name": "PACKAGING MATERIAL",
+   "norm": null,
+   "norms": [
+    "A3627",
+    "E1",
+    "E126",
+    "E132",
+    "E5"
+   ],
+   "restriction_percentage": "0.00"
+  },
+  {
+   "display_order": 2,
+   "is_active": true,
+   "name": "RUTILE",
+   "norm": "A3627",
+   "norms": [
+    "A3627"
+   ],
+   "restriction_percentage": "0.00"
+  },
+  {
+   "display_order": 3,
+   "is_active": true,
+   "name": "SODA ASH",
+   "norm": "A3627",
+   "norms": [
+    "A3627"
+   ],
+   "restriction_percentage": "0.00"
+  },
+  {
+   "display_order": 4,
+   "is_active": true,
+   "name": "TITANIUM DIOXIDE",
+   "norm": "A3627",
+   "norms": [
+    "A3627"
+   ],
+   "restriction_percentage": "0.00"
+  },
+  {
+   "display_order": 5,
+   "is_active": true,
+   "name": "PP",
+   "norm": "A3627",
+   "norms": [
+    "A3627",
+    "E1",
+    "E126",
+    "E132",
+    "E5"
+   ],
+   "restriction_percentage": "0.00"
+  },
+  {
+   "display_order": 6,
+   "is_active": true,
+   "name": "ALUMINIUM OXIDE, ZINC OXIDE, ZIRCONIUM OXIDE",
+   "norm": "A3627",
+   "norms": [
+    "A3627"
+   ],
+   "restriction_percentage": "0.00"
+  },
+  {
+   "display_order": 7,
+   "is_active": false,
+   "name": "SODIUM NITRATE",
+   "norm": "A3627",
+   "norms": [
+    "A3627"
+   ],
+   "restriction_percentage": "0.00"
+  },
+  {
+   "display_order": 8,
+   "is_active": false,
+   "name": "CERAMIC COLOUR",
+   "norm": "A3627",
+   "norms": [
+    "A3627"
+   ],
+   "restriction_percentage": "0.00"
+  },
+  {
+   "display_order": 9,
+   "is_active": false,
+   "name": "PHOSPHORIC ACID",
+   "norm": "A3627",
+   "norms": [
+    "A3627"
+   ],
+   "restriction_percentage": "0.00"
+  },
+  {
+   "display_order": 10,
+   "is_active": false,
+   "name": "SILICA",
+   "norm": "A3627",
+   "norms": [
+    "A3627"
+   ],
+   "restriction_percentage": "0.00"
+  },
+  {
+   "display_order": 19,
+   "is_active": true,
+   "name": "PAPER & PAPER",
+   "norm": "E1",
+   "norms": [
+    "A3627",
+    "E1",
+    "E126",
+    "E132",
+    "E5"
+   ],
+   "restriction_percentage": "0.00"
+  }
+ ],
+ "norm": "A3627",
+ "rules": [
+  {
+   "cif_restriction_percentage": null,
+   "execution_output": "",
+   "expression": {
+    "conditions": [
+     {
+      "comparator": "CONTAINS",
+      "field": "PRODUCT_DESCRIPTION",
+      "value": "Rutile"
+     },
+     {
+      "conditions": [
+       {
+        "comparator": "CONTAINS",
+        "field": "PRODUCT_DESCRIPTION",
+        "value": "Formers"
+       },
+       {
+        "comparator": "CONTAINS",
+        "field": "PRODUCT_DESCRIPTION",
+        "value": "Borax"
+       }
+      ],
+      "operator": "OR"
+     }
+    ],
+    "operator": "AND"
+   },
+   "is_active": true,
+   "item": {
+    "name": "RUTILE",
+    "norm": "A3627"
+   },
+   "max_unit_price": "3.50",
+   "name": "RUTILE",
+   "percentage_constraint": null,
+   "priority": 1,
+   "rule_group_id": null,
+   "rule_type": "PERCENTAGE_CAP",
+   "stable_key": null,
+   "strategy": "STANDARD",
+   "unit": "kg"
+  },
+  {
+   "cif_restriction_percentage": null,
+   "execution_output": "",
+   "expression": {
+    "conditions": [
+     {
+      "conditions": [
+       {
+        "comparator": "CONTAINS",
+        "field": "PRODUCT_DESCRIPTION",
+        "value": "OTHER"
+       },
+       {
+        "comparator": "CONTAINS",
+        "field": "PRODUCT_DESCRIPTION",
+        "value": "OTHER THAN"
+       }
+      ],
+      "operator": "OR"
+     },
+     {
+      "comparator": "CONTAINS",
+      "field": "PRODUCT_DESCRIPTION",
+      "value": "Titanium Dioxide"
+     }
+    ],
+    "operator": "AND"
+   },
+   "is_active": true,
+   "item": {
+    "name": "TITANIUM DIOXIDE",
+    "norm": "A3627"
+   },
+   "max_unit_price": "1.80",
+   "name": "TITANIUM DIOXIDE",
+   "percentage_constraint": null,
+   "priority": 2,
+   "rule_group_id": null,
+   "rule_type": "PERCENTAGE_CAP",
+   "stable_key": null,
+   "strategy": null,
+   "unit": "kg"
+  },
+  {
+   "cif_restriction_percentage": null,
+   "execution_output": "",
+   "expression": {
+    "conditions": [
+     {
+      "comparator": "CONTAINS",
+      "field": "PRODUCT_DESCRIPTION",
+      "value": "Soda Ash"
+     }
+    ],
+    "operator": "AND"
+   },
+   "is_active": true,
+   "item": {
+    "name": "SODA ASH",
+    "norm": "A3627"
+   },
+   "max_unit_price": "0.21",
+   "name": "SODA ASH",
+   "percentage_constraint": null,
+   "priority": 3,
+   "rule_group_id": null,
+   "rule_type": "PERCENTAGE_CAP",
+   "stable_key": null,
+   "strategy": null,
+   "unit": "kg"
+  },
+  {
+   "cif_restriction_percentage": null,
+   "execution_output": "",
+   "expression": {
+    "conditions": [
+     {
+      "conditions": [
+       {
+        "comparator": "CONTAINS",
+        "field": "PRODUCT_DESCRIPTION",
+        "value": "39021000"
+       },
+       {
+        "comparator": "EQUALS",
+        "field": "HSN",
+        "value": "39021000"
+       }
+      ],
+      "operator": "OR"
+     }
+    ],
+    "operator": "AND"
+   },
+   "is_active": true,
+   "item": {
+    "name": "PP",
+    "norm": "A3627"
+   },
+   "max_unit_price": "1.20",
+   "name": "PP",
+   "percentage_constraint": null,
+   "priority": 4,
+   "rule_group_id": null,
+   "rule_type": "PERCENTAGE_CAP",
+   "stable_key": null,
+   "strategy": null,
+   "unit": "kg"
+  },
+  {
+   "cif_restriction_percentage": null,
+   "execution_output": "",
+   "expression": {
+    "conditions": [
+     {
+      "comparator": "CONTAINS",
+      "field": "PRODUCT_DESCRIPTION",
+      "value": "ALUMINIUM OXIDE"
+     },
+     {
+      "comparator": "CONTAINS",
+      "field": "PRODUCT_DESCRIPTION",
+      "value": "ZINC OXIDE"
+     },
+     {
+      "comparator": "CONTAINS",
+      "field": "PRODUCT_DESCRIPTION",
+      "value": "MAGNESIUM OXIDE"
+     }
+    ],
+    "operator": "OR"
+   },
+   "is_active": true,
+   "item": {
+    "name": "ALUMINIUM OXIDE, ZINC OXIDE, ZIRCONIUM OXIDE",
+    "norm": "A3627"
+   },
+   "max_unit_price": "0.00",
+   "name": "ALUMINIUM OXIDE, ZINC OXIDE, ZIRCONIUM OXIDE",
+   "percentage_constraint": null,
+   "priority": 5,
+   "rule_group_id": null,
+   "rule_type": "PERCENTAGE_CAP",
+   "stable_key": null,
+   "strategy": "STANDARD",
+   "unit": "kg"
+  },
+  {
+   "cif_restriction_percentage": null,
+   "execution_output": "",
+   "expression": {
+    "conditions": [
+     {
+      "comparator": "STARTS_WITH",
+      "field": "HSN",
+      "value": "4810"
+     }
+    ],
+    "operator": "AND"
+   },
+   "is_active": true,
+   "item": {
+    "name": "PAPER & PAPER",
+    "norm": "E1"
+   },
+   "max_unit_price": "0.00",
+   "name": "PAPER & PAPER",
+   "percentage_constraint": null,
+   "priority": 6,
+   "rule_group_id": null,
+   "rule_type": "PERCENTAGE_CAP",
+   "stable_key": null,
+   "strategy": "STANDARD",
+   "unit": "kg"
+  },
+  {
+   "cif_restriction_percentage": null,
+   "execution_output": "",
+   "expression": {
+    "conditions": [
+     {
+      "comparator": "STARTS_WITH",
+      "field": "HSN",
+      "value": "4415"
+     }
+    ],
+    "operator": "AND"
+   },
+   "is_active": true,
+   "item": {
+    "name": "PACKAGING MATERIAL",
+    "norm": null
+   },
+   "max_unit_price": "0.00",
+   "name": "PACKAGING MATERIAL",
+   "percentage_constraint": null,
+   "priority": 7,
+   "rule_group_id": null,
+   "rule_type": "PERCENTAGE_CAP",
+   "stable_key": null,
+   "strategy": "STANDARD",
+   "unit": "kg"
+  }
+ ],
+ "source_mappings": []
+}

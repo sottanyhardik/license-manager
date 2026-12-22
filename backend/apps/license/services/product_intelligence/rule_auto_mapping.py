@@ -10,9 +10,10 @@ from collections import Counter
 from decimal import Decimal
 
 from apps.core.models import ItemNameModel
-from apps.license.models import LicenseImportItemsModel, SionPlanningRule
+from apps.license.models import ImportItemNameOverride, LicenseImportItemsModel, SionPlanningRule
 from apps.license.models.description_mapping import ImportItemMappingApproval as A
 from apps.license.services.product_intelligence import description_mapping as dm, import_item_approval as ia
+from apps.license.services.norm_import_mapping import configured_source_ids
 from apps.license.services.sion_rule_engine import _item_context, evaluate_expression
 
 logger = logging.getLogger(__name__)
@@ -25,6 +26,13 @@ def _matching_rule(rules, item):
                  and evaluate_expression(rule.expression, context)), None)
 
 
+def _human_protected(items) -> dict:
+    """Protected import items, except lines whose only decision is a rule-made approval (those follow the rule)."""
+    protected = ia.protected_import_item_ids(i.pk for i in items)
+    rule_made = {pk for pk, approval in ia.coverage(items).items() if approval.source == A.PLANNING_RULE}
+    return {pk: why for pk, why in protected.items() if pk not in rule_made or why not in ("approved", "cleared")}
+
+
 def _map_identity(description, hsn, item_id, user) -> str:
     """Link one (description, HSN) identity; returns the counter name. Human approvals/overrides are never changed."""
     records = ia.records_for(description, hsn)
@@ -35,20 +43,42 @@ def _map_identity(description, hsn, item_id, user) -> str:
     existing = ia.decisions_for({(description, hsn)}, active_only=False).get((description, hsn))
     if existing is not None and existing.is_active and existing.source != A.PLANNING_RULE:
         return "conflicts"  # a human decided this identity
-    todo = [r for r in records if current[r.pk] != [item_id]]
+    # The records approve() will actually touch: it skips row overrides, norm-configured and reapproval-required rows.
+    skipped = set(ImportItemNameOverride.objects.filter(import_item_id__in=current).values_list("import_item_id", flat=True))
+    skipped |= set(configured_source_ids(records))
+    eligible = [r for r in records if r.pk not in skipped and not r.mapping_reapproval_required]
+    todo = [r for r in eligible if current[r.pk] != [item_id]]
+    if not todo:
+        return "already_mapped"
     items = list(ItemNameModel.objects.prefetch_related("norms").select_related("sion_norm_class").filter(pk=item_id, is_active=True))
     if not items:
         return "errors"
-    legit, chapters = dm._legit_sions(items), dm._chapters([item_id], [r.pk for r in todo])
-    sions = dm._licence_sions(r.license_id for r in todo)
-    if any(dm._conflict(r, items, legit, chapters, sions)[0] for r in todo):
-        return "conflicts"  # SION / HSN-chapter conflict: approve() would store an approval that links nothing
+    legit, chapters = dm._legit_sions(items), dm._chapters([item_id], [r.pk for r in eligible])
+    sions = dm._licence_sions(r.license_id for r in eligible)
+    if all(dm._conflict(r, items, legit, chapters, sions)[0] for r in todo):
+        return "conflicts"  # nothing would link: approve() would store an approval that links nothing
     try:
-        ia.approve(description=description, hsn=hsn, item_id=item_id, user=user, source=A.PLANNING_RULE,
-                   expected_version=existing.version if existing else 0)
+        result = ia.approve(description=description, hsn=hsn, item_id=item_id, user=user, source=A.PLANNING_RULE,
+                            expected_version=existing.version if existing else 0)
     except (ia.ApprovalConcurrencyError, ia.MatchValidationError):
         return "conflicts"
+    if not result["applied"]:
+        return "conflicts"
     return "overridden" if any(current[r.pk] for r in todo) else "mapped"
+
+
+def _target_item_id(rule, item):
+    """Single-item rule: its Item Name. Split-by-unit-value rule: the row whose price band holds the HS-code unit price."""
+    if rule.import_item_id is not None:
+        return rule.import_item_id
+    if rule.strategy != "SPLIT_BY_UNIT_VALUE":
+        return None  # percentage / group split: left to the owner
+    price = item.hs_code.unit_price if item.hs_code_id else Decimal("0")
+    if price <= 0:
+        return None
+    rows = sorted(rule.unit_value_rows.all(), key=lambda r: r.max_unit_price)
+    # ascending by max, so a price on a shared boundary takes the lower band (the engine treats price == max as within)
+    return next((r.import_item_id for r in rows if r.min_unit_price <= price <= r.max_unit_price), None)
 
 
 def map_licence_by_rules(license_id: int, user=None) -> Counter:
@@ -58,21 +88,27 @@ def map_licence_by_rules(license_id: int, user=None) -> Counter:
                  .prefetch_related("items").order_by("pk"))
     sion_ids = set(LicenseImportItemsModel.objects.filter(license_id=license_id)
                    .values_list("license__export_license__norm_class_id", flat=True)) - {None}
-    rules = list(SionPlanningRule.objects.filter(sion_id__in=sion_ids, is_active=True).order_by("priority", "pk"))
-    protected = ia.protected_import_item_ids(i.pk for i in items)
+    rules = list(SionPlanningRule.objects.filter(sion_id__in=sion_ids, is_active=True).order_by("priority", "pk")
+                 .prefetch_related("unit_value_rows"))
+    protected = _human_protected(items)
     targets = {}
     for item in items:
         counts["evaluated"] += 1
-        if item.pk in protected or not (item.description or "").strip():
+        if not (item.description or "").strip():
             continue
         rule = _matching_rule(rules, item)
+        if item.pk in protected:
+            target = _target_item_id(rule, item) if rule else None
+            if target is not None and target not in {i.pk for i in item.items.all()}:
+                counts["manual_kept"] += 1  # a human decision disagrees with the rule: reported, never changed
+            continue
         if rule is None:
             counts["unmatched"] += 1
-        elif rule.import_item_id is None:
-            counts["multi_target"] += 1  # split / group rule: the target depends on the price band, left to the owner
+        elif (target := _target_item_id(rule, item)) is None:
+            counts["multi_target"] += 1  # percentage / group split, or no price band: left to the owner
         else:
             counts["matched"] += 1
-            targets.setdefault((item.description, ia.clean_hsn(item.hs_code.hs_code if item.hs_code_id else "")), set()).add(rule.import_item_id)
+            targets.setdefault((item.description, ia.clean_hsn(item.hs_code.hs_code if item.hs_code_id else "")), set()).add(target)
     for (description, hsn), item_ids in targets.items():
         if len(item_ids) > 1:
             counts["conflicts"] += 1  # competing rules give different targets for the same identity
@@ -83,3 +119,34 @@ def map_licence_by_rules(license_id: int, user=None) -> Counter:
             logger.exception("rule_auto_mapping_failed license=%s hsn=%s", license_id, hsn)
             counts["errors"] += 1
     return counts
+
+
+def verify_licence_mapping(license_id: int) -> dict:
+    """Phase-1 gate: re-read the database and check every rule-matched import item is linked to its rule's Item Name.
+
+    A link a human decided (approval / override / cleared) is accepted as saved. Returns ``checked``, ``verified`` and
+    the ``missing`` import item ids; planning must not start for the licence while ``missing`` is non-empty.
+    """
+    items = list(LicenseImportItemsModel.objects.filter(license_id=license_id).select_related("hs_code")
+                 .prefetch_related("items").order_by("pk"))
+    sion_ids = set(LicenseImportItemsModel.objects.filter(license_id=license_id)
+                   .values_list("license__export_license__norm_class_id", flat=True)) - {None}
+    rules = list(SionPlanningRule.objects.filter(sion_id__in=sion_ids, is_active=True).order_by("priority", "pk")
+                 .prefetch_related("unit_value_rows"))
+    protected = ia.protected_import_item_ids(i.pk for i in items)
+    checked, missing = 0, []
+    for item in items:
+        if item.pk in protected or not (item.description or "").strip():
+            continue
+        rule = _matching_rule(rules, item)
+        target = _target_item_id(rule, item) if rule else None
+        if target is None:
+            continue
+        checked += 1
+        if target in {i.pk for i in item.items.all()}:
+            continue
+        hsn = ia.clean_hsn(item.hs_code.hs_code if item.hs_code_id else "")
+        decision = ia.decisions_for({(item.description, hsn)}, active_only=False).get((item.description, hsn))
+        if not (decision is not None and decision.is_active and decision.source != A.PLANNING_RULE):
+            missing.append(item.pk)
+    return {"checked": checked, "verified": checked - len(missing), "missing": missing}

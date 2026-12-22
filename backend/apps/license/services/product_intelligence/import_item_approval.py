@@ -593,6 +593,10 @@ def approve(*, description, hsn, item_id=None, item_ids=None, user, source: str 
             action = V.CLEAR if not item_id else V.REVISE
         else:
             action = "UNCHANGED"
+        if not created and action == "UNCHANGED" and approval.source == A.PLANNING_RULE and source != A.PLANNING_RULE:
+            # A human confirming a rule-made mapping takes ownership, so a later rule change can no longer override it.
+            approval.source, approval.updated_by = source, user
+            approval.save(update_fields=["source", "updated_by", "updated_on"])
         if not created and action != "UNCHANGED":
             approval.version += 1
             approval.item_id, approval.status, approval.is_active, approval.source, approval.updated_by = item_id, status, True, source, user

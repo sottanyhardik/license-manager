@@ -80,8 +80,8 @@ export function GlobalPlanProgress({ planning }: { planning: GlobalPlanningState
                 )}
                 {job.criteria?.mapping && (
                     <dl aria-label="Automatic product mapping" className="mt-2 grid grid-cols-2 gap-2 border-t pt-2 sm:grid-cols-4 lg:grid-cols-8">
-                        {([["Import items evaluated", "evaluated"], ["Matched a rule", "matched"], ["Newly mapped", "mapped"], ["Re-pointed by rule", "overridden"], ["Already mapped", "already_mapped"],
-                            ["Overridden by rule", "overridden"], ["Conflicts (left as is)", "conflicts"], ["Unmatched", "unmatched"], ["Split/group rules", "multi_target"]] as const).map(([label, key]) => (
+                        {([["Import items evaluated", "evaluated"], ["Matched a rule", "matched"], ["Newly mapped", "mapped"], ["Already mapped", "already_mapped"],
+                            ["Overridden by rule", "overridden"], ["Conflicts (left as is)", "conflicts"], ["Kept (human decision)", "manual_kept"], ["Errors", "errors"], ["Unmatched", "unmatched"], ["Split/group rules", "multi_target"]] as const).map(([label, key]) => (
                             <div key={key}><dt className="text-xs text-muted-foreground">{label}</dt><dd className="font-semibold tabular-nums">{(() => {
                                 const n = (job.criteria!.mapping![key] ?? 0).toLocaleString();
                                 return key === "conflicts" && n !== "0"

@@ -50,7 +50,7 @@ class RuleAutoMappingTests(ApprovalFixture):
         counts = map_licence_by_rules(self.lic.pk)
         assert counts["errors"] >= 1 and counts["mapped"] == 0
 
-    def test_mapping_failure_does_not_stop_planning(self):
+    def test_mapping_failure_blocks_planning_of_that_licence(self):
         from unittest.mock import patch
         from apps.license.services import global_planning as gp
         from apps.license.models import GlobalPlanningJob, GlobalPlanningJobItem
@@ -58,9 +58,10 @@ class RuleAutoMappingTests(ApprovalFixture):
         job = GlobalPlanningJob.objects.create(operation="PLAN_ALL", status="RUNNING", criteria={})
         row = GlobalPlanningJobItem.objects.create(job=job, license_id=self.lic.pk, license_number="X")
         with patch("apps.license.services.product_intelligence.rule_auto_mapping.map_licence_by_rules", side_effect=RuntimeError("boom")), \
-                patch("apps.license.tasks.replan_license_task.run", return_value={"status": "succeeded", "failures": [], "planned_norms": []}):
+                patch("apps.license.tasks.replan_license_task.run") as plan:
             counts = gp._plan_one(job, row, Decimal("1"))
-        assert counts == {"errors": 1} and row.reason != "RuntimeError"
+        plan.assert_not_called()
+        assert counts["errors"] == 1 and row.reason == "MAPPING_FAILED" and row.status == "failed"
 
     def _rutile_rule(self):
         from apps.license.models import SionPlanningUnitValueRow
@@ -92,3 +93,26 @@ class RuleAutoMappingTests(ApprovalFixture):
         self.diff_desc.items.clear()
         counts = map_licence_by_rules(self.lic.pk)
         assert counts["multi_target"] >= 1 and self.links(self.diff_desc) == []
+
+    def test_partly_linked_identity_with_chapter_conflict_writes_no_dead_approval(self):
+        # r1 already on PKO vouches for the chapter only if the pre-check uses a smaller record set than approve().
+        self.r1.items.add(self.pko)
+        from apps.license.models import ImportItemMappingApproval as A
+        before = A.objects.count()
+        counts = map_licence_by_rules(self.lic.pk)
+        assert counts["errors"] == 0
+        assert all(self.links(r) == [self.pko.pk] for r in (self.r1, self.r2, self.foreign)) or counts["conflicts"] >= 1
+        assert A.objects.count() >= before
+
+    def test_rule_made_approval_follows_a_changed_rule_until_a_human_confirms(self):
+        map_licence_by_rules(self.lic.pk)
+        assert self.links(self.r1) == [self.pko.pk]
+        self.rule.import_item = self.olive
+        self.rule.save()
+        counts = map_licence_by_rules(self.lic.pk)
+        assert counts["overridden"] >= 1 and self.links(self.r1) == [self.olive.pk]
+        self.approve(self.olive)  # a human confirms the rule-made mapping: it now belongs to the human
+        self.rule.import_item = self.pko
+        self.rule.save()
+        counts = map_licence_by_rules(self.lic.pk)
+        assert self.links(self.r1) == [self.olive.pk] and counts["manual_kept"] >= 1

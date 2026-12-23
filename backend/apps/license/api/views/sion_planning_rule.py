@@ -336,6 +336,18 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
             except Exception as exc:
                 return Response({"expression": getattr(exc, "messages", [str(exc)])}, status=status.HTTP_400_BAD_REQUEST)
         with transaction.atomic():
+            if product_id == parent_id:  # the group parent's own Link rule
+                from apps.core.models import ItemNameNormMembership
+                group = ItemNameNormMembership.objects.select_for_update().filter(norm_id=sion_id, parent_id=parent_id, is_active=True).first()
+                if group is None:
+                    return Response({"detail": "Save the rule first."}, status=status.HTTP_404_NOT_FOUND)
+                if group.match_expression != expression:
+                    group.match_expression = expression
+                    group.modified_by = request.user
+                    group.save(update_fields=["match_expression", "modified_by", "modified_on"])
+                    self._audit("RULE_UPDATED", sion_id=sion_id, extra={"parent_link_rule": {"parent": parent_id}})
+                    self._apply_on_save(sion_id)
+                return Response({"product": product_id, "expression": group.match_expression})
             member = ItemNameChildMembership.objects.select_for_update().filter(
                 is_active=True, product_id=product_id, norm_parent__is_active=True,
                 norm_parent__norm_id=sion_id, norm_parent__parent_id=parent_id,
@@ -441,20 +453,22 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
             if not rule.is_active:
                 SionRulePriorityService.normalize(rule.sion_id)
             if rule.strategy == "STANDARD" and rule.import_item_id:
-                from apps.license.services.group_membership_sync import sync_group_members
+                from apps.license.services.group_membership_sync import sync_group_members, sync_parent_condition
                 sync_group_members(rule.sion, rule.import_item, serializer.validated_data.get("group_members"), request.user,
                                    serializer.validated_data.get("group_member_conditions"))
+                sync_parent_condition(rule.sion, rule.import_item, serializer.validated_data, request.user)
             if unit_value_rows is not None:
                 rule.unit_value_rows.all().delete()
                 for row_data in unit_value_rows:
                     rule.unit_value_rows.create(**row_data)
             if percentage_rows is not None:
-                from apps.license.services.group_membership_sync import split_group_members, sync_group_members
+                from apps.license.services.group_membership_sync import split_group_members, sync_group_members, sync_parent_condition
                 rule.percentage_rows.all().delete()
                 for row_data in percentage_rows:
                     fields, members = split_group_members(row_data)
                     row = rule.percentage_rows.create(**fields)
                     sync_group_members(rule.sion, row.import_item, members, request.user, row_data.get("group_member_conditions"))
+                    sync_parent_condition(rule.sion, row.import_item, row_data, request.user)
         event = (
             "RULE_DEACTIVATED" if not rule.is_active
             else "RULE_ACTIVATED" if not was_active

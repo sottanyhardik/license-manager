@@ -18,6 +18,7 @@ def split_group_members(row_data):
     """(row fields without group_members, member item list or None when not supplied)."""
     fields = dict(row_data)
     fields.pop("group_member_conditions", None)  # read from ``row_data`` by the caller
+    fields.pop("group_parent_condition", None)
     return fields, fields.pop("group_members", None)
 
 
@@ -82,3 +83,24 @@ def sync_group_members(sion, parent, members, user=None, conditions=None):
             ItemNameChildMembership.objects.create(norm_parent=existing, product=product, is_active=True, match_expression=conditions.get(pk),
                                                    created_by=user, modified_by=user)
             logger.info("planning_group_member added sion=%s parent=%s product=%s", sion.pk, parent.pk, pk)
+
+
+def sync_parent_condition(sion, parent, data, user=None):
+    """Save the group parent's own Link rule when ``data`` carries ``group_parent_condition`` (empty/None = always link).
+
+    Stored on the norm membership; creating the (childless) membership only when a rule is actually set.
+    """
+    if parent is None or "group_parent_condition" not in data:
+        return
+    expression = data["group_parent_condition"] or None
+    membership = ItemNameNormMembership.objects.filter(norm=sion, parent=parent).first()
+    if membership is None:
+        if not expression:
+            return
+        membership = ItemNameNormMembership(norm=sion, parent=parent, is_active=True, created_by=user)
+    if membership.pk and membership.match_expression == expression and membership.is_active:
+        return
+    membership.match_expression = expression
+    membership.is_active = True if expression else membership.is_active
+    membership.modified_by = user
+    membership.save()

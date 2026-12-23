@@ -18,6 +18,8 @@ export type RuleAllocationStrategy = {
     group_member_names?: string[];
     /** {member id: match tree}: the member is linked only when the import line matches it (empty = always). */
     group_member_conditions?: Record<string, RuleGroup>;
+    /** The main item's own Link rule (null/absent = always linked). */
+    group_parent_condition?: RuleGroup | null;
     unit_value_rows?: UnitValueRow[];
     percentage_rows?: PercentageRow[];
     config?: SplitAllocationConfig | Record<string, unknown>;
@@ -47,6 +49,7 @@ export type PercentageRow = {
     group_member_names?: string[];
     /** {member id: match tree}: the member is linked only when the import line matches it (empty = always). */
     group_member_conditions?: Record<string, RuleGroup>;
+    group_parent_condition?: RuleGroup | null;
 };
 
 export type SionPlanningRule = {
@@ -65,6 +68,7 @@ export type SionPlanningRule = {
     group_member_names?: string[];
     /** {member id: match tree}: the member is linked only when the import line matches it (empty = always). */
     group_member_conditions?: Record<string, RuleGroup>;
+    group_parent_condition?: RuleGroup | null;
     standard_item_name?: string | null;
     unit_value_rows?: UnitValueRow[];
     percentage_rows?: PercentageRow[];

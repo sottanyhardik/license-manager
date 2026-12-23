@@ -111,6 +111,23 @@ def _members(rule, parent_id, item) -> list:
     return [i for i, e in cache[parent_id] if i != parent_id and (not e or evaluate_expression(e, ctx))]
 
 
+def _parent_follows(rule, parent_id, item) -> bool:
+    """The group parent's own Link rule: the parent is linked to the line only when it matches (no rule = always)."""
+    cache = rule.__dict__.setdefault("_parent_rules", {})
+    if parent_id not in cache:
+        from apps.core.models import ItemNameNormMembership
+        cache[parent_id] = (ItemNameNormMembership.objects.filter(norm_id=rule.sion_id, parent_id=parent_id, is_active=True)
+                            .values_list("match_expression", flat=True).first())
+    expression = cache[parent_id]
+    return not expression or evaluate_expression(expression, _item_context(item, Decimal("0")))
+
+
+def _with_parent(rule, parent_id, item) -> tuple:
+    """(parent if it follows this line, its members that follow it)."""
+    members = _members(rule, parent_id, item)
+    return (parent_id, *members) if _parent_follows(rule, parent_id, item) else tuple(members)
+
+
 def _target_ids(rule, item) -> tuple:
     """Item Names a matched rule links to the line (configured on the rule, never derived from its name).
 
@@ -119,10 +136,10 @@ def _target_ids(rule, item) -> tuple:
     links read as "Unmapped Item" in the pivot; the planner still splits across the price rows). No Item Name: () = owner.
     """
     if rule.import_item_id is not None:
-        return (rule.import_item_id, *_members(rule, rule.import_item_id, item))
+        return _with_parent(rule, rule.import_item_id, item)
     if rule.strategy == "SPLIT_BY_PERCENT":
         rows = sorted((r for r in rule.percentage_rows.all() if r.import_item_id), key=lambda r: (-r.percentage, r.priority, r.pk))
-        return tuple(dict.fromkeys(i for r in rows for i in (r.import_item_id, *_members(rule, r.import_item_id, item))))
+        return tuple(dict.fromkeys(i for r in rows for i in _with_parent(rule, r.import_item_id, item)))
     if rule.strategy != "SPLIT_BY_UNIT_VALUE":
         return ()
     rows = sorted((r for r in rule.unit_value_rows.all() if r.import_item_id),

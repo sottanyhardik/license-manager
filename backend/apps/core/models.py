@@ -432,6 +432,9 @@ class ItemNameNormMembership(AuditModel):
     norm = models.ForeignKey("core.SionNormClassModel", on_delete=models.PROTECT)
     parent = models.ForeignKey(ItemNameModel, on_delete=models.PROTECT, related_name="norm_memberships")
     is_active = models.BooleanField(default=True)
+    # The group parent's own Link rule (sion_rule_engine format): rule-driven mapping links the parent to a line only when it
+    # matches; empty = always (the parent's link was unconditional before this field existed).
+    match_expression = models.JSONField(null=True, blank=True)
 
     class Meta:
         constraints = [

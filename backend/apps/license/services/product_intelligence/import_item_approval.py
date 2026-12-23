@@ -431,6 +431,21 @@ def _current_links(pks) -> dict[int, list[int]]:
     return out
 
 
+def _skipped_source_reason(source_id) -> str:
+    """Why a description approval wrote nothing for this source line (it is skipped, never silently 'protected')."""
+    from apps.license.services.norm_import_mapping import configured_source_ids
+
+    record = LicenseImportItemsModel.objects.filter(pk=source_id).first()
+    if record is not None and ImportItemNameOverride.objects.filter(import_item_id=source_id).exists():
+        return "The source has a protected row override (Licence detail → Import Items); change it there."
+    if record is not None and source_id in configured_source_ids([record]):
+        return ("This licence's norm is governed by planning groups, so its lines are mapped through the norm workflow "
+                "(confirm the line's norm parent) or by a planning rule, not by a description approval.")
+    if record is not None and record.mapping_reapproval_required:
+        return "This source line is waiting for re-approval; re-approve it first."
+    return "Nothing was changed for this source line."
+
+
 def _apply_records(approval: ImportItemMappingApproval, records: list, *, user, plan_impact: bool = True, change_detail: dict | None = None, extend_sion=False, confirm_ids=(), allow_new_hsn_chapter=False, norm_override=False) -> dict:
     """REPLACE the records' links with the approval's (one Item Name, or none). Caller holds the transaction and has locked
     the approval then the records. Overridden records are skipped; conflicting records are left unchanged and reported."""
@@ -635,9 +650,9 @@ def approve(*, description, hsn, item_id=None, item_ids=None, user, source: str 
         if workspace_source and source_id not in result["affected_record_ids"] and not (
                 result["applied"] or result["reapproved_ids"]
                 or (workspace_members is not None and result["affected_record_ids"])):
-            reason = next((conflict["reason"] for conflict in result["conflict_details"]
-                           if conflict["import_item_id"] == source_id), "The source has a protected row override.")
-            raise MatchValidationError(reason)
+            raise MatchValidationError(next(
+                (conflict["reason"] for conflict in result["conflict_details"] if conflict["import_item_id"] == source_id),
+                _skipped_source_reason(source_id)))
         detail = {"source": source, "item_ids": ids, "previous_item_ids": previous_ids,
                   "description": description, "hsn_code": hsn,
                   "source_item_ids": sorted(confirm_ids), "reapproved_ids": result["reapproved_ids"],

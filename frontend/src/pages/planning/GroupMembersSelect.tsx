@@ -20,6 +20,10 @@ interface Props {
   /** Per-member match tree; a member without one is always linked with the group. */
   conditions?: Record<string, RuleGroup>;
   onConditions?: (next: Record<string, RuleGroup>) => void;
+  /** The row item's own Link rule (the group's main item); empty = always linked. */
+  parentLabel?: string;
+  parentCondition?: RuleGroup | null;
+  onParentCondition?: (next: RuleGroup | null) => void;
   /** Saves each member's Link rule on its own as it is entered (once complete); members saved on the rule only. */
   autosave?: { sion: number; parent: number };
 }
@@ -37,27 +41,30 @@ async function searchItemNames(search: string): Promise<Option[]> {
 }
 
 /** Extra items that form one shared pool with the row's item (their usage counts against the row). */
-export function GroupMembersSelect({ value, names = [], onChange, excludeIds = [], disabled = false, ariaLabel = "Group members", conditions = {}, onConditions, autosave }: Props) {
+export function GroupMembersSelect({ value, names = [], onChange, excludeIds = [], disabled = false, ariaLabel = "Group members", conditions = {}, onConditions, autosave, parentLabel, parentCondition, onParentCondition }: Props) {
   const selected: Option[] = value.map((id, i) => ({ value: id, label: names[i] ?? String(id) }));
   const [status, setStatus] = useState<Record<string, SaveState>>({});
   const lastSaved = useRef<Record<string, string>>({});
   const seen = useRef(false);
-  const serialized = JSON.stringify(conditions);
+  const serialized = JSON.stringify([conditions, parentCondition ?? null]);
   useEffect(() => {
     if (!autosave || disabled) return;
     if (!seen.current) {  // the rule as loaded is already saved
       seen.current = true;
       lastSaved.current = Object.fromEntries(Object.entries(conditions).map(([k, v]) => [k, JSON.stringify(v)]));
+      if (parentCondition) lastSaved.current.parent = JSON.stringify(parentCondition);
       return;
     }
     const timer = setTimeout(() => {
-      for (const m of value) {
-        const key = String(m);
-        const tree = conditions[key];
+      const targets: { key: string; id: number; tree?: RuleGroup | null }[] = [
+        ...(onParentCondition ? [{ key: "parent", id: autosave.parent, tree: parentCondition }] : []),
+        ...value.map((m) => ({ key: String(m), id: m, tree: conditions[String(m)] })),
+      ];
+      for (const { key, id, tree } of targets) {
         const text = tree ? JSON.stringify(tree) : "";
         if ((lastSaved.current[key] ?? "") === text || (tree && !isComplete(tree))) continue;
         setStatus((prev) => ({ ...prev, [key]: "saving" }));
-        saveMemberLinkRule(autosave.sion, autosave.parent, m, tree ?? null)
+        saveMemberLinkRule(autosave.sion, autosave.parent, id, tree ?? null)
           .then(() => { lastSaved.current[key] = text; setStatus((prev) => ({ ...prev, [key]: "saved" })); })
           .catch((e) => setStatus((prev) => ({ ...prev, [key]: e?.response?.data?.detail || "Not saved; use Save Changes" })));
       }
@@ -80,6 +87,24 @@ export function GroupMembersSelect({ value, names = [], onChange, excludeIds = [
         placeholder="Add items that share this row's pool..."
         noOptionsMessage={() => "No matching items"}
       />
+      {onParentCondition && (() => {
+        const tree = parentCondition;
+        return (
+          <div className="mt-2 rounded-md border border-border/70 p-2">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-medium">{`Link rule · ${parentLabel || "main item"}`}</span>
+              {tree
+                ? <button type="button" disabled={disabled} className="text-muted-foreground underline" onClick={() => onParentCondition(null)}>Always add</button>
+                : <button type="button" disabled={disabled} className="text-primary underline"
+                    onClick={() => onParentCondition({ operator: "OR", conditions: [emptyRuleCondition()] })}>Add only when it matches…</button>}
+            </div>
+            {tree
+              ? <div className="mt-2"><ExpressionTreeEditor group={tree} onChange={(next) => onParentCondition(next)} /></div>
+              : <p className="text-[10px] text-muted-foreground">The main item is linked to every line this rule matches.</p>}
+            {autosave && status.parent && <p role="status" className="mt-1 text-[10px] text-muted-foreground">{status.parent === "saving" ? "Saving…" : status.parent === "saved" ? "Saved" : status.parent}</p>}
+          </div>
+        );
+      })()}
       {onConditions && selected.map((m) => {
         const key = String(m.value);
         const tree = conditions[key];

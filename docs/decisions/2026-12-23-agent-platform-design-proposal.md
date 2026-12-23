@@ -1,6 +1,12 @@
 # Agent platform — design proposal (NOT approved, nothing built)
 
-Status: **proposed** · 2026-12-23 · branch `feature/v5` · owner decision needed before any code.
+Status: **proposed; two owner decisions recorded (2026-12-23), build not yet authorised** · branch `feature/v5`.
+
+## Owner decisions so far
+
+1. **Deterministic agents only (Option A).** No LLM, no `anthropic`/`openai` dependency, no data leaves the system. Option B is out of scope; the data-fields question (§9 Q4) is therefore moot.
+2. **Map to existing roles.** No new agent groups: the `AGENT_ADMIN`, `AGENT_APPROVER`, `AGENT_USER` and `AGENT_AUDITOR` groups below are withdrawn; §4 is rewritten to use `ROLE_CODES` only.
+3. Still open: §9 Q3 (drop QA/Database/Security/Developer and DGFT agents from the product) and Q5 (is it wanted now). **No phase starts until the owner says so.**
 Source: owner's master prompt, Parts 4–8 (multi-user agent system, specialist agents, Agent Control Center).
 Scope rule (`CLAUDE.md` §2a): no code, dependency or infrastructure until the owner approves the options below.
 
@@ -22,7 +28,7 @@ Consequence: the prompt's "specialist agents" map **1:1 onto roles that already 
 | Option | What it is | New dependency | Risk |
 |---|---|---|---|
 | **A. Deterministic "agents" (recommended first step)** | Named, permissioned *workflows* over existing services: e.g. Planning Agent = preview planning + conflict report; CIF Auditor = recompute balances and flag over-allocation; Reconciliation Agent = BOE/invoice matcher. Python code, no LLM. Queued on Celery, logged, approval-gated. | none | low; fully testable and reproducible |
-| B. LLM-backed agents | Same workflows plus an LLM (Anthropic API) that reads results, explains and proposes changes via a **tool allow-list** (read-only tools by default). | `anthropic` SDK, API key management, cost controls | data leaves the system; non-deterministic; prompt-injection through licence text/BOE descriptions |
+| B. LLM-backed agents (**out of scope, owner decision**) | Same workflows plus an LLM (Anthropic API) that reads results, explains and proposes changes via a **tool allow-list** (read-only tools by default). | `anthropic` SDK, API key management, cost controls | data leaves the system; non-deterministic; prompt-injection through licence text/BOE descriptions |
 | C. Embed Claude Code agents | Run the developer roster against production data. | — | **Rejected**: developer tooling, unbounded permissions, no tenant isolation. |
 
 Proposal: build **A**; make B an opt-in per-agent `runner` behind the same interface, only after A is in use and the owner approves the data-handling policy.
@@ -45,19 +51,21 @@ agents/
 
 ## 4. Multi-user isolation and roles
 
-The prompt's roles (Super Admin, Admin, Manager, Operator, Auditor) **do not match the existing role model** (domain roles such as `LICENSE_MANAGER`). Proposal: do **not** add a parallel role system; map them onto the existing groups and add three agent-specific groups:
+The prompt's roles (Super Admin, Admin, Manager, Operator, Auditor) **do not match the existing role model** (domain roles such as `LICENSE_MANAGER`). Decided: no parallel role system and no new groups; agent permissions derive from the existing roles:
 
-| Prompt role | Mapping |
+| Capability | Existing role required (no new groups) |
 |---|---|
+| Run an agent task | The domain role of the data it reads: `LICENSE_VIEWER`+ (licences/planning), `BOE_VIEWER`+ , `ALLOTMENT_VIEWER`+, `TRADE_VIEWER`+; the task refuses to start if the owner lacks the role for any tool it needs |
+| Approve a proposal (`WRITE`) | The matching `*_MANAGER` role (e.g. `LICENSE_MANAGER` for planning proposals), and a **different user** from the requester |
+| See other users' activity / enable or disable agents | `USER_MANAGER` (admin view); superuser unchanged |
+| Read-only audit of all agent activity | `REPORT_VIEWER` (no run, no approve) |
 | Super Admin | Django superuser (unchanged) |
-| Admin | `USER_MANAGER` + new `AGENT_ADMIN` (enable/disable agents, view all activity) |
-| Manager | domain `*_MANAGER` roles + new `AGENT_APPROVER` (approve proposals within their domain) |
-| Operator | domain `*_VIEWER`/`*_MANAGER` + new `AGENT_USER` (create tasks) |
-| Auditor | `REPORT_VIEWER` + new `AGENT_AUDITOR` (read-only over all activity, cannot run tasks) |
 
-- Every `AgentSession`, `AgentTask`, `AgentTaskEvent` carries `owner` (FK user). Querysets are filtered by owner unless the caller holds `AGENT_ADMIN`/`AGENT_AUDITOR`; there is **no** cross-user read path for private conversation history.
+The prompt's five-role scheme (Super Admin, Admin, Manager, Operator, Auditor) maps as: Super Admin = superuser, Admin = `USER_MANAGER`, Manager = `*_MANAGER`, Operator = `*_VIEWER`, Auditor = `REPORT_VIEWER`.
+
+- Every `AgentSession`, `AgentTask`, `AgentTaskEvent` carries `owner` (FK user). Querysets are filtered by owner unless the caller holds `USER_MANAGER` (admin view) or `REPORT_VIEWER` (read-only audit); there is **no** cross-user read path for private conversation history.
 - An agent runs **with its owner's effective permissions** (never more): its tools call services with the owner's permission check, so a Viewer cannot obtain data through an agent that they cannot see in the UI.
-- "Shared company-level knowledge" = a read-only `AgentKnowledge` table (curated rules/decisions, e.g. `docs/decisions/*`), writable only by `AGENT_ADMIN`; org/company scoping follows the existing company FK pattern. Concurrency: one active task per `(agent, target licence/norm)` via a DB lock row (`select_for_update`), same as the planning job lock.
+- "Shared company-level knowledge" = a read-only `AgentKnowledge` table (curated rules/decisions, e.g. `docs/decisions/*`), writable only by `USER_MANAGER` / superuser; org/company scoping follows the existing company FK pattern. Concurrency: one active task per `(agent, target licence/norm)` via a DB lock row (`select_for_update`), same as the planning job lock.
 - Audit log: append-only `AgentTaskEvent` (who, which agent, tool, inputs hash, outcome, approver). No delete API.
 
 ## 5. Specialist agents — realistic first set
@@ -74,11 +82,11 @@ From the 10 in the prompt, only those with a deterministic backing service today
 
 ## 6. Approval gates (hard rules, enforced in code, covered by tests)
 
-Never executable by an agent, regardless of role: Plan All / global replan, migrations, deletes or bulk updates, changing planning rules (business rules), changing users/permissions, DGFT submissions. These exist only as `FORBIDDEN` tools. `WRITE` tools require an `AgentApproval` by a different user holding `AGENT_APPROVER`, store the exact payload approved, and execute that payload only (no re-planning after approval).
+Never executable by an agent, regardless of role: Plan All / global replan, migrations, deletes or bulk updates, changing planning rules (business rules), changing users/permissions, DGFT submissions. These exist only as `FORBIDDEN` tools. `WRITE` tools require an `AgentApproval` by a different user holding the matching `*_MANAGER` role, store the exact payload approved, and execute that payload only (no re-planning after approval).
 
 ## 7. Agent Control Center (frontend)
 
-New route `/agents` (gated by `AGENT_USER`+): tabs **Tasks** (running/completed/failed, dependencies), **Approvals** (review diff/proposal → approve/reject), **Agents** (enabled/idle/busy; start/pause only for `AGENT_ADMIN`), **Activity** (event log, per-user for admins/auditors), **Usage** (task counts/durations; token usage only when option B exists). Reuse `DataTable`, shadcn, TanStack Query polling (SSE only if polling proves insufficient).
+New route `/agents` (gated by the domain `*_VIEWER` roles; admin tabs by `USER_MANAGER`): tabs **Tasks** (running/completed/failed, dependencies), **Approvals** (review diff/proposal → approve/reject), **Agents** (enabled/idle/busy; start/pause only for `USER_MANAGER`), **Activity** (event log, per-user for admins/auditors), **Usage** (task counts/durations; no token usage: there is no LLM). Reuse `DataTable`, shadcn, TanStack Query polling (SSE only if polling proves insufficient).
 
 ## 8. Phased plan (each phase ends in tests + owner sign-off)
 
@@ -88,14 +96,14 @@ New route `/agents` (gated by `AGENT_USER`+): tabs **Tasks** (running/completed/
 | 1 | `agents` app: models, registry, runner, event log, owner isolation, approval model | isolation (user A cannot read B), permission inheritance, forbidden-tool test, idempotency, stale-task reaper |
 | 2 | CIF Balance Auditor + Planning (preview) + Reconciliation agents; Supervisor DAG | agent output schemas; no writes; deterministic fixtures |
 | 3 | Control Center UI | vitest + Playwright for task → approval flow |
-| 4 (optional, needs separate approval) | LLM runner (option B) | prompt-injection tests, tool allow-list, cost caps |
+| ~~4~~ | ~~LLM runner~~ — dropped by the owner decision | — |
 
 ## 9. Risks and open questions for the owner
 
-1. **Option A vs B** — are LLM-backed agents wanted, given licence/BOE data would be sent to an external API? (No dependency is added until you decide.)
-2. **Role mapping** (§4) — accept mapping onto existing groups, or do you want separate agent roles?
+1. ~~Option A vs B~~ — **decided: A, deterministic only.**
+2. ~~Role mapping~~ — **decided: existing roles only (§4).**
 3. **Scope** — drop QA/Database/Security/Developer agents from the product (keep them as dev tooling)? Drop DGFT automation from this project?
-4. **Business data in prompts** — if B: which fields may leave the system (PII, party names, rates)?
+4. ~~Business data in prompts~~ — moot (no LLM).
 5. **Cost/ownership** — the platform is a new subsystem to maintain (≈ 6 models, 1 Celery task family, 1 UI section); confirm it is wanted before the ERP/accounting backlog.
 
 No code, migration, dependency or Plan All has been touched for this proposal.

@@ -569,7 +569,8 @@ export default function MasterList() {
         queryKey: ['entity-list', entityName, queryParams],
         queryFn: async ({ signal }) => {
             if (entityName === 'bill-of-entries') {
-                return boeApi.fetchBOEList(queryParams);
+                // "Has Invoice No." = All is an empty filter; the server treats an absent value as "No", which hid invoiced BOEs.
+                return boeApi.fetchBOEList(queryParams.is_invoice ? queryParams : { ...queryParams, is_invoice: 'all' });
             }
             let apiPath: string;
             if (entityName === 'licenses' || entityName === 'allotments' || entityName === 'trades') {

@@ -82,6 +82,7 @@ export default function ImportItemNameCell({
                     portalMenu
                     onChange={(id, name) => { onDraft(id, name ?? null); setEditing(false); }}
                 />
+
             </div>
         );
     }
@@ -99,44 +100,34 @@ export default function ImportItemNameCell({
         content = <Badge variant="secondary" title="Deliberately cleared — distinct from Not Mapped">Cleared</Badge>;
     } else if (status === "MULTIPLE") {
         // Always list every linked Item Name; an unapproved set keeps the warning colour and the tooltip.
-        content = <span className="flex flex-wrap gap-1">{shownItems.map((item) => <Badge key={item.id} variant={approvedNames ? "secondary" : "warning"}>{item.name}</Badge>)}</span>;
+        content = <span className="flex flex-wrap items-center gap-1">{shownItems.map((item) => <Badge key={item.id} variant={approvedNames ? "secondary" : "warning"}>{item.name}</Badge>)}</span>;
     } else if (status === "CONFLICT") {
         content = <Badge variant="destructive" title={row.note}>Conflict{row.note ? `: ${row.note}` : ""}</Badge>;
     } else {
-        content = <span className="max-w-[200px] truncate">{shownName}</span>;
+        content = <span className="max-w-[200px] truncate text-xs">{shownName}</span>;
     }
 
     const notVerified = !dirty && /not verified/i.test(row.note) && status !== "CONFLICT";
 
-    const approval = row.approval;
-    const approvalChip = !dirty && approval && !row.overridden ? (
-        <Badge
-            variant="success"
-            className="text-[10px]"
-            title={`Version ${approval.version} · ${approval.records} record${approval.records === 1 ? "" : "s"} on ${approval.licences} licence${approval.licences === 1 ? "" : "s"}${approval.updated_by ? ` · ${approval.updated_by}` : ""}`}
-        >
-            {approval.status === "USER_APPROVED_CLEAR" ? "Cleared · approved" : "Approved"} v{approval.version}
-        </Badge>
-    ) : null;
-
     const body = (
         <>
-            {content}
-            {dirty && <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">● Unsaved</span>}
-            {notVerified && <span className="text-[10px] text-muted-foreground" title={row.note}>Not verified</span>}
-            {approvalChip}
-            {!dirty && row.source && !(row.source === "APPROVAL" && approvalChip) && (
-                <Badge variant={row.source === "OVERRIDE" ? "info" : "outline"} className="text-[10px]">{SOURCE_LABEL[row.source]}</Badge>
-            )}
+            <span className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">{content}</span>
+            {dirty && <span className="text-xs font-semibold text-amber-600 dark:text-amber-400">● Unsaved</span>}
+            {notVerified && <span className="text-xs text-muted-foreground" title={row.note}>Not verified</span>}
+            <span className="flex shrink-0 items-center gap-1.5">
+                {!dirty && row.source && row.source !== "APPROVAL" && (
+                    <Badge variant={row.source === "OVERRIDE" ? "info" : "outline"} className="text-xs">{SOURCE_LABEL[row.source]}</Badge>
+                )}
+            </span>
         </>
     );
 
     return (
-        <div className={cn("flex flex-wrap items-center gap-1.5", dirty && "rounded bg-amber-50 px-1 dark:bg-amber-950/30")}>
+        <div className={cn("flex flex-wrap items-center justify-between gap-1.5", dirty && "rounded bg-amber-50 px-1 dark:bg-amber-950/30")}>
             {follows ? (
                 <span className="flex min-w-0 items-center gap-1.5 text-muted-foreground" title={`Will follow the change on “${followsLabel}” (same Description + HSN)`}>
                     {body}
-                    <Badge variant="info" className="text-[10px]">will follow</Badge>
+                    <Badge variant="info" className="text-xs">will follow</Badge>
                 </span>
             ) : canEdit ? (
                 <button
@@ -146,16 +137,16 @@ export default function ImportItemNameCell({
                     aria-label={`Edit Item Name for ${label}`}
                     disabled={saving}
                     onClick={() => setEditing(true)}
-                    className="flex min-w-0 items-center gap-1.5 rounded px-1 py-0.5 text-left outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/40"
+                    className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1 py-0.5 text-left outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/40"
                 >
                     {body}
                 </button>
             ) : (
-                <span className="flex min-w-0 items-center gap-1.5" title={tooltip}>{body}</span>
+                <span className="flex min-w-0 flex-1 items-center gap-1.5" title={tooltip}>{body}</span>
             )}
-            {saving && <span className="inline-flex items-center gap-1 text-[10px] text-muted-foreground"><Loader2 className="size-3 animate-spin" /> Saving…</span>}
+            {saving && <span className="inline-flex items-center gap-1 text-xs text-muted-foreground"><Loader2 className="size-3 animate-spin" /> Saving…</span>}
             {dirty && canEdit && onScope && (
-                <div role="group" aria-label={`Scope for ${label}`} className="flex items-center gap-0.5 text-[10px]">
+                <div role="group" aria-label={`Scope for ${label}`} className="flex items-center gap-0.5 text-xs">
                     {([["global", "All matching records", "Applies to every import item on every licence with the same Description + HSN"],
                         ["record", "This record only", "Keeps an exception for this import item only (beats the global decision)"]] as const).map(([value, text, hint]) => {
                         const pressed = draft.scope === value;
@@ -178,8 +169,8 @@ export default function ImportItemNameCell({
                     })}
                 </div>
             )}
-            {conflict && <span className="text-[10px] font-semibold text-destructive">Changed by someone else</span>}
-            <Button type="button" variant="ghost" size="icon" className="size-6" onClick={onHistory} aria-label={`Item Name history for ${label}`} title="History">
+            {conflict && <span className="text-xs font-semibold text-destructive">Changed by someone else</span>}
+            <Button type="button" variant="ghost" size="icon" className="size-6 shrink-0" onClick={onHistory} aria-label={`Item Name history for ${label}`} title="History">
                 <History className="size-3.5" />
             </Button>
             {canEdit && row.overridden && row.description_mapping && !dirty && (

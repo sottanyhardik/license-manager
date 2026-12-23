@@ -223,7 +223,6 @@ describe("ItemsTab Item Name column", () => {
         setup();
         expect(await screen.findByText("Zinc")).toBeVisible();
         expect(screen.getByText("Tin")).toBeVisible();
-        expect(screen.getByText("Approved v3")).toBeVisible();
     });
 
     it("sends expected_approval_version for an approved row", async () => {
@@ -234,7 +233,6 @@ describe("ItemsTab Item Name column", () => {
         });
         setup();
         await screen.findByText("Zinc");
-        expect(screen.getByText("Approved v3")).toHaveAttribute("title", expect.stringContaining("5 records on 2 licences"));
         h.post.mockResolvedValue(saveResponse);
         await user.click(editBtn(1));
         await user.click(screen.getByText("pick-steel"));
@@ -265,7 +263,6 @@ describe("ItemsTab Item Name column", () => {
         setup();
         await screen.findByText("Zinc");
         expect(screen.getByText("Cleared")).toBeInTheDocument();
-        expect(screen.getByText("Cleared · approved v1")).toBeInTheDocument();
         expect(screen.queryByText("Not Mapped")).toBeNull();
     });
 });

@@ -363,3 +363,54 @@ class TestSplitByPercentageStrategy:
         rows = api_response.data.get("results", api_response.data)
         assert {row["planning_item_name"] for row in rows} == set(plans)
         assert all(not row["planning_item_name"].startswith("Split ") for row in rows)
+
+
+def test_split_pair_is_saved_with_zero_cif_when_an_earlier_rule_used_all_the_cif(split_percent_setup):
+    """Owner 2026-12-23: both shares stay as 0 qty / 0 CIF lines (no consumption, no duplicates on a re-run)."""
+    from apps.core.models import ItemNameModel
+
+    setup = split_percent_setup
+    split_rule, _rows = make_split_percent_rules(setup["sion"])
+    split_rule.priority = 2
+    split_rule.expression = {"operator": "AND", "conditions": [{"field": "PRODUCT_DESCRIPTION", "comparator": "CONTAINS", "value": "OIL"}]}
+    split_rule.save()
+    flavour, _ = ItemNameModel.objects.get_or_create(name="FLAVOUR_Z", defaults={"is_active": True})
+    SionPlanningRule.objects.create(
+        sion=setup["sion"], name="FLAVOUR", expression={"operator": "AND", "conditions": [
+            {"field": "PRODUCT_DESCRIPTION", "comparator": "CONTAINS", "value": "FLAVOUR"}]},
+        max_unit_price=Decimal("50.00"), unit="KG", priority=1, is_active=True, strategy="STANDARD", import_item=flavour)
+    licence = LicenseDetailsModel.objects.create(
+        exporter=setup["company"], license_number="TEST-SPLIT-EXHAUSTED", license_date=date.today(),
+        license_expiry_date=date.today() + timedelta(days=30))
+    LicenseExportItemModel.objects.create(license=licence, norm_class=setup["sion"], cif_fc=Decimal("1000"))
+    hs = HSCodeModel.objects.create(hs_code="1511.12", product_description="oil", unit="KG")
+    LicenseImportItemsModel.objects.create(license=licence, serial_number=1, hs_code=hs, description="FOOD FLAVOUR", unit="KG",
+                                           quantity=Decimal("1000"), available_quantity=Decimal("1000"))
+    LicenseImportItemsModel.objects.create(license=licence, serial_number=2, hs_code=hs, description="EDIBLE OIL", unit="KG",
+                                           quantity=Decimal("10000"), available_quantity=Decimal("10000"))
+
+    for _ in range(2):  # repeated Plan All must not duplicate
+        execute_auto_plan(setup["client"], licence, sion_id=setup["sion"].pk, company_id=setup["company"].pk)
+        plans = LicenseItemPlan.objects.filter(license=licence)
+        zero = plans.filter(planning_rule_id=split_rule.pk)
+        assert sorted(p.item_name.name for p in zero) == ["OLIVE_OIL", "PKO"]
+        assert all(p.planned_quantity == 0 and p.planned_cif_fc == 0 for p in zero)
+        assert {Decimal(p.allocation_provenance["percentage"]) for p in zero} == {Decimal("50")}
+        assert {p.allocation_provenance["zero_share_reason"] for p in zero} == {"WATERFALL_CIF_EXHAUSTED"}
+        assert sum(p.planned_cif_fc for p in plans) <= Decimal("1000")  # zero lines consumed nothing
+        assert plans.count() == 3
+
+
+def test_no_zero_split_pair_when_the_licence_has_no_cif_to_start_with(split_percent_setup):
+    """Only 'an earlier rule used all the CIF' keeps the pair; a licence whose opening ceiling is 0 behaves as before."""
+    setup = split_percent_setup
+    split_rule, _rows = make_split_percent_rules(setup["sion"])
+    licence = LicenseDetailsModel.objects.create(
+        exporter=setup["company"], license_number="TEST-SPLIT-NOCIF", license_date=date.today(),
+        license_expiry_date=date.today() + timedelta(days=30))
+    LicenseExportItemModel.objects.create(license=licence, norm_class=setup["sion"], cif_fc=Decimal("0"))
+    hs = HSCodeModel.objects.create(hs_code="1511.13", product_description="oil", unit="KG")
+    LicenseImportItemsModel.objects.create(license=licence, serial_number=1, hs_code=hs, description="EDIBLE OIL", unit="KG",
+                                           quantity=Decimal("10000"), available_quantity=Decimal("10000"))
+    execute_auto_plan(setup["client"], licence, sion_id=setup["sion"].pk, company_id=setup["company"].pk)
+    assert not LicenseItemPlan.objects.filter(license=licence, planning_rule_id=split_rule.pk).exists()

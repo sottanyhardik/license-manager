@@ -716,6 +716,30 @@ class SionPlanningExecutionService:
                 })
                 # First match owns the source item even when nothing could be funded.
                 claimed_source_item_ids.update(item.pk for item in group)
+                if strategy == "SPLIT_BY_PERCENT" and group and remaining_waterfall_qty > 0 and planning_cif_ceiling > 0:
+                    # Owner decision 2026-12-23: a Split-by-% rule matched on this licence keeps every share line when an
+                    # earlier rule used all the CIF (0 qty / 0 CIF, no consumption), so the pair stays visible in the pivot.
+                    base_quantity = sum((Decimal(str(item.quantity or 0)) for item in group), Decimal("0"))
+                    assigned_nominal = Decimal("0")
+                    for row_index, row in enumerate(configured_rows):
+                        nominal = (base_quantity - assigned_nominal if row_index == len(configured_rows) - 1
+                                   else (base_quantity * row.percentage / Decimal("100")).quantize(Decimal("0.001"), rounding=ROUND_DOWN))
+                        assigned_nominal += nominal
+                        actual_qty = sum((values["boe_used_quantity"] + values["unlinked_allotment_quantity"]
+                                          for (source_id, target_id), values in context.actual_usage["mapped"].items()
+                                          if source_id in {item.pk for item in group} and target_id == row.import_item_id), Decimal("0"))
+                        actual_cif = sum((values["boe_used_cif"] + values["unlinked_allotment_cif"]
+                                          for (source_id, target_id), values in context.actual_usage["mapped"].items()
+                                          if source_id in {item.pk for item in group} and target_id == row.import_item_id), Decimal("0"))
+                        add_line(rule, row.import_item, group, Decimal("0"), row.unit_price, {
+                            "strategy": "SPLIT_BY_PERCENT", "percentage": str(row.percentage),
+                            "total_planning_quantity": str(base_quantity), "percentage_base_qty": str(base_quantity),
+                            "nominal_quantity": str(nominal), "theoretical_target_qty": str(nominal),
+                            "actual_target_quantity": str(actual_qty), "actual_target_cif": str(actual_cif),
+                            "zero_share_reason": "WATERFALL_CIF_EXHAUSTED",
+                            "effective_planned_quantity": "0", "effective_planned_cif": "0",
+                            "configured_max_unit_price": str(row.unit_price),
+                        }, emit_zero=True)
                 continue
             if strategy == "STANDARD":
                 # The source predicate is independent from the *target* item.

@@ -505,7 +505,9 @@ class CanonicalPlanningService:
                 row["allocated_quantity"] > DEC_000
                 # A fully-utilised percentage child stays a reportable component of the split only while
                 # it carries actual usage; an empty zero row is not created (owner decision 2026-12-21).
-                or (row["allocation_provenance"].get("strategy") == "SPLIT_BY_PERCENT" and _zero_child_has_usage(row))
+                or (row["allocation_provenance"].get("strategy") == "SPLIT_BY_PERCENT"
+                    # Owner 2026-12-23: shares of a split whose CIF an earlier rule exhausted are kept (0 qty / 0 CIF).
+                    and (row["allocation_provenance"].get("zero_share_reason") == "WATERFALL_CIF_EXHAUSTED" or _zero_child_has_usage(row)))
             )]
             created = save_plan_lines_for_license(license_obj, plan_lines, delete_existing=True)
             return {

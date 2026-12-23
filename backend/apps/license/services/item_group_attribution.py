@@ -259,12 +259,14 @@ def _load_legacy_attributions(boe_rows, allotment_rows, parent_ids_by_import_ite
                 continue
 
         product_key = ItemNameModel.normalize_name(product)
-        if document_id in scoped_documents or parents_by_document[document_id] != {parent_id}:
+        if product_key and product_key == parent_names[parent_id]:
+            # The group head is itself a member (usually the heaviest): carried by the parent, no exception, whatever else
+            # shares the document (no child is chosen).
+            result["BOE", pk] = Attribution()
+        elif document_id in scoped_documents or parents_by_document[document_id] != {parent_id}:
             result["BOE", pk] = Attribution(exception="ambiguous_boe_product_source")
         elif not product.strip():
             result["BOE", pk] = Attribution(exception="missing_boe_product")
-        elif product_key == parent_names[parent_id]:
-            result["BOE", pk] = Attribution(exception="boe_product_is_parent_name")
         elif match := exact_children.get((parent_id, product_key)):
             child_id, active = match
             result["BOE", pk] = Attribution(child_id=child_id) if active else Attribution(exception="inactive_child_mapping")

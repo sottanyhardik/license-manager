@@ -281,7 +281,9 @@ export interface ImportItemNamesResponse {
 
 export interface ImportItemNameChange {
     import_item_id: number;
-    item_id: number | null;
+    item_id?: number | null;
+    /** Several Item Names (global scope only, with `allow_multiple`); sent instead of `item_id`. */
+    item_ids?: number[];
     expected_item_ids: number[];
     scope?: ImportItemNameScope;
     expected_approval_version?: number;

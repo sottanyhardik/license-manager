@@ -9,7 +9,7 @@ import logging
 from collections import Counter
 from decimal import Decimal
 
-from apps.core.models import ItemNameModel
+from apps.core.models import ItemNameModel, ItemNameNormMembership
 from apps.license.models import ImportItemNameOverride, LicenseImportItemsModel, SionPlanningRule
 from apps.license.models.description_mapping import ImportItemMappingApproval as A
 from apps.license.services.product_intelligence import description_mapping as dm, import_item_approval as ia
@@ -28,9 +28,27 @@ def _matching_rule(rules, item):
 
 def _human_protected(items) -> dict:
     """Rows the rule must not write. Owner decision 2026-12-22: a rule match overrides human approvals and clears too;
-    only what ``approve()`` cannot write stays protected (row overrides, norm-confirmed and re-approval-required rows)."""
+    a norm confirmation is replaced too (owner 2026-12-23); only row overrides stay protected."""
     protected = ia.protected_import_item_ids(i.pk for i in items)
-    return {pk: why for pk, why in protected.items() if why not in ("approved", "cleared")}
+    return {pk: why for pk, why in protected.items() if why not in ("approved", "cleared", "reapproval", "norm_approval")}
+
+
+def _release_norm_confirmation(records, ids) -> None:
+    """A saved norm confirmation names ONE parent Item Name; when the rule links something else (or more), the rule wins
+    and the confirmation is released (audited) so the line carries the rule's Item Names."""
+    from apps.license.models import ProductIntelAuditEvent
+
+    held = [r for r in records if r.confirmed_norm_parent_id]
+    if not held:
+        return
+    parents = dict(ItemNameNormMembership.objects.filter(pk__in={r.confirmed_norm_parent_id for r in held}).values_list("pk", "parent_id"))
+    drop = [r.pk for r in held if list(ids) != [parents.get(r.confirmed_norm_parent_id)]]
+    if drop:
+        LicenseImportItemsModel.objects.filter(pk__in=drop).update(confirmed_norm_parent_id=None)
+        for r in held:
+            if r.pk in drop:
+                r.confirmed_norm_parent_id = None
+        ProductIntelAuditEvent.objects.create(action="rule_released_norm_confirmation", detail={"import_item_ids": drop, "item_ids": list(ids)})
 
 
 def _map_identity(description, hsn, ids, user) -> str:
@@ -42,18 +60,20 @@ def _map_identity(description, hsn, ids, user) -> str:
     existing = ia.decisions_for({(description, hsn)}, active_only=False).get((description, hsn))
     if records and all(c == ids for c in current.values()):
         # Linked but never approved (e.g. legacy links): record the rule's approval so Product Mapping stops listing it pending.
-        if existing is None or not existing.is_active or sorted(existing.approved_item_ids) != ids:
+        if (existing is None or not existing.is_active or sorted(existing.approved_item_ids) != ids
+                or any(r.mapping_reapproval_required for r in records)):
             try:
-                ia.approve(description=description, hsn=hsn, user=user, source=A.PLANNING_RULE, allow_new_hsn_chapter=True,
+                ia.approve(description=description, hsn=hsn, user=user, source=A.PLANNING_RULE, allow_new_hsn_chapter=True, norm_override=True, confirm_reapproval=True,
                            expected_version=existing.version if existing else 0,
                            item_ids=ids, allow_multiple=True)  # item_ids also replaces an earlier multi-name approval
             except (ia.ApprovalConcurrencyError, ia.MatchValidationError):
                 return "conflicts"
         return "already_mapped"
+    _release_norm_confirmation(records, ids)
     # The records approve() will actually touch: it skips row overrides, norm-configured and reapproval-required rows.
     skipped = set(ImportItemNameOverride.objects.filter(import_item_id__in=current).values_list("import_item_id", flat=True))
-    skipped |= set(configured_source_ids(records))
-    eligible = [r for r in records if r.pk not in skipped and not r.mapping_reapproval_required]
+    skipped |= set(configured_source_ids(records, confirmed_only=True))  # rules override the norm workflow (owner 2026-12-23)
+    eligible = [r for r in records if r.pk not in skipped]
     todo = [r for r in eligible if current[r.pk] != ids]
     if not todo:
         return "already_mapped"
@@ -70,7 +90,7 @@ def _map_identity(description, hsn, ids, user) -> str:
             return "already_mapped"
         return "conflicts"  # nothing would link: approve() would store an approval that links nothing
     try:
-        result = ia.approve(description=description, hsn=hsn, user=user, source=A.PLANNING_RULE, allow_new_hsn_chapter=True,
+        result = ia.approve(description=description, hsn=hsn, user=user, source=A.PLANNING_RULE, allow_new_hsn_chapter=True, norm_override=True, confirm_reapproval=True,
                             expected_version=existing.version if existing else 0,
                             item_ids=ids, allow_multiple=True)  # item_ids also replaces an earlier multi-name approval
     except (ia.ApprovalConcurrencyError, ia.MatchValidationError):
@@ -80,23 +100,43 @@ def _map_identity(description, hsn, ids, user) -> str:
     return "overridden" if any(current[r.pk] for r in todo) else "mapped"
 
 
-def _target_ids(rule, item) -> tuple:
-    """Configured destination Item Name id of the matched rule (never derived from the rule name).
+def _members(rule, parent_id, item) -> list:
+    """The planning-group members of ``parent_id`` that follow this line. A member with its own condition is linked only
+    when the line matches it; one without a condition always follows the group."""
+    cache = rule.__dict__.setdefault("_group", {})  # one query per parent per run
+    if parent_id not in cache:
+        from apps.license.services.group_membership_sync import members_for
+        cache[parent_id] = [(m.product_id, m.match_expression) for m in members_for(rule.sion_id, parent_id)]
+    ctx = _item_context(item, Decimal("0")) if any(e for _, e in cache[parent_id]) else None
+    return [i for i, e in cache[parent_id] if i != parent_id and (not e or evaluate_expression(e, ctx))]
 
-    Single-item rule: its Item Name. Split-by-unit-value rule: the lowest configured price row. A source line carries ONE
-    Item Name (Item Pivot and reports read a single link; two links show as "Unmapped Item"); the planner still splits the
-    quantity across all price rows through the plan lines. Split-by-%: the highest-percentage row. Rules with no single Item Name: () = owner.
+
+def _target_ids(rule, item) -> tuple:
+    """Item Names a matched rule links to the line (configured on the rule, never derived from its name).
+
+    Single-item rule: its Item Name + its group members. Split-by-%: every share's Item Name (largest first) + each one's
+    group members; the planner splits the quantity between the shares. Split-by-unit-value: the lowest price row only (two
+    links read as "Unmapped Item" in the pivot; the planner still splits across the price rows). No Item Name: () = owner.
     """
     if rule.import_item_id is not None:
-        return (rule.import_item_id,)
-    if rule.strategy == "SPLIT_BY_PERCENT":  # highest share, ties by row order; the planner still splits by percentage
+        return (rule.import_item_id, *_members(rule, rule.import_item_id, item))
+    if rule.strategy == "SPLIT_BY_PERCENT":
         rows = sorted((r for r in rule.percentage_rows.all() if r.import_item_id), key=lambda r: (-r.percentage, r.priority, r.pk))
-        return (rows[0].import_item_id,) if rows else ()
+        return tuple(dict.fromkeys(i for r in rows for i in (r.import_item_id, *_members(rule, r.import_item_id, item))))
     if rule.strategy != "SPLIT_BY_UNIT_VALUE":
         return ()
     rows = sorted((r for r in rule.unit_value_rows.all() if r.import_item_id),
                   key=lambda r: (r.max_unit_price, r.min_unit_price, r.pk))
     return (rows[0].import_item_id,) if rows else ()
+
+
+def _register_group_sion(rule, target) -> None:
+    """A group member the rule configures is legitimate for the rule's own SION (and only that one): register it, once."""
+    done = rule.__dict__.setdefault("_sion_registered", set())
+    for item in ItemNameModel.objects.filter(pk__in=set(target) - done - {rule.import_item_id}):
+        if not item.norms.filter(pk=rule.sion_id).exists():
+            item.norms.add(rule.sion_id)
+    done.update(target)
 
 
 def map_licence_by_rules(license_id: int, user=None) -> Counter:
@@ -126,6 +166,7 @@ def map_licence_by_rules(license_id: int, user=None) -> Counter:
             counts["multi_target"] += 1  # percentage / group split, or no price band: left to the owner
         else:
             counts["matched"] += 1
+            _register_group_sion(rule, target)
             targets.setdefault((item.description, ia.clean_hsn(item.hs_code.hs_code if item.hs_code_id else "")), set()).add(target)
     for (description, hsn), id_sets in targets.items():
         if len(id_sets) > 1:

@@ -110,20 +110,12 @@ MANUAL_NORM_PLANNING_MESSAGE = "Use manual Planning to update this licence's nor
 
 
 def manual_norm_planning_license_ids(license_ids):
-    """Identify licences where a licence-wide rule replacement would affect manual planning."""
-    from apps.license.models import LicenseImportItemsModel, LicenseItemPlan
+    """Licences whose manual norm-scoped (sub-item) plan lines a licence-wide Auto Plan / replace would destroy.
 
-    license_ids = set(license_ids)
-    configured = LicenseImportItemsModel.objects.filter(
-        license_id__in=license_ids,
-        confirmed_norm_parent__is_active=True,
-        confirmed_norm_parent__parent__is_active=True,
-        confirmed_norm_parent__parent__is_tombstone=False,
-        confirmed_norm_parent__child_memberships__is_active=True,
-        confirmed_norm_parent__child_memberships__product__is_active=True,
-        confirmed_norm_parent__child_memberships__product__is_tombstone=False,
-    ).order_by().values_list("license_id", flat=True)
-    history = LicenseItemPlan.objects.filter(
-        import_item__license_id__in=license_ids, norm_parent__isnull=False,
-    ).order_by().values_list("import_item__license_id", flat=True)
-    return set(configured) | set(history)
+    Owner 2026-12-23: confirmed norm decisions alone do not block Auto Plan; only existing norm-scoped plan lines do.
+    """
+    from apps.license.models import LicenseItemPlan
+
+    return set(LicenseItemPlan.objects.filter(
+        import_item__license_id__in=set(license_ids), norm_parent__isnull=False,
+    ).order_by().values_list("import_item__license_id", flat=True))

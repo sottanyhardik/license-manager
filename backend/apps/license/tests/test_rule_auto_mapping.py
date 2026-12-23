@@ -1,8 +1,10 @@
 """Plan All rule-driven auto-mapping: matching unlinked lines get the rule's Item Name; manual decisions are never changed."""
 from decimal import Decimal
 
+from apps.core.models import ItemNameModel
+
 from apps.license.models import ImportItemMappingApproval, LicenseExportItemModel, SionPlanningRule
-from apps.license.services.product_intelligence.rule_auto_mapping import map_licence_by_rules
+from apps.license.services.product_intelligence.rule_auto_mapping import map_licence_by_rules, verify_licence_mapping
 from apps.license.tests.test_import_item_mapping_approval import DESC, ApprovalFixture
 
 
@@ -100,18 +102,57 @@ class RuleAutoMappingTests(ApprovalFixture):
             assert counts["multi_target"] == 0 and counts["errors"] == 0
         assert map_licence_by_rules(self.lic.pk)["mapped"] == 0  # idempotent: no duplicate approvals
 
-    def test_split_by_percent_maps_to_the_highest_percentage_row_ties_by_row_order(self):
+    def test_split_by_percent_links_every_share_item_name(self):
         from apps.license.models import SionPlanningPercentageRow
         self._rutile_rule()
         rule = SionPlanningRule.objects.get(name="RUTILE")
         rule.strategy = "SPLIT_BY_PERCENT"
         rule.save(update_fields=["strategy"])
         rule.unit_value_rows.all().delete()
-        for prio, item in enumerate((self.pko, self.olive)):  # 50/50 tie: first row wins
+        for prio, item in enumerate((self.pko, self.olive)):
             SionPlanningPercentageRow.objects.create(rule=rule, import_item=item, percentage=Decimal("50"),
                                                      unit_price=Decimal("1"), priority=prio)
         counts = map_licence_by_rules(self.lic.pk)
-        assert self.links(self.r1) == [self.pko.pk] and counts["multi_target"] == 0
+        assert sorted(self.links(self.r1)) == sorted([self.pko.pk, self.olive.pk]) and counts["multi_target"] == 0
+        assert map_licence_by_rules(self.lic.pk)["mapped"] == 0  # idempotent
+
+    def test_percent_rule_links_every_share_and_their_group_members_and_releases_a_norm_confirmation(self):
+        from apps.core.models import ItemNameNormMembership
+        from apps.license.models import SionPlanningPercentageRow
+        from apps.license.services.group_membership_sync import sync_group_members
+        rule = SionPlanningRule.objects.get(name="PKO rule")
+        rule.import_item = None
+        rule.strategy = "SPLIT_BY_PERCENT"
+        rule.save(update_fields=["import_item", "strategy"])
+        extra = ItemNameModel.objects.get_or_create(name="CANOLA RULE TEST", defaults={"sion_norm_class": self.sion})[0]
+        for prio, item in enumerate((self.pko, self.olive)):
+            SionPlanningPercentageRow.objects.create(rule=rule, import_item=item, percentage=Decimal("50"), unit_price=Decimal("1"), priority=prio)
+        sync_group_members(self.sion, self.olive, [extra])
+        self.r1.confirmed_norm_parent = ItemNameNormMembership.objects.get(norm=self.sion, parent=self.olive)
+        self.r1.save(update_fields=["confirmed_norm_parent"])
+        map_licence_by_rules(self.lic.pk)
+        assert sorted(self.links(self.r1)) == sorted([self.pko.pk, self.olive.pk, extra.pk])
+        self.r1.refresh_from_db()
+        assert self.r1.confirmed_norm_parent_id is None  # the saved single-parent norm confirmation was replaced by the rule
+        assert verify_licence_mapping(self.lic.pk)["missing"] == []
+
+    def test_rule_item_and_its_group_members_are_all_linked(self):
+        from apps.license.services.group_membership_sync import sync_group_members
+        sync_group_members(self.sion, self.pko, [self.olive])
+        self.olive.norms.clear()  # a group member is registered for the rule's SION by the mapper, not the other way round
+        counts = map_licence_by_rules(self.lic.pk)
+        assert sorted(self.links(self.r1)) == sorted([self.pko.pk, self.olive.pk]), dict(counts)
+        assert map_licence_by_rules(self.lic.pk)["mapped"] == 0  # idempotent
+        assert verify_licence_mapping(self.lic.pk)["missing"] == []
+
+    def test_group_member_with_a_condition_is_linked_only_when_the_line_matches_it(self):
+        from apps.license.services.group_membership_sync import sync_group_members
+        cond = {"field": "description", "op": "contains", "value": "Refined"}  # diff_desc ("Refined ...") matches, r1 does not
+        sync_group_members(self.sion, self.pko, [self.olive], conditions={self.olive.pk: cond})
+        map_licence_by_rules(self.lic.pk)
+        assert self.links(self.r1) == [self.pko.pk]
+        assert sorted(self.links(self.diff_desc)) == sorted([self.pko.pk, self.olive.pk])
+        assert verify_licence_mapping(self.lic.pk)["missing"] == []
 
     def test_hsn_condition_is_not_satisfied_by_a_code_in_the_description(self):
         from apps.license.services.sion_rule_engine import _item_context

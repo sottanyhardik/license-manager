@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { GroupMembersSelect } from "./GroupMembersSelect";
 import { PlanningStrategy, UnitValueRow, PercentageRow, SionItemGroup, fetchSionItemGroups } from "@/services/api/planningRuleApi";
+import type { RuleGroup } from "@/api/planningRuleApi";
 import { SionImportItemAsyncSelect } from "./SionAsyncItemSelect";
 
 interface Props {
@@ -108,6 +109,8 @@ export function AllocationStrategyEditor({
           members={value.group_members ?? []}
           memberNames={value.group_member_names ?? []}
           onMembers={(ids, names) => onChange({ ...value, strategy: "STANDARD", group_members: ids, group_member_names: names })}
+          conditions={value.group_member_conditions}
+          onConditions={(next) => onChange({ ...value, group_member_conditions: next })}
         />
       )}
 
@@ -223,6 +226,8 @@ function ItemGroupSection({ sionId, mode, value, onChange, onName, disabled = fa
         excludeIds={value.import_item ? [value.import_item] : []}
         disabled={disabled}
         ariaLabel="Group items"
+        conditions={value.group_member_conditions}
+        onConditions={(next) => onChange({ ...value, group_member_conditions: next })}
         onChange={(ids, memberNames) => { onChange({ ...value, group_members: ids, group_member_names: memberNames }); derive(primaryName, memberNames); }}
       />
       <p className="text-xs text-muted-foreground" aria-live="polite">Selected Items: {members.length + (value.import_item ? 1 : 0)}</p>
@@ -242,6 +247,8 @@ interface StandardStrategySectionProps {
   members?: number[];
   memberNames?: string[];
   onMembers?: (ids: number[], names: string[]) => void;
+  conditions?: Record<string, RuleGroup>;
+  onConditions?: (next: Record<string, RuleGroup>) => void;
 }
 
 function StandardStrategySection({
@@ -255,6 +262,8 @@ function StandardStrategySection({
   members = [],
   memberNames = [],
   onMembers,
+  conditions,
+  onConditions,
 }: StandardStrategySectionProps) {
   return (
     <div className={`space-y-2 ${className || ""}`}>
@@ -279,6 +288,8 @@ function StandardStrategySection({
           disabled={disabled}
           ariaLabel="Group items"
           onChange={onMembers}
+          conditions={conditions}
+          onConditions={onConditions}
         />
       )}
     </div>
@@ -457,6 +468,8 @@ function PercentageStrategySection({
           <GroupMembersSelect
             value={row.group_members ?? []}
             names={row.group_member_names}
+            conditions={row.group_member_conditions}
+            onConditions={(next) => onChange(rows.map((r, i) => (i === idx ? { ...r, group_member_conditions: next } : r)))}
             disabled={disabled || !row.import_item}
             excludeIds={rows.map((r) => r.import_item).filter((id) => id > 0)}
             onChange={(ids, names) => onChange(rows.map((r, i) => (i === idx ? { ...r, group_members: ids, group_member_names: names } : r)))}

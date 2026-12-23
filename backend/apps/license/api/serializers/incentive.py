@@ -531,6 +531,12 @@ class SionPlanningPercentageRowSerializer(serializers.ModelSerializer):
         return _validate_cif_restriction(value, "cif_restriction_percentage")
 
 
+def _link_norm(item, sion):
+    """A rule's import item missing from the SION's norms is added to them instead of rejecting the rule."""
+    if item.sion_norm_class_id != sion.id and not item.norms.filter(pk=sion.id).exists():
+        item.norms.add(sion)
+
+
 class SionPlanningRuleSerializer(serializers.ModelSerializer):
     unit = serializers.CharField(max_length=10)
     sion_code = serializers.CharField(source="sion.norm_class", read_only=True)
@@ -620,11 +626,7 @@ class SionPlanningRuleSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {"strategy": "STANDARD strategy requires import_item."}
                 )
-            if not (import_item.norms.filter(pk=sion.id).exists() or import_item.sion_norm_class_id == sion.id):
-                raise serializers.ValidationError(
-                    {"import_item": "Import item does not belong to this SION."},
-                    code="IMPORT_ITEM_NOT_ALLOWED_FOR_SION",
-                )
+            _link_norm(import_item, sion)
             if data.get("unit_value_rows") or data.get("percentage_rows"):
                 raise serializers.ValidationError(
                     {"strategy": "STANDARD strategy does not use unit_value_rows or percentage_rows."}
@@ -648,11 +650,8 @@ class SionPlanningRuleSerializer(serializers.ModelSerializer):
                 )
             for row_data in unit_value_rows:
                 import_item = row_data.get("import_item")
-                if import_item and not (import_item.norms.filter(pk=sion.id).exists() or import_item.sion_norm_class_id == sion.id):
-                    raise serializers.ValidationError(
-                        {"unit_value_rows": f"Import item '{import_item.name}' does not belong to this SION."},
-                        code="IMPORT_ITEM_NOT_ALLOWED_FOR_SION",
-                    )
+                if import_item:
+                    _link_norm(import_item, sion)
             item_ids = [row["import_item"].pk for row in unit_value_rows if row.get("import_item")]
             if len(item_ids) != len(set(item_ids)):
                 raise serializers.ValidationError(
@@ -683,11 +682,8 @@ class SionPlanningRuleSerializer(serializers.ModelSerializer):
                 )
             for row_data in percentage_rows:
                 import_item = row_data.get("import_item")
-                if import_item and not (import_item.norms.filter(pk=sion.id).exists() or import_item.sion_norm_class_id == sion.id):
-                    raise serializers.ValidationError(
-                        {"percentage_rows": f"Import item '{import_item.name}' does not belong to this SION."},
-                        code="IMPORT_ITEM_NOT_ALLOWED_FOR_SION",
-                    )
+                if import_item:
+                    _link_norm(import_item, sion)
             item_ids = [row["import_item"].pk for row in percentage_rows if row.get("import_item")]
             if len(item_ids) != len(set(item_ids)):
                 raise serializers.ValidationError(

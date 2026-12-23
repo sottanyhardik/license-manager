@@ -126,6 +126,20 @@ def solve_balancing_price_group(*, base_qty, members, group_available_cif, group
             target_pool - fixed_target_cif if row is balancing
             else (row["percentage_target_qty"] * row["configured_max_unit_price"]).quantize(CIF, rounding=ROUND_HALF_UP)
         )
+    # Quantity is the priority, so a member whose actual CIF has outrun its rate-based target while quantity is still
+    # left must be able to use that quantity: its target CIF becomes actual CIF + remaining qty x rate (never lower than
+    # the rate-based target). The balancing member funds it, so the group's total target CIF is unchanged; the top-up
+    # never pushes the balancing member below what it has already used.
+    for row in rows:
+        if row is balancing:
+            continue
+        remaining_qty = max(row["percentage_target_qty"] - row["actual_used_qty"], ZERO)
+        needed = row["actual_used_cif"] + (remaining_qty * row["configured_max_unit_price"]).quantize(CIF, rounding=ROUND_HALF_UP)
+        top_up = min(max(needed - row["percentage_target_cif"], ZERO),
+                     max(balancing["percentage_target_cif"] - balancing["actual_used_cif"], ZERO))
+        row["percentage_target_cif"] += top_up
+        balancing["percentage_target_cif"] -= top_up
+    for row in rows:
         row["audit_remaining_qty"] = row["percentage_target_qty"] - row["actual_used_qty"]
         row["audit_remaining_cif"] = row["percentage_target_cif"] - row["actual_used_cif"]
         row["own_excess_qty"] = max(-row["audit_remaining_qty"], ZERO)

@@ -25,6 +25,18 @@ vi.mock("@/components/item-async-select", () => ({
     ),
 }));
 
+vi.mock("@/components/DebouncedAsyncSelect", () => ({
+    default: ({ onChange, ariaLabel }: { onChange: (v: number[]) => void; ariaLabel?: string }) => (
+        <div>
+            <input aria-label={ariaLabel} />
+            <button onClick={() => onChange([9])}>pick-steel</button>
+            <button onClick={() => onChange([8])}>pick-copper</button>
+            <button onClick={() => onChange([])}>pick-clear</button>
+            <button onClick={() => onChange([9, 8])}>pick-both</button>
+        </div>
+    ),
+}));
+
 const overviewRow = (id: number, description: string) => ({
     id, description, hs_code: "7208", unit: "KG",
     total_qty: 10, total_cif: 100, debited_qty: 0, debited_cif: 0, allotted_qty: 0, allotted_cif: 0,
@@ -129,6 +141,7 @@ describe("ItemsTab Item Name column", () => {
         h.post.mockResolvedValue({ data: { saved: 1, unchanged: 0, mapping_change: null, rows: [] } });
         await user.click(editBtn(1));
         await user.click(screen.getByText("pick-steel"));
+        await user.click(screen.getByRole("button", { name: "Save to all matching" }));
         await waitFor(() => expect(saveCalls()).toHaveLength(1));
         expect(saveCalls()[0][0]).toBe("licenses/5/import-item-names/save/");
         expect(saveCalls()[0][1]).toEqual({ changes: [{ import_item_id: 1, item_id: 9, expected_item_ids: [1], scope: "global" }] });
@@ -138,8 +151,21 @@ describe("ItemsTab Item Name column", () => {
         h.post.mockClear();
         await user.click(editBtn(3));
         await user.click(screen.getByText("pick-clear"));
+        await user.click(screen.getByRole("button", { name: "Save to all matching" }));
         await waitFor(() => expect(saveCalls()).toHaveLength(1));
         expect(saveCalls()[0][1]).toEqual({ changes: [{ import_item_id: 3, item_id: null, expected_item_ids: [4, 5], scope: "global" }] });
+    });
+
+    it("saves several Item Names at once as one global change (item_ids + allow_multiple)", async () => {
+        const user = userEvent.setup();
+        setup();
+        await screen.findByText("Zinc");
+        h.post.mockResolvedValue({ data: { saved: 1, unchanged: 0, mapping_change: null, rows: [] } });
+        await user.click(editBtn(1));
+        await user.click(screen.getByText("pick-both"));
+        await user.click(screen.getByRole("button", { name: "Save to all matching" }));
+        await waitFor(() => expect(saveCalls()).toHaveLength(1));
+        expect(saveCalls()[0][1]).toEqual({ changes: [{ import_item_id: 1, item_ids: [8, 9], expected_item_ids: [1], scope: "global" }], allow_multiple: true });
     });
 
     it("cancels an edit with Escape and returns focus to the cell", async () => {
@@ -147,7 +173,7 @@ describe("ItemsTab Item Name column", () => {
         setup();
         await screen.findByText("Zinc");
         await user.click(editBtn(1));
-        const input = screen.getByLabelText("Item Name for Desc 1");
+        const input = screen.getByLabelText("Item Names for Desc 1");
         input.focus();
         await user.keyboard("{Escape}");
         await waitFor(() => expect(editBtn(1)).toHaveFocus());
@@ -161,6 +187,7 @@ describe("ItemsTab Item Name column", () => {
         h.post.mockRejectedValue({ response: { status: 409, data: { detail: "Rows changed", import_item_ids: [1] } } });
         await user.click(editBtn(1));
         await user.click(screen.getByText("pick-steel"));
+        await user.click(screen.getByRole("button", { name: "Save to all matching" }));
         expect(await screen.findByText("Rows changed")).toBeInTheDocument();
         expect(screen.getByText("Changed by someone else")).toBeInTheDocument();
     });
@@ -172,6 +199,7 @@ describe("ItemsTab Item Name column", () => {
         h.post.mockRejectedValue({ response: { status: 400, data: { detail: "Item is inactive" } } });
         await user.click(editBtn(2));
         await user.click(screen.getByText("pick-steel"));
+        await user.click(screen.getByRole("button", { name: "Save to all matching" }));
         expect(await screen.findByText("Item is inactive")).toBeInTheDocument();
     });
 
@@ -236,6 +264,7 @@ describe("ItemsTab Item Name column", () => {
         h.post.mockResolvedValue(saveResponse);
         await user.click(editBtn(1));
         await user.click(screen.getByText("pick-steel"));
+        await user.click(screen.getByRole("button", { name: "Save to all matching" }));
         await waitFor(() => expect(saveCalls()).toHaveLength(1));
         expect(saveCalls()[0][1]).toEqual({ changes: [{ import_item_id: 1, item_id: 9, expected_item_ids: [1], scope: "global", expected_approval_version: 3 }] });
     });
@@ -250,6 +279,7 @@ describe("ItemsTab Item Name column", () => {
         h.post.mockResolvedValue(saveResponse);
         await user.click(editBtn(1));
         await user.click(screen.getByText("pick-steel"));
+        await user.click(screen.getByRole("button", { name: "Save to all matching" }));
         await waitFor(() => expect(h.toastSuccess).toHaveBeenCalledWith("Applied to 37 records on 12 licences; 2 overridden; 1 conflict"));
         const alert = await screen.findByRole("status", { name: "Item Name conflicts" });
         expect(within(alert).getByText(/0310000099/)).toBeInTheDocument();

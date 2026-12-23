@@ -1059,13 +1059,9 @@ export default function PlanningEditor({
 
     // ── Auto Plan ────────────────────────────────────────────────────────
 
-    const requiresManualNormPlanning = groups.some((group) =>
-        group.configuredItemGroups?.some((parent) => !!parent.norm_parent_id)
-        || group.splits.some((split) => !!split.childMembershipId),
-    );
-
+    // The backend decides (409 ManualNormPlanningRequired, shown in the error toast); a client guess blocked licences it allows.
     const handleAutoPlan = useCallback(async () => {
-        if (!licenseId || isPlanning || requiresManualNormPlanning) {
+        if (!licenseId || isPlanning) {
             return;
         }
         setIsPlanning(true);
@@ -1083,7 +1079,7 @@ export default function PlanningEditor({
         } finally {
             setIsPlanning(false);
         }
-    }, [licenseId, isPlanning, load, markLicenceStale, onSaved, requiresManualNormPlanning]);
+    }, [licenseId, isPlanning, load, markLicenceStale, onSaved]);
 
     // ── Derived totals ─────────────────────────────────────────────────────────
 
@@ -1166,8 +1162,7 @@ export default function PlanningEditor({
                     <Button
                         type="button"
                         onClick={handleAutoPlan}
-                        disabled={isPlanning || requiresManualNormPlanning}
-                        title={requiresManualNormPlanning ? "Use Edit to plan norm-scoped sub-items." : undefined}
+                        disabled={isPlanning}
                         size="sm"
                         className="gap-2 bg-amber-50 text-amber-600 border border-amber-200 hover:bg-amber-100"
                     >

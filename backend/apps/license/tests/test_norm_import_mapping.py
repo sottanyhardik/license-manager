@@ -203,8 +203,6 @@ def test_explicit_licence_only_edit_keeps_the_exact_norm_approval(world):
     )
     path = f"/api/licenses/{licence.pk}/norm-item-mapping/"
     change = {"id": source.pk, "parent_id": other.pk, "revision": source.mapping_source_revision}
-    result = client.post(path, {"norm": norm.pk, "changes": [change]}, format="json")
-    assert result.status_code == 400
     result = client.post(path, {
         "norm": norm.pk, "changes": [{**change, "licence_only": True}],
     }, format="json")
@@ -216,3 +214,70 @@ def test_explicit_licence_only_edit_keeps_the_exact_norm_approval(world):
     history = client.get(f"{path}{source.pk}/history/")
     assert history.status_code == 200
     assert history.data["events"][0]["action"] == "norm_import_mapping_local"
+
+
+def test_editing_a_confirmed_mapping_defaults_to_all_matching_records(world):
+    """Owner 2026-12-23: without licence-only, the new parent replaces the shared approval and every confirmed peer follows."""
+    from apps.license.models import NormImportApproval
+
+    client, company, _, cases, source_for = world
+    norm, _, scope, _, licence, source = cases[0]
+    _confirm(client, norm, scope, licence, source)
+    peer_licence = LicenseDetailsModel.objects.create(
+        license_number="NORM-PEER", license_date=date.today(), license_expiry_date=date.today() + timedelta(days=30), exporter=company,
+    )
+    LicenseExportItemModel.objects.create(license=peer_licence, norm_class=norm, cif_fc=1000)
+    _, peer = source_for(norm, licence=peer_licence)
+    _confirm_peer = client.post(f"/api/licenses/{peer_licence.pk}/norm-item-mapping/", {
+        "norm": norm.pk, "changes": [{"id": peer.pk, "parent_id": scope.pk, "revision": 0}]}, format="json")
+    assert _confirm_peer.status_code == 200, _confirm_peer.data
+    other = ItemNameNormMembership.objects.create(norm=norm, parent=ItemNameModel.objects.create(name="Standalone Oils"))
+    source.refresh_from_db()
+    result = client.post(f"/api/licenses/{licence.pk}/norm-item-mapping/", {
+        "norm": norm.pk, "changes": [{"id": source.pk, "parent_id": other.pk, "revision": source.mapping_source_revision}],
+    }, format="json")
+    assert result.status_code == 200, result.data
+    assert result.data["edited"] == {"records": 1, "licences": 1, "skipped": 0}
+    source.refresh_from_db()
+    peer.refresh_from_db()
+    assert source.confirmed_norm_parent_id == peer.confirmed_norm_parent_id == other.pk
+    assert list(peer.items.values_list("pk", flat=True)) == [other.parent_id]
+    assert NormImportApproval.objects.get(norm=norm).norm_parent_id == other.pk
+    history = client.get(f"/api/licenses/{peer_licence.pk}/norm-item-mapping/{peer.pk}/history/")
+    assert history.data["events"][0]["action"] == "norm_import_mapping_edited"
+
+
+def test_confirmed_norm_decision_alone_does_not_block_auto_plan(world):
+    """Owner 2026-12-23: only existing norm-scoped plan lines (manual allocations) block a licence-wide Auto Plan."""
+    from apps.license.services.planning_item_groups import manual_norm_planning_license_ids
+
+    client, _, _, cases, _ = world
+    norm, _, scope, membership, licence, source = cases[0]
+    _confirm(client, norm, scope, licence, source)
+    assert manual_norm_planning_license_ids([licence.pk]) == set()
+    LicenseItemPlan.objects.create(
+        license=licence, import_item=source, item_name=membership.product, norm_parent=scope, child_membership=membership,
+        planned_quantity=Decimal("1"), unit_price=Decimal("1"), planned_cif_fc=Decimal("1"),
+    )
+    assert manual_norm_planning_license_ids([licence.pk]) == {licence.pk}
+
+
+def test_head_named_boe_stays_unambiguous_when_the_document_spans_unscoped_licences(world):
+    """A BOE product named like the group head is carried by the head even if the same BOE also draws on other licences."""
+    from apps.license.services.norm_transaction_attribution import load_norm_attributions
+
+    client, company, _, cases, source_for = world
+    norm, parent, scope, _, licence, source = cases[0]
+    _confirm(client, norm, scope, licence, source)
+    peer_licence = LicenseDetailsModel.objects.create(
+        license_number="NORM-HEAD-PEER", license_date=date.today(), license_expiry_date=date.today() + timedelta(days=30), exporter=company,
+    )
+    LicenseExportItemModel.objects.create(license=peer_licence, norm_class=norm, cif_fc=1000)
+    _, peer = source_for(norm, licence=peer_licence)  # no confirmed norm parent: a different scope on the same BOE
+    boe = BillOfEntryModel.objects.create(
+        company=company, bill_of_entry_number="NORM-HEAD", bill_of_entry_date=date.today(), exchange_rate=80, product_name=parent.name,
+    )
+    debit = RowDetails.objects.create(bill_of_entry=boe, sr_number=source, transaction_type=DEBIT, qty=5, cif_fc=10)
+    RowDetails.objects.create(bill_of_entry=boe, sr_number=peer, transaction_type=DEBIT, qty=5, cif_fc=10)
+    attribution = load_norm_attributions([debit], [])[("BOE", debit.pk)]
+    assert (attribution.exception, attribution.child_id) == ("", None)

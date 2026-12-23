@@ -22,6 +22,34 @@ class ReportingIdentities:
     names: dict[int, str]
 
 
+def group_children() -> dict[int, set[int]]:
+    """Active planning-group parent Item Name id -> its member Item Name ids (norm-scoped child memberships)."""
+    from apps.core.models import ItemNameChildMembership
+
+    out: dict[int, set[int]] = {}
+    for parent_id, product_id in ItemNameChildMembership.objects.filter(
+        is_active=True, norm_parent__is_active=True,
+    ).values_list("norm_parent__parent_id", "product_id"):
+        out.setdefault(parent_id, set()).add(product_id)
+    # A Split-by-% rule links one source line to every share's Item Name: the largest share is the line's identity.
+    from apps.license.models import SionPlanningRule
+
+    for rule in SionPlanningRule.objects.filter(is_active=True, strategy="SPLIT_BY_PERCENT").prefetch_related("percentage_rows"):
+        rows = sorted((r for r in rule.percentage_rows.all() if r.import_item_id), key=lambda r: (-r.percentage, r.priority, r.pk))
+        if len(rows) > 1:
+            out.setdefault(rows[0].import_item_id, set()).update(r.import_item_id for r in rows[1:])
+    return out
+
+
+def collapse_group(ids, children) -> frozenset:
+    """A source linked to a planning group's parent AND members is one identity: the parent (members roll up into it)."""
+    ids = frozenset(ids)
+    for parent in ids:
+        if len(ids) > 1 and ids - {parent} <= children.get(parent, set()):
+            return frozenset({parent})
+    return ids
+
+
 def load_reporting_identities(licences):
     visible_sources = {item.pk: item for licence in licences for item in licence.import_license.all()}
     sources = list(
@@ -98,4 +126,10 @@ def load_source_identities(sources, *, scoped_names=None):
             eligible = linked & (scoped | unrestricted) & active_ids
             reason = "no_item_name" if not linked else "item_name_not_valid_for_norm" if not eligible else "ambiguous_item_name"
             resolved[pk] = SourceNames(eligible, len(eligible) == len(linked) == 1, reason, "LEGACY_LINK")
+    children = group_children()
+    for pk, names_ in list(resolved.items()):
+        if not names_.unique and len(names_.ids) > 1 and not names_.reason.endswith("requires_review"):
+            one = collapse_group(names_.ids, children)
+            if len(one) == 1:
+                resolved[pk] = SourceNames(one, True, "", names_.source)
     return ReportingIdentities(resolved, names)

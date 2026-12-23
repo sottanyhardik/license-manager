@@ -2,6 +2,8 @@ import type { ImportItemNameRow, ImportItemNameScope } from "./types";
 
 export interface ItemNameDraft {
     itemId: number | null;
+    /** Several Item Names for one global save (replaces `itemId`). */
+    itemIds?: number[];
     label: string | null;
     scope: ImportItemNameScope;
 }

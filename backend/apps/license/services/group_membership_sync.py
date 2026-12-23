@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 def split_group_members(row_data):
     """(row fields without group_members, member item list or None when not supplied)."""
     fields = dict(row_data)
+    fields.pop("group_member_conditions", None)  # read from ``row_data`` by the caller
     return fields, fields.pop("group_members", None)
 
 
@@ -46,10 +47,14 @@ def validate_members(sion, rows):
 
 
 @transaction.atomic
-def sync_group_members(sion, parent, members, user=None):
-    """Make ``members`` the exact active child set of (sion, parent). ``None`` leaves the group untouched."""
+def sync_group_members(sion, parent, members, user=None, conditions=None):
+    """Make ``members`` the exact active child set of (sion, parent). ``None`` leaves the group untouched.
+
+    ``conditions``: {member id: match expression or empty} — only supplied members are updated (see ``match_expression``).
+    """
     if members is None:
         return
+    conditions = {int(k): (v or None) for k, v in (conditions or {}).items()}
     wanted = {m.pk: m for m in members if m.pk != parent.pk}
     existing = ItemNameNormMembership.objects.filter(norm=sion, parent=parent).first()
     if existing is None:
@@ -64,12 +69,16 @@ def sync_group_members(sion, parent, members, user=None):
     for child in ItemNameChildMembership.objects.filter(norm_parent=existing):
         seen.add(child.product_id)
         active = child.product_id in wanted
-        if child.is_active != active:
+        expr_changed = active and child.product_id in conditions and child.match_expression != conditions[child.product_id]
+        if child.is_active != active or expr_changed:
             child.is_active = active
+            if expr_changed:
+                child.match_expression = conditions[child.product_id]
             child.modified_by = user
-            child.save(update_fields=["is_active", "modified_by", "modified_on"])
+            child.save(update_fields=["is_active", "match_expression", "modified_by", "modified_on"])
             logger.info("planning_group_member %s sion=%s parent=%s product=%s", "added" if active else "retired", sion.pk, parent.pk, child.product_id)
     for pk, product in wanted.items():
         if pk not in seen:
-            ItemNameChildMembership.objects.create(norm_parent=existing, product=product, is_active=True, created_by=user, modified_by=user)
+            ItemNameChildMembership.objects.create(norm_parent=existing, product=product, is_active=True, match_expression=conditions.get(pk),
+                                                   created_by=user, modified_by=user)
             logger.info("planning_group_member added sion=%s parent=%s product=%s", sion.pk, parent.pk, pk)

@@ -244,8 +244,8 @@ export default function DebouncedAsyncSelect({
                 closeMenuOnSelect={closeMenuOnSelect}
                 blurInputOnSelect={closeMenuOnSelect ? undefined : false}
                 inputValue={closeMenuOnSelect ? undefined : searchInput}
-                onInputChange={closeMenuOnSelect ? undefined : (input, { action, prevInputValue }) => {
-                    const next = action === "set-value" ? prevInputValue : input;
+                onInputChange={closeMenuOnSelect ? undefined : (input, { action }) => {
+                    const next = action === "set-value" ? "" : input; // picking an option clears the search text
                     setSearchInput(next);
                     return next;
                 }}

@@ -57,6 +57,18 @@ describe("AllocationStrategyEditor", () => {
         }));
     });
 
+    it("lets a group member carry its own match condition", async () => {
+        const onChange = vi.fn();
+        render(<AllocationStrategyEditor sionId={7} value={{
+            strategy: "STANDARD", import_item: 5, group_members: [22], group_member_names: ["NUT & NUTS"],
+        }} onChange={onChange} />);
+
+        await userEvent.click(screen.getByRole("button", { name: "Add only when it matches…" }));
+        expect(onChange).toHaveBeenCalledWith(expect.objectContaining({
+            group_member_conditions: { "22": expect.objectContaining({ conditions: [expect.objectContaining({ comparator: "STARTS_WITH" })] }) },
+        }));
+    });
+
     it("offers all Level 1 strategies and clears strategy-specific rows on change", async () => {
         const onChange = vi.fn();
         render(<AllocationStrategyEditor sionId={7} value={{ strategy: "STANDARD" }} onChange={onChange} />);

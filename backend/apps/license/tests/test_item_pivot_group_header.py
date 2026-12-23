@@ -74,6 +74,17 @@ class GroupHeaderTests(TestCase):
         ItemNameChildMembership.objects.update(is_active=False)
         assert strip(self.report()) == strip(after)
 
+    def test_line_linked_to_group_parent_and_member_counts_once_under_the_parent(self):
+        sync_group_members(self.sion, self.cheese, [self.butter])  # BUTTER sorts (and is listed) before CHEESE
+        src = LicenseImportItemsModel.objects.create(license=self.lic, serial_number=9, hs_code=self.hsn, description="both",
+                                                     quantity=Decimal("50"), available_quantity=Decimal("50"), cif_fc=Decimal("10"))
+        src.items.set([self.cheese, self.butter])
+        columns = [i["item_name"] for i in self.report()["items"]
+                   if any(x["import_item_id"] == src.pk for lic in i["licenses"] for x in lic["source_items"])]
+        assert columns == ["CHEESE PGH"]  # one identity (the parent), never one column per linked name
+        summary = {r["item_name"] for r in self.report()["grand_total"]["item_summary"]}
+        assert "CHEESE PGH" in summary and not any(n.startswith("NOT ATTRIBUTED") for n in summary)
+
     def test_editing_members_never_renames_items(self):
         names = dict(ItemNameModel.objects.values_list("pk", "name"))
         sync_group_members(self.sion, self.cheese, [self.cream, self.butter])

@@ -232,12 +232,14 @@ def load_norm_attributions(boe_rows, allotment_rows, *, create=False):
         approved_product = approval.item if approval and approval.item_id != scope.parent_id else None
         candidates = [approved_product] if approved_product else products_by_name[product_key]
         exact = [child for item in candidates if (child := by_scope[scope_id].get(item.pk))]
-        if document_scopes[document_id] != {scope_id}:
+        if product_key and product_key == ItemNameModel.normalize_name(scope.parent.name):
+            # The group head is itself a member (usually the heaviest): carried by the parent, no exception. Checked before
+            # the shared-document test: no child is chosen, so other licences on the same BOE cannot make it ambiguous.
+            result[key] = Attribution()
+        elif document_scopes[document_id] != {scope_id}:
             result[key] = Attribution(exception="ambiguous_boe_product_source")
         elif not product_key:
             result[key] = Attribution(exception="missing_boe_product")
-        elif product_key == ItemNameModel.normalize_name(scope.parent.name):
-            result[key] = Attribution(exception="boe_product_is_parent_name")
         elif len(exact) > 1:
             result[key] = Attribution(exception="ambiguous_boe_product_mapping")
         elif exact:

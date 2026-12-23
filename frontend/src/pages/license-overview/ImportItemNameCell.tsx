@@ -3,6 +3,7 @@ import { History, Loader2, RotateCcw, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ItemNameAsyncSelect } from "@/components/item-async-select";
+import DebouncedAsyncSelect from "@/components/DebouncedAsyncSelect";
 import { cn } from "@/lib/utils";
 import type { ItemNameDraft } from "./importItemNameUtils";
 import type { ImportItemNameRow, ImportItemNameScope, ImportItemNameSource } from "./types";
@@ -28,6 +29,8 @@ interface Props {
     canGlobal?: boolean;
     onScope?: (scope: ImportItemNameScope) => void;
     onDraft: (itemId: number | null, label: string | null) => void;
+    /** Save several Item Names at once; applies to all matching records (Description + HSN). */
+    onDraftMany?: (itemIds: number[]) => void;
     onRetry: () => void;
     onHistory: () => void;
     onRevert: () => void;
@@ -35,9 +38,10 @@ interface Props {
 
 /** Item Name cell: display, inline edit (when `canEdit`), and row actions. */
 export default function ImportItemNameCell({
-    row, state, canEdit, draft, saving, conflict, followsLabel = null, canGlobal = true, onScope, onDraft, onRetry, onHistory, onRevert,
+    row, state, canEdit, draft, saving, conflict, followsLabel = null, canGlobal = true, onScope, onDraft, onDraftMany, onRetry, onHistory, onRevert,
 }: Props) {
     const [editing, setEditing] = useState(false);
+    const [picked, setPicked] = useState<number[]>([]);
     const triggerRef = useRef<HTMLButtonElement>(null);
     const wasEditing = useRef(false);
 
@@ -68,6 +72,23 @@ export default function ImportItemNameCell({
     const status = dirty ? (shownItems.length ? "MAPPED" : "CLEARED") : row.status;
     const label = row.description ?? `import item ${row.import_item_id}`;
     const approvedNames = !dirty && row.approval?.status === "USER_APPROVED" && !row.overridden;
+
+    if (editing && canGlobal && onDraftMany) {
+        return (
+            <div className="min-w-[260px] space-y-1" onKeyDown={(e) => { if (e.key === "Escape") { e.stopPropagation(); setEditing(false); } }}>
+                <DebouncedAsyncSelect
+                    endpoint="masters/item-names/?is_active=true" portalMenu isMulti closeMenuOnSelect={false} autoFocus
+                    value={row.items} ariaLabel={`Item Names for ${label}`} placeholder="Search Item Names…"
+                    onChange={(value: unknown) => setPicked(Array.isArray(value) ? value.map(Number) : [])}
+                />
+                <div className="flex items-center gap-1">
+                    <Button type="button" size="sm" className="h-6 px-2 text-xs" 
+                            onClick={() => { onDraftMany(picked); setEditing(false); }}>Save to all matching</Button>
+                    <Button type="button" size="sm" variant="ghost" className="h-6 px-2 text-xs" onClick={() => setEditing(false)}>Cancel</Button>
+                </div>
+            </div>
+        );
+    }
 
     if (editing) {
         return (
@@ -136,7 +157,7 @@ export default function ImportItemNameCell({
                     title={tooltip}
                     aria-label={`Edit Item Name for ${label}`}
                     disabled={saving}
-                    onClick={() => setEditing(true)}
+                    onClick={() => { setPicked(row.items.map((i) => i.id)); setEditing(true); }}
                     className="flex min-w-0 flex-1 items-center gap-1.5 rounded px-1 py-0.5 text-left outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/40"
                 >
                     {body}

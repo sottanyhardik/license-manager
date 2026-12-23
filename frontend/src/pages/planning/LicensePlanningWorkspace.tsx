@@ -160,6 +160,7 @@ export default function LicensePlanningWorkspace() {
             import_item: draft.import_item,
             group_members: draft.group_members,
             group_member_names: draft.group_member_names,
+            group_member_conditions: draft.group_member_conditions,
             unit_value_rows: draft.unit_value_rows,
             percentage_rows: draft.percentage_rows,
         };
@@ -170,6 +171,7 @@ export default function LicensePlanningWorkspace() {
                 import_item: savedDraft.import_item,
                 group_members: savedDraft.group_members,
                 group_member_names: savedDraft.group_member_names,
+                group_member_conditions: savedDraft.group_member_conditions,
                 unit_value_rows: savedDraft.unit_value_rows,
                 percentage_rows: savedDraft.percentage_rows,
             });
@@ -218,7 +220,7 @@ export default function LicensePlanningWorkspace() {
     const changeAllocationStrategy = (next: any) => {
         setAllocationDraft(next);
         if (draft) {
-            setDraft({ ...draft, strategy: next.strategy, import_item: next.import_item, group_members: next.group_members, group_member_names: next.group_member_names, unit_value_rows: next.unit_value_rows, percentage_rows: next.percentage_rows });
+            setDraft({ ...draft, strategy: next.strategy, import_item: next.import_item, group_members: next.group_members, group_member_names: next.group_member_names, group_member_conditions: next.group_member_conditions, unit_value_rows: next.unit_value_rows, percentage_rows: next.percentage_rows });
         }
     };
     // PLAN/Preview execute saved active database rules only. Keep the UI gate

@@ -707,5 +707,22 @@ describe("ItemPivotReport — Item Summary ↔ Licence Summary reconciliation st
         expect(status.textContent).toContain("1 BOE / allotment / billed record(s) are not carried by a planned item");
         expect(status.textContent).toContain("Their values remain included in the Item Summary.");
     });
+
+    it("lists each unmapped BOE / allotment document once for direct mapping, and none that are already mapped", async () => {
+        vi.clearAllMocks();
+        const rec = (o: object) => ({ kind: "BOE", row_id: 1, record_id: 9, reference: "3470648", transaction_description: "SUNFLOWER", qty: "1", cif_fc: "1", reason: "no_target", ...o });
+        const reconciliation = {
+            reconciled: true, license_ids: [7], metrics: {},
+            not_attributed_records: [rec({}), rec({ row_id: 2 }), rec({ kind: "ALLOTMENT", row_id: 3, record_id: 4, reference: "101" }), rec({ row_id: 4, record_id: 5, reason: "target_not_planned" })],
+        };
+        mockApi({ ...ITEM_SUMMARY_PAYLOAD, groups: [{ ...ITEM_SUMMARY_PAYLOAD.groups[0], reconciliation }] });
+        render(<MemoryRouter><ItemPivotReport /></MemoryRouter>);
+        fireEvent.click((await screen.findAllByRole("button", { name: /E1/ }))[0]);
+        fireEvent.click(await screen.findByRole("button", { name: "Notification NOTIF-1 · Global Exim (0)" }));
+        fireEvent.click(await screen.findByRole("button", { name: /4 BOE \/ allotment \/ billed record\(s\) are not carried/ }));
+        fireEvent.click(await screen.findByLabelText("Select all unmapped documents"));
+        expect(screen.getByText("2 of 2 document(s) selected")).toBeInTheDocument(); // 2 BOE rows of one document count once
+        expect(screen.queryByLabelText("Select BOE undefined")).toBeNull();
+    });
 });
 

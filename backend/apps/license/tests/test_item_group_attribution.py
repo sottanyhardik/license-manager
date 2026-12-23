@@ -115,6 +115,14 @@ class ItemGroupAttributionTests(BoeHideServiceFixtureMixin, TestCase):
         })
         self.assertEqual(self.parent.sub_items.count(), 1)
 
+    def test_boe_product_named_like_the_group_head_is_carried_by_the_parent_without_exception(self):
+        """The head of a planning group is itself a member (owner 2026-12-23): not an exception, no child is created."""
+        boe = self._boe(self.parent.name)
+        row = self.make_debit_row(boe, self.item, Decimal("1"))
+
+        self.assertEqual(self._resolve([row]), {("BOE", row.pk): Attribution()})
+        self.assertEqual(self.parent.sub_items.count(), 1)
+
     def test_boe_with_multiple_verified_sources_under_one_parent_creates_one_child(self):
         sibling = self.make_item(self.licence, 2)
         sibling.items.add(self.parent)

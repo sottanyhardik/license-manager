@@ -406,7 +406,8 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
                 SionRulePriorityService.normalize(rule.sion_id)
             if rule.strategy == "STANDARD" and rule.import_item_id:
                 from apps.license.services.group_membership_sync import sync_group_members
-                sync_group_members(rule.sion, rule.import_item, serializer.validated_data.get("group_members"), request.user)
+                sync_group_members(rule.sion, rule.import_item, serializer.validated_data.get("group_members"), request.user,
+                                   serializer.validated_data.get("group_member_conditions"))
             if unit_value_rows is not None:
                 rule.unit_value_rows.all().delete()
                 for row_data in unit_value_rows:
@@ -417,7 +418,7 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
                 for row_data in percentage_rows:
                     fields, members = split_group_members(row_data)
                     row = rule.percentage_rows.create(**fields)
-                    sync_group_members(rule.sion, row.import_item, members, request.user)
+                    sync_group_members(rule.sion, row.import_item, members, request.user, row_data.get("group_member_conditions"))
         event = (
             "RULE_DEACTIVATED" if not rule.is_active
             else "RULE_ACTIVATED" if not was_active

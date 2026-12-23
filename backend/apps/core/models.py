@@ -445,6 +445,9 @@ class ItemNameChildMembership(AuditModel):
     )
     product = models.ForeignKey(ItemNameModel, on_delete=models.PROTECT, related_name="child_memberships")
     is_active = models.BooleanField(default=True)
+    # Planning-rule match tree (sion_rule_engine format): rule-driven mapping links this member only when it matches
+    # the import line. Empty = always linked with the group.
+    match_expression = models.JSONField(null=True, blank=True)
 
     class Meta:
         constraints = [

@@ -43,9 +43,11 @@ export async function saveImportItemNames(
     licenseId: string | number,
     changes: ImportItemNameChange[],
     reason?: string,
+    allowMultiple = false,
 ): Promise<SaveImportItemNamesResult> {
-    const body: { changes: ImportItemNameChange[]; reason?: string } = { changes };
+    const body: { changes: ImportItemNameChange[]; reason?: string; allow_multiple?: boolean } = { changes };
     if (reason) body.reason = reason;
+    if (allowMultiple) body.allow_multiple = true;
     return (await api.post(`licenses/${licenseId}/import-item-names/save/`, body)).data;
 }
 

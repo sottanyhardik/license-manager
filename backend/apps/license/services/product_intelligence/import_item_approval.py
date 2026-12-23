@@ -431,7 +431,7 @@ def _current_links(pks) -> dict[int, list[int]]:
     return out
 
 
-def _apply_records(approval: ImportItemMappingApproval, records: list, *, user, plan_impact: bool = True, change_detail: dict | None = None, extend_sion=False, confirm_ids=(), allow_new_hsn_chapter=False) -> dict:
+def _apply_records(approval: ImportItemMappingApproval, records: list, *, user, plan_impact: bool = True, change_detail: dict | None = None, extend_sion=False, confirm_ids=(), allow_new_hsn_chapter=False, norm_override=False) -> dict:
     """REPLACE the records' links with the approval's (one Item Name, or none). Caller holds the transaction and has locked
     the approval then the records. Overridden records are skipped; conflicting records are left unchanged and reported."""
     from apps.license.services.product_intelligence.propagation import record_change
@@ -440,7 +440,7 @@ def _apply_records(approval: ImportItemMappingApproval, records: list, *, user, 
     from apps.license.services.norm_import_mapping import configured_source_ids
 
     all_records = records
-    configured = configured_source_ids(records)
+    configured = configured_source_ids(records, confirmed_only=norm_override)
     overridden_ids = set(ImportItemNameOverride.objects.filter(import_item_id__in=[r.pk for r in records]).values_list("import_item_id", flat=True))
     confirm_ids = set(confirm_ids)
     records = [r for r in records if r.pk not in configured and r.pk not in overridden_ids
@@ -547,7 +547,7 @@ def _result(approval, action, result) -> dict:
 def approve(*, description, hsn, item_id=None, item_ids=None, user, source: str = A.LICENCE_DETAIL, expected_version: int | None = None,
             expected_links: dict[int, list[int]] | None = None, extend_sion=False,
             workspace_source: tuple[int, int] | None = None, reapproval_sources=None, lock_licence_rows=True,
-            workspace_members: dict[int, int] | None = None, allow_multiple=False, allow_new_hsn_chapter=False) -> dict:
+            workspace_members: dict[int, int] | None = None, allow_multiple=False, allow_new_hsn_chapter=False, norm_override=False, confirm_reapproval=False) -> dict:
     """Create or revise the approval for (description, HSN) and apply it to every matching record. ``item_id=None`` is a
     deliberate clear. Idempotent (same item + status = UNCHANGED, no new MappingChange unless a record had drifted)."""
     key, kh, hsn = _identity(description, hsn)
@@ -619,6 +619,8 @@ def approve(*, description, hsn, item_id=None, item_ids=None, user, source: str 
             if stale:
                 raise ApprovalConcurrencyError(approval.version, approval.pk, import_item_ids=stale)
         confirm_ids = set(expected_links or ())
+        if confirm_reapproval:  # a planning rule re-decides rows flagged for re-approval (their description/HSN changed)
+            confirm_ids.update(r.pk for r in records if r.mapping_reapproval_required)
         if workspace_source:
             source_id, source_revision = workspace_source
             versions = {**(reapproval_sources or {}), source_id: source_revision}
@@ -628,7 +630,7 @@ def approve(*, description, hsn, item_id=None, item_ids=None, user, source: str 
                 raise ApprovalConcurrencyError(approval.version, approval.pk, stale)
             confirm_ids.update(versions)
         result = _apply_records(approval, records, user=user, extend_sion=extend_sion, confirm_ids=confirm_ids,
-                                allow_new_hsn_chapter=workspace_source is not None or allow_new_hsn_chapter,
+                                allow_new_hsn_chapter=workspace_source is not None or allow_new_hsn_chapter, norm_override=norm_override,
                                 change_detail={"action": action, "previous_item_id": previous_item, "source": source})
         if workspace_source and source_id not in result["affected_record_ids"] and not (
                 result["applied"] or result["reapproved_ids"]

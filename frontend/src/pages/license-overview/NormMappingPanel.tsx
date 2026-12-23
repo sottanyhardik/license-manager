@@ -67,6 +67,9 @@ export default function NormMappingPanel({
     }, [endpoint, selectedNorm, show]);
 
     const count = Object.keys(picked).length;
+    // A confirmed row moved to another parent changes the shared mapping unless "this licence only" is ticked.
+    const editsShared = !licenceOnly && !!workspace?.rows.some(row => row.id in picked && picked[row.id] !== null
+        && row.confirmed_norm_parent_id !== null && picked[row.id] !== row.confirmed_norm_parent_id);
     async function confirm() {
         if (!workspace?.norm_id || saving || !count) return;
         const changes = workspace.rows.filter(row => row.id in picked).map(row => ({
@@ -80,7 +83,10 @@ export default function NormMappingPanel({
             setWorkspace(data);
             setPicked({});
             await queryClient.invalidateQueries({queryKey: licenseDetailKey(licenseId), exact: true});
-            toast.success("Norm mappings saved");
+            const edited = data.edited as {records: number; licences: number; skipped: number} | undefined;
+            toast.success(edited?.records
+                ? `Norm mappings saved. ${edited.records} other record(s) on ${edited.licences} licence(s) updated${edited.skipped ? `, ${edited.skipped} kept (own override)` : ""}.`
+                : "Norm mappings saved");
         } catch (err) {
             const failure = err as {response?: {data?: {detail?: string}}};
             setError(failure.response?.data?.detail || "Could not save norm mappings.");
@@ -171,6 +177,9 @@ export default function NormMappingPanel({
                             </li>)}
                         </ul> : <p>No confirmed norm decisions for this import item.</p>}
                     </section>}
+                    {editsShared && <p role="status" className="text-sm text-amber-700 dark:text-amber-400">
+                        Changing a confirmed mapping updates every matching record (same description and HSN) on this SION. Tick "Apply to these import items only" to keep other licences as they are.
+                    </p>}
                     {count > 250 && <p role="alert" className="text-sm text-destructive">Select up to 250 import items per confirmation.</p>}
                     {canWrite && <label className="flex items-center gap-2 text-sm">
                         <input type="checkbox" checked={licenceOnly} disabled={saving}

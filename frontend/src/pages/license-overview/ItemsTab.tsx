@@ -177,6 +177,17 @@ export default function ItemsTab({ licenseId, isActive }: ItemsTabProps) {
         void performSave({ [importItemId]: { itemId, label, scope } });
     };
 
+    /** Several Item Names for one record, applied to all matching records (Description + HSN). */
+    const selectManyAndSave = (importItemId: number, itemIds: number[]) => {
+        const row = nameById.get(importItemId);
+        if (!row || !canBeGlobal(row)) return;
+        if (itemIds.length <= 1) { selectAndSave(importItemId, itemIds[0] ?? null, null); return; } // one name: the plain single-name save
+        const current = [...rowItemIds(row)].sort((a, b) => a - b);
+        const wanted = [...new Set(itemIds)].sort((a, b) => a - b);
+        if (current.length === wanted.length && current.every((id, i) => id === wanted[i])) return;
+        void performSave({ [importItemId]: { itemId: null, itemIds: wanted, label: null, scope: "global" } });
+    };
+
     const performSave = async (source: typeof drafts = drafts) => {
         if (licenseId === undefined || licenseId === "" || Object.keys(source).length === 0) return;
         const drafts = source;
@@ -185,7 +196,7 @@ export default function ItemsTab({ licenseId, isActive }: ItemsTabProps) {
             const row = nameById.get(id) as ImportItemNameRow;
             const change: ImportItemNameChange = {
                 import_item_id: id,
-                item_id: drafts[id].itemId,
+                ...(drafts[id].itemIds ? { item_ids: drafts[id].itemIds } : { item_id: drafts[id].itemId }),
                 expected_item_ids: rowItemIds(row),
                 scope: drafts[id].scope,
             };
@@ -197,7 +208,7 @@ export default function ItemsTab({ licenseId, isActive }: ItemsTabProps) {
         setConflictIds([]);
         setConfirming(true);
         try {
-            const result = await saveImportItemNames(licenseId, changes);
+            const result = await saveImportItemNames(licenseId, changes, undefined, ids.some((id) => !!drafts[id].itemIds));
             const propagation = result.propagation ?? [];
             toast.success(propagation.length > 0 ? propagationSummary(propagation) : `Saved ${result.saved} Item Name change${result.saved === 1 ? "" : "s"}`);
             setConflictReport(propagation.filter((p) => p.conflicts > 0));
@@ -375,6 +386,7 @@ export default function ItemsTab({ licenseId, isActive }: ItemsTabProps) {
                                     canGlobal={canBeGlobal(nameById.get(row.id))}
                                     onScope={(scope) => setScope(row.id, scope)}
                                     onDraft={(itemId, label) => selectAndSave(row.id, itemId, label)}
+                                    onDraftMany={(itemIds) => selectManyAndSave(row.id, itemIds)}
                                     onRetry={() => { void names.refetch(); }}
                                     onHistory={() => setHistoryId(row.id)}
                                     onRevert={() => setRevertId(row.id)}

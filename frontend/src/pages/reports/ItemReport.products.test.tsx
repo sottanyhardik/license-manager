@@ -206,7 +206,7 @@ describe("Item Report — licence-wise views", () => {
         await user.type(input, "PALM KERNEL");
         await user.click(await screen.findByRole("option", { name: "PALM KERNEL OIL" }));
         expect(input).toHaveAttribute("aria-expanded", "true");
-        expect(input).toHaveValue("PALM KERNEL");
+        expect(input).toHaveValue(""); // picking an option clears the search text, the menu stays open
         expect(within(row).getByText("Saving…")).toBeInTheDocument();
         await user.click(within(row).getByRole("button", { name: "Remove PKO" }));
         expect(within(row).getByText("1 selected")).toBeInTheDocument();

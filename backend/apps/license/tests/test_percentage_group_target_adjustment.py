@@ -86,3 +86,38 @@ def test_remaining_cif_is_zero_when_member_quantity_is_fully_used():
     assert cheese["remaining_cif"] == "725876.03"  # quantity remains: CIF residual kept
     over = percentage_utilization(D("100.000"), D("100.00"), {"issue": None, "boe_used_quantity": D("100.000"), "boe_used_cif": D("120.00")})
     assert over["remaining_cif"] == "-20.00"  # over-use stays visible
+
+
+def _pko_olive(**over):
+    """Licence 3411008076 (E126 50:50): PKO CIF is over its rate target while its quantity is still under target."""
+    members = [
+        {"percentage": D("50"), "configured_max_unit_price": D("1.70"), "member_sequence": 0,
+         "actual_used_qty": D("388495.000"), "actual_used_cif": D("693702.76")},   # PKO
+        {"percentage": D("50"), "configured_max_unit_price": D("5.17"), "member_sequence": 1,
+         "actual_used_qty": D("124832.670"), "actual_used_cif": D("628051.53")},   # Olive (highest rate = balancing)
+    ]
+    return solve_balancing_price_group(
+        base_qty=D("777589.140"), members=members, group_available_cif=D("1500000.00"),
+        group_target_cif=D("2696035.65"), **over)
+
+
+def test_cif_overuse_raises_the_target_to_actual_cif_plus_remaining_qty_at_rate_and_olive_funds_it():
+    """Owner 2026-12-23: target CIF = actual CIF + remaining qty x rate; the group's total target CIF is unchanged."""
+    pko, olive = _pko_olive()["members"]
+    assert pko["percentage_target_qty"] == D("388794.570")
+    assert pko["percentage_target_cif"] == D("694212.03")          # 693,702.76 + 299.570 x 1.70
+    assert pko["audit_remaining_cif"] == D("509.27")
+    assert (pko["remaining_qty"], pko["remaining_cif"]) == (D("299.570"), D("509.27"))
+    assert olive["percentage_target_cif"] == D("2001823.62")        # 2,035,084.88 - 33,261.26
+    assert pko["percentage_target_cif"] + olive["percentage_target_cif"] == D("2696035.65")
+    assert pko["target_adjustment_qty"] == olive["target_adjustment_qty"] == 0   # quantity is not over target: no qty transfer
+
+
+def test_cif_target_is_never_lowered_for_a_member_within_its_rate_target():
+    members = [
+        {"percentage": D("50"), "configured_max_unit_price": D("1.70"), "member_sequence": 0, "actual_used_qty": D("100"), "actual_used_cif": D("150")},
+        {"percentage": D("50"), "configured_max_unit_price": D("5.17"), "member_sequence": 1, "actual_used_qty": D("0"), "actual_used_cif": D("0")},
+    ]
+    pko, olive = solve_balancing_price_group(base_qty=D("1000.000"), members=members, group_available_cif=D("5000"), group_target_cif=D("5000"))["members"]
+    assert pko["percentage_target_cif"] == D("850.00")              # 500 x 1.70, unchanged
+    assert olive["percentage_target_cif"] == D("4150.00")

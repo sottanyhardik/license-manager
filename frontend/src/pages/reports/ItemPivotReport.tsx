@@ -13,6 +13,7 @@ import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { ArrowLeftRight, Bell, Calculator, CalendarDays, FileSpreadsheet, FileText, Filter, Inbox, Info, Loader2, Package, RefreshCw, StickyNote, Tag, Target, TriangleAlert, XCircle } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
+import DebouncedAsyncSelect from "@/components/DebouncedAsyncSelect";
 import ActiveFilters, { type ActiveFilterItem } from "@/components/ActiveFilters";
 import LicensePlanningPanel from "../../components/planning/LicensePlanningPanel";
 import { PURCHASE_STATUS_PALETTE, PURCHASE_STATUS_UNKNOWN } from "../../theme/tokens";
@@ -248,20 +249,59 @@ function TotalSummaryPopulation({ check }: { check: any }) {
     </p>;
 }
 
-/** Records no planned item carries: click to list them, each linking to the BOE & Allotment mapping tab to resolve. */
+/** Records no planned item carries: click to list them; unmapped BOE / allotment documents can be mapped right here (one or many). */
 function UnattributedRecords({ records }: { records: any[] }) {
     const [open, setOpen] = useState(false);
+    const [selected, setSelected] = useState<Set<string>>(new Set());
+    const [item, setItem] = useState<{ id: number; name: string } | null>(null);
+    const [saving, setSaving] = useState(false);
+    // One entry per source document (a BOE with several rows is mapped once); the server rejects a document listed twice.
+    const docKey = (r: any) => `${String(r.kind).toLowerCase()}:${r.record_id}`;
+    const mappable = records.filter((r) => r.reason === 'no_target' && r.record_id && r.transaction_description && (r.kind === 'BOE' || r.kind === 'ALLOTMENT'));
+    const docs = new Map<string, any>(mappable.map((r) => [docKey(r), r]));
+    const toggle = (key: string) => setSelected((prev) => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next; });
+    async function mapSelected() {
+        if (!item || !selected.size) return;
+        setSaving(true);
+        try {
+            const documents = [...selected].map((key) => docs.get(key)).filter(Boolean)
+                .map((r) => ({ kind: String(r.kind).toLowerCase(), document_id: r.record_id, product_name: r.transaction_description }));
+            const { data } = await api.post('item-pivot/matching/item-name-mapping/import/approvals/confirm-product/', { bulk: true, documents, planning_item_id: item.id });
+            const updated = Object.values(data?.updated ?? {}).reduce((a: number, b: any) => a + Number(b || 0), 0);
+            toast.success(`${documents.length} document(s) mapped to ${item.name} (${updated} record(s) updated).`);
+            setSelected(new Set());
+            setOpen(false);
+            window.dispatchEvent(new Event('item-pivot-reload'));
+        } catch (error: any) {
+            toast.error(error?.response?.data?.detail || 'Could not map the selected records. Try again.');
+        } finally {
+            setSaving(false);
+        }
+    }
     return <>
         <button type="button" className="block text-left text-amber-700 underline dark:text-amber-400" onClick={() => setOpen(true)}>
             {records.length} BOE / allotment / billed record(s) are not carried by a planned item. Their values remain included in the Item Summary.
         </button>
         <Dialog open={open} onOpenChange={setOpen}>
-            <DialogContent className="max-h-[85vh] max-w-3xl overflow-hidden">
+            <DialogContent className="max-h-[85vh] max-w-5xl overflow-hidden">
                 <DialogHeader><DialogTitle>Records not carried by a planned item ({records.length})</DialogTitle></DialogHeader>
+                {docs.size > 0 && <div className="flex flex-wrap items-center gap-2 text-xs">
+                    <span>{selected.size} of {docs.size} document(s) selected</span>
+                    <div className="min-w-[260px]">
+                        <DebouncedAsyncSelect endpoint="masters/item-names/?is_active=true" value={item} isDisabled={saving} ariaLabel="Planning Item Name for selected records"
+                            placeholder="Select Planning Item Name…" portalMenu onChange={(_: unknown, option: { data: { id: number; name: string } } | null) => setItem(option?.data ?? null)} />
+                    </div>
+                    <Button type="button" size="sm" disabled={!item || !selected.size || saving} onClick={() => void mapSelected()}>
+                        {saving ? 'Mapping…' : `Map ${selected.size || ''} selected`}
+                    </Button>
+                </div>}
                 <div className="max-h-[60vh] overflow-auto text-xs">
                     <table className="w-full border-collapse">
-                        <thead><tr className="text-left"><th className="p-1">Type</th><th className="p-1">Reference</th><th className="p-1">Date</th><th className="p-1">Description</th><th className="p-1 text-right">Qty</th><th className="p-1 text-right">CIF</th><th className="p-1">Why / action</th></tr></thead>
+                        <thead><tr className="text-left">
+                            <th className="p-1">{docs.size > 0 && <input type="checkbox" aria-label="Select all unmapped documents" checked={selected.size === docs.size} onChange={(e) => setSelected(e.target.checked ? new Set(docs.keys()) : new Set())} />}</th>
+                            <th className="p-1">Type</th><th className="p-1">Reference</th><th className="p-1">Date</th><th className="p-1">Description</th><th className="p-1 text-right">Qty</th><th className="p-1 text-right">CIF</th><th className="p-1">Why / action</th></tr></thead>
                         <tbody>{records.map((r, i) => <tr key={`${r.kind}-${r.row_id}-${i}`} className="border-t">
+                            <td className="p-1">{docs.has(docKey(r)) && <input type="checkbox" aria-label={`Select ${r.kind} ${r.reference}`} checked={selected.has(docKey(r))} onChange={() => toggle(docKey(r))} />}</td>
                             <td className="p-1">{r.kind}</td><td className="p-1">{r.reference || '—'}</td><td className="p-1">{r.date || '—'}</td><td className="p-1">{r.transaction_description || '—'}</td>
                             <td className="p-1 text-right">{pivotNumber(r.qty, 3)}</td><td className="p-1 text-right">{pivotNumber(r.cif_fc, 2)}</td>
                             <td className="p-1">{r.reason === 'no_target'
@@ -714,6 +754,12 @@ export default function ItemPivotReport() {
         if (activeNormTab) {
             loadReport(activeNormTab);
         }
+    }, [activeNormTab, loadReport]);
+    // The records dialog (UnattributedRecords) asks for a reload after it maps documents.
+    useEffect(() => {
+        const reload = () => { if (activeNormTab) loadReport(activeNormTab); };
+        window.addEventListener('item-pivot-reload', reload);
+        return () => window.removeEventListener('item-pivot-reload', reload);
     }, [activeNormTab, loadReport]);
 
     const handleUpdateBalance = async () => {

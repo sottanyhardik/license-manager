@@ -228,6 +228,23 @@ def _split_source_targets(plans) -> dict:
     return out
 
 
+def _group_children() -> dict:
+    from apps.license.services.item_pivot_mapping_identity import group_children
+
+    return group_children()
+
+
+def _group_collapsed(attached, group_children) -> list:
+    """A line linked to a planning group's parent AND its members is ONE identity: the parent (members roll up into it,
+    so the line is counted once). Any other multi-name link stays as is (ambiguous)."""
+    attached = list(attached)
+    ids = {a.pk for a in attached}
+    for a in attached:
+        if len(attached) > 1 and ids - {a.pk} <= group_children.get(a.pk, set()):
+            return [a]
+    return attached
+
+
 def _canonical_categories(licenses, plans_by_license) -> dict:
     """(Item Name id, SION) → the product category its single-target plans get in this report (most common; ties by
     name). A split target (one percentage share of a source shared with other targets) is keyed by it, so one canonical
@@ -674,6 +691,7 @@ class ItemPivotService:
         )
 
         canonical_category = _canonical_categories(licenses, plans_by_license)
+        group_children = _group_children()
         for license_obj in licenses:
             import_items = list(license_obj.import_license.all())
             item_by_id = {item.id: item for item in import_items}
@@ -1111,13 +1129,19 @@ class ItemPivotService:
                 unplanned_product_category = classify(hsn_str, unplanned_text, default_sion)
                 grouped = grouped_items.get(item.pk)
                 first_item_name_id, first_item_name = None, None
-                for attached in item.items.all():
+                for attached in _group_collapsed(item.items.all(), group_children):
                     first_item_name_id, first_item_name = attached.id, attached.name
                     break
+                # The Item Name is the identity: a line linked to an Item Name that the report's plans already file under a
+                # category lands in THAT column, not a second one derived from its description text.
+                if first_item_name_id and canonical_category.get((first_item_name_id, sion_str)):
+                    unplanned_product_category = canonical_category[(first_item_name_id, sion_str)]
                 if grouped:
                     sion_str = grouped.get("norm", sion_str)
                     unplanned_product_category = grouped["parent_name"]
-                    unplanned_key = f"ITEM-NAME-GROUP:{grouped['parent_item_name_id']}:{sion_str}"
+                    unplanned_key = (f"{canonical_category[(grouped['parent_item_name_id'], sion_str)]}:{sion_str}"  # the item's own column
+                                     if canonical_category.get((grouped["parent_item_name_id"], sion_str))
+                                     else f"ITEM-NAME-GROUP:{grouped['parent_item_name_id']}:{sion_str}")
                 else:
                     unplanned_key = legacy_keys_by_identity.get(
                         (unplanned_product_category, sion_str, first_item_name_id),
@@ -1221,7 +1245,7 @@ class ItemPivotService:
                     )
                 # Identity: the import item's own Item Name link. None, or several, is NOT a guessed item — it is reported
                 # as an unmapped identity (the matrix column keeps its first-name label for display only).
-                attached_names = list(item.items.all())
+                attached_names = _group_collapsed(item.items.all(), group_children)
                 unplanned_candidate["identity_parts"] = [_identity_part(
                     unplanned_candidate, canonical_item_id=attached_names[0].pk if len(attached_names) == 1 else None,
                     item_name=attached_names[0].name if len(attached_names) == 1 else item_name_str,
@@ -1272,13 +1296,19 @@ class ItemPivotService:
                 unplanned_product_category = classify(hsn_str, unplanned_text, default_sion)
                 grouped = grouped_items.get(item.pk)
                 first_item_name_id, first_item_name = None, None
-                for attached in item.items.all():
+                for attached in _group_collapsed(item.items.all(), group_children):
                     first_item_name_id, first_item_name = attached.id, attached.name
                     break
+                # The Item Name is the identity: a line linked to an Item Name that the report's plans already file under a
+                # category lands in THAT column, not a second one derived from its description text.
+                if first_item_name_id and canonical_category.get((first_item_name_id, sion_str)):
+                    unplanned_product_category = canonical_category[(first_item_name_id, sion_str)]
                 if grouped:
                     sion_str = grouped.get("norm", sion_str)
                     unplanned_product_category = grouped["parent_name"]
-                    unplanned_key = f"ITEM-NAME-GROUP:{grouped['parent_item_name_id']}:{sion_str}"
+                    unplanned_key = (f"{canonical_category[(grouped['parent_item_name_id'], sion_str)]}:{sion_str}"  # the item's own column
+                                     if canonical_category.get((grouped["parent_item_name_id"], sion_str))
+                                     else f"ITEM-NAME-GROUP:{grouped['parent_item_name_id']}:{sion_str}")
                 else:
                     unplanned_key = legacy_keys_by_identity.get(
                         (unplanned_product_category, sion_str, first_item_name_id),

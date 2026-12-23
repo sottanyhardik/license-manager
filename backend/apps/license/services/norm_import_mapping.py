@@ -181,6 +181,7 @@ def confirm(licence_id, norm_id, changes, user):
     stored = legacy._current_links(ids)
     registered = _registered(norm_id, sources.values())
     overrides = set(ImportItemNameOverride.objects.filter(import_item_id__in=ids).values_list("import_item_id", flat=True))
+    edited = {}  # exact identity -> (shared approval, old parent id, new parent): a confirmed mapping edited for all matching records
     for change in changes:
         row = sources[change["id"]]
         parent_id = change.get("parent_id")
@@ -190,8 +191,11 @@ def confirm(licence_id, norm_id, changes, user):
             raise MatchValidationError("The selected parent does not belong to this SION.")
         parent = parents.get(parent_id)
         approved = previous.get(row.pk)
+        # Editing a confirmed mapping (owner 2026-12-23): without "licence only" the new parent replaces the shared approval.
+        shared = registered.get(_key(row)) if parent and row.description and change.get("licence_only") is not True else None
+        editing = bool(shared and shared.norm_parent_id != parent.pk and row.confirmed_norm_parent_id == shared.norm_parent_id)
         if parent and (
-            (approved and approved.approved_item_ids != [parent.parent_id])
+            (approved and approved.approved_item_ids != [parent.parent_id] and not editing)
             or (row.pk in overrides and stored.get(row.pk, []) != [parent.parent_id])
         ):
             raise MatchValidationError("Resolve the conflicting existing approval or override before confirming this parent.")
@@ -200,7 +204,9 @@ def confirm(licence_id, norm_id, changes, user):
         if parent and row.description and change.get("licence_only") is not True:
             key = _key(row)
             current = registered.get(key)
-            if current and current.norm_parent_id != parent.pk:
+            if editing:
+                edited[key] = (current, current.norm_parent_id, parent)
+            elif current and current.norm_parent_id != parent.pk:
                 raise MatchValidationError("A different exact approval already exists for this SION. Use a licence-only decision to keep that approval.")
             if all(key) and not current:
                 entry, _ = NormImportApproval.objects.get_or_create(
@@ -216,7 +222,39 @@ def confirm(licence_id, norm_id, changes, user):
         if parent:
             action = "norm_import_mapping_local" if change.get("licence_only") is True else "norm_import_mapping_confirmed"
         _apply(row, parent, user=user, action=action)
-    return workspace(licence_id, norm_id)
+    result = workspace(licence_id, norm_id)
+    if edited:
+        result["edited"] = _propagate_edit(edited, ids, user)
+    return result
+
+
+def _propagate_edit(edited, done_ids, user):
+    """Revise each shared approval and move every other confirmed record with the same exact identity to the new parent.
+
+    Records with their own Item Name override that disagrees stay where they are (counted as ``skipped``).
+    """
+    moved, skipped, licences = 0, 0, set()
+    for key, (entry, old_parent_id, parent) in edited.items():
+        entry.norm_parent, entry.approved_by = parent, user
+        entry.save(update_fields=["norm_parent", "approved_by"])
+        peers = [row for row in LicenseImportItemsModel.objects.filter(
+            confirmed_norm_parent_id=old_parent_id, description=entry.description,
+        ).exclude(pk__in=done_ids).select_related("hs_code").order_by("pk") if _key(row) == key]
+        if not peers:
+            continue
+        legacy.lock_licences(sorted({row.license_id for row in peers}))
+        locked = {row.pk: row for row in LicenseImportItemsModel.objects.select_for_update(of=("self",)).filter(
+            pk__in=[row.pk for row in peers]).select_related("hs_code").order_by("pk")}
+        overrides = set(ImportItemNameOverride.objects.filter(import_item_id__in=locked).values_list("import_item_id", flat=True))
+        links = legacy._current_links(locked)
+        for pk, row in locked.items():
+            if row.confirmed_norm_parent_id != old_parent_id or (pk in overrides and links.get(pk, []) != [parent.parent_id]):
+                skipped += 1
+                continue
+            _apply(row, parent, user=user, action="norm_import_mapping_edited")
+            moved += 1
+            licences.add(row.license_id)
+    return {"records": moved, "licences": len(licences), "skipped": skipped}
 
 
 def apply_inherited(records):

@@ -79,3 +79,12 @@ def test_new_rule_with_an_existing_name_is_rejected_cleanly(world):
     second = client.post("/api/sion-planning-rules/", body, format="json")
     assert second.status_code == 400, second.data
     assert "already exists on this SION" in str(second.data)
+
+
+def test_import_item_missing_from_norm_is_added_not_rejected(world):
+    sion, _parent, members, client = world
+    item = members["CREAM"]  # not linked to this SION
+    assert not item.norms.filter(pk=sion.pk).exists()
+    r = client.post("/api/sion-planning-rules/", _body(sion, item, []), format="json")
+    assert r.status_code == 201, r.data
+    assert item.norms.filter(pk=sion.pk).exists()

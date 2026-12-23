@@ -8,6 +8,9 @@ import {formatIndianNumber} from "../../utils/numberFormatter";
 import {toast} from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import type { RuleGroup } from "@/api/planningRuleApi";
+import { ExpressionTreeEditor } from "@/pages/planning/ExpressionTreeEditor";
+import { emptyRuleCondition } from "@/pages/planning/expressionTreeUtils";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -254,7 +257,9 @@ function TotalSummaryPopulation({ check }: { check: any }) {
 function UnattributedRecords({ records }: { records: any[] }) {
     const [open, setOpen] = useState(false);
     const [selected, setSelected] = useState<Set<string>>(new Set());
-    const [item, setItem] = useState<{ id: number; name: string } | null>(null);
+    const [items, setItems] = useState<{ id: number; name: string }[]>([]);
+    const [linkRules, setLinkRules] = useState<Record<string, RuleGroup>>({}); // extra item id -> its Link rule (absent = always add)
+    const item = items[0] ?? null; // the first name is the documents' planning target; the others are linked beside it
     const [saving, setSaving] = useState(false);
     const [filter, setFilter] = useState('');
     // One entry per source document (a BOE with several rows is mapped once); the server rejects a document listed twice.
@@ -271,9 +276,9 @@ function UnattributedRecords({ records }: { records: any[] }) {
         try {
             const documents = keys.map((key) => docs.get(key)).filter(Boolean)
                 .map((r) => ({ kind: String(r.kind).toLowerCase(), document_id: r.record_id, product_name: r.transaction_description }));
-            const { data } = await api.post('item-pivot/matching/item-name-mapping/import/approvals/confirm-product/', { bulk: true, documents, planning_item_id: item.id });
+            const { data } = await api.post('item-pivot/matching/item-name-mapping/import/approvals/confirm-product/', { bulk: true, documents, planning_item_id: item.id, also_item_ids: items.slice(1).map((i) => i.id), member_conditions: Object.fromEntries(items.slice(1).filter((i) => linkRules[String(i.id)]).map((i) => [String(i.id), linkRules[String(i.id)]])) });
             const updated = (Object.values(data?.updated ?? {}).reduce((a: number, b: any) => a + Number(b || 0), 0) as number) + Number(data?.targets_set || 0);
-            toast.success(`${documents.length} document(s) mapped to ${item.name} (${updated} record(s) updated).`);
+            toast.success(`${documents.length} document(s) mapped to ${items.map((i) => i.name).join(' + ')} (${updated} record(s) updated).`);
             setSelected(new Set());
             setOpen(false);
             window.dispatchEvent(new Event('item-pivot-reload'));
@@ -293,8 +298,8 @@ function UnattributedRecords({ records }: { records: any[] }) {
                 {docs.size > 0 && <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span>{selected.size} of {docs.size} document(s) selected</span>
                     <div className="min-w-[260px]">
-                        <DebouncedAsyncSelect endpoint="masters/item-names/" value={item} isDisabled={saving} ariaLabel="Planning Item Name for selected records"
-                            placeholder="Select Planning Item Name…" portalMenu onChange={(_: unknown, option: { data: { id: number; name: string } } | null) => setItem(option?.data ?? null)} />
+                        <DebouncedAsyncSelect endpoint="masters/item-names/" value={items} isMulti isDisabled={saving} ariaLabel="Planning Item Name for selected records"
+                            placeholder="Select Planning Item Name…" portalMenu onChange={(_: unknown, options: { data: { id: number; name: string } }[]) => setItems((options ?? []).map(({ data }) => data))} />
                     </div>
                     <Button type="button" size="sm" disabled={!item || !selected.size || saving} onClick={() => void mapDocs([...selected])}>
                         {saving ? 'Mapping…' : `Map ${selected.size || ''} selected`}
@@ -303,6 +308,21 @@ function UnattributedRecords({ records }: { records: any[] }) {
                         {`Resolve all ${shownKeys.length} shown`}
                     </Button>
                 </div>}
+                {items.slice(1).map((extra) => {
+                    const key = String(extra.id);
+                    const tree = linkRules[key];
+                    return <div key={extra.id} className="rounded-md border p-2 text-xs">
+                        <div className="flex items-center justify-between">
+                            <span className="font-medium">{`Link rule · ${extra.name}`}</span>
+                            {tree
+                                ? <button type="button" className="text-muted-foreground underline" onClick={() => setLinkRules(({ [key]: _drop, ...rest }) => rest)}>Always add</button>
+                                : <button type="button" className="text-primary underline" onClick={() => setLinkRules((prev) => ({ ...prev, [key]: { operator: 'OR', conditions: [emptyRuleCondition()] } }))}>Add only when it matches…</button>}
+                        </div>
+                        {tree
+                            ? <div className="mt-2"><ExpressionTreeEditor group={tree} onChange={(next) => setLinkRules((prev) => ({ ...prev, [key]: next }))} /></div>
+                            : <p className="text-[10px] text-muted-foreground">Added to the group on every line it matches. Saved with the group, for later mapping.</p>}
+                    </div>;
+                })}
                 <Input className="h-8 max-w-xs text-xs" placeholder="Filter by description…" aria-label="Filter records by description" value={filter} onChange={(e) => setFilter(e.target.value)} />
                 <div className="max-h-[60vh] overflow-auto text-xs">
                     <table className="w-full border-collapse">

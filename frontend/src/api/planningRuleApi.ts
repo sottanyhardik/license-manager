@@ -109,6 +109,10 @@ export async function createSionPlanningRule(payload: SionPlanningRule): Promise
 export async function updateSionPlanningRule(id: number, payload: Partial<SionPlanningRule>): Promise<SionPlanningRule> {
     return (await api.patch(`sion-planning-rules/${id}/`, payload)).data;
 }
+/** Saves one group member's Link rule alone (null = always add); the member must already be saved on the rule. */
+export async function saveMemberLinkRule(sion: number, parent: number, product: number, expression: RuleGroup | null): Promise<void> {
+    await api.post("sion-planning-rules/member-link-rule/", { sion, parent, product, expression });
+}
 export async function deleteSionPlanningRule(id: number): Promise<void> {
     await api.delete(`sion-planning-rules/${id}/`);
 }

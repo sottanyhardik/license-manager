@@ -314,6 +314,42 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
                 })
         return Response(groups)
 
+    @action(detail=False, methods=("post",), url_path="member-link-rule")
+    def member_link_rule(self, request):
+        """Save one group member's Link rule on its own (autosave from the rule editor); null = always add.
+
+        Only an already saved member can be updated here; adding or removing members stays with the rule save.
+        """
+        from apps.core.models import ItemNameChildMembership
+        from apps.license.services.sion_rule_engine import normalize_expression, validate_expression
+
+        data = request.data
+        try:
+            sion_id, parent_id, product_id = (int(data[k]) for k in ("sion", "parent", "product"))
+        except (KeyError, TypeError, ValueError):
+            return Response({"detail": "sion, parent and product are required."}, status=status.HTTP_400_BAD_REQUEST)
+        expression = data.get("expression")
+        if expression is not None:
+            try:
+                expression = normalize_expression(expression)
+                validate_expression(expression)
+            except Exception as exc:
+                return Response({"expression": getattr(exc, "messages", [str(exc)])}, status=status.HTTP_400_BAD_REQUEST)
+        with transaction.atomic():
+            member = ItemNameChildMembership.objects.select_for_update().filter(
+                is_active=True, product_id=product_id, norm_parent__is_active=True,
+                norm_parent__norm_id=sion_id, norm_parent__parent_id=parent_id,
+            ).first()
+            if member is None:
+                return Response({"detail": "Save the rule with this member first."}, status=status.HTTP_404_NOT_FOUND)
+            if member.match_expression != expression:
+                member.match_expression = expression
+                member.modified_by = request.user
+                member.save(update_fields=["match_expression", "modified_by", "modified_on"])
+                self._audit("RULE_UPDATED", sion_id=sion_id, extra={"member_link_rule": {"parent": parent_id, "product": product_id}})
+                self._apply_on_save(sion_id)
+        return Response({"product": product_id, "expression": member.match_expression})
+
     @action(detail=False, methods=("get",), url_path="norm-summary")
     def norm_summary(self, request):
         """Read-only: one row per active/configured norm for the /planning list."""

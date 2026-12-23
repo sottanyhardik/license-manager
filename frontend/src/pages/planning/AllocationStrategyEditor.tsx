@@ -227,6 +227,7 @@ function ItemGroupSection({ sionId, mode, value, onChange, onName, disabled = fa
         disabled={disabled}
         ariaLabel="Group items"
         conditions={value.group_member_conditions}
+        autosave={sionId && value.import_item ? { sion: sionId, parent: value.import_item } : undefined}
         onConditions={(next) => onChange({ ...value, group_member_conditions: next })}
         onChange={(ids, memberNames) => { onChange({ ...value, group_members: ids, group_member_names: memberNames }); derive(primaryName, memberNames); }}
       />
@@ -469,6 +470,7 @@ function PercentageStrategySection({
             value={row.group_members ?? []}
             names={row.group_member_names}
             conditions={row.group_member_conditions}
+            autosave={sionId && row.import_item ? { sion: sionId, parent: row.import_item } : undefined}
             onConditions={(next) => onChange(rows.map((r, i) => (i === idx ? { ...r, group_member_conditions: next } : r)))}
             disabled={disabled || !row.import_item}
             excludeIds={rows.map((r) => r.import_item).filter((id) => id > 0)}

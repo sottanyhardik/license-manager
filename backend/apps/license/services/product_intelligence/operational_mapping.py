@@ -8,6 +8,7 @@ from django.db.models.functions import Coalesce
 from apps.bill_of_entry.models import annotate_and_exclude_hidden
 from apps.core.cache_utils import invalidate_cache
 from apps.core.models import ItemNameModel
+from apps.license.models import LicenseImportItemsModel
 from apps.license.services.product_intelligence import import_item_approval as ia
 from apps.license.services.product_intelligence import operational_confirmation as operational
 from apps.license.services.product_intelligence.source_name_mapping import Spec
@@ -141,12 +142,7 @@ def _target(item_id, *, lock=False, any_state=False):
         raise MatchValidationError("Choose an active Planning Item Name.")
 
 
-def _prepare_target(item_id, rows):
-    """Mapping to a Planning Item Name makes it usable: activate it and add the norms of the documents' licences."""
-    item = ItemNameModel.objects.select_for_update().get(pk=item_id)
-    if not item.is_active:
-        item.is_active = True
-        item.save(update_fields=["is_active"])
+def _document_norm_ids(rows):
     norm_ids = set()
     for kind in KINDS:
         spec = Spec(kind)
@@ -154,8 +150,61 @@ def _prepare_target(item_id, rows):
         norm_ids |= set(spec.Child.objects.filter(**{f"{spec.fk}__in": ids}).values_list(
             f"{spec.item_field}__license__export_license__norm_class", flat=True))
     norm_ids.discard(None)
+    return norm_ids
+
+
+def _prepare_target(item_id, rows):
+    """Mapping to a Planning Item Name makes it usable: activate it and add the norms of the documents' licences."""
+    item = ItemNameModel.objects.select_for_update().get(pk=item_id)
+    if not item.is_active:
+        item.is_active = True
+        item.save(update_fields=["is_active"])
+    norm_ids = _document_norm_ids(rows)
     if norm_ids:
         item.norms.add(*norm_ids)
+
+
+def _save_group_links(item_id, extra_ids, conditions, rows, user):
+    """Add the extra names to the main item's planning group on each norm that already has one, with their Link rules.
+
+    A norm without an active group for the item is skipped, and so is a name already in another group on that norm.
+    Returns the norm ids that were updated.
+    """
+    from apps.core.models import ItemNameChildMembership, ItemNameNormMembership, SionNormClassModel
+    from apps.license.services.group_membership_sync import members_for, sync_group_members
+
+    updated = []
+    for norm in SionNormClassModel.objects.filter(pk__in=_document_norm_ids(rows)):
+        group = ItemNameNormMembership.objects.filter(norm=norm, parent_id=item_id, is_active=True).first()
+        if group is None:
+            continue
+        taken = set(ItemNameChildMembership.objects.filter(is_active=True, norm_parent__is_active=True, norm_parent__norm=norm)
+                    .exclude(norm_parent=group).values_list("product_id", flat=True))
+        add = [pk for pk in extra_ids if pk not in taken and pk != item_id]
+        if not add:
+            continue
+        members = [m.product for m in members_for(norm.pk, item_id)] + list(ItemNameModel.objects.filter(pk__in=add))
+        sync_group_members(norm, ItemNameModel.objects.get(pk=item_id), list({m.pk: m for m in members}.values()), user,
+                           {pk: conditions.get(str(pk)) for pk in add})
+        updated.append(norm.pk)
+    return updated
+
+
+def _queue_sion_replans(norm_ids):
+    """Same as saving a planning rule: queue a SION replan (only when PLANNING_RULE_SAVE_APPLIES is on)."""
+    from django.conf import settings
+
+    if not norm_ids or not getattr(settings, "PLANNING_RULE_SAVE_APPLIES", False):
+        return
+    from apps.license.models import LicenseDetailsModel, LicenseReplanRequest
+    from apps.license.services.replan_requests import request_license_replan
+    from apps.license.tasks import replan_sion_batch
+
+    for sion_id in norm_ids:
+        ids = list(LicenseDetailsModel.objects.filter(export_license__norm_class_id=sion_id).values_list("pk", flat=True).distinct())
+        reqs = [request_license_replan(license_id=i, reason="rule_saved", scope=LicenseReplanRequest.SCOPE_SION, sion_id=sion_id,
+                                       source_model="group_member_link_rule", source_pk=sion_id, dispatch=False) for i in ids]
+        transaction.on_commit(lambda r=[x.pk for x in reqs]: replan_sion_batch.delay(r))
 
 
 def _selected_documents(kind, condition, *, lock):
@@ -277,7 +326,7 @@ def _save(rows, planning_item_id, user, correction_key=None):
 
 
 @transaction.atomic
-def confirm_selection(*, documents, planning_item_id, preview, user):
+def confirm_selection(*, documents, planning_item_id, preview, user, also_item_ids=(), member_conditions=None):
     names = {(row["kind"], row["document_id"]): row["product_name"] for row in documents}
     if len(names) != len(documents):
         raise MatchValidationError("Select each document once.")
@@ -292,6 +341,20 @@ def confirm_selection(*, documents, planning_item_id, preview, user):
     _target(planning_item_id, lock=True, any_state=True)
     result = _save(rows, planning_item_id, user)
     _prepare_target(planning_item_id, rows)
+    for extra in dict.fromkeys(also_item_ids):
+        if extra != planning_item_id:
+            _target(extra, lock=True, any_state=True)
+            _prepare_target(extra, rows)
+            for kind in KINDS:
+                spec = Spec(kind)
+                lines = LicenseImportItemsModel.objects.filter(pk__in=spec.Child.objects.filter(
+                    **{f"{spec.fk}__in": [row["id"] for row in rows if row["kind"] == kind]}).values(spec.item_field))
+                for line in lines:
+                    line.items.add(extra)
+    extras = [pk for pk in dict.fromkeys(also_item_ids) if pk != planning_item_id]
+    if extras:
+        result["group_norms_updated"] = _save_group_links(planning_item_id, extras, member_conditions or {}, rows, user)
+        _queue_sion_replans(result["group_norms_updated"])
     return result
 
 

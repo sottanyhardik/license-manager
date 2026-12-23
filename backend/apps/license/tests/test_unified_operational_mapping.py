@@ -196,6 +196,57 @@ class UnifiedOperationalMappingTests(IntelligenceFixture):
         assert self.sugar.is_active
         assert self.sugar.norms.filter(pk=norm.pk).exists()
 
+    def test_extra_item_becomes_group_member_with_its_link_rule_only_when_the_group_exists(self):
+        from apps.core.models import HeadSIONNormsModel, ItemNameChildMembership, ItemNameNormMembership, SionNormClassModel
+        from apps.license.models import LicenseExportItemModel
+
+        source = self.source()
+        norm = SionNormClassModel.objects.create(head_norm=HeadSIONNormsModel.objects.create(name="H998"), norm_class="E998")
+        LicenseExportItemModel.objects.create(license=source.license, norm_class=norm)
+        boe = self.operational_row("boe", source, name="RASIN")
+        RowDetails.objects.get_or_create(bill_of_entry=boe, sr_number=source)
+        request = {"bulk": True, "planning_item_id": self.sugar.pk, "also_item_ids": [self.milk.pk],
+                   "member_conditions": {str(self.milk.pk): {"operator": "OR", "conditions": []}},
+                   "documents": [{"kind": "boe", "document_id": boe.pk, "product_name": boe.product_name}]}
+        assert self.confirm(request)["group_norms_updated"] == []  # no group for the item on this norm: skipped
+        assert not ItemNameChildMembership.objects.filter(product=self.milk).exists()
+        group = ItemNameNormMembership.objects.create(norm=norm, parent=self.sugar, is_active=True)
+        boe2 = self.operational_row("boe", source, name="RASIN2")
+        RowDetails.objects.get_or_create(bill_of_entry=boe2, sr_number=source)
+        request["documents"] = [{"kind": "boe", "document_id": boe2.pk, "product_name": boe2.product_name}]
+        assert self.confirm(request)["group_norms_updated"] == [norm.pk]
+        member = ItemNameChildMembership.objects.get(norm_parent=group, product=self.milk)
+        assert member.is_active and member.match_expression == {"operator": "OR", "conditions": []}
+
+    def test_member_link_rule_autosave_updates_only_a_saved_member(self):
+        from apps.core.models import HeadSIONNormsModel, ItemNameChildMembership, ItemNameNormMembership, SionNormClassModel
+
+        norm = SionNormClassModel.objects.create(head_norm=HeadSIONNormsModel.objects.create(name="H997"), norm_class="E997")
+        group = ItemNameNormMembership.objects.create(norm=norm, parent=self.sugar, is_active=True)
+        url = "/api/sion-planning-rules/member-link-rule/"
+        body = {"sion": norm.pk, "parent": self.sugar.pk, "product": self.milk.pk,
+                "expression": {"operator": "OR", "conditions": [{"field": "HSN", "comparator": "STARTS_WITH", "value": "0405"}]}}
+        assert self.client.post(url, body, format="json").status_code == 404  # not a saved member yet
+        member = ItemNameChildMembership.objects.create(norm_parent=group, product=self.milk, is_active=True)
+        assert self.client.post(url, body, format="json").status_code == 200
+        member.refresh_from_db()
+        assert member.match_expression["conditions"][0]["value"] == "0405"
+        bad = self.client.post(url, {**body, "expression": {"operator": "OR", "conditions": [{"field": "NOPE", "value": "x"}]}}, format="json")
+        assert bad.status_code == 400
+        assert self.client.post(url, {**body, "expression": None}, format="json").status_code == 200
+        member.refresh_from_db()
+        assert member.match_expression is None
+
+    def test_bulk_selection_links_additional_item_names_to_the_licence_line(self):
+        source = self.source()
+        boe = self.operational_row("boe", source, name="RASIN")
+        RowDetails.objects.get_or_create(bill_of_entry=boe, sr_number=source)
+        self.confirm({"bulk": True, "planning_item_id": self.sugar.pk, "also_item_ids": [self.milk.pk, self.sugar.pk],
+                      "documents": [{"kind": "boe", "document_id": boe.pk, "product_name": boe.product_name}]})
+        boe.refresh_from_db()
+        assert boe.planning_target_item_id == self.sugar.pk
+        assert source.items.filter(pk=self.milk.pk).exists()
+
     def test_one_planning_decision_per_document_even_with_multiple_licence_lines(self):
         boe = self.operational_row("boe", self.source("Licence wording"), name="RASIN")
         allotment = self.operational_row("allotment", self.source("Different licence wording"), name="RASIN")

@@ -465,16 +465,18 @@ def _trace_row(kind, row, header, import_item_id, qty, cif, share):
             "qty": _text(qty), "cif": _text(cif), "share": share}
 
 
-def _usage_row_keys(usage, item_ids, target_id=None, unmapped_only=False):
-    """("BOE" | "ALLOTMENT", row pk) of the usage rows on ``item_ids``; only rows whose header holds ``target_id`` when given
-    and with ``unmapped_only`` only rows whose header has NO planning target (owner decision D2)."""
+def _usage_row_keys(usage, item_ids, target_id=None, unmapped_only=False, member_ids=frozenset()):
+    """("BOE" | "ALLOTMENT", row pk) of the usage rows on ``item_ids``; only rows whose header holds ``target_id`` (or one of
+    its planning-group ``member_ids``, which share its pool) when given, and with ``unmapped_only`` only rows whose header
+    has NO planning target (owner decision D2)."""
+    targets = {target_id, *member_ids}
     keys = []
     for item_id in dict.fromkeys(item_ids):  # a source listed twice is still one set of transactions
         values = usage.get(item_id, {})
         for kind, rows, header in (("BOE", values.get("boes", []), "bill_of_entry"), ("ALLOTMENT", values.get("allotments", []), "allotment")):
             keys.extend((kind, row.pk) for row in rows
                         if (not unmapped_only or getattr(getattr(row, header, None), "planning_target_item_id", None) is None)
-                        and (target_id is None or getattr(getattr(row, header, None), "planning_target_item_id", None) == target_id))
+                        and (target_id is None or getattr(getattr(row, header, None), "planning_target_item_id", None) in targets))
     return keys
 
 
@@ -785,6 +787,7 @@ class ItemPivotService:
                 if licence_plan.item_name_id:
                     for source_id in _plan_source_ids(licence_plan):
                         planned_targets_by_source[source_id].add(licence_plan.item_name_id)
+                        planned_targets_by_source[source_id].update(group_children.get(licence_plan.item_name_id, ()))
             standalone_sources = {pk: item for pk, item in item_by_id.items() if pk not in grouped_items}
             resolved_sources = {
                 plan.id: _resolve_source_ids(plan, standalone_sources) for plan in licence_plans
@@ -804,7 +807,7 @@ class ItemPivotService:
                 # A plan carries its own mapped rows whenever ANY row (even 0 qty with CIF) is mapped to its target — only
                 # plans with no such row fall back (Opus N2, 2026-11-20: eligibility was tested on mapped quantity only).
                 # A STANDARD plan without an Item Name has no target, so it is fallback-eligible (unmapped rows only).
-                if fallback_plan.item_name_id and _usage_row_keys(plan_usage, resolved_sources[fallback_plan.id], target_id=fallback_plan.item_name_id):
+                if fallback_plan.item_name_id and _usage_row_keys(plan_usage, resolved_sources[fallback_plan.id], target_id=fallback_plan.item_name_id, member_ids=group_children.get(fallback_plan.item_name_id, ())):
                     continue
                 fallback_plan_ids.add(fallback_plan.id)
                 for row_key in _usage_row_keys(plan_usage, resolved_sources[fallback_plan.id], unmapped_only=True):
@@ -988,7 +991,7 @@ class ItemPivotService:
                     # ``target_id=None`` means "every row" in _usage_row_keys: a percentage plan whose Item Name was removed
                     # (SET_NULL) must not take rows mapped to another target — it carries none (unmapped rows → NOT
                     # ATTRIBUTED). A STANDARD plan without an Item Name falls back to unmapped rows only (above).
-                    mapped_keys = _usage_row_keys(plan_usage, source_ids, target_id=plan.item_name_id) if plan.item_name_id else []
+                    mapped_keys = _usage_row_keys(plan_usage, source_ids, target_id=plan.item_name_id, member_ids=group_children.get(plan.item_name_id, ())) if plan.item_name_id else []
                     unmapped_keys = []
                     if plan.item_name_id and not is_percentage:
                         single_target_sources = [

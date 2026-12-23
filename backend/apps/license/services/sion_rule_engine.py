@@ -98,9 +98,9 @@ def normalize_expression(expression: Any) -> dict:
 def validate_expression(expression: Any, *, extra_fields=()) -> None:
     expression = normalize_expression(expression)
     count = 0
-    leaves = set()
+    leaves = set()  # every condition in the tree: used for the contradiction check
 
-    def walk(node, depth=0):
+    def walk(node, depth=0, siblings=None):
         nonlocal count
         count += 1
         if count > MAX_NODES or depth > MAX_DEPTH:
@@ -116,8 +116,9 @@ def validate_expression(expression: Any, *, extra_fields=()) -> None:
                 return
             if not children:
                 raise ValidationError(f"Nested {op.upper()} requires a condition.")
+            group = set()  # a condition may repeat in another group, never inside one
             for child in children:
-                walk(child, depth + 1)
+                walk(child, depth + 1, group)
             return
         if op == "not":
             child = node.get("arg", node.get("condition"))
@@ -125,7 +126,7 @@ def validate_expression(expression: Any, *, extra_fields=()) -> None:
                 child = node["conditions"][0]
             if child is None:
                 raise ValidationError("NOT requires one condition.")
-            walk(child, depth + 1)
+            walk(child, depth + 1, siblings)
             return
         if op not in CMP_OPS:
             raise ValidationError(f"Unsupported rule operator: {op or '<empty>'}.")
@@ -135,12 +136,15 @@ def validate_expression(expression: Any, *, extra_fields=()) -> None:
         if "value" not in node:
             raise ValidationError(f"{op.upper()} requires a value.")
         signature = (field, op, str(node["value"]).strip().casefold())
-        if signature in leaves:
+        if siblings is None:
+            siblings = set()
+        if signature in siblings:
             raise ValidationError("Duplicate rule conditions are not allowed.")
         inverse = {"contains": "not_contains", "not_contains": "contains", "eq": "ne", "ne": "eq"}.get(op)
         if inverse and (field, inverse, signature[2]) in leaves:
             raise ValidationError("Conflicting rule conditions are not allowed.")
         leaves.add(signature)
+        siblings.add(signature)
 
     walk(expression)
 

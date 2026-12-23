@@ -105,3 +105,18 @@ def test_case_and_outer_space_are_normalized_but_inner_text_is_preserved():
     assert evaluate_expression(expression, {
         "unit": "KG", "description": "Skimmed Milk Powder Grade A",
     }) is True
+
+
+def test_a_condition_may_repeat_in_another_group_but_not_inside_one():
+    hsn = predicate("hs_code", "starts_with", "0802")
+    validate_expression({"op": "and", "args": [
+        {"op": "or", "args": [hsn, predicate("description", "contains", "0802")]},
+        {"op": "and", "args": [predicate("description", "contains", "FRUIT FLAVOUR"), hsn]},
+    ]})
+    with pytest.raises(ValidationError, match="Duplicate"):
+        validate_expression({"op": "and", "args": [hsn, predicate("description", "contains", "x"), hsn]})
+    with pytest.raises(ValidationError, match="Conflicting"):
+        validate_expression({"op": "and", "args": [
+            predicate("description", "contains", "x"),
+            {"op": "and", "args": [predicate("description", "not_contains", "x")]},
+        ]})

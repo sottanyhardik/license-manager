@@ -183,3 +183,40 @@ class RuleAutoMappingTests(ApprovalFixture):
         self.rule.save()
         map_licence_by_rules(self.lic.pk)
         assert self.links(self.r1) == [self.pko.pk]
+
+
+class PercentRuleConditionalGroupTests(ApprovalFixture):
+    """40% PKO + 60% VEG OIL group; each dairy member joins only the lines whose HSN matches its own link rule."""
+
+    def test_each_member_is_linked_only_to_lines_matching_its_hsn_and_debits_the_group_row(self):
+        from apps.license.models import SionPlanningPercentageRow
+        from apps.license.services.group_membership_sync import sync_group_members
+        from apps.license.services.group_pool_targets import group_parent_map
+        veg, *dairy = (ItemNameModel.objects.get_or_create(name=n, defaults={"sion_norm_class": self.sion})[0]
+                       for n in ("VEG OIL", "CHEESE", "CREAM", "BUTTER"))
+        cheese, cream, butter = dairy
+        for n in (veg, *dairy):
+            n.sion_norm_class, n.is_active = self.sion, True
+            n.save()
+            n.norms.set([self.sion])
+        LicenseExportItemModel.objects.get_or_create(license=self.lic, norm_class=self.sion, defaults={"cif_fc": Decimal("100")})
+        rule = SionPlanningRule.objects.create(
+            sion=self.sion, name="VEG OIL split", strategy="SPLIT_BY_PERCENT", unit=self.r1.unit, priority=1, is_active=True,
+            max_unit_price=Decimal("500"), expression={"field": "description", "op": "contains", "value": "Dairy"})
+        for prio, (item, pct) in enumerate(((self.pko, "40"), (veg, "60"))):
+            SionPlanningPercentageRow.objects.create(rule=rule, import_item=item, percentage=Decimal(pct), unit_price=Decimal("1"), priority=prio)
+        starts = lambda code: {"field": "hs_code", "op": "starts_with", "value": code}  # noqa: E731
+        sync_group_members(self.sion, veg, dairy, conditions={cheese.pk: starts("0406"), cream.pk: starts("0401"), butter.pk: starts("0405")})
+        lines = {name: self.item(self.lic, 20 + i, hsn, f"Dairy {name}", "10")
+                 for i, (name, hsn) in enumerate((("cheese", "04069000"), ("cream", "04012000"), ("butter", "04051000")))}
+        for line in lines.values():
+            line.items.clear()
+
+        counts = map_licence_by_rules(self.lic.pk)
+
+        assert counts["errors"] == 0 and counts["conflicts"] == 0, dict(counts)
+        for name, member in (("cheese", cheese), ("cream", cream), ("butter", butter)):
+            assert self.links(lines[name]) == sorted([self.pko.pk, veg.pk, member.pk]), name
+        # Usage of every member is charged to the 60% VEG OIL row.
+        assert {m.pk: group_parent_map(self.lic.pk).get(m.pk) for m in dairy} == {m.pk: veg.pk for m in dairy}
+        assert verify_licence_mapping(self.lic.pk)["missing"] == []

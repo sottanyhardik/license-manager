@@ -1369,7 +1369,11 @@ def _auto_map_target_from_product_name(boe) -> bool:
     if boe.planning_target_item_id and boe.planning_mapping_source != PRODUCT_NAME_SOURCE:
         return False
     name = (boe.product_name or "").strip()
-    target = ItemNameModel.objects.filter(name__iexact=name, is_active=True).first() if name else None
+    # A retired (tombstoned) name or a group child is never auto-targeted: group children are attributed through their
+    # norm membership by attribute_boe_documents, and a target here would bypass that.
+    target = ItemNameModel.objects.filter(
+        name__iexact=name, is_active=True, is_tombstone=False, parent__isnull=True, child_memberships__isnull=True,
+    ).first() if name else None
     if (target.pk if target else None) == boe.planning_target_item_id:
         return False
     boe.planning_target_item = target

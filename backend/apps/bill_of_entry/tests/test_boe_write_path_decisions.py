@@ -539,6 +539,19 @@ class PlanningTargetItemPatchTests(BoeApiFixtureMixin, TestCase):
         self.boe.refresh_from_db()
         self.assertIsNone(self.boe.planning_target_item_id)
 
+    def test_auto_map_skips_retired_names_and_group_children(self):
+        """Regression: a same-named tombstoned item or group child must not become the BOE target (it bypasses norm attribution)."""
+        from apps.core.models import ItemNameModel
+
+        retired = ItemNameModel.objects.create(name="RETIRED PRODUCT", is_active=True, is_tombstone=True)
+        child = ItemNameModel.objects.create(name="CHILD PRODUCT", parent=self.target)
+        for product in (retired, child):
+            self.boe.product_name = product.name
+            self.boe.save()
+            self._patch(None)
+            self.boe.refresh_from_db()
+            self.assertIsNone(self.boe.planning_target_item_id, product.name)
+
     def test_patch_without_field_leaves_target(self):
         self._patch(self.target.id)
         response = self.client.patch(boe_detail_url(self.boe.id), {"comments": "x"}, format="json")

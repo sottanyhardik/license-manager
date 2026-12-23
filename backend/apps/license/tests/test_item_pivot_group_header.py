@@ -85,6 +85,22 @@ class GroupHeaderTests(TestCase):
         summary = {r["item_name"] for r in self.report()["grand_total"]["item_summary"]}
         assert "CHEESE PGH" in summary and not any(n.startswith("NOT ATTRIBUTED") for n in summary)
 
+    def test_debit_targeting_a_collapsed_share_is_listed_as_a_split_without_moving_the_totals(self):
+        from datetime import datetime
+        from apps.bill_of_entry.models import BillOfEntryModel, RowDetails
+        sync_group_members(self.sion, self.cheese, [self.butter])
+        src = LicenseImportItemsModel.objects.create(license=self.lic, serial_number=9, hs_code=self.hsn, description="both",
+                                                     quantity=Decimal("500"), available_quantity=Decimal("500"), cif_fc=Decimal("100"))
+        src.items.set([self.cheese, self.butter])
+        for number, target, qty in (("SPLIT1", self.butter, "30"), ("SPLIT2", self.cheese, "20")):
+            boe = BillOfEntryModel.objects.create(company=self.company, bill_of_entry_number=number, bill_of_entry_date=datetime.now().date(),
+                                                  exchange_rate=Decimal("84.5"), planning_target_item=target)
+            RowDetails.objects.create(bill_of_entry=boe, sr_number=src, transaction_type="D", cif_inr=Decimal(qty) * 845,
+                                      cif_fc=Decimal(qty), qty=Decimal(qty))
+        row = next(r for r in self.report()["grand_total"]["item_summary"] if r["item_name"] == "CHEESE PGH")
+        assert row["boe_used_qty"] == "50.000"  # both debits stay in the parent's totals
+        assert [(s["name"], s["debited_qty"], s["boe_used_cif"]) for s in row["debit_splits"]] == [("CHEESE PGH", "20.000", "20.00"), ("BUTTER PGH", "30.000", "30.00")]
+
     def test_editing_members_never_renames_items(self):
         names = dict(ItemNameModel.objects.values_list("pk", "name"))
         sync_group_members(self.sion, self.cheese, [self.cream, self.butter])

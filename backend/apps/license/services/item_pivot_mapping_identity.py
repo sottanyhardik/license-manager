@@ -1,5 +1,6 @@
 """Canonical Item Name resolution for the Item Pivot presentation."""
 from dataclasses import dataclass
+from decimal import Decimal
 
 from django.db.models import Exists, OuterRef
 
@@ -38,6 +39,18 @@ def group_children() -> dict[int, set[int]]:
         rows = sorted((r for r in rule.percentage_rows.all() if r.import_item_id), key=lambda r: (-r.percentage, r.priority, r.pk))
         if len(rows) > 1:
             out.setdefault(rows[0].import_item_id, set()).update(r.import_item_id for r in rows[1:])
+    return out
+
+
+def group_percentages() -> dict[int, dict[int, Decimal]]:
+    """Split-by-% parent (largest share) Item Name id -> {share Item Name id: percentage}; display of the split only."""
+    from apps.license.models import SionPlanningRule
+
+    out: dict[int, dict[int, Decimal]] = {}
+    for rule in SionPlanningRule.objects.filter(is_active=True, strategy="SPLIT_BY_PERCENT").prefetch_related("percentage_rows"):
+        rows = sorted((r for r in rule.percentage_rows.all() if r.import_item_id), key=lambda r: (-r.percentage, r.priority, r.pk))
+        if len(rows) > 1:
+            out.setdefault(rows[0].import_item_id, {}).update({r.import_item_id: r.percentage for r in rows})
     return out
 
 

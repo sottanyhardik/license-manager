@@ -354,6 +354,8 @@ type ItemSummaryRow = {
         qty?: string;
         cif_fc?: string;
     }[];
+    /** Debit of this item's lines whose BOE / allotment header targets another linked Item Name (display only; already in the totals). */
+    debit_splits?: { item_id: number; name: string; share_percent?: string | null; debited_qty: string; boe_used_cif: string; allotted_qty: string; allotted_cif: string }[];
     planning_splits?: {
         id: number;
         license_number: string;
@@ -388,6 +390,16 @@ function ItemSummaryTable({ group }: { group: any }) {
                    target="_blank" rel="noreferrer">
                     {itemSummaryName(item)}
                 </a>
+                {item.debit_splits && (
+                    <div className="mt-1 min-w-[14rem] space-y-1.5 text-[11px] font-normal text-muted-foreground" title="How the debit of this item's lines without a plan divides between the Item Names they are linked to (already included in the totals)">
+                        {item.debit_splits.map((split) => (
+                            <div key={split.item_id} className="flex flex-col">
+                                <span className="font-medium text-foreground">{split.name}{split.share_percent != null ? ` ${pivotNumber(Number(split.share_percent), 0)}%` : ''}</span>
+                                <span className="whitespace-nowrap tabular-nums">{pivotNumber(Number(split.debited_qty) + Number(split.allotted_qty), 3)} qty · {pivotNumber(Number(split.boe_used_cif) + Number(split.allotted_cif), 2)} CIF</span>
+                            </div>
+                        ))}
+                    </div>
+                )}
                 {item.mixed_units && <div className="text-[11px] font-normal text-muted-foreground">Mixed units · {item.units?.join(', ')}</div>}
             </td>
             <td className="border p-2 text-center">

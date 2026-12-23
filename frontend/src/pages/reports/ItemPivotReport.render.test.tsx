@@ -623,6 +623,22 @@ describe("ItemPivotReport — canonical Item Summary across report views", () =>
         expect(within(summary).queryByText(/Licence import items/)).not.toBeInTheDocument();
     });
 
+    it("shows how an item's debit divides between its Split-by-% shares (display only)", async () => {
+        const olive = { ...ITEM_SUMMARY_OLIVE, debit_splits: [
+            { item_id: 2, name: "OLIVE OIL", share_percent: "50.00", debited_qty: "300000.000", boe_used_cif: "500000.00", allotted_qty: "0.000", allotted_cif: "0.00" },
+            { item_id: 9, name: "PALM KERNEL OIL", share_percent: "50.00", debited_qty: "322362.000", boe_used_cif: "580505.25", allotted_qty: "0.000", allotted_cif: "0.00" },
+        ] };
+        mockApi({ ...ITEM_SUMMARY_PAYLOAD, grand_total: { ...ITEM_SUMMARY_PAYLOAD.grand_total, item_summary: [olive] } });
+
+        render(<MemoryRouter><ItemPivotReport /></MemoryRouter>);
+        fireEvent.click((await screen.findAllByRole("button", { name: /E1/ }))[0]);
+
+        expect(await screen.findByText("OLIVE OIL 50%")).toBeInTheDocument();
+        expect(screen.getByText("3,00,000.000 qty · 5,00,000.00 CIF")).toBeInTheDocument();
+        expect(screen.getByText("PALM KERNEL OIL 50%")).toBeInTheDocument();
+        expect(screen.getByText("3,22,362.000 qty · 5,80,505.25 CIF")).toBeInTheDocument();
+    });
+
     it("renders separate canonical item rows by each normalized SION returned by the backend", async () => {
         const e1 = { ...ITEM_SUMMARY_OLIVE, canonical_item_id: 2, item_name: "OLIVE OIL", sion: "E1", sions: ["E1", "E5"], total_qty: "50.00", balance_qty: "50.00" };
         const e5 = { ...ITEM_SUMMARY_OLIVE, canonical_item_id: 2, item_name: "OLIVE OIL", sion: "E5", sions: ["E1", "E5"], hsn_codes: ["00150990"], total_qty: "175000.125", balance_qty: "175000.125" };

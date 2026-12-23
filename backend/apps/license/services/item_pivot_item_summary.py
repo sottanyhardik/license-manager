@@ -81,7 +81,8 @@ def _identity_pieces(cell):
         piece["capacity_balance_cif"] = None if cell.get("unattributed") else str(max(_d(cell.get("canonical_item_cif_capacity")) - _used_cif(cell), ZERO_CIF))
         if parts:
             piece.update({"canonical_item_id": part.get("canonical_item_id"), "item_name": part.get("item_name") or cell.get("item_name"),
-                          "identity_reason": part.get("reason"), "hsn_codes": part.get("hsn_codes"), "identity_sources": part.get("source_items", [])})
+                          "identity_reason": part.get("reason"), "hsn_codes": part.get("hsn_codes"), "identity_sources": part.get("source_items", []),
+                          "debit_split": part.get("debit_split")})
         return [piece]
     # Shared entitlement: a part merged onto sources another part already holds carries usage but no entitlement. Its
     # usage consumes the holder's entitlement (pooled), so the parts' availability sums to the cell's and the
@@ -152,6 +153,7 @@ def _report_identity(piece, identities):
     }
 
 
+_SPLIT_FIELDS = ("debited_qty", "boe_used_cif", "allotted_qty", "allotted_cif")
 _USAGE_FIELDS = {
     "BOE": ("debited_qty", "boe_used_cif"),
     "ALLOTMENT": ("allotted_qty", "allotted_cif"),
@@ -221,7 +223,7 @@ def project_item_summary(licenses, *, reporting_identities=None):
                 "billed_qty": ZERO_QTY, "billed_cif": ZERO_CIF, "item_total_cif": None, "capacity_balance_cif": None, "is_planned": False,
                 "priority_candidates": [], "unit_balance_cif": ZERO_CIF, "unit_balance_qty": ZERO_QTY,
                 "source_records": [] if no_item_name or cell.get("unattributed") else None, "units": set(),
-                "import_items": {}, "planning_splits": {},
+                "import_items": {}, "planning_splits": {}, "debit_splits": {},
             })
             if sion:
                 bucket["sions"].add(sion)
@@ -241,6 +243,10 @@ def project_item_summary(licenses, *, reporting_identities=None):
                     "license_number": license_row.get("license_number"),
                     "hsn_codes": cell.get("hsn_codes") or [],
                 })
+            for split in cell.get("debit_split") or ():
+                total_split = bucket["debit_splits"].setdefault(split["item_id"], {"item_id": split["item_id"], "name": split["name"], "share_percent": split.get("share_percent"), **{f: Decimal("0") for f in _SPLIT_FIELDS}})
+                for field in _SPLIT_FIELDS:
+                    total_split[field] += _d(split.get(field))
             if no_item_name:
                 bucket["source_records"].extend(
                     {"license_id": license_row.get("license_id"), "license_number": license_row.get("license_number"),
@@ -339,6 +345,8 @@ def project_item_summary(licenses, *, reporting_identities=None):
             **({"source_records": bucket["source_records"]} if bucket["source_records"] is not None else {}),
             **({"import_items": list(bucket["import_items"].values())} if bucket["import_items"] else {}),
             **({"planning_splits": list(bucket["planning_splits"].values())} if bucket["planning_splits"] else {}),
+            **({"debit_splits": [{**split, **{f: _out(split[f], Decimal("0.01") if "cif" in f else Decimal("0.001")) for f in _SPLIT_FIELDS}}
+                                 for split in bucket["debit_splits"].values()]} if bucket["debit_splits"] else {}),
             "units": sorted(bucket["units"]), "mixed_units": len(bucket["units"]) > 1,
             "identity_key": identity_key_text(bucket["identity"]),
             "billed_qty": _out(bucket["billed_qty"], Decimal("0.000")), "billed_cif": _out(bucket["billed_cif"], Decimal("0.00")),

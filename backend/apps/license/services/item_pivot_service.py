@@ -234,6 +234,12 @@ def _group_children() -> dict:
     return group_children()
 
 
+def _group_percentages() -> dict:
+    from apps.license.services.item_pivot_mapping_identity import group_percentages
+
+    return group_percentages()
+
+
 def _group_collapsed(attached, group_children) -> list:
     """A line linked to a planning group's parent AND its members is ONE identity: the parent (members roll up into it,
     so the line is counted once). Any other multi-name link stays as is (ambiguous)."""
@@ -243,6 +249,30 @@ def _group_collapsed(attached, group_children) -> list:
         if len(attached) > 1 and ids - {a.pk} <= group_children.get(a.pk, set()):
             return [a]
     return attached
+
+
+def _debit_split(item_rows, row_index, attached, parent_id, percentages) -> list:
+    """How the debit of one import line divides between the Item Names it is linked to (the row header's planning target),
+    parent first, with each Split-by-% share's percentage. Display only: every amount is already in the parent's totals."""
+    names = {a.pk: a.name for a in attached}
+    shares = percentages.get(parent_id, {})
+    entries = {pk: {"item_id": pk, "name": names[pk], "share_percent": _text(shares[pk]) if pk in shares else None,
+                    "debited_qty": ZERO_QTY, "boe_used_cif": ZERO_CIF, "allotted_qty": ZERO_QTY, "allotted_cif": ZERO_CIF}
+               for pk in ([parent_id] if parent_id in names else []) + sorted(set(names) - {parent_id})}
+    for kind, pk in item_rows:
+        row, target_id = row_index[(kind, pk)]
+        entry = entries.get(target_id if target_id in entries else parent_id)
+        if entry is None:
+            continue
+        qty_field, cif_field = ("debited_qty", "boe_used_cif") if kind == "BOE" else ("allotted_qty", "allotted_cif")
+        entry[qty_field] += _decimal(row.qty)
+        entry[cif_field] += _decimal(row.cif_fc)
+    others = [e for pk, e in entries.items() if pk != parent_id]
+    if not others or not (any(e["debited_qty"] or e["allotted_qty"] for e in others) or any(e["share_percent"] for e in others)):
+        return []
+    # A member with neither a share nor a debit adds nothing to the breakdown.
+    shown = [e for pk, e in entries.items() if pk == parent_id or e["share_percent"] or e["debited_qty"] or e["allotted_qty"]]
+    return [{**e, **{f: _text(e[f]) for f in ("debited_qty", "boe_used_cif", "allotted_qty", "allotted_cif")}} for e in shown]
 
 
 def _canonical_categories(licenses, plans_by_license) -> dict:
@@ -692,6 +722,7 @@ class ItemPivotService:
 
         canonical_category = _canonical_categories(licenses, plans_by_license)
         group_children = _group_children()
+        group_percentages = _group_percentages()
         for license_obj in licenses:
             import_items = list(license_obj.import_license.all())
             item_by_id = {item.id: item for item in import_items}
@@ -827,9 +858,8 @@ class ItemPivotService:
                 provenance = plan.allocation_provenance or {}
                 is_committed = plan.id in committed_plans
                 rule = plan.planning_rule
-                planning_priority = plan.planning_rule_priority
-                if planning_priority is None and rule and rule.is_active:
-                    planning_priority = rule.priority
+                # The live active rule's priority wins; the stored snapshot goes stale when rules are reordered.
+                planning_priority = rule.priority if rule and rule.is_active else plan.planning_rule_priority
                 priority_item_order = provenance.get("unit_value_row_priority")
                 if priority_item_order is None:
                     priority_item_order = provenance.get("member_sequence", plan.id)
@@ -1256,6 +1286,11 @@ class ItemPivotService:
                         unplanned_candidate, canonical_item_id=grouped["parent_item_name_id"],
                         item_name=grouped["parent_name"],
                     )]
+                # Read-only: debits whose BOE / allotment header targets another name linked to this line (a Split-by-% share
+                # or group member collapsed into the parent) stay in the parent's totals; the split is listed for display.
+                debit_split = _debit_split(item_rows, row_index, item.items.all(), first_item_name_id, group_percentages)
+                if debit_split:
+                    unplanned_candidate["identity_parts"][0]["debit_split"] = debit_split
                 cells[unplanned_key] = (
                     _merge_plan_cell(cells[unplanned_key], unplanned_candidate)
                     if unplanned_key in cells else unplanned_candidate
@@ -1282,7 +1317,7 @@ class ItemPivotService:
                 if plan.id in committed_plans:
                     sion = provenance.get("sion_code") or sion
                 plan_product_category = plan_cell.get("product_category") if plan_cell else None
-                group["item_groups"].setdefault(key, {"key": key, "canonical_item_id": plan.item_name_id, "name": name, "sion": sion, "product_category": plan_product_category, "priority": plan.planning_rule_priority or 999999, "sequence": plan.id})
+                group["item_groups"].setdefault(key, {"key": key, "canonical_item_id": plan.item_name_id, "name": name, "sion": sion, "product_category": plan_product_category, "priority": (plan.planning_rule.priority if plan.planning_rule_id and plan.planning_rule.is_active else plan.planning_rule_priority) or 999999, "sequence": plan.id})
             # Register unplanned items in item_groups so they appear as columns
             # in the report matrix even when no plan exists for them.
             for item in import_items:
@@ -1453,15 +1488,13 @@ class ItemPivotService:
             if product_projection:
                 groups.append(group)
                 continue
-            # Sort by norm-aware category sort key, then SION, priority, sequence, name
-            # Items without a product category sort last
+            # Column order follows the SION rule priority (unplanned items last); category order only breaks ties
             group["item_groups"] = sorted(
                 group["item_groups"].values(),
                 key=lambda row: (
-                    pivot_category_sort_key(row.get("product_category"), row["sion"]),
-                    row.get("product_category") or "ZZZ_UNCLASSIFIED",
                     row["sion"],
                     row["priority"],
+                    pivot_category_sort_key(row.get("product_category"), row["sion"]),
                     row["sequence"],
                     row["name"],
                 )
@@ -1560,7 +1593,7 @@ class ItemPivotService:
                 "contributing_licenses": contributing,
                 "licenses": cells,
             })
-        items = sorted(items, key=lambda row: (pivot_category_sort_key(row.get("product_category"), row["sion"]), row.get("product_category") or "ZZZ_UNCLASSIFIED", row["sion"], row["priority"], row["sequence"], row["item_name"]))
+        items = sorted(items, key=lambda row: (row["sion"], row["priority"], pivot_category_sort_key(row.get("product_category"), row["sion"]), row["sequence"], row["item_name"]))
         global_summary = {key: _text(value) if isinstance(value, Decimal) else value for key, value in summary.items()}
         # Aliases make the report contract explicit while preserving the
         # existing consumers during the presentation-only migration.

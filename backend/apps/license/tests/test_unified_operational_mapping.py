@@ -237,6 +237,21 @@ class UnifiedOperationalMappingTests(IntelligenceFixture):
         member.refresh_from_db()
         assert member.match_expression is None
 
+    def test_bulk_selection_reports_conflicts_and_replaces_only_when_asked(self):
+        source = self.source()
+        boe = self.operational_row("boe", source, name="RASIN")
+        RowDetails.objects.get_or_create(bill_of_entry=boe, sr_number=source)
+        ProductIdentificationConfirmation.objects.create(kind="boe", row_id=0, document_id=boe.pk, import_item_id=0, source_revision=0,
+                                                        planning_item=self.milk, approval_version=0)
+        request = {"bulk": True, "planning_item_id": self.sugar.pk,
+                   "documents": [{"kind": "boe", "document_id": boe.pk, "product_name": boe.product_name}]}
+        kept = self.confirm(request)
+        assert kept["affected_ids"]["boe"] == [] and [c["id"] for c in kept["conflicts"]] == [boe.pk]
+        replaced = self.confirm({**request, "replace_existing": True})
+        assert replaced["affected_ids"]["boe"] == [boe.pk] and replaced["conflicts"] == []
+        boe.refresh_from_db()
+        assert boe.planning_target_item_id == self.sugar.pk  # the header had no target
+
     def test_bulk_selection_links_additional_item_names_to_the_licence_line(self):
         source = self.source()
         boe = self.operational_row("boe", source, name="RASIN")

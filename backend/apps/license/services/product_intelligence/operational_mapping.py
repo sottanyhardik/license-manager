@@ -233,11 +233,18 @@ def _linked_allotment_ids(boe_ids):
     )
 
 
+_ALL = object()  # correction_key meaning "replace every selected document's earlier decision"
+
+
+def _is_correction(correction_key, key):
+    return correction_key is _ALL or correction_key == key
+
+
 def _collect(boe_filter, allotment_filter, item_id, *, lock, correction_key=None):
     boes = _selected_documents(C.BOE, boe_filter, lock=lock)
     linked = _linked_allotment_ids([
         boe["id"] for boe in boes
-        if boe["planning_id"] in (None, item_id) or correction_key == (C.BOE, boe["id"])
+        if boe["planning_id"] in (None, item_id) or _is_correction(correction_key, (C.BOE, boe["id"]))
     ])
     allotments = _selected_documents(C.ALLOTMENT, allotment_filter | Q(pk__in=linked), lock=lock)
     return boes + allotments
@@ -266,7 +273,7 @@ def _classify(rows, item_id, correction_key=None):
     for row in rows:
         if row["planning_id"] == item_id and row["confirmation_id"]:
             confirmed.append(row)
-        elif row["planning_id"] not in (None, item_id) and (row["kind"], row["id"]) != correction_key:
+        elif row["planning_id"] not in (None, item_id) and not _is_correction(correction_key, (row["kind"], row["id"])):
             conflicts.append({
                 "kind": row["kind"], "id": row["id"], "number": _serialize(row)["number"],
                 "planning_item": _selection(row),
@@ -313,7 +320,8 @@ def _save(rows, planning_item_id, user, correction_key=None):
     for kind in KINDS:
         header_ids = [row["id"] for row in (*eligible, *confirmed) if row["kind"] == kind]
         if header_ids:
-            targets_set += Spec(kind).Header.objects.filter(pk__in=header_ids, planning_target_item__isnull=True).update(
+            headers = Spec(kind).Header.objects.filter(pk__in=header_ids, planning_target_item__isnull=True)  # never overwrites a header target
+            targets_set += headers.update(
                 planning_target_item_id=planning_item_id, planning_mapping_status="MAPPED_EXPLICIT", planning_mapping_source="USER_SELECTED")
     if eligible or targets_set:
         transaction.on_commit(lambda: invalidate_cache("view:item_pivot*"), robust=True)
@@ -326,20 +334,21 @@ def _save(rows, planning_item_id, user, correction_key=None):
 
 
 @transaction.atomic
-def confirm_selection(*, documents, planning_item_id, preview, user, also_item_ids=(), member_conditions=None):
+def confirm_selection(*, documents, planning_item_id, preview, user, also_item_ids=(), member_conditions=None, replace_existing=False):
     names = {(row["kind"], row["document_id"]): row["product_name"] for row in documents}
     if len(names) != len(documents):
         raise MatchValidationError("Select each document once.")
     conditions = [Q(pk__in=[pk for kind, pk in names if kind == source]) for source in KINDS]
     _target(planning_item_id, any_state=not preview)
-    rows = _collect(*conditions, planning_item_id, lock=not preview)
+    correction = _ALL if replace_existing else None
+    rows = _collect(*conditions, planning_item_id, lock=not preview, correction_key=correction)
     actual = {(row["kind"], row["id"]): row["native_name"] for row in rows}
     if any(not name.strip() or actual.get(key) != name for key, name in names.items()):
         raise operational.OperationalConfirmationConflict("A selected document changed. Review the selection again.")
     if preview:
         return _review_result(rows, planning_item_id)
     _target(planning_item_id, lock=True, any_state=True)
-    result = _save(rows, planning_item_id, user)
+    result = _save(rows, planning_item_id, user, correction)
     _prepare_target(planning_item_id, rows)
     for extra in dict.fromkeys(also_item_ids):
         if extra != planning_item_id:

@@ -270,17 +270,28 @@ function UnattributedRecords({ records }: { records: any[] }) {
     const needle = filter.trim().toLowerCase();
     const shown = needle ? records.filter((r) => String(r.transaction_description ?? '').toLowerCase().includes(needle)) : records;
     const shownKeys = [...new Set(shown.filter((r) => docs.has(docKey(r))).map(docKey))];
-    async function mapDocs(keys: string[]) {
+    async function mapDocs(keys: string[], replace = false) {
         if (!item || !keys.length) return;
         setSaving(true);
         try {
             const documents = keys.map((key) => docs.get(key)).filter(Boolean)
                 .map((r) => ({ kind: String(r.kind).toLowerCase(), document_id: r.record_id, product_name: r.transaction_description }));
-            const { data } = await api.post('item-pivot/matching/item-name-mapping/import/approvals/confirm-product/', { bulk: true, documents, planning_item_id: item.id, also_item_ids: items.slice(1).map((i) => i.id), member_conditions: Object.fromEntries(items.slice(1).filter((i) => linkRules[String(i.id)]).map((i) => [String(i.id), linkRules[String(i.id)]])) });
+            const { data } = await api.post('item-pivot/matching/item-name-mapping/import/approvals/confirm-product/', { bulk: true, documents, planning_item_id: item.id, also_item_ids: items.slice(1).map((i) => i.id), member_conditions: Object.fromEntries(items.slice(1).filter((i) => linkRules[String(i.id)]).map((i) => [String(i.id), linkRules[String(i.id)]])), replace_existing: replace });
             const updated = (Object.values(data?.updated ?? {}).reduce((a: number, b: any) => a + Number(b || 0), 0) as number) + Number(data?.targets_set || 0);
-            toast.success(`${documents.length} document(s) mapped to ${items.map((i) => i.name).join(' + ')} (${updated} record(s) updated).`);
-            setSelected(new Set());
-            setOpen(false);
+            // Documents already confirmed to another Item Name are skipped by the server; say so and offer to replace them.
+            const conflicts: any[] = data?.conflicts ?? [];
+            const mapped = documents.length - conflicts.length;
+            if (mapped > 0) toast.success(`${mapped} document(s) mapped to ${items.map((i) => i.name).join(' + ')} (${updated} record(s) updated).`);
+            if (conflicts.length) {
+                const conflictKeys = conflicts.map((c) => `${String(c.kind).toLowerCase()}:${c.id}`);
+                const others = [...new Set(conflicts.map((c) => c.planning_item?.name).filter(Boolean))].join(', ');
+                toast.warning(`${conflicts.length} document(s) were already mapped to ${others || 'another item'} and were not changed.`, {
+                    duration: 30000, action: { label: 'Replace', onClick: () => void mapDocs(conflictKeys, true) },
+                });
+            } else {
+                setSelected(new Set());
+                setOpen(false);
+            }
             window.dispatchEvent(new Event('item-pivot-reload'));
         } catch (error: any) {
             toast.error(error?.response?.data?.detail || 'Could not map the selected records. Try again.');

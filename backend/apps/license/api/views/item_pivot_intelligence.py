@@ -144,6 +144,7 @@ class OperationalBulkSelectionSerializer(serializers.Serializer):
     documents = OperationalDocumentSelectionSerializer(many=True, allow_empty=False)
     planning_item_id = serializers.IntegerField(min_value=1, max_value=2**63 - 1)
     # More Item Names of the same planning group: linked to the documents' licence lines next to the main one.
+    replace_existing = serializers.BooleanField(default=False)  # replace an earlier decision to another Item Name
     also_item_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=2**63 - 1), required=False, default=list)
     # {extra item id: match tree or null}: saved as that member's Link rule in the main item's planning group.
     member_conditions = serializers.DictField(child=serializers.JSONField(allow_null=True), required=False, default=dict)

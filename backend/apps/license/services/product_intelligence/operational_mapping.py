@@ -320,7 +320,9 @@ def _save(rows, planning_item_id, user, correction_key=None):
     for kind in KINDS:
         header_ids = [row["id"] for row in (*eligible, *confirmed) if row["kind"] == kind]
         if header_ids:
-            headers = Spec(kind).Header.objects.filter(pk__in=header_ids, planning_target_item__isnull=True)  # never overwrites a header target
+            # A header target is only overwritten for a bulk "replace existing" (an explicit retarget); otherwise never.
+            headers = Spec(kind).Header.objects.filter(pk__in=header_ids) if correction_key is _ALL \
+                else Spec(kind).Header.objects.filter(pk__in=header_ids, planning_target_item__isnull=True)
             targets_set += headers.update(
                 planning_target_item_id=planning_item_id, planning_mapping_status="MAPPED_EXPLICIT", planning_mapping_source="USER_SELECTED")
     if eligible or targets_set:

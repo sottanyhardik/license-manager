@@ -251,6 +251,11 @@ class UnifiedOperationalMappingTests(IntelligenceFixture):
         assert replaced["affected_ids"]["boe"] == [boe.pk] and replaced["conflicts"] == []
         boe.refresh_from_db()
         assert boe.planning_target_item_id == self.sugar.pk  # the header had no target
+        # An explicit bulk replace also retargets a header that already has another target.
+        BillOfEntryModel.objects.filter(pk=boe.pk).update(planning_target_item=self.milk)
+        self.confirm({**request, "replace_existing": True})
+        boe.refresh_from_db()
+        assert boe.planning_target_item_id == self.sugar.pk
 
     def test_bulk_selection_links_additional_item_names_to_the_licence_line(self):
         source = self.source()

@@ -1,5 +1,7 @@
 import {useDebouncedValue} from "../../hooks/useDebouncedValue";
 import React, {useEffect, useState, useCallback, useRef, useLayoutEffect, useMemo} from "react";
+import LineItemNamesSelect from "./LineItemNamesSelect";
+import { clearSavedLineItems } from "./lineItemNamesStore";
 import {Link, useNavigate, useSearchParams} from "react-router-dom";
 import ConditionBadge from "../../components/ConditionBadge";
 import api from "../../api/axios";
@@ -262,35 +264,48 @@ function UnattributedRecords({ records }: { records: any[] }) {
     const item = items[0] ?? null; // the first name is the documents' planning target; the others are linked beside it
     const [saving, setSaving] = useState(false);
     const [filter, setFilter] = useState('');
+    const dirty = useRef(false);  // Item Names were saved from the list: reload the report when it closes
     // One entry per source document (a BOE with several rows is mapped once); the server rejects a document listed twice.
     const docKey = (r: any) => `${String(r.kind).toLowerCase()}:${r.record_id}`;
-    const mappable = records.filter((r) => r.reason === 'no_target' && r.record_id && r.transaction_description && (r.kind === 'BOE' || r.kind === 'ALLOTMENT'));
+    const mappable = records.filter((r) => (r.reason === 'no_target' || r.reason === 'target_not_planned') && r.record_id && r.transaction_description && (r.kind === 'BOE' || r.kind === 'ALLOTMENT'));
     const docs = new Map<string, any>(mappable.map((r) => [docKey(r), r]));
     const toggle = (key: string) => setSelected((prev) => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next; });
     const needle = filter.trim().toLowerCase();
-    const shown = needle ? records.filter((r) => String(r.transaction_description ?? '').toLowerCase().includes(needle)) : records;
+    const searchText = (r: any) => [r.transaction_description, r.license_number, r.description, r.hsn_code, r.reference].join(' ').toLowerCase();
+    const shown = needle ? records.filter((r) => searchText(r).includes(needle)) : records;
+    // One block per source document (a BOE with several licence lines is listed once, its lines below it).
+    const documentGroups = (() => {
+        const groups = new Map<string, any[]>();
+        shown.forEach((r, i) => {
+            const key = r.record_id ? docKey(r) : `${r.kind}:${r.row_id ?? 'x'}:${i}`;
+            groups.set(key, [...(groups.get(key) ?? []), r]);
+        });
+        return [...groups.entries()].map(([key, rows]) => ({ key, rows }));
+    })();
     const shownKeys = [...new Set(shown.filter((r) => docs.has(docKey(r))).map(docKey))];
-    async function mapDocs(keys: string[], replace = false) {
-        if (!item || !keys.length) return;
+    async function mapDocs(keys: string[], replace = false, chosen?: { id: number; name: string }) {
+        const target = chosen ? [chosen] : items;
+        const targetItem = target[0] ?? null;
+        if (!targetItem || !keys.length) return;
         setSaving(true);
         try {
             const documents = keys.map((key) => docs.get(key)).filter(Boolean)
                 .map((r) => ({ kind: String(r.kind).toLowerCase(), document_id: r.record_id, product_name: r.transaction_description }));
-            const { data } = await api.post('item-pivot/matching/item-name-mapping/import/approvals/confirm-product/', { bulk: true, documents, planning_item_id: item.id, also_item_ids: items.slice(1).map((i) => i.id), member_conditions: Object.fromEntries(items.slice(1).filter((i) => linkRules[String(i.id)]).map((i) => [String(i.id), linkRules[String(i.id)]])), replace_existing: replace });
+            const { data } = await api.post('item-pivot/matching/item-name-mapping/import/approvals/confirm-product/', { bulk: true, documents, planning_item_id: targetItem.id, also_item_ids: target.slice(1).map((i) => i.id), member_conditions: Object.fromEntries(target.slice(1).filter((i) => linkRules[String(i.id)]).map((i) => [String(i.id), linkRules[String(i.id)]])), replace_existing: replace });
             const updated = (Object.values(data?.updated ?? {}).reduce((a: number, b: any) => a + Number(b || 0), 0) as number) + Number(data?.targets_set || 0);
             // Documents already confirmed to another Item Name are skipped by the server; say so and offer to replace them.
             const conflicts: any[] = data?.conflicts ?? [];
             const mapped = documents.length - conflicts.length;
-            if (mapped > 0) toast.success(`${mapped} document(s) mapped to ${items.map((i) => i.name).join(' + ')} (${updated} record(s) updated).`);
+            if (mapped > 0) toast.success(`${mapped} document(s) mapped to ${target.map((i) => i.name).join(' + ')} (${updated} record(s) updated).`);
             if (conflicts.length) {
                 const conflictKeys = conflicts.map((c) => `${String(c.kind).toLowerCase()}:${c.id}`);
                 const others = [...new Set(conflicts.map((c) => c.planning_item?.name).filter(Boolean))].join(', ');
                 toast.warning(`${conflicts.length} document(s) were already mapped to ${others || 'another item'} and were not changed.`, {
-                    duration: 30000, action: { label: 'Replace', onClick: () => void mapDocs(conflictKeys, true) },
+                    duration: 30000, action: { label: 'Replace', onClick: () => void mapDocs(conflictKeys, true, chosen) },
                 });
             } else {
                 setSelected(new Set());
-                setOpen(false);
+                if (!chosen) setOpen(false);  // a per-row choice keeps the list open for the next record
             }
             window.dispatchEvent(new Event('item-pivot-reload'));
         } catch (error: any) {
@@ -303,7 +318,7 @@ function UnattributedRecords({ records }: { records: any[] }) {
         <button type="button" className="block text-left text-amber-700 underline dark:text-amber-400" onClick={() => setOpen(true)}>
             {records.length} BOE / allotment / billed record(s) are not carried by a planned item. Their values remain included in the Item Summary.
         </button>
-        <Dialog open={open} onOpenChange={setOpen}>
+        <Dialog open={open} onOpenChange={(next) => { setOpen(next); if (!next && dirty.current) { dirty.current = false; clearSavedLineItems(); window.dispatchEvent(new Event('item-pivot-reload')); } }}>
             <DialogContent className="max-h-[85vh] max-w-5xl overflow-hidden">
                 <DialogHeader><DialogTitle>Records not carried by a planned item ({records.length})</DialogTitle></DialogHeader>
                 {docs.size > 0 && <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -334,22 +349,48 @@ function UnattributedRecords({ records }: { records: any[] }) {
                             : <p className="text-[10px] text-muted-foreground">Added to the group on every line it matches. Saved with the group, for later mapping.</p>}
                     </div>;
                 })}
-                <Input className="h-8 max-w-xs text-xs" placeholder="Filter by description…" aria-label="Filter records by description" value={filter} onChange={(e) => setFilter(e.target.value)} />
+                <Input className="h-8 max-w-xs text-xs" placeholder="Filter by description, licence, HSN or reference…" aria-label="Filter records by description" value={filter} onChange={(e) => setFilter(e.target.value)} />
                 <div className="max-h-[60vh] overflow-auto text-xs">
                     <table className="w-full border-collapse">
                         <thead><tr className="text-left">
                             <th className="p-1">{docs.size > 0 && <input type="checkbox" aria-label="Select all unmapped documents" checked={shownKeys.length > 0 && shownKeys.every((k) => selected.has(k))} onChange={(e) => setSelected(e.target.checked ? new Set([...selected, ...shownKeys]) : new Set([...selected].filter((k) => !shownKeys.includes(k))))} />}</th>
-                            <th className="p-1">Type</th><th className="p-1">Reference</th><th className="p-1">Date</th><th className="p-1">Description</th><th className="p-1 text-right">Qty</th><th className="p-1 text-right">CIF</th><th className="p-1">Why / action</th></tr></thead>
-                        <tbody>{shown.map((r, i) => <tr key={`${r.kind}-${r.row_id}-${i}`} className="border-t">
-                            <td className="p-1">{docs.has(docKey(r)) && <input type="checkbox" aria-label={`Select ${r.kind} ${r.reference}`} checked={selected.has(docKey(r))} onChange={() => toggle(docKey(r))} />}</td>
-                            <td className="p-1">{r.kind}</td><td className="p-1">{r.reference || '—'}</td><td className="p-1">{r.date || '—'}</td><td className="p-1">{r.transaction_description || '—'}</td>
-                            <td className="p-1 text-right">{pivotNumber(r.qty, 3)}</td><td className="p-1 text-right">{pivotNumber(r.cif_fc, 2)}</td>
-                            <td className="p-1">{r.reason === 'no_target'
-                                ? <>No planning item mapped · <Link className="underline" to={`/mapping?tab=operational&q=${encodeURIComponent(r.reference || r.transaction_description || '')}`}>Map</Link></>
-                                : r.reason === 'target_not_planned'
-                                    ? <>Mapped, but that item is not planned on this licence · <Link className="underline" to="/planning">Plan</Link></>
-                                    : r.reason === 'target_not_carried' ? 'Mapped, but no plan row carries it' : 'Billed, no planning target'}</td>
-                        </tr>)}</tbody>
+                            <th className="p-1">Licence</th><th className="p-1">Licence line (product description)</th><th className="p-1">HSN</th><th className="p-1">Item names</th><th className="p-1 text-right">Qty</th><th className="p-1 text-right">CIF</th><th className="p-1">Why / action</th></tr></thead>
+                        {documentGroups.map(({ key, rows }) => {
+                            const head = rows[0];
+                            const total = (field: string) => rows.reduce((sum: number, row: any) => sum + Number(row[field] || 0), 0);
+                            return <tbody key={key} className="border-t-2">
+                                <tr className="bg-muted/50 font-medium">
+                                    <td className="p-1">{docs.has(docKey(head)) && <input type="checkbox" aria-label={`Select ${head.kind} ${head.reference}`} checked={selected.has(docKey(head))} onChange={() => toggle(docKey(head))} />}</td>
+                                    <td className="p-1" colSpan={5}>{head.kind} {head.reference || '—'} · {head.date || '—'} · {head.transaction_description || '—'}{rows.length > 1 ? ` · ${rows.length} licence lines` : ''}</td>
+                                    <td className="p-1 text-right" title="Qty / CIF of this document's lines listed here">{pivotNumber(total('qty'), 3)} / {pivotNumber(total('cif_fc'), 2)}</td>
+                                    <td className="p-1" />
+                                </tr>
+                                {rows.map((r: any, i: number) => <tr key={`${r.kind}-${r.row_id}-${i}`} className="border-t border-border/40">
+                                    <td className="p-1" />
+                                    <td className="whitespace-nowrap p-1 pl-4">{r.license_number || '—'}</td>
+                                    <td className="max-w-[16rem] p-1" title={r.description || ''}>{r.serial_number ? `${r.serial_number}. ` : ''}{r.description || '—'}</td>
+                                    <td className="whitespace-nowrap p-1">{r.hsn_code || '—'}</td>
+                                    <td className="p-1">{r.import_item_id && r.license_id
+                                        ? <LineItemNamesSelect licenseId={r.license_id} licenseNumber={r.license_number} importItemId={r.import_item_id} serial={r.serial_number}
+                                            initial={r.line_items ?? []} onSaved={() => { dirty.current = true; }} />
+                                        : (r.line_item_names ?? []).join(', ') || '—'}</td>
+                                    <td className="p-1 text-right">{pivotNumber(r.qty, 3)}</td><td className="p-1 text-right">{pivotNumber(r.cif_fc, 2)}</td>
+                                    <td className="p-1">{r.reason === 'no_target'
+                                        ? <>No planning item mapped · <Link className="underline" to={`/mapping?tab=operational&q=${encodeURIComponent(r.reference || r.transaction_description || '')}`}>Map</Link></>
+                                        : r.reason === 'target_not_planned'
+                                            ? <div className="space-y-1">
+                                                <div>Mapped, but that item is not planned on this licence · <Link className="underline" to="/planning">Plan</Link></div>
+                                                {docs.has(docKey(r)) && (r.licence_items?.length ?? 0) > 0 && <select className="h-7 max-w-[16rem] rounded border border-input bg-card px-1 text-xs" disabled={saving}
+                                                    aria-label={`Map ${r.kind} ${r.reference} to an item planned on licence ${r.license_number}`} value=""
+                                                    onChange={(e) => { const opt = r.licence_items.find((o: any) => String(o.id) === e.target.value); if (opt) void mapDocs([docKey(r)], true, { id: opt.id, name: opt.name }); }}>
+                                                    <option value="">Map to a licence item…</option>
+                                                    {r.licence_items.map((o: any) => <option key={o.id} value={o.id}>{o.name}{o.on_line ? ' · planned on this line' : ''}</option>)}
+                                                </select>}
+                                            </div>
+                                            : r.reason === 'target_not_carried' ? 'Mapped, but no plan row carries it' : 'Billed, no planning target'}</td>
+                                </tr>)}
+                            </tbody>;
+                        })}
                     </table>
                 </div>
                 <DialogFooter><Button asChild size="sm"><Link to="/mapping?tab=operational">Open BOE &amp; Allotment mapping</Link></Button></DialogFooter>

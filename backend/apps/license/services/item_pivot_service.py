@@ -130,6 +130,9 @@ def _merge_plan_cell(existing, candidate):
     new_source_ids = set(candidate_sources) - set(existing_sources)
     # N4: two apportioned (shared-entitlement) plans each add their own share of the same source.
     adds_entitlement = bool(new_source_ids) or bool(existing.get("entitlement_apportioned") and candidate.get("entitlement_apportioned"))
+    # Sticky: once an apportioned part is in the cell, a later apportioned plan on the same source adds its share too (the first
+    # plan of the cell may not share a source, but a later pair sharing another source must still sum to that source).
+    existing["entitlement_apportioned"] = bool(existing.get("entitlement_apportioned") or candidate.get("entitlement_apportioned"))
     # Identity parts mirror exactly what this merge adds: entitlement only for new sources, usage and plan always.
     parts = [dict(part) for part in candidate.get("identity_parts", [])]
     if not adds_entitlement:
@@ -783,6 +786,7 @@ class ItemPivotService:
             # carried by at most one item cell; whatever no cell carries is reported once as NOT ATTRIBUTED (below).
             carried_rows, carried_billed = set(), set()
             planned_targets_by_source = defaultdict(set)
+            licence_item_names = {plan.item_name_id: plan.item_name.name for plan in licence_plans if plan.item_name_id}
             for licence_plan in licence_plans:
                 if licence_plan.item_name_id:
                     for source_id in _plan_source_ids(licence_plan):
@@ -1398,7 +1402,9 @@ class ItemPivotService:
             for item in import_items:
                 # Source provenance of the import item each NOT ATTRIBUTED record sits on (display only; no arithmetic).
                 provenance = {"serial_number": item.serial_number, "hsn_code": item.hs_code.hs_code if item.hs_code_id else "",
-                              "description": item.description or "", "unit": (getattr(item, "unit", None) or "").upper() or None}
+                              "description": item.description or "", "unit": (getattr(item, "unit", None) or "").upper() or None,
+                              "line_item_names": sorted(linked.name for linked in item.items.all()),  # the Item Names linked on this licence line
+                              "line_items": [{"id": linked.pk, "name": linked.name} for linked in sorted(item.items.all(), key=lambda i: i.name)]}
                 product_mapping_status = _source_product_mapping_status(item, linked_name_counts)
                 for kind, rows, header, qty_field, cif_field in (
                         ("BOE", usage.get(item.id, {}).get("boes", []), "bill_of_entry", "debited_qty", "boe_used_cif"),
@@ -1412,7 +1418,12 @@ class ItemPivotService:
                         traced = _trace_row(kind, row, header, item.id, _decimal(row.qty), _decimal(row.cif_fc), None)
                         reason = ("no_target" if not target_id else "target_not_planned"
                                   if target_id not in planned_targets_by_source.get(item.id, set()) else "target_not_carried")
+                        line_targets = planned_targets_by_source.get(item.id, set())
                         records.append({"kind": kind, "record_id": getattr(row, f"{header}_id", None), "row_id": row.pk, "import_item_id": item.id, **provenance,
+                                        "license_id": license_obj.pk, "license_number": license_obj.license_number,
+                                        # Item Names planned on this licence (those on this record's own line first): the retarget choices.
+                                        "licence_items": sorted(({"id": pk, "name": name, "on_line": pk in line_targets} for pk, name in licence_item_names.items()),
+                                                                key=lambda o: (not o["on_line"], o["name"])) if reason == "target_not_planned" else [],
                                         "reference": traced["reference"], "date": traced["date"],
                                         "transaction_description": traced["transaction_description"],
                                         "qty": _text(_decimal(row.qty)), "cif_fc": _text(_decimal(row.cif_fc)), "planning_target_item_id": target_id,

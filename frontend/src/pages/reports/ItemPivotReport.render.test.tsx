@@ -724,7 +724,7 @@ describe("ItemPivotReport — Item Summary ↔ Licence Summary reconciliation st
         expect(status.textContent).toContain("Their values remain included in the Item Summary.");
     });
 
-    it("lists each unmapped BOE / allotment document once for direct mapping, and none that are already mapped", async () => {
+    it("lists each unmapped or not-planned BOE / allotment document once for direct mapping", async () => {
         vi.clearAllMocks();
         const rec = (o: object) => ({ kind: "BOE", row_id: 1, record_id: 9, reference: "3470648", transaction_description: "SUNFLOWER", qty: "1", cif_fc: "1", reason: "no_target", ...o });
         const reconciliation = {
@@ -737,8 +737,46 @@ describe("ItemPivotReport — Item Summary ↔ Licence Summary reconciliation st
         fireEvent.click(await screen.findByRole("button", { name: "Notification NOTIF-1 · Global Exim (0)" }));
         fireEvent.click(await screen.findByRole("button", { name: /4 BOE \/ allotment \/ billed record\(s\) are not carried/ }));
         fireEvent.click(await screen.findByLabelText("Select all unmapped documents"));
-        expect(screen.getByText("2 of 2 document(s) selected")).toBeInTheDocument(); // 2 BOE rows of one document count once
+        expect(screen.getByText("3 of 3 document(s) selected")).toBeInTheDocument(); // 2 BOE rows of one document count once; a mapped-but-not-planned one can be retargeted
         expect(screen.queryByLabelText("Select BOE undefined")).toBeNull();
+    });
+
+    it("lists a document once with its licence lines below it (licence, line, HSN, linked item names)", async () => {
+        vi.clearAllMocks();
+        const rec = (o: object) => ({ kind: "BOE", record_id: 9, reference: "4800822", date: "2026-10-31", transaction_description: "NUT & NUTS", qty: "10", cif_fc: "100",
+            reason: "no_target", ...o });
+        const rows = [rec({ row_id: 1, license_number: "L-1", serial_number: 4, description: "Other Confectionery", hsn_code: "08029900", license_id: 1, import_item_id: 101, line_items: [{ id: 5, name: "OTHER CONFECTIONERY INGREDIENTS" }], line_item_names: ["OTHER CONFECTIONERY INGREDIENTS"] }),
+            rec({ row_id: 2, license_number: "L-2", serial_number: 9, description: "Nuts line", hsn_code: "08022200", license_id: 2, import_item_id: 102, line_items: [], line_item_names: [] })];
+        mockApi({ ...ITEM_SUMMARY_PAYLOAD, groups: [{ ...ITEM_SUMMARY_PAYLOAD.groups[0], reconciliation: { reconciled: true, license_ids: [7], metrics: {}, not_attributed_records: rows } }] });
+        render(<MemoryRouter><ItemPivotReport /></MemoryRouter>);
+        fireEvent.click((await screen.findAllByRole("button", { name: /E1/ }))[0]);
+        fireEvent.click(await screen.findByRole("button", { name: "Notification NOTIF-1 · Global Exim (0)" }));
+        fireEvent.click(await screen.findByRole("button", { name: /2 BOE \/ allotment \/ billed record\(s\) are not carried/ }));
+        expect(screen.getAllByText(/BOE 4800822/)).toHaveLength(1); // one header for the document
+        expect(screen.getByText(/2 licence lines/)).toBeInTheDocument();
+        expect(screen.getByText("L-1")).toBeInTheDocument();
+        expect(screen.getByText("L-2")).toBeInTheDocument();
+        // Each licence line has an editable multi-select of its Item Names (saved for all similar lines).
+        expect(screen.getByText("OTHER CONFECTIONERY INGREDIENTS")).toBeInTheDocument();
+        expect(screen.getByLabelText("Item Names for L-1, serial 4")).toBeInTheDocument();
+        expect(screen.getByLabelText("Item Names for L-2, serial 9")).toBeInTheDocument();
+        expect(screen.getAllByLabelText("Select BOE 4800822")).toHaveLength(1);
+    });
+
+    it("offers the licence's planned items for a mapped-but-not-planned record and retargets that document", async () => {
+        vi.clearAllMocks();
+        const licenceItems = [{ id: 11, name: "DWP", on_line: true }, { id: 12, name: "SWP", on_line: false }];
+        const rec = { kind: "BOE", row_id: 1, record_id: 9, reference: "3470648", transaction_description: "WPC", qty: "1", cif_fc: "1", reason: "target_not_planned",
+            license_number: "L-77", description: "Milk products", hsn_code: "04041020", serial_number: 3, licence_items: licenceItems };
+        mockApi({ ...ITEM_SUMMARY_PAYLOAD, groups: [{ ...ITEM_SUMMARY_PAYLOAD.groups[0], reconciliation: { reconciled: true, license_ids: [7], metrics: {}, not_attributed_records: [rec] } }] });
+        render(<MemoryRouter><ItemPivotReport /></MemoryRouter>);
+        fireEvent.click((await screen.findAllByRole("button", { name: /E1/ }))[0]);
+        fireEvent.click(await screen.findByRole("button", { name: "Notification NOTIF-1 · Global Exim (0)" }));
+        fireEvent.click(await screen.findByRole("button", { name: /1 BOE \/ allotment \/ billed record\(s\) are not carried/ }));
+        expect(screen.getByText("L-77")).toBeInTheDocument();
+        expect(screen.getByText("04041020")).toBeInTheDocument();
+        const select = screen.getByLabelText("Map BOE 3470648 to an item planned on licence L-77");
+        expect(Array.from(select.querySelectorAll("option")).map((o) => o.textContent)).toEqual(["Map to a licence item…", "DWP · planned on this line", "SWP"]);
     });
 });
 

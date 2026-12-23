@@ -39,6 +39,7 @@ def add_import_item_name_actions(viewset_class):
                 license_id=lic.pk, changes=data.get("changes"), user=request.user,
                 reason=str(data.get("reason") or ""), extend_sion=data.get("extend_sion") is True,
                 allow_multiple=data.get("allow_multiple") is True,
+                allow_new_hsn_chapter=data.get("allow_new_hsn_chapter") is True,
             )
         except MatchValidationError as exc:
             return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)

@@ -85,6 +85,45 @@ class GroupHeaderTests(TestCase):
         summary = {r["item_name"] for r in self.report()["grand_total"]["item_summary"]}
         assert "CHEESE PGH" in summary and not any(n.startswith("NOT ATTRIBUTED") for n in summary)
 
+    def test_not_planned_record_lists_the_licence_items_with_its_own_line_first(self):
+        from datetime import datetime
+        from apps.bill_of_entry.models import BillOfEntryModel, RowDetails
+        src = LicenseImportItemsModel.objects.get(license=self.lic, serial_number=2)  # planned for CREAM
+        boe = BillOfEntryModel.objects.create(company=self.company, bill_of_entry_number="NP1", bill_of_entry_date=datetime.now().date(),
+                                              exchange_rate=Decimal("84.5"), planning_target_item=self.milk)  # MILK is planned nowhere
+        RowDetails.objects.create(bill_of_entry=boe, sr_number=src, transaction_type="D", cif_inr=Decimal("30") * 845,
+                                  cif_fc=Decimal("30"), qty=Decimal("30"))
+        records = []
+
+        def walk(node):
+            if isinstance(node, dict):
+                records.extend(node.get("not_attributed_records", []))
+                for value in node.values():
+                    walk(value)
+            elif isinstance(node, list):
+                for value in node:
+                    walk(value)
+        walk(self.report())
+        record = next(r for r in records if r.get("reference") == "NP1")
+        assert record["reason"] == "target_not_planned" and record["license_number"] == "PGH-001"
+        assert record["line_item_names"] == ["CREAM PGH"] and record["hsn_code"] == "04069000"
+        assert [i["name"] for i in record["line_items"]] == ["CREAM PGH"] and isinstance(record["line_items"][0]["id"], int)
+        assert [(o["name"], o["on_line"]) for o in record["licence_items"]] == [("CREAM PGH", True), ("CHEESE PGH", False)]
+
+    def test_shared_source_shares_add_up_even_when_the_cells_first_plan_has_its_own_source(self):
+        """Regression (ALUMINIUM FOIL 0311053378): plan A on its own source, then B and C sharing one source, all in one cell.
+        B's and C's apportioned shares must sum to the shared source; the cell must not read as over-planned."""
+        def source(serial, qty):
+            return LicenseImportItemsModel.objects.create(license=self.lic, serial_number=serial, hs_code=self.hsn, description="packing",
+                                                          quantity=Decimal(qty), available_quantity=Decimal(qty), cif_fc=Decimal("100"))
+        own, shared = source(7, "500"), source(8, "1000")
+        for src, qty in ((own, "500"), (shared, "600"), (shared, "400")):
+            LicenseItemPlan.objects.create(license=self.lic, import_item=src, item_name=self.milk, planned_quantity=Decimal(qty), planned_cif_fc=Decimal("50"),
+                                           allocation_provenance={"strategy": "STANDARD", "source_item_ids": [src.pk], "sion": "E1"})
+        cell = next(c for c in self.cells(self.report()) if any(x["import_item_id"] == shared.pk for x in c["source_items"]))
+        assert cell["total_qty"] == "1500.000", cell["total_qty"]  # 500 + the shared 1000 (its two shares add up)
+        assert not cell.get("is_over_planned")
+
     def test_debit_targeting_a_collapsed_share_is_listed_as_a_split_without_moving_the_totals(self):
         from datetime import datetime
         from apps.bill_of_entry.models import BillOfEntryModel, RowDetails

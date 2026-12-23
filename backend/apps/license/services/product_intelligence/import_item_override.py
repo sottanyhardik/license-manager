@@ -324,7 +324,7 @@ def _combination_or_400(record) -> tuple[str, str, str]:
     return combo
 
 
-def save_changes(*, license_id: int, changes, user, reason: str = "", extend_sion=False, allow_multiple=False) -> dict:
+def save_changes(*, license_id: int, changes, user, reason: str = "", extend_sion=False, allow_multiple=False, allow_new_hsn_chapter=False) -> dict:
     """Licence Detail save. ``scope`` per change: ``global`` (default) = approve the row's Description + HSN for every matching
     record in every licence; ``record`` = the one-record override. One transaction for the whole request (all-or-nothing).
     Order: global approvals (approval row then records, sorted by combination), then record overrides — so a request can never
@@ -360,7 +360,7 @@ def save_changes(*, license_id: int, changes, user, reason: str = "", extend_sio
             _key, kh, hsn = combos[r.pk]
             res = ia.approve(description=r.description, hsn=hsn, item_id=c["item_id"], item_ids=c["item_ids"], user=user, source=ia.A.LICENCE_DETAIL,
                              expected_version=c["expected_approval_version"], expected_links={r.pk: c["expected"]},
-                             extend_sion=extend_sion, lock_licence_rows=False, allow_multiple=allow_multiple)
+                             extend_sion=extend_sion, lock_licence_rows=False, allow_multiple=allow_multiple, allow_new_hsn_chapter=allow_new_hsn_chapter)
             if res["action"] == "UNCHANGED" and not res["applied"]:
                 unchanged += 1
             else:

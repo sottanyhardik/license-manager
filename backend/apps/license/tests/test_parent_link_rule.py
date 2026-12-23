@@ -68,3 +68,20 @@ class SkippedSourceReasonTests(ApprovalFixture):
             assert "norm workflow" in ia._skipped_source_reason(self.r1.pk)
         ImportItemNameOverride.objects.create(import_item=self.r1, item_ids=[])
         assert "row override" in ia._skipped_source_reason(self.r1.pk)
+
+
+class HsnChapterExceptionTests(ApprovalFixture):
+    """An HSN outside the chapters an item is used for is refused, unless the caller adds the exception."""
+
+    def test_chapter_mismatch_needs_the_exception_flag(self):
+        from apps.license.services.product_intelligence import import_item_override as ov
+        # PKO is used for the fixture's HSN chapter (15); this line is a dairy HSN (04).
+        self.approve(self.pko)
+        dairy = self.item(self.lic, 9, "04041020", "Whey for chapter test", "10")
+        change = [{"import_item_id": dairy.pk, "item_ids": [self.pko.pk], "expected_item_ids": self.links(dairy), "scope": "global"}]
+        refused = ov.save_changes(license_id=self.lic.pk, changes=change, user=self.user, extend_sion=True, allow_multiple=True)
+        reasons = [c["reason"] for p in refused["propagation"] for c in p["conflict_details"]]
+        assert any("outside the chapters" in reason for reason in reasons), reasons
+        assert self.links(dairy) == []
+        ov.save_changes(license_id=self.lic.pk, changes=change, user=self.user, extend_sion=True, allow_multiple=True, allow_new_hsn_chapter=True)
+        assert self.links(dairy) == [self.pko.pk]

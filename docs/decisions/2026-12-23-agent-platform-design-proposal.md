@@ -1,6 +1,6 @@
-# Agent platform — design proposal (NOT approved, nothing built)
+# Agent platform — design proposal (REJECTED, never built)
 
-Status: **proposed; two owner decisions recorded (2026-12-23), build not yet authorised** · branch `feature/v5`.
+Status: **REJECTED by the owner (2026-12-23): no AI and no agent platform in the software.** Kept for the record only; do not build. Superseded text below is historical. · branch `feature/v5`.
 
 ## Owner decisions so far
 

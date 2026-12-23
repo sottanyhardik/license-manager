@@ -281,6 +281,9 @@ def _canonical_categories(licenses, plans_by_license) -> dict:
     Item Name never appears under a category derived from another target's source description."""
 
     counts = defaultdict(Counter)
+    split_only = {}
+    names = {}
+    sources = defaultdict(set)
     for license_obj in licenses:
         plans = plans_by_license.get(license_obj.id, [])
         if not plans:
@@ -291,17 +294,38 @@ def _canonical_categories(licenses, plans_by_license) -> dict:
             continue
         items = {item.id: item for item in license_obj.import_license.all()}
         for plan in plans:
-            sources = _plan_source_ids(plan)
-            if not plan.item_name_id or any(len(split.get(source_id, ())) > 1 for source_id in sources):
+            sources_ids = _plan_source_ids(plan)
+            if not plan.item_name_id or any(len(split.get(source_id, ())) > 1 for source_id in sources_ids):
                 continue
-            source_items = [items[i] for i in sources if i in items]
+            sources_of_plan = set(sources_ids)
+            source_items = [items[i] for i in sources_ids if i in items]
             description = next((i.description for i in source_items if i.description), plan.item_name.name)
             hsn = next((i.hs_code.hs_code for i in source_items if i.hs_code_id), "")
             category = product_group(hsn, description, default_sion)
             if category:
                 sion = (plan.allocation_provenance or {}).get("sion") or default_sion
                 counts[(plan.item_name_id, sion)][category] += 1
-    return {key: sorted(counter.items(), key=lambda kv: (-kv[1], kv[0]))[0][0] for key, counter in counts.items()}
+                names[plan.item_name_id] = plan.item_name.name
+                sources[(plan.item_name_id, sion)].update(sources_of_plan)
+        for plan in plans:
+            # An Item Name only ever planned as a split target has no single-target category: its column is its own name.
+            if plan.item_name_id and any(len(split.get(source_id, ())) > 1 for source_id in _plan_source_ids(plan)):
+                sion = (plan.allocation_provenance or {}).get("sion") or default_sion
+                if (plan.item_name_id, sion) not in counts:
+                    split_only[(plan.item_name_id, sion)] = _split_target_category(plan.item_name.name)
+                names[plan.item_name_id] = plan.item_name.name
+    result = {key: sorted(counter.items(), key=lambda kv: (-kv[1], kv[0]))[0][0] for key, counter in counts.items()}
+    for key, category in split_only.items():
+        result.setdefault(key, category)
+    # One column per Item Name: when several Item Names share a category in one SION, the one with the most plans keeps the
+    # category column (ties: lowest id); each other gets its own name as category, so a column never mixes identities.
+    # Item Names planned from the same source line (two targets of one source) keep sharing their cell.
+    owners = {}
+    for (item_id, sion), category in sorted(result.items(), key=lambda kv: (-sum(counts.get(kv[0], {}).values()), kv[0][0])):
+        owner_id = owners.setdefault((category, sion), item_id)
+        if owner_id != item_id and not (sources.get((item_id, sion), set()) & sources.get((owner_id, sion), set())):
+            result[(item_id, sion)] = _split_target_category(names[item_id])
+    return result
 
 
 def _split_target_category(target_name: str):
@@ -321,7 +345,7 @@ def _unplanned_identity_key(product_category, sion, canonical_item_id, canonical
     if canonical_item_id and canonical_category and canonical_category.get((canonical_item_id, sion)) == category:
         return f"{category}:{sion}"
     if canonical_item_id:
-        return f"ITEM:{canonical_item_id}:{category}:{sion}"
+        return f"ITEM:{canonical_item_id}:{sion}"  # one column per Item Name, never one per description category
     return f"{category}:{sion}"
 
 
@@ -906,6 +930,9 @@ class ItemPivotService:
                     if owner != plan.item_name_id:  # two targets of one split classify alike: never merge them
                         product_category = item_name.strip().upper()
                         split_key_owner.setdefault((plan_sources, product_category, sion), plan.item_name_id)
+                elif plan.item_name_id and not is_committed and canonical_category.get((plan.item_name_id, sion)):
+                    # One column per Item Name: every licence files this identity under its most common category.
+                    product_category = canonical_category[(plan.item_name_id, sion)]
                 if not plan.item_name_id:
                     product_category = "NOT ATTRIBUTED (NO ITEM NAME)"
                 key = f"{product_category or 'UNCLASSIFIED'}:{sion}"

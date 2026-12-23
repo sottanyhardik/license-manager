@@ -101,6 +101,17 @@ class GroupHeaderTests(TestCase):
         assert row["boe_used_qty"] == "50.000"  # both debits stay in the parent's totals
         assert [(s["name"], s["debited_qty"], s["boe_used_cif"]) for s in row["debit_splits"]] == [("CHEESE PGH", "20.000", "20.00"), ("BUTTER PGH", "30.000", "30.00")]
 
+    def test_one_column_per_item_name_whatever_the_description_category_of_its_lines(self):
+        """Unplanned lines of one Item Name that classify into different categories share ONE column (key ITEM:<id>:<sion>)."""
+        other_hsn, _ = HSCodeModel.objects.get_or_create(hs_code="04011000")
+        for serial, hsn, text in ((5, self.hsn, "full cream milk"), (6, other_hsn, "skimmed milk powder")):
+            src = LicenseImportItemsModel.objects.create(license=self.lic, serial_number=serial, hs_code=hsn, description=text,
+                                                         quantity=Decimal("10"), available_quantity=Decimal("10"), cif_fc=Decimal("5"))
+            src.items.set([self.milk])
+        keys = {key for row in self.report()["groups"][0]["licenses"] for key, cell in row["items"].items()
+                if cell.get("canonical_item_id") == self.milk.pk}
+        assert keys == {f"ITEM:{self.milk.pk}:E1"}
+
     def test_editing_members_never_renames_items(self):
         names = dict(ItemNameModel.objects.values_list("pk", "name"))
         sync_group_members(self.sion, self.cheese, [self.cream, self.butter])

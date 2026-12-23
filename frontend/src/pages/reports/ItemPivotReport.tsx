@@ -7,6 +7,7 @@ import {formatDate} from "../../utils/dateFormatter";
 import {formatIndianNumber} from "../../utils/numberFormatter";
 import {toast} from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
@@ -255,19 +256,23 @@ function UnattributedRecords({ records }: { records: any[] }) {
     const [selected, setSelected] = useState<Set<string>>(new Set());
     const [item, setItem] = useState<{ id: number; name: string } | null>(null);
     const [saving, setSaving] = useState(false);
+    const [filter, setFilter] = useState('');
     // One entry per source document (a BOE with several rows is mapped once); the server rejects a document listed twice.
     const docKey = (r: any) => `${String(r.kind).toLowerCase()}:${r.record_id}`;
     const mappable = records.filter((r) => r.reason === 'no_target' && r.record_id && r.transaction_description && (r.kind === 'BOE' || r.kind === 'ALLOTMENT'));
     const docs = new Map<string, any>(mappable.map((r) => [docKey(r), r]));
     const toggle = (key: string) => setSelected((prev) => { const next = new Set(prev); if (!next.delete(key)) next.add(key); return next; });
-    async function mapSelected() {
-        if (!item || !selected.size) return;
+    const needle = filter.trim().toLowerCase();
+    const shown = needle ? records.filter((r) => String(r.transaction_description ?? '').toLowerCase().includes(needle)) : records;
+    const shownKeys = [...new Set(shown.filter((r) => docs.has(docKey(r))).map(docKey))];
+    async function mapDocs(keys: string[]) {
+        if (!item || !keys.length) return;
         setSaving(true);
         try {
-            const documents = [...selected].map((key) => docs.get(key)).filter(Boolean)
+            const documents = keys.map((key) => docs.get(key)).filter(Boolean)
                 .map((r) => ({ kind: String(r.kind).toLowerCase(), document_id: r.record_id, product_name: r.transaction_description }));
             const { data } = await api.post('item-pivot/matching/item-name-mapping/import/approvals/confirm-product/', { bulk: true, documents, planning_item_id: item.id });
-            const updated = Object.values(data?.updated ?? {}).reduce((a: number, b: any) => a + Number(b || 0), 0);
+            const updated = (Object.values(data?.updated ?? {}).reduce((a: number, b: any) => a + Number(b || 0), 0) as number) + Number(data?.targets_set || 0);
             toast.success(`${documents.length} document(s) mapped to ${item.name} (${updated} record(s) updated).`);
             setSelected(new Set());
             setOpen(false);
@@ -288,19 +293,23 @@ function UnattributedRecords({ records }: { records: any[] }) {
                 {docs.size > 0 && <div className="flex flex-wrap items-center gap-2 text-xs">
                     <span>{selected.size} of {docs.size} document(s) selected</span>
                     <div className="min-w-[260px]">
-                        <DebouncedAsyncSelect endpoint="masters/item-names/?is_active=true" value={item} isDisabled={saving} ariaLabel="Planning Item Name for selected records"
+                        <DebouncedAsyncSelect endpoint="masters/item-names/" value={item} isDisabled={saving} ariaLabel="Planning Item Name for selected records"
                             placeholder="Select Planning Item Name…" portalMenu onChange={(_: unknown, option: { data: { id: number; name: string } } | null) => setItem(option?.data ?? null)} />
                     </div>
-                    <Button type="button" size="sm" disabled={!item || !selected.size || saving} onClick={() => void mapSelected()}>
+                    <Button type="button" size="sm" disabled={!item || !selected.size || saving} onClick={() => void mapDocs([...selected])}>
                         {saving ? 'Mapping…' : `Map ${selected.size || ''} selected`}
                     </Button>
+                    <Button type="button" size="sm" variant="outline" disabled={!item || !shownKeys.length || saving} onClick={() => void mapDocs(shownKeys)}>
+                        {`Resolve all ${shownKeys.length} shown`}
+                    </Button>
                 </div>}
+                <Input className="h-8 max-w-xs text-xs" placeholder="Filter by description…" aria-label="Filter records by description" value={filter} onChange={(e) => setFilter(e.target.value)} />
                 <div className="max-h-[60vh] overflow-auto text-xs">
                     <table className="w-full border-collapse">
                         <thead><tr className="text-left">
-                            <th className="p-1">{docs.size > 0 && <input type="checkbox" aria-label="Select all unmapped documents" checked={selected.size === docs.size} onChange={(e) => setSelected(e.target.checked ? new Set(docs.keys()) : new Set())} />}</th>
+                            <th className="p-1">{docs.size > 0 && <input type="checkbox" aria-label="Select all unmapped documents" checked={shownKeys.length > 0 && shownKeys.every((k) => selected.has(k))} onChange={(e) => setSelected(e.target.checked ? new Set([...selected, ...shownKeys]) : new Set([...selected].filter((k) => !shownKeys.includes(k))))} />}</th>
                             <th className="p-1">Type</th><th className="p-1">Reference</th><th className="p-1">Date</th><th className="p-1">Description</th><th className="p-1 text-right">Qty</th><th className="p-1 text-right">CIF</th><th className="p-1">Why / action</th></tr></thead>
-                        <tbody>{records.map((r, i) => <tr key={`${r.kind}-${r.row_id}-${i}`} className="border-t">
+                        <tbody>{shown.map((r, i) => <tr key={`${r.kind}-${r.row_id}-${i}`} className="border-t">
                             <td className="p-1">{docs.has(docKey(r)) && <input type="checkbox" aria-label={`Select ${r.kind} ${r.reference}`} checked={selected.has(docKey(r))} onChange={() => toggle(docKey(r))} />}</td>
                             <td className="p-1">{r.kind}</td><td className="p-1">{r.reference || '—'}</td><td className="p-1">{r.date || '—'}</td><td className="p-1">{r.transaction_description || '—'}</td>
                             <td className="p-1 text-right">{pivotNumber(r.qty, 3)}</td><td className="p-1 text-right">{pivotNumber(r.cif_fc, 2)}</td>

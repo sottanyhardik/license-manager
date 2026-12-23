@@ -270,7 +270,8 @@ export default function DebouncedAsyncSelect({
                     }),
                     menuPortal: (base) => ({
                         ...base,
-                        zIndex: 9999
+                        zIndex: 9999,
+                        pointerEvents: "auto" // a Radix Dialog sets pointer-events:none on <body>; the portalled menu must stay clickable
                     })
                 }}
             />

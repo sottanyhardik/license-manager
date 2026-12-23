@@ -177,6 +177,25 @@ class UnifiedOperationalMappingTests(IntelligenceFixture):
         assert stale.status_code == 409, stale.content
         assert not ProductIdentificationConfirmation.objects.exists()
 
+    def test_bulk_selection_activates_inactive_target_and_adds_licence_norm(self):
+        from apps.core.models import HeadSIONNormsModel, SionNormClassModel
+        from apps.license.models import LicenseExportItemModel
+
+        source = self.source()
+        norm = SionNormClassModel.objects.create(head_norm=HeadSIONNormsModel.objects.create(name="H999"), norm_class="E999")
+        LicenseExportItemModel.objects.create(license=source.license, norm_class=norm)
+        boe = self.operational_row("boe", source, name="RASIN")
+        RowDetails.objects.get_or_create(bill_of_entry=boe, sr_number=source)
+        self.sugar.is_active = False
+        self.sugar.save(update_fields=["is_active"])
+        self.confirm({"bulk": True, "planning_item_id": self.sugar.pk,
+                      "documents": [{"kind": "boe", "document_id": boe.pk, "product_name": boe.product_name}]})
+        self.sugar.refresh_from_db()
+        boe.refresh_from_db()
+        assert boe.planning_target_item_id == self.sugar.pk and boe.planning_mapping_status == "MAPPED_EXPLICIT"
+        assert self.sugar.is_active
+        assert self.sugar.norms.filter(pk=norm.pk).exists()
+
     def test_one_planning_decision_per_document_even_with_multiple_licence_lines(self):
         boe = self.operational_row("boe", self.source("Licence wording"), name="RASIN")
         allotment = self.operational_row("allotment", self.source("Different licence wording"), name="RASIN")

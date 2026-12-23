@@ -131,12 +131,31 @@ def _anchor(kind, row_id):
     return row
 
 
-def _target(item_id, *, lock=False):
-    targets = ItemNameModel.objects.filter(pk=item_id, is_active=True)
+def _target(item_id, *, lock=False, any_state=False):
+    targets = ItemNameModel.objects.filter(pk=item_id)
+    if not any_state:
+        targets = targets.filter(is_active=True)
     if lock:
         targets = targets.select_for_update(no_key=True)
     if not targets.exists():
         raise MatchValidationError("Choose an active Planning Item Name.")
+
+
+def _prepare_target(item_id, rows):
+    """Mapping to a Planning Item Name makes it usable: activate it and add the norms of the documents' licences."""
+    item = ItemNameModel.objects.select_for_update().get(pk=item_id)
+    if not item.is_active:
+        item.is_active = True
+        item.save(update_fields=["is_active"])
+    norm_ids = set()
+    for kind in KINDS:
+        spec = Spec(kind)
+        ids = [row["id"] for row in rows if row["kind"] == kind]
+        norm_ids |= set(spec.Child.objects.filter(**{f"{spec.fk}__in": ids}).values_list(
+            f"{spec.item_field}__license__export_license__norm_class", flat=True))
+    norm_ids.discard(None)
+    if norm_ids:
+        item.norms.add(*norm_ids)
 
 
 def _selected_documents(kind, condition, *, lock):
@@ -239,12 +258,20 @@ def _save(rows, planning_item_id, user, correction_key=None):
           source_revision=0, planning_item_id=planning_item_id, approval_version=0, confirmed_by=user)
         for row in eligible
     ], batch_size=1000)
-    if eligible:
+    # The Item Pivot attributes a document by its header's planning target: record the decision there too (also for
+    # documents confirmed earlier whose header was never set).
+    targets_set = 0
+    for kind in KINDS:
+        header_ids = [row["id"] for row in (*eligible, *confirmed) if row["kind"] == kind]
+        if header_ids:
+            targets_set += Spec(kind).Header.objects.filter(pk__in=header_ids, planning_target_item__isnull=True).update(
+                planning_target_item_id=planning_item_id, planning_mapping_status="MAPPED_EXPLICIT", planning_mapping_source="USER_SELECTED")
+    if eligible or targets_set:
         transaction.on_commit(lambda: invalidate_cache("view:item_pivot*"), robust=True)
     affected = {kind: [row["id"] for row in eligible if row["kind"] == kind] for kind in KINDS}
     return {
         **_summary(eligible, conflicts, confirmed, {kind: [] for kind in KINDS}),
-        "affected_ids": affected, "updated": _counts(eligible),
+        "affected_ids": affected, "updated": _counts(eligible), "targets_set": targets_set,
         "removed_pending": _counts(row for row in eligible if not row["confirmation_id"]),
     }
 
@@ -255,15 +282,17 @@ def confirm_selection(*, documents, planning_item_id, preview, user):
     if len(names) != len(documents):
         raise MatchValidationError("Select each document once.")
     conditions = [Q(pk__in=[pk for kind, pk in names if kind == source]) for source in KINDS]
-    _target(planning_item_id)
+    _target(planning_item_id, any_state=not preview)
     rows = _collect(*conditions, planning_item_id, lock=not preview)
     actual = {(row["kind"], row["id"]): row["native_name"] for row in rows}
     if any(not name.strip() or actual.get(key) != name for key, name in names.items()):
         raise operational.OperationalConfirmationConflict("A selected document changed. Review the selection again.")
     if preview:
         return _review_result(rows, planning_item_id)
-    _target(planning_item_id, lock=True)
-    return _save(rows, planning_item_id, user)
+    _target(planning_item_id, lock=True, any_state=True)
+    result = _save(rows, planning_item_id, user)
+    _prepare_target(planning_item_id, rows)
+    return result
 
 
 @transaction.atomic

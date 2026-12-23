@@ -112,6 +112,21 @@ class GroupHeaderTests(TestCase):
                 if cell.get("canonical_item_id") == self.milk.pk}
         assert keys == {f"ITEM:{self.milk.pk}:E1"}
 
+    def test_one_source_planned_for_two_item_names_is_counted_once(self):
+        """Two STANDARD plans of different Item Names on ONE source line share a cell: the source entitlement is not doubled."""
+        other_hsn, _ = HSCodeModel.objects.get_or_create(hs_code="04011000")
+        shared = LicenseImportItemsModel.objects.create(license=self.lic, serial_number=7, hs_code=other_hsn, description="shared packing",
+                                                        quantity=Decimal("300"), available_quantity=Decimal("300"), cif_fc=Decimal("90"))
+        shared.items.set([self.cheese])
+        for item in (self.cheese, self.cream):
+            LicenseItemPlan.objects.create(license=self.lic, import_item=shared, item_name=item, planned_quantity=Decimal("10"),
+                                           planned_cif_fc=Decimal("5"),
+                                           allocation_provenance={"strategy": "STANDARD", "source_item_ids": [shared.pk], "sion": "E1"})
+        row = self.report()["groups"][0]["licenses"][0]
+        cells_with_shared = [c for c in row["items"].values() if any(s["import_item_id"] == shared.pk for s in c.get("source_items", []))]
+        assert len(cells_with_shared) == 1  # one cell carries the shared source, so its 300 is counted once
+        assert sum(Decimal(c["adjusted_total_qty"]) for c in row["items"].values()) == Decimal("1000") + Decimal("400") + Decimal("300")
+
     def test_editing_members_never_renames_items(self):
         names = dict(ItemNameModel.objects.values_list("pk", "name"))
         sync_group_members(self.sion, self.cheese, [self.cream, self.butter])

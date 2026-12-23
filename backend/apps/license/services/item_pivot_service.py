@@ -878,6 +878,11 @@ class ItemPivotService:
 
             legacy_keys_by_identity = {}
             consumed_committed_cif = ZERO_CIF
+            names_by_source = defaultdict(set)  # source line -> Item Names planned from it on this licence
+            for shared_plan in licence_plans:
+                if shared_plan.item_name_id:
+                    for source_id in _plan_source_ids(shared_plan):
+                        names_by_source[source_id].add(shared_plan.item_name_id)
             for plan in licence_plans:
                 provenance = plan.allocation_provenance or {}
                 is_committed = plan.id in committed_plans
@@ -930,7 +935,8 @@ class ItemPivotService:
                     if owner != plan.item_name_id:  # two targets of one split classify alike: never merge them
                         product_category = item_name.strip().upper()
                         split_key_owner.setdefault((plan_sources, product_category, sion), plan.item_name_id)
-                elif plan.item_name_id and not is_committed and canonical_category.get((plan.item_name_id, sion)):
+                elif (plan.item_name_id and not is_committed and canonical_category.get((plan.item_name_id, sion))
+                      and all(len(names_by_source[source_id]) <= 1 for source_id in plan_sources)):
                     # One column per Item Name: every licence files this identity under its most common category.
                     product_category = canonical_category[(plan.item_name_id, sion)]
                 if not plan.item_name_id:

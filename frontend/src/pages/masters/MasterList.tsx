@@ -21,6 +21,7 @@ import {openPdfPreview} from "../../utils/pdfPreview";
 import LinkTradeModal from "./LinkTradeModal";
 import BoeMergeModal from "./BoeMergeModal";
 import { FetchDgftButton } from "@/features/allotment/FetchDgftButton";
+import { useBoeDgftRefresh } from "@/features/bill-of-entry/useBoeDgftRefresh";
 import AllotmentsTable from "./tables/AllotmentsTable";
 import GenericMasterCards, { type MasterBulkAction, type MasterBulkResult } from "./tables/GenericMasterCards";
 import LicensesTable from "./tables/LicensesTable";
@@ -660,6 +661,8 @@ export default function MasterList() {
 
     const updateInvoiceNo = useUpdateBoeInvoiceNo(invalidateList);
     const bulkUpdateProductNames = useBulkUpdateProductNames();
+    const boeDgft = useBoeDgftRefresh(invalidateList);
+    const licenceDgft = useBoeDgftRefresh(invalidateList, "licenses/fetch-dgft-ownership/");
 
     // Fetch DGFT ownership for a single license — extracted from inline card
     const handleFetchOwnership = useCallback(async (item: { id: number; license_number?: string }) => {
@@ -1184,6 +1187,13 @@ export default function MasterList() {
 
     const headerActions = (
                     <>
+                        {entityName === "licenses" && canWrite && (
+                            <Button variant="outline" size="sm" disabled={licenceDgft.busy} onClick={licenceDgft.start}
+                                title="Fetch current owner and transfer status from DGFT for the licences matching the filters">
+                                <RefreshCw className={cn("size-3.5", licenceDgft.busy && "animate-spin")} aria-hidden="true" />
+                                <span className="hidden sm:inline">{licenceDgft.busy ? licenceDgft.label : "Fetch DGFT"}</span>
+                            </Button>
+                        )}
                         {entityName === "allotments" && canWrite && <FetchDgftButton scope={allotmentScope} onFinished={invalidateList} />}
                         <Button variant="outline" size="sm" onClick={() => handleExport('xlsx')} title="Export to Excel" aria-label="Export to Excel">
                             <FileSpreadsheet className="size-3.5" aria-hidden="true" />
@@ -1202,6 +1212,14 @@ export default function MasterList() {
                                         label: "Port-wise Excel",
                                         icon: FileSpreadsheet,
                                         onSelect: () => { void handlePortExcelExport(); },
+                                    },
+                                    {
+                                        id: "boe-fetch-dgft-status",
+                                        label: boeDgft.busy ? boeDgft.label : "Fetch DGFT status of all licences",
+                                        icon: RefreshCw,
+                                        disabled: boeDgft.busy,
+                                        disabledReason: "DGFT refresh in progress",
+                                        onSelect: boeDgft.start,
                                     },
                                     {
                                         id: "boe-bulk-update-product-names",

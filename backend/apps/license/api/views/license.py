@@ -143,6 +143,7 @@ _LicenseDetailsViewSetBase = MasterViewSet.create_viewset(
             "purchase_status_label",
             "balance_cif",
             "latest_transfer",
+            "current_owner_name",
             "get_norm_class",
             "ledger_date"
         ],
@@ -575,6 +576,17 @@ class LicenseDetailsViewSet(_LicenseDetailsViewSetBase):
                 logger.info("  %s = %s", key, request.data.get(key))
 
         return super().update(request, *args, **kwargs)
+
+    @action(detail=False, methods=['post', 'get'], url_path='fetch-dgft-ownership')
+    def fetch_dgft_ownership(self, request):
+        """POST: background DGFT owner/transfer-status refresh for the licences matching the current list filters.
+        GET ?token=: progress."""
+        from apps.bill_of_entry.tasks import refresh_progress, start_refresh
+
+        if request.method == 'GET':
+            return refresh_progress(request)
+        ids = list(self.filter_queryset(self.get_queryset()).order_by().values_list('pk', flat=True).distinct())
+        return start_refresh(request, ids)
 
     def get_queryset(self):
         """

@@ -69,6 +69,9 @@ class RowDetailsSerializer(OperationalProductRowMixin, serializers.ModelSerializ
     condition_type = serializers.CharField(source='sr_number.condition_type', read_only=True)
     purchase_status = serializers.SerializerMethodField()
     source_row_id = serializers.IntegerField(source='sr_number_id', read_only=True)
+    exporter_name = serializers.SerializerMethodField()
+    current_owner = serializers.SerializerMethodField()
+    file_transfer_status = serializers.SerializerMethodField()
     authoritative_available_cif = serializers.SerializerMethodField()
 
     def get_approved_item_names(self, obj):
@@ -85,6 +88,17 @@ class RowDetailsSerializer(OperationalProductRowMixin, serializers.ModelSerializ
             item=item,
             legacy_available=lambda: Decimal(str(item.available_value_calculated or 0)),
         ))
+
+    def get_exporter_name(self, obj):
+        lic = obj.sr_number.license
+        return (lic.exporter.name if lic.exporter_id else lic.archived_exporter_name) or None
+
+    def get_current_owner(self, obj):
+        owner = obj.sr_number.license.current_owner
+        return owner.name if owner else None
+
+    def get_file_transfer_status(self, obj):
+        return obj.sr_number.license.file_transfer_status
 
     def get_purchase_status(self, obj):
         """Get purchase status code safely"""
@@ -166,6 +180,9 @@ class RowDetailsSerializer(OperationalProductRowMixin, serializers.ModelSerializ
             'condition_type',
             'purchase_status',
             'source_row_id',
+            'exporter_name',
+            'current_owner',
+            'file_transfer_status',
             'authoritative_available_cif',
         ]
         read_only_fields = ['is_frozen', 'is_dispute']

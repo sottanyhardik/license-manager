@@ -165,6 +165,8 @@ class BillOfEntryViewSet(BaseBillOfEntryViewSet):
                 'item_details__sr_number__hs_code',
                 'item_details__sr_number__license',
                 'item_details__sr_number__license__purchase_status',
+                'item_details__sr_number__license__exporter',
+                'item_details__sr_number__license__ownership__current_owner',
                 'item_details__sr_number__items',
                 'allotment',
             )
@@ -180,6 +182,8 @@ class BillOfEntryViewSet(BaseBillOfEntryViewSet):
             'item_details__sr_number__hs_code',
             'item_details__sr_number__license',
             'item_details__sr_number__license__purchase_status',
+            'item_details__sr_number__license__exporter',
+            'item_details__sr_number__license__ownership__current_owner',
             'allotment',
             'allotment__company',
         )
@@ -365,6 +369,19 @@ class BillOfEntryViewSet(BaseBillOfEntryViewSet):
     def bulk_update_product_names(self, request):
         """Bulk update product_name for BOEs with empty product_name."""
         return Response(boe_service.bulk_update_product_names())
+
+    @action(detail=False, methods=['post', 'get'], url_path='fetch-dgft-ownership')
+    def fetch_dgft_ownership(self, request):
+        """POST: start a background DGFT owner/transfer-status refresh for every licence with BOE rows.
+        GET ?token=: progress of the job started by this user."""
+        from apps.bill_of_entry.models import RowDetails
+        from apps.bill_of_entry.tasks import refresh_progress, start_refresh
+
+        if request.method == 'GET':
+            return refresh_progress(request)
+        ids = sorted(RowDetails.objects.filter(sr_number__license_id__isnull=False)
+                     .values_list('sr_number__license_id', flat=True).distinct())
+        return start_refresh(request, ids)
 
     @action(detail=True, methods=['post'], url_path='update-invoice-no')
     def update_invoice_no(self, request, pk=None):

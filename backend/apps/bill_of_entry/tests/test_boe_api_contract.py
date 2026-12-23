@@ -58,6 +58,8 @@ ROW_RESPONSE_KEYS = {
     "license_number", "license_id", "item_description", "hs_code",
     "item_serial_number", "condition_type", "purchase_status", "source_row_id",
     "authoritative_available_cif",
+    # Additive, read-only (BOE import items: exporter / DGFT owner / transfer status).
+    "exporter_name", "current_owner", "file_transfer_status",
 }
 
 
@@ -143,6 +145,22 @@ class BoeCrudContractTests(BoeApiFixtureMixin, TestCase):
         self.assertEqual(set(response.data["item_details"][0].keys()), ROW_RESPONSE_KEYS - {"hs_code"})
         self.assertEqual(response.data["created_by"], self.manager.id)
         self.assertEqual(RowDetails.objects.filter(bill_of_entry_id=response.data["id"]).count(), 1)
+
+    def test_row_carries_exporter_current_owner_and_dgft_transfer_status(self):
+        from apps.license.models import LicenseOwnership
+        owner = self.make_company()
+        owner.name = "CURRENT OWNER LTD"
+        owner.save(update_fields=["name"])
+        LicenseOwnership.objects.update_or_create(
+            license=self.license, defaults={"current_owner": owner, "file_transfer_status": "TRANSFERRED"})
+        boe = self.client.post(BOE_URL, {
+            "bill_of_entry_number": "7001002", "bill_of_entry_date": "2026-01-15", "port": self.port.id,
+            "company": self.company.id, "exchange_rate": "84.5000", "item_details": [self.row_payload(self.item)],
+        }, format="json").data
+        row = self.client.get(boe_detail_url(boe["id"])).data["item_details"][0]
+        self.assertEqual(row["current_owner"], "CURRENT OWNER LTD")
+        self.assertEqual(row["file_transfer_status"], "TRANSFERRED")
+        self.assertEqual(row["exporter_name"], self.license.exporter.name if self.license.exporter_id else None)
 
     def test_partial_update_returns_200_with_exact_serializer_keys(self):
         boe = self.make_boe(self.company)

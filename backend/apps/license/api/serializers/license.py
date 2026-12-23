@@ -672,6 +672,7 @@ class LicenseDetailsSerializer(LicenseWriteMixin, serializers.ModelSerializer):
 
     # Property fields
     latest_transfer = serializers.CharField(read_only=True, required=False)
+    current_owner_name = serializers.SerializerMethodField()
     get_norm_class = serializers.CharField(read_only=True, required=False)
     get_balance_cif = serializers.SerializerMethodField()
     has_tl = serializers.SerializerMethodField()
@@ -1209,6 +1210,9 @@ class LicenseDetailsSerializer(LicenseWriteMixin, serializers.ModelSerializer):
     def get_purchase_status_code(self, obj):
         """Get purchase status code for display"""
         return obj.purchase_status.code if obj.purchase_status else None
+
+    def get_current_owner_name(self, obj):
+        return obj.current_owner.name if obj.current_owner else None
 
     def get_purchase_status_label(self, obj):
         """Get purchase status label for display"""

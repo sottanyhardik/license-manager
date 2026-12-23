@@ -40,7 +40,7 @@ def test_negative_positions_are_clamped_and_exceptions_are_positive():
     assert row["available_cif"] == row["balance_cif"] == "0.00"
     assert row["over_utilized_qty"] == "2.000"
     assert row["over_utilized_cif"] == "20.00"
-    assert row["over_planned_qty"] == "15.000"
+    assert row["over_planned_qty"] == "5.000"  # plan 15 vs the entitlement 10 (the usage consumes the plan, so it is not subtracted)
     assert row["over_planned_cif"] == "150.00"
     assert row["status"] == "over_utilized"
     for value in result["item_summary_totals"].values():
@@ -107,3 +107,14 @@ def test_unit_price_is_balance_cif_over_balance_qty_for_rutile_only():
     assert rows["RUTILE"]["unit_price"] == "1.60"
     assert rows["OLIVE OIL"]["unit_price"] is None
     assert result["item_summary_totals"]["unit_price"] == "1.60"
+
+
+def test_a_plan_equal_to_a_used_up_line_is_not_over_planned_but_a_plan_beyond_the_entitlement_is():
+    def row(plan, used):
+        return project_item_summary([{"license_id": 1, "items": {"1:E1": {
+            "canonical_item_id": 1, "item_name": "PP", "sion": "E1", "adjusted_total_qty": 100, "total_qty": 100, "debited_qty": used, "allotted_qty": 0,
+            "available_qty": 100 - used, "plan_qty": plan, "has_item_cif_cap": False,
+        }}}])["item_summary"][0]
+    assert row(100, 100)["over_planned_qty"] == "0.000"  # the whole line planned and then fully used
+    assert row(60, 90)["over_planned_qty"] == "0.000"
+    assert row(120, 0)["over_planned_qty"] == "20.000"

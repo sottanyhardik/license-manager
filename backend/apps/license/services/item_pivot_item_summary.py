@@ -314,7 +314,7 @@ def project_item_summary(licenses, *, reporting_identities=None):
                 "actual_used_cif": actual_cif, "available_cif": available_cif,
                 "planned_cif": planned_cif, "balance_cif": max(available_cif - planned_cif, ZERO_CIF),
                 "over_utilized_qty": over_utilized_qty, "over_utilized_cif": over_utilized_cif,
-                "over_planned_qty": max(planned_qty - (total if is_committed else available_qty), ZERO_QTY),
+                "over_planned_qty": max(planned_qty - total, ZERO_QTY),  # plan vs the entitlement; the item's own usage consumes the plan
                 "over_planned_cif": max(_d(cell.get("over_planned_cif")), ZERO_CIF) if has_item_cif_cap else ZERO_CIF,
             }
             for name, value in values.items():

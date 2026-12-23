@@ -1471,9 +1471,9 @@ class ItemPivotService:
                 item_cif_cap = _decimal(cell["item_cif_cap"]) if has_item_cif_cap else ZERO_CIF
                 over_utilized_qty = max(actual_used_qty - adjusted_qty, ZERO_QTY)
                 over_utilized_cif = max(actual_used_cif - item_cif_cap, ZERO_CIF) if has_item_cif_cap else ZERO_CIF
-                # Committed plan quantity is the original allocation. Its own usage consumes that allocation.
-                comparison_qty = adjusted_qty if cell.get("planning_strategy") == "UNIVERSAL_ALLOCATION" else available_qty
-                over_planned_qty = max(planned_qty - comparison_qty, ZERO_QTY)
+                # A plan is the allocation of the item's entitlement and the item's own usage consumes it, so a plan is only
+                # over-planned when it exceeds the entitlement itself (a plan equal to a used-up line is not).
+                over_planned_qty = max(planned_qty - adjusted_qty, ZERO_QTY)
                 # Compare the effective (already reconciled/capped) plan to
                 # availability before planning; do not subtract it twice.
                 over_planned_cif = max(_decimal(cell["effective_planned_cif"]) - _decimal(cell["available_cif"]), ZERO_CIF) if has_item_cif_cap else ZERO_CIF

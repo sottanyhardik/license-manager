@@ -122,13 +122,14 @@ export default function GenericMasterCards({
     // open record stays open (it is shown pinned above the list when it is not on this page).
     useEffect(() => { setSelected(new Set()); if (!controlled) setLocalExpanded(null); }, [pageKeys, controlled]);
     // A direct link / back navigation to a record brings its row into view only when the row's header is off
-    // screen; opening a visible row (a click) never moves the page, so the list scroll position is kept.
+    // screen or too close to the bottom edge for its opened panel to show; opening a row with room below never
+    // moves the page, so the list scroll position is kept.
     useEffect(() => {
         if (!expandedKey) return;
         const row = document.querySelector<HTMLElement>(`[data-master-lookup="${CSS.escape(expandedKey)}"]`);
         if (!row) return;
         const { top } = row.getBoundingClientRect();
-        if (top < 0 || top > window.innerHeight - 48) row.scrollIntoView({ block: "start" });
+        if (top < 0 || top > window.innerHeight - 240) row.scrollIntoView({ block: "start" });
     }, [expandedKey, pageKeys]);
 
     if (loading) return <LoadingState variant="skeleton-rows" rows={6} label={`Loading ${entityTitle ?? "records"}`} />;

@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from apps.core.models import ItemNameModel
 from apps.license.models import ImportItemNameOverride, LicenseExportItemModel, LicenseImportItemsModel, ProductIntelAuditEvent
+from apps.license.services import norm_import_mapping as nim
 from apps.license.services.product_intelligence import description_mapping as dm, import_item_approval as ia
 from apps.license.services.product_matching import MatchValidationError
 
@@ -449,14 +450,21 @@ def _group_exclusion(identity, group, expected, reviewed, deselected):
 def _apply_group(identity, group, expected, requested, possible, user, result):
     description, hsn = identity
     anchor = min(possible)
+    items = _item_ids(result)
     try:
         with transaction.atomic():
-            outcome = ia.approve(
-                description=description, hsn=hsn, item_ids=_item_ids(result), user=user,
-                source=ia.A.MAPPING_WORKSPACE, workspace_source=(anchor, expected[anchor]),
-                reapproval_sources={pk: expected[pk] for pk in possible if group[pk].mapping_reapproval_required},
-                workspace_members=expected, lock_licence_rows=False, allow_multiple=True,
-            )
+            if all(nim.can_confirm_selected(group[pk], items) for pk in possible):
+                # Norm-governed lines: Confirm sets the chosen Item Name as each line's norm parent.
+                for pk in sorted(possible):
+                    nim.confirm_selected_parent(pk, expected[pk], items, user)
+                outcome = {"applied_ids": sorted(possible), "affected_record_ids": sorted(possible), "conflict_details": []}
+            else:
+                outcome = ia.approve(
+                    description=description, hsn=hsn, item_ids=items, user=user,
+                    source=ia.A.MAPPING_WORKSPACE, workspace_source=(anchor, expected[anchor]),
+                    reapproval_sources={pk: expected[pk] for pk in possible if group[pk].mapping_reapproval_required},
+                    workspace_members=expected, lock_licence_rows=False, allow_multiple=True,
+                )
     except (MatchValidationError, ia.ApprovalConcurrencyError) as exc:
         result["excluded"].extend({"id": pk, "reason": str(exc)} for pk in sorted(requested))
     except Exception:

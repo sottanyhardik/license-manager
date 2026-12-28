@@ -83,6 +83,16 @@ class ConfirmSelectedParentTests(ApprovalFixture):
         assert self.r1.confirmed_norm_parent.parent_id == self.pko.pk
         assert nim.confirm_selected_parent(self.r1.pk, self.r1.mapping_source_revision, [self.pko.pk], None) is None  # already confirmed
 
+    def test_confirm_adds_a_new_parent_to_the_licence_sion(self):
+        from apps.license.services import norm_import_mapping as nim
+        LicenseExportItemModel.objects.get_or_create(license=self.lic, norm_class=self.sion, defaults={"cif_fc": Decimal("100")})
+        sync_group_members(self.sion, self.pko, [self.olive])  # makes the SION norm-governed; olive is not a parent
+        assert not ItemNameNormMembership.objects.filter(norm=self.sion, parent=self.olive).exists()
+        assert nim.confirm_selected_parent(self.r1.pk, self.r1.mapping_source_revision, [self.olive.pk], None)
+        self.r1.refresh_from_db()
+        assert self.r1.confirmed_norm_parent.parent_id == self.olive.pk
+        assert ItemNameNormMembership.objects.filter(norm=self.sion, parent=self.olive, is_active=True).exists()
+
 
 class HsnChapterExceptionTests(ApprovalFixture):
     """An HSN outside the chapters an item is used for is refused, unless the caller adds the exception."""

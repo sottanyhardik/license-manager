@@ -156,17 +156,40 @@ def _apply(source, parent, *, user, action):
     transaction.on_commit(lambda: invalidate_cache("view:item_report*"), robust=True)
 
 
-def confirm_selected_parent(source_id, revision, item_ids, user):
-    """Workspace Confirm on a norm-governed, unconfirmed line: the chosen Item Name becomes the line's norm parent
-    (same path as the norm workflow). None when it does not apply, so the caller falls back to a description approval."""
-    source = LicenseImportItemsModel.objects.filter(pk=source_id).first()
-    if source is None or len(item_ids) != 1 or source.confirmed_norm_parent_id or source_id not in configured_source_ids([source]):
-        return None
+def _selected_norm_parent(source, item_ids):
+    """(existing eligible parent, norm where the Item Name can be added as a new parent) for a Confirm on this line."""
+    if len(item_ids) != 1 or source.confirmed_norm_parent_id or source.pk not in configured_source_ids([source]):
+        return None, None
     recorded = _norms(source.license_id)
     parents = _eligible_parents().filter(parent_id=item_ids[0])
     if recorded:
         parents = parents.filter(norm_id__in=recorded)
-    parent = parents.first() if parents.count() == 1 else None
+    if parents.count() == 1:
+        return parents.first(), None
+    # Not a parent of this licence's SION yet: Confirm adds it (one recorded SION, active Item Name only).
+    if parents.count() == 0 and len(recorded) == 1 and ItemNameModel.objects.filter(pk=item_ids[0], is_active=True, is_tombstone=False).exists():
+        return None, next(iter(recorded))
+    return None, None
+
+
+def can_confirm_selected(source, item_ids):
+    return any(_selected_norm_parent(source, item_ids))
+
+
+def confirm_selected_parent(source_id, revision, item_ids, user):
+    """Workspace Confirm on a norm-governed, unconfirmed line: the chosen Item Name becomes the line's norm parent
+    (same path as the norm workflow), added to the SION's planning group first when it is not a parent there yet.
+    None when it does not apply, so the caller falls back to a description approval."""
+    source = LicenseImportItemsModel.objects.filter(pk=source_id).first()
+    if source is None:
+        return None
+    parent, add_to = _selected_norm_parent(source, item_ids)
+    if parent is None and add_to is not None:
+        parent, created = ItemNameNormMembership.objects.get_or_create(
+            norm_id=add_to, parent_id=item_ids[0], defaults={"is_active": True, "created_by": user, "modified_by": user})
+        if not created and not parent.is_active:
+            parent.is_active, parent.modified_by = True, user
+            parent.save(update_fields=["is_active", "modified_by", "modified_on"])
     if parent is None:
         return None
     confirm(source.license_id, parent.norm_id, [{"id": source_id, "parent_id": parent.pk, "revision": revision}], user)

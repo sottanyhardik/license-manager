@@ -8,6 +8,7 @@ from __future__ import annotations
 from decimal import Decimal, InvalidOperation
 from typing import Any
 
+from django.core.exceptions import ValidationError as DjangoValidationError
 from rest_framework import status
 from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import IsAuthenticated
@@ -22,6 +23,7 @@ from apps.core.models import (
     PortModel,
     SchemeCode,
 )
+from apps.bill_of_entry.services.boe_documents import validate_boe_pdf
 from apps.license.models import LicenseDetailsModel
 from apps.license.parsers.dfia_pdf import parse_dfia_pdf
 
@@ -186,6 +188,12 @@ class LicensePdfParseView(APIView):
                 {"detail": "No file uploaded. Send the PDF as multipart field 'file'."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+
+        # Same gate as the BOE upload: size, %PDF- signature, no active content, page cap.
+        try:
+            validate_boe_pdf(upload)
+        except DjangoValidationError as exc:
+            return Response({"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
 
         try:
             parsed = parse_dfia_pdf(upload)

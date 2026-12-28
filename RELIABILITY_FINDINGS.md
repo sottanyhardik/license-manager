@@ -35,6 +35,6 @@ Security audit (static; 0 P0 / 2 P1 / 9 P2 / 7 P3; the deployment and server-con
 - S-5/6 P2 SECRET_KEY fallback + ALLOWED_HOSTS=* unless DJANGO_ENVIRONMENT=production (main + master-data-service). FIXED: backend refuses the fallback key when any non-local host is configured; MDS refuses the fallback key and `*` hosts in production mode (DEBUG off, not testing) and defaults unset hosts to local-only. DEPLOY NOTE: each server must have DJANGO_SECRET_KEY (backend) / SECRET_KEY + ALLOWED_HOSTS (MDS) set before this ships, or the process will not start.
 - S-7 P2 nginx /index.html (and /static/, /assets/, /media/ in the http-only config; MDS /static/) dropped the server-level security headers. FIXED in the 5 repo configs by repeating each file's own server-level headers in every location that sets add_header; pinned by tests/test_nginx_security_headers.py. NOT DEPLOYED: servers keep the old config until it is rolled out; `nginx -t` not run (nginx not installed locally).
 - S-8 P2 no CSP; tokens in localStorage.
-- S-9 P2 licence PDF upload has no size/type/page cap.
+- S-9 P2 licence PDF upload has no size/type/page cap. FIXED (uncommitted): view reuses validate_boe_pdf (10 MB, %PDF-, no active content, 50 pages; BOE_PDF_* settings).
 - S-10/11 P2 db-tools.sh dumps in /tmp unprotected; restore lacks ON_ERROR_STOP (reports success on SQL errors).
 - S-12..18 P3 media default-allow prefixes; http login fallback; QR fetch redirects; XFF audit IP; proxy URL logged; raw str(e) in 500s; update-balance imports a missing function.

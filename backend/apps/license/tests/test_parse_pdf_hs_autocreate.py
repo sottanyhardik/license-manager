@@ -11,8 +11,14 @@ User = get_user_model()
 
 
 def _pdf():
-    # parse_dfia_pdf is mocked; the view only needs a real multipart file part.
-    return SimpleUploadedFile('licence.pdf', b'%PDF-1.4 fake', content_type='application/pdf')
+    # parse_dfia_pdf is mocked, but the upload gate needs a structurally valid PDF.
+    import io
+    from pypdf import PdfWriter
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    buf = io.BytesIO()
+    writer.write(buf)
+    return SimpleUploadedFile('licence.pdf', buf.getvalue(), content_type='application/pdf')
 
 
 class ParsePdfHSCodeAutoCreateTestCase(TestCase):

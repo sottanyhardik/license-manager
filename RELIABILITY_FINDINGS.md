@@ -32,7 +32,7 @@ Security audit (static; 0 P0 / 2 P1 / 9 P2 / 7 P3; the deployment and server-con
 - S-2 P1 license/api/views/ledger.py TRADE_VIEWER could upload/overwrite or link purchase invoice copies. FIXED: `upload` and `recover-orphan` now need TRADE_MANAGER / LICENSE_MANAGER / LEDGER_MANAGER (new LicenseLedgerPackageWritePermission). Package creation/download stays open to viewers. PERMISSION CHANGE, requested by owner.
 - S-3 P2 password reset does not revoke refresh tokens (SIMPLE_JWT CHECK_REVOKE_TOKEN).
 - S-4 P2 /admin/ has no nginx rate limit.
-- S-5/6 P2 SECRET_KEY fallback + ALLOWED_HOSTS=* unless DJANGO_ENVIRONMENT=production (main + master-data-service).
+- S-5/6 P2 SECRET_KEY fallback + ALLOWED_HOSTS=* unless DJANGO_ENVIRONMENT=production (main + master-data-service). FIXED: backend refuses the fallback key when any non-local host is configured; MDS refuses the fallback key and `*` hosts in production mode (DEBUG off, not testing) and defaults unset hosts to local-only. DEPLOY NOTE: each server must have DJANGO_SECRET_KEY (backend) / SECRET_KEY + ALLOWED_HOSTS (MDS) set before this ships, or the process will not start.
 - S-7 P2 nginx /index.html location drops security headers.
 - S-8 P2 no CSP; tokens in localStorage.
 - S-9 P2 licence PDF upload has no size/type/page cap.

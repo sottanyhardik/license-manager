@@ -585,6 +585,24 @@ def _validate_production_delivery_configuration() -> None:
 
 
 _validate_production_security()
+
+
+def _validate_secret_key_not_default() -> None:
+    """Refuse the public fallback SECRET_KEY on any server-like configuration.
+
+    The strict production checks only run when DJANGO_ENVIRONMENT says production. A server that forgot that
+    variable would otherwise sign JWTs with a key that is visible in the repository. Local, CI and test runs
+    (every allowed host is a loopback/test name) keep the fallback.
+    """
+    local_hosts = {"localhost", "127.0.0.1", "[::1]", "::1", "testserver"}
+    if SECRET_KEY == _DEFAULT_DEV_SECRET_KEY and any(host not in local_hosts for host in ALLOWED_HOSTS):
+        raise RuntimeError(
+            "DJANGO_SECRET_KEY must be set to a non-default secret when ALLOWED_HOSTS contains a non-local host "
+            f"({', '.join(h for h in ALLOWED_HOSTS if h not in local_hosts)})"
+        )
+
+
+_validate_secret_key_not_default()
 _validate_production_origin_policy()
 _validate_production_delivery_configuration()
 

@@ -28,11 +28,28 @@ def _env_bool(name, default):
 # (real prod is unaffected). MDS_TESTING is an explicit manual override.
 _TESTING = bool(os.getenv("PYTEST_VERSION")) or bool(os.getenv("MDS_TESTING"))
 
-SECRET_KEY = os.getenv("SECRET_KEY", "dev-only-insecure-key-change-me")
+_DEFAULT_SECRET_KEY = "dev-only-insecure-key-change-me"
+SECRET_KEY = os.getenv("SECRET_KEY", _DEFAULT_SECRET_KEY)
 DEBUG = os.getenv("DEBUG", "False").lower() == "true"
-# In production ALLOWED_HOSTS MUST be real hosts (never "*"). The prod env file
-# (.env.production.example) sets them explicitly; "*" is a dev-only default.
-ALLOWED_HOSTS = [h.strip() for h in os.getenv("ALLOWED_HOSTS", "*").split(",") if h.strip()]
+# Production mode = DEBUG off and not a test run (the same condition that turns on the transport security below).
+_PRODUCTION_MODE = not DEBUG and not _TESTING
+# In production ALLOWED_HOSTS MUST be real hosts (never "*"). The prod env file (.env.production.example) sets them
+# explicitly.  When unset, dev/test keep "*"; a production-mode process defaults to local-only so a missing value
+# fails closed (requests with a real Host header are rejected) instead of accepting every host.
+ALLOWED_HOSTS = [
+    h.strip()
+    for h in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1" if _PRODUCTION_MODE else "*").split(",")
+    if h.strip()
+]
+
+if _PRODUCTION_MODE:
+    _problems = []
+    if SECRET_KEY == _DEFAULT_SECRET_KEY:
+        _problems.append("SECRET_KEY must be set to a non-default secret")
+    if "*" in ALLOWED_HOSTS:
+        _problems.append("ALLOWED_HOSTS must list explicit hosts, not '*'")
+    if _problems:
+        raise RuntimeError("Invalid MDS production configuration: " + "; ".join(_problems))
 
 INSTALLED_APPS = [
     "django.contrib.admin",

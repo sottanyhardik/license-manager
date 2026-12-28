@@ -328,6 +328,12 @@ class LicenseLedgerViewSet(viewsets.GenericViewSet):
         upload = request.FILES.get('file')
         if not upload:
             raise ValidationError({'file': 'A supplier invoice PDF or image is required.'})
+        from django.core.exceptions import ValidationError as DjangoValidationError
+        from apps.bill_of_entry.services.boe_documents import enforce_max_upload_size
+        try:
+            enforce_max_upload_size(upload)  # before upload.read() loads it into memory
+        except DjangoValidationError as exc:
+            raise ValidationError({'file': ' '.join(exc.messages)})
         trade = LicenseTrade.objects.filter(pk=trade_id, direction=LicenseTrade.DIR_PURCHASE).first()
         if not trade or not trade.lines.filter(sr_number__license__ledger_package_items__job=job).exists():
             raise Http404

@@ -1235,6 +1235,9 @@ class LicenseDetailsViewSet(_LicenseDetailsViewSetBase):
         - file: The document file (PDF, image, etc.)
         - type: Document type (LICENSE COPY, TRANSFER LETTER, OTHER)
         """
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        from apps.bill_of_entry.services.boe_documents import enforce_max_upload_size
         from apps.license.models import LicenseDocumentModel
 
         try:
@@ -1254,6 +1257,11 @@ class LicenseDetailsViewSet(_LicenseDetailsViewSetBase):
                 {"error": "No file provided"},
                 status=status.HTTP_400_BAD_REQUEST
             )
+
+        try:
+            enforce_max_upload_size(uploaded_file)
+        except DjangoValidationError as exc:
+            return Response({"error": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
 
         # Validate document type
         valid_types = [choice[0] for choice in LicenseDocumentModel.DOCUMENT_TYPE_CHOICES]

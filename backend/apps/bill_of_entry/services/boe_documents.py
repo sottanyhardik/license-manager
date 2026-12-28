@@ -19,7 +19,7 @@ from django.core.exceptions import ValidationError
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["validate_boe_pdf", "boe_copy_filename"]
+__all__ = ["validate_boe_pdf", "boe_copy_filename", "enforce_max_upload_size"]
 
 PDF_SIGNATURE = b"%PDF-"
 DEFAULT_MAX_UPLOAD_MB = 10
@@ -199,6 +199,15 @@ def _has_active_content(reader) -> bool:
             if _additional_actions_active(annot):
                 return True
     return False
+
+
+def enforce_max_upload_size(uploaded_file) -> None:
+    """Size-only gate for non-PDF-specific uploads (same limit as ``validate_boe_pdf``)."""
+    limit = _max_upload_bytes()
+    if _file_size(uploaded_file) > limit:
+        raise ValidationError(
+            f"The uploaded file exceeds the {limit // (1024 * 1024)} MB limit.", code="size",
+        )
 
 
 def validate_boe_pdf(uploaded_file) -> None:

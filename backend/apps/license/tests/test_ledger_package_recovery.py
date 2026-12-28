@@ -248,3 +248,21 @@ def test_write_roles_still_reach_the_package_upload_actions(role):
     client.force_authenticate(user)
     res = client.post(f"/api/license-ledger/download-package/{job.key}/purchase-trades/{trade.pk}/upload/", {}, format="multipart")
     assert res.status_code == 400
+
+
+@pytest.mark.django_db
+def test_purchase_upload_over_size_limit_is_rejected(settings):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    from rest_framework.test import APIClient
+
+    settings.BOE_PDF_MAX_UPLOAD_MB = 1
+    manager = _user_with_role("big-upload", "TRADE_MANAGER")
+    job, trade = _package_with_purchase(manager, "big-upload")
+    client = APIClient()
+    client.force_authenticate(manager)
+    big = SimpleUploadedFile("big.pdf", b"%PDF-" + b"x" * (1024 * 1024), content_type="application/pdf")
+    res = client.post(
+        f"/api/license-ledger/download-package/{job.key}/purchase-trades/{trade.pk}/upload/",
+        {"file": big}, format="multipart",
+    )
+    assert res.status_code == 400 and "limit" in str(res.data)

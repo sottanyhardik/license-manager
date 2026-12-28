@@ -310,12 +310,17 @@ restore_db() {
 
     # Restore backup
     print_info "Restoring backup to local database..."
-    PGPASSWORD="$LOCAL_DB_PASS" psql -U $LOCAL_DB_USER -d $LOCAL_DB_NAME -f "$BACKUP_FILE" > /dev/null 2>&1
+    restore_log=$(mktemp)
+    PGPASSWORD="$LOCAL_DB_PASS" psql -v ON_ERROR_STOP=1 -U $LOCAL_DB_USER -d $LOCAL_DB_NAME -f "$BACKUP_FILE" > /dev/null 2>"$restore_log"
 
+    # ON_ERROR_STOP makes psql exit non-zero on the first SQL error (default is exit 0 after errors).
     if [ $? -ne 0 ]; then
-        print_error "Failed to restore backup"
+        print_error "Failed to restore backup:"
+        tail -n 15 "$restore_log"
+        rm -f "$restore_log"
         exit 1
     fi
+    rm -f "$restore_log"
     print_success "Backup restored successfully"
 
     # Run migrations

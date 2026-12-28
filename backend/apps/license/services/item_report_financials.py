@@ -1,13 +1,20 @@
 """Financial display fields for the shared Item Report table."""
+from apps.core.utils.decimal_utils import to_decimal
 from apps.license.services.balance_calculator import ItemBalanceCalculator, LicenseBalanceCalculator
 from apps.license.services.item_live_values import item_available_qty_map, item_available_value_map
 
 
 def item_report_unit_price(quantity, cif, available_quantity, available_balance):
-    """The Item Report's original transacted CIF/quantity with live fallback."""
+    """The Item Report's original transacted CIF/quantity with live fallback.
+
+    Divided in Decimal (callers pass floats made from Decimal columns; `to_decimal` re-reads their shortest
+    decimal form), returned as a float for the JSON response. Float division gave e.g. 0.3 / 0.1 = 2.9999999999999996.
+    """
+    quantity, cif = to_decimal(quantity), to_decimal(cif)
+    available_quantity, available_balance = to_decimal(available_quantity), to_decimal(available_balance)
     if quantity > 0 and cif > 0:
-        return cif / quantity
-    return available_balance / available_quantity if available_quantity > 0 else 0
+        return float(cif / quantity)
+    return float(available_balance / available_quantity) if available_quantity > 0 else 0
 
 
 def table_financials(items, balances, planned_cif, *, values=None, quantities=None, credits=None, debit_qty=None):

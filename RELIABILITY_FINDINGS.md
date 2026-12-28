@@ -4,7 +4,8 @@
 | F-B1 | P1 | backend/apps/core/scripts/calculate_balance.py:54,65,90,137 | debited CIF summed as float feeding allotted/debited value | FIXED (BUSINESS-RULE CHANGE, owner-requested, auditor APPROVED): CIF Decimal + HALF_UP 2dp. Stored values differ only for a half-cent DEBIT sum (3-dp ledger imports); local DB: 0 of 8,063 items affected, production not checked |
 | F-B2 | P1 | same :187 | stored-vs-computed compare via float() can skip a real update | FIXED (Decimal compare, same change) |
 | F-B3 | P2 | bill_of_entry/services/boe_service.py:372-400 | BOE prefill CIF in float | FIXED: Decimal, 2dp HALF_UP, floats only at the JSON edge (shape unchanged). Also found+fixed latent 500 on zero-CIF allotment items (non-existent `unit_price`); intended fallback pricing rule = OPEN owner question |
-| F-B4/5 | P2 | license/api/views/item_report.py:410,436; license/models/header.py:632 | float casts for display | OPEN - API shape |
+| F-B4 | P2 | license/services/item_report_financials.py (view casts at item_report.py:410,436 are JSON-edge conversions) | unit price divided in float (0.3/0.1 = 2.9999999999999996) | FIXED: Decimal division, float result (shape unchanged) |
+| F-B5 | P2 | license/models/header.py:632 | float casts of SWP/cheese/WPC unit prices | NOT A DEFECT, no change: they feed scipy linprog (`optimize_milk_distribution`), a float LP solver; results return via lossless `_to_decimal`. Removing the float = replacing the allocation solver (allocation behaviour, needs owner approval) |
 | F-B6 | P2 | allotment/api/views.py:23-28 | `except Exception: pass` hides rate lookup failure | OPEN |
 | F-B7 | P2 | license/models/items.py:410,453 | broad except changes `usable` formula silently | OPEN - ask first |
 | F-B8 | P2 | core/tasks.py:13-26 | failed FX sync reported as Celery SUCCESS, no retry | FIXED (re-raise, time limit, no retry: DGFT 403 is not transient) |

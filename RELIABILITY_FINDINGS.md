@@ -11,7 +11,7 @@
 | F-B8 | P2 | core/tasks.py:13-26 | failed FX sync reported as Celery SUCCESS, no retry | FIXED (re-raise, time limit, no retry: DGFT 403 is not transient) |
 | F-B9 | P2 | core/tasks_materialized_views.py | audit was wrong on swallowing (already re-raised); no time_limit/retry | FIXED (limits + OperationalError retry) |
 | F-B10-12 | P2 | license/tasks.py:109,171; core/sync/tasks.py | sync tasks: FIXED (time limits only; periodic + idempotent). license tasks: FIXED (uncommitted): limits 600/660, retry on OperationalError, ledger upload in one transaction (rolls back partial import)|
-| F-B15 | P3 | core/views/activity_log.py:27 | pagination disabled | OPEN (clients may rely on bare list) |
+| F-B15 | P3 | core/views/activity_log.py:27 | pagination disabled | FIXED (uncommitted): already capped (default 100, max 1000); added optional ?offset, bare list kept |
 | F-B18 | P3 | HTTP path | no request-ID middleware | RECOMMENDATION |
 | F-F1 | P2 | frontend tokens in localStorage | XSS exposure; cookie move = backend change | RECOMMENDATION |
 | F-F3 | P2 | AllotmentFormModal.tsx:215-235 | parseFloat money math (suggestion only; backend recomputes - unverified) | OPEN |

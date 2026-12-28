@@ -24,7 +24,8 @@ class ActivityLogViewSet(viewsets.ReadOnlyModelViewSet):
     """
     serializer_class = ActivityLogSerializer
     permission_classes = [UserManagementPermission]
-    pagination_class = None   # use DRF default; caller can add ?page_size=
+    # Bare list kept (the admin UI reads it); bounded by ?limit (default 100, max 1000), ?offset pages older rows.
+    pagination_class = None
 
     def get_queryset(self):
         qs = ActivityLog.objects.select_related('user').order_by('-timestamp')
@@ -85,4 +86,9 @@ class ActivityLogViewSet(viewsets.ReadOnlyModelViewSet):
         except (ValueError, TypeError):
             limit = 100
 
-        return qs[:limit]
+        try:
+            offset = max(0, int(params.get('offset', '0')))
+        except (ValueError, TypeError):
+            offset = 0
+
+        return qs[offset:offset + limit]

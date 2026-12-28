@@ -29,6 +29,7 @@ LOCAL_DB_NAME="lmanagement"
 LOCAL_DB_USER="lmanagement"
 LOCAL_DB_PASS="lmanagement"
 BACKUP_DIR="$PROJECT_ROOT/backups"
+umask 077  # dumps contain production data: owner-only files and directories
 
 # Selected server (will be set by user)
 REMOTE_SERVER=""
@@ -223,7 +224,7 @@ download_db() {
 
     # Create backup on remote server
     print_info "Creating database backup on remote server..."
-    ssh $REMOTE_SERVER "PGPASSWORD='$REMOTE_DB_PASS' pg_dump -U $REMOTE_DB_USER -d $REMOTE_DB_NAME -F p -f /tmp/$BACKUP_FILE"
+    ssh $REMOTE_SERVER "umask 077; PGPASSWORD='$REMOTE_DB_PASS' pg_dump -U $REMOTE_DB_USER -d $REMOTE_DB_NAME -F p -f /tmp/$BACKUP_FILE"
 
     if [ $? -ne 0 ]; then
         print_error "Failed to create backup on remote server"
@@ -344,7 +345,7 @@ sync_db() {
     mkdir -p "$BACKUP_DIR"
 
     print_info "Step 1/3: Creating backup on remote server..."
-    ssh $REMOTE_SERVER "PGPASSWORD='$REMOTE_DB_PASS' pg_dump -U $REMOTE_DB_USER -d $REMOTE_DB_NAME -F c -Z 6 -f /tmp/$BACKUP_FILE"
+    ssh $REMOTE_SERVER "umask 077; PGPASSWORD='$REMOTE_DB_PASS' pg_dump -U $REMOTE_DB_USER -d $REMOTE_DB_NAME -F c -Z 6 -f /tmp/$BACKUP_FILE"
 
     if [ $? -ne 0 ]; then
         print_error "Failed to create backup on remote server"

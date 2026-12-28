@@ -4,6 +4,7 @@ Split verbatim from core.py; behaviour unchanged.
 """
 from __future__ import annotations
 
+import logging
 from datetime import date
 from decimal import Decimal
 from typing import Dict, Any, Optional
@@ -33,6 +34,8 @@ from apps.core.utils.decimal_utils import (
     to_decimal as _to_decimal,
     round_decimal_down as round_down,
 )
+
+logger = logging.getLogger(__name__)
 
 
 # -----------------------------
@@ -450,7 +453,7 @@ def update_balance(sender, instance, **kwargs):
         try:
             update_balance_values(instance)
         except Exception:
-            pass
+            logger.exception("Balance refresh failed for import item id=%s", instance.pk)
 
     try:
         transaction.on_commit(_job)

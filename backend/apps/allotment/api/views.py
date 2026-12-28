@@ -1,4 +1,6 @@
 # allotment/views.py
+import logging
+
 from django.db import transaction
 from rest_framework import status
 from rest_framework.decorators import action
@@ -16,6 +18,8 @@ from apps.core.views.master_view import MasterViewSet
 from apps.license.models import LicenseTransferModel
 from django_filters.rest_framework import DjangoFilterBackend
 
+logger = logging.getLogger(__name__)
+
 
 def _get_active_usd_rate():
     """Get the active (latest) USD to INR exchange rate"""
@@ -25,7 +29,7 @@ def _get_active_usd_rate():
         if latest_rate:
             return float(latest_rate.usd)
     except Exception:
-        pass
+        logger.exception("Active USD rate lookup failed; continuing without a rate")
     return None
 
 

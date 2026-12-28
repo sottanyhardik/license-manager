@@ -383,8 +383,9 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
 
     def _audit(self, event, *, rule=None, sion_id=None, extra=None):
         from apps.core.models import ActivityLog
+        from apps.license.services.sion_planning_rule_writes import create_activity_log
         try:
-            ActivityLog.objects.create(
+            create_activity_log(
                 user=self.request.user, username=self.request.user.username or "",
                 action=(
                     ActivityLog.ACTION_CREATE if event == "RULE_CREATED"
@@ -458,9 +459,8 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
                                    serializer.validated_data.get("group_member_conditions"))
                 sync_parent_condition(rule.sion, rule.import_item, serializer.validated_data, request.user)
             if unit_value_rows is not None:
-                rule.unit_value_rows.all().delete()
-                for row_data in unit_value_rows:
-                    rule.unit_value_rows.create(**row_data)
+                from apps.license.services.sion_planning_rule_writes import replace_unit_value_rows
+                replace_unit_value_rows(rule, unit_value_rows)
             if percentage_rows is not None:
                 from apps.license.services.group_membership_sync import split_group_members, sync_group_members, sync_parent_condition
                 rule.percentage_rows.all().delete()
@@ -549,6 +549,7 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
                 "config": action.config or {},
             })
 
+        from apps.license.services import sion_planning_rule_writes as _writes
         payload = RuleAllocationStrategySerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         values = payload.validated_data
@@ -560,7 +561,7 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
                     sion_id=rule.sion_id, is_active=True,
                 ).order_by("-pk").first()
                 if profile is None:
-                    profile = SionPlanningProfile.objects.create(
+                    profile = _writes.create_profile(
                         sion_id=rule.sion_id,
                         stable_key=f"{rule.sion.norm_class}:EDITOR",
                         is_active=False,
@@ -569,7 +570,7 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
                     SionPlanningAction.objects.filter(profile=profile, is_active=True)
                     .aggregate(max_priority=Max("priority"))["max_priority"] or 0
                 ) + 1
-                action = SionPlanningAction.objects.create(
+                action = _writes.create_action(
                     profile=profile,
                     stable_key=f"rule:{rule.pk}:strategy",
                     action_type="SPLIT",
@@ -599,13 +600,10 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
             config["source_rule_id"] = rule.pk
             config.setdefault("category", rule.execution_output or rule.name)
             config.setdefault("granularity", "ITEM_SEQUENTIAL")
-            action.config = config
-            action.is_active = True
-            action.save(update_fields=("config", "is_active", "modified_on"))
+            _writes.save_action_config(action, config)
             if not profile.is_active:
                 # The action now exists, satisfying the profile invariant.
-                profile.is_active = True
-                profile.save(update_fields=("is_active", "modified_on"))
+                _writes.activate_profile(profile)
         self._audit("RULE_ALLOCATION_STRATEGY_UPDATED", rule=rule, extra={"action_id": action.pk})
         return Response({
             "action_id": action.pk,

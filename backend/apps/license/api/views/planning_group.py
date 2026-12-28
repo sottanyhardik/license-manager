@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from apps.accounts.permissions import LicensePermission
 from apps.license.api.serializers.planning_group import PlanningGroupSerializer, PlanningGroupVersionSerializer
 from apps.license.models import LicenseImportItemsModel, PlanningGroup, PlanningGroupConfirmation
+from apps.license.services.planning_group_confirmation import create_confirmation, save_confirmation_result
 from apps.license.services.planning_group_optimizer import PlanningGroupOptimizer
 
 
@@ -186,7 +187,7 @@ class PlanningGroupViewSet(viewsets.ModelViewSet):
 
         try:
             with transaction.atomic():
-                confirmation = PlanningGroupConfirmation.objects.create(
+                confirmation = create_confirmation(
                     group=group,
                     idempotency_key=idempotency_key,
                     request_fingerprint=request_fingerprint,
@@ -262,8 +263,6 @@ class PlanningGroupViewSet(viewsets.ModelViewSet):
             "remaining_cif": str(result.remaining_cif),
             "residual_explanation": result.residual_explanation,
         }
-        confirmation.response_payload = response_payload
-        confirmation.plan_line_ids = [row["id"] for row in plan_lines]
-        confirmation.save(update_fields=["response_payload", "plan_line_ids", "modified_on"])
+        save_confirmation_result(confirmation, response_payload, [row["id"] for row in plan_lines])
         return Response(response_payload, status=status.HTTP_201_CREATED)
 

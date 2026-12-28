@@ -16,6 +16,11 @@ from apps.license.api.serializers.universal_allocation import (
     LicenceAllocationConfigurationSerializer,
     configuration_sources,
 )
+from apps.license.services.universal_allocation_writes import (
+    delete_draft_configuration,
+    delete_instance,
+    save_instance,
+)
 from apps.core.cache_utils import invalidate_item_pivot_on_commit
 from apps.license.models import (
     AllocationDetail,
@@ -47,7 +52,7 @@ class ImportItemGroupViewSet(viewsets.ModelViewSet):
             config__source_group_id=instance.pk,
         ).exists() or instance.allocation_targets.exists():
             raise ValidationError("This group is referenced by an allocation configuration.")
-        instance.delete()
+        delete_instance(instance)
 
     def get_queryset(self):
         return ImportItemGroup.objects.select_related("license", "sion").prefetch_related(
@@ -69,11 +74,7 @@ class LicenceAllocationConfigurationViewSet(viewsets.ModelViewSet):
         )
 
     def perform_destroy(self, instance):
-        with transaction.atomic():
-            locked = LicenceAllocationConfiguration.objects.select_for_update().get(pk=instance.pk)
-            if locked.status != LicenceAllocationConfiguration.STATUS_DRAFT:
-                raise ValidationError("Only draft configurations can be deleted.")
-            locked.delete()
+        delete_draft_configuration(instance.pk)
 
     @action(detail=True, methods=("post",), url_path="publish")
     def publish(self, request, pk=None):
@@ -326,7 +327,7 @@ class LicenceAllocationConfigurationViewSet(viewsets.ModelViewSet):
             result_summary=self._result_summary(result),
         )
         run.full_clean()
-        run.save()
+        save_instance(run)
         target_rows = {str(row.pk): row for row in configuration.targets.all()}
         for detail in result.details:
             target_row_id = detail.metadata.get("target_row_id")
@@ -347,7 +348,7 @@ class LicenceAllocationConfigurationViewSet(viewsets.ModelViewSet):
                 metadata=detail.metadata,
             )
             row.full_clean()
-            row.save()
+            save_instance(row)
             self._upsert_plan_line_from_detail(row)
         return run
 
@@ -388,9 +389,9 @@ class LicenceAllocationConfigurationViewSet(viewsets.ModelViewSet):
         plan.is_deleted = False
         plan.is_cancelled = False
         plan.full_clean()
-        plan.save()
+        save_instance(plan)
         detail.metadata = {**(detail.metadata or {}), "license_item_plan_id": plan.pk}
-        detail.save(update_fields=["metadata", "modified_on"])
+        save_instance(detail, update_fields=["metadata", "modified_on"])
         return plan
 
     def _result_summary(self, result):

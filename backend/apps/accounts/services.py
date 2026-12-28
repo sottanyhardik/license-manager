@@ -22,3 +22,9 @@ def create_user(username: str, password: str, email: str, first_name: str = "", 
         return user
     except (IntegrityError, ValueError) as exc:
         raise serializers.ValidationError(f"Failed to create user: {exc}") from exc
+
+
+def revoke_access_token(jti, expires_at):
+    from .models import RevokedAccessToken
+
+    return RevokedAccessToken.objects.get_or_create(jti=jti, defaults={"expires_at": expires_at})

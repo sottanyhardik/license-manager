@@ -15,7 +15,13 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.viewsets import ViewSet
 
 from apps.accounts.permissions import AllotmentPermission
-from apps.allotment.models import AllotmentActionRequest, AllotmentModel, AllotmentItems
+from apps.allotment.models import AllotmentModel, AllotmentItems
+from apps.allotment.services.action_writes import (
+    delete_item,
+    get_or_create_allocate_request,
+    save_in_savepoint,
+    store_action_response,
+)
 from apps.core.utils.exceptions import api_error, _safe_int
 from apps.allotment.api.serializers import AllotmentSerializer
 from apps.license.models import LicenseImportItemsModel
@@ -1143,11 +1149,8 @@ class AllotmentActionViewSet(ViewSet):
         idempotency_record = None
         if idempotency_key:
             request_fingerprint = self._allocation_request_fingerprint(request.data)
-            idempotency_record, created = AllotmentActionRequest.objects.select_for_update().get_or_create(
-                allotment=allotment,
-                action=AllotmentActionRequest.ACTION_ALLOCATE_ITEMS,
-                idempotency_key=idempotency_key,
-                defaults={"request_fingerprint": request_fingerprint},
+            idempotency_record, created = get_or_create_allocate_request(
+                allotment, idempotency_key, request_fingerprint,
             )
             if not created:
                 if idempotency_record.request_fingerprint != request_fingerprint:
@@ -1596,8 +1599,7 @@ class AllotmentActionViewSet(ViewSet):
                     # candidate write.  Without the savepoint the outer action
                     # transaction becomes broken and later serialisation turns
                     # the useful validation error into an HTTP 500.
-                    with transaction.atomic():
-                        existing.save()
+                    save_in_savepoint(existing)
                 else:
                     # Create new allotment item
                     allotment_item = AllotmentItems(
@@ -1616,8 +1618,7 @@ class AllotmentActionViewSet(ViewSet):
                         effective_unit_price=unit_price,
                     )
                     allotment_item._inline_allocation_replan = True
-                    with transaction.atomic():
-                        allotment_item.save()
+                    save_in_savepoint(allotment_item)
 
                 if locked_plan_line and is_committed_allocation_plan(locked_plan_line):
                     from apps.license.services.balance_calculator import LicenseBalanceCalculator
@@ -1739,9 +1740,7 @@ class AllotmentActionViewSet(ViewSet):
         }
         response_status = status.HTTP_201_CREATED if created_items else status.HTTP_400_BAD_REQUEST
         if idempotency_record is not None:
-            idempotency_record.response_payload = response_payload
-            idempotency_record.response_status = response_status
-            idempotency_record.save(update_fields=["response_payload", "response_status", "modified_on"])
+            store_action_response(idempotency_record, response_payload, response_status)
         return Response(response_payload, status=response_status)
 
     @action(detail=True, methods=['delete'], url_path='delete-item/(?P<item_id>[^/.]+)')
@@ -1787,7 +1786,7 @@ class AllotmentActionViewSet(ViewSet):
             # The explicit inline replan below owns this mutation's planning
             # lifecycle; suppress the generic asynchronous signal publication.
             allotment_item._inline_allocation_replan = True
-            allotment_item.delete()
+            delete_item(allotment_item)
 
             if source_item is not None:
                 from apps.core.scripts.calculate_balance import update_balance_values

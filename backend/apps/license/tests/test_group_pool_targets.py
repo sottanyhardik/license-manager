@@ -2,7 +2,6 @@
 import importlib
 from decimal import Decimal
 
-import pytest
 from django.apps import apps as django_apps
 from django.test import TestCase
 

@@ -5,7 +5,7 @@ from apps.core.models import ItemNameModel
 
 from apps.license.models import ImportItemMappingApproval, LicenseExportItemModel, SionPlanningRule
 from apps.license.services.product_intelligence.rule_auto_mapping import map_licence_by_rules, verify_licence_mapping
-from apps.license.tests.test_import_item_mapping_approval import DESC, ApprovalFixture
+from apps.license.tests.test_import_item_mapping_approval import ApprovalFixture
 
 
 from apps.license.services.sion_rule_engine import evaluate_expression

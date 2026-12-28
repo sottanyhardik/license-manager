@@ -73,7 +73,7 @@ class TestOutputItemPersistence:
         return rule, item
 
     def test_output_item_persisted_on_update(self, authenticated_client, sion_norm, planning_rule_with_item):
-        """Test that a STANDARD target is versioned and persisted on update."""
+        """Test that a STANDARD target is persisted in place on update."""
         client, user = authenticated_client
         rule, item1 = planning_rule_with_item
 
@@ -108,10 +108,8 @@ class TestOutputItemPersistence:
         data = response.data if hasattr(response, 'data') else response.json()
         assert data['import_item'] == item2.id
 
-        # Verify persisted value - get the NEW version created by the update
-        all_rules = SionPlanningRule.objects.filter(stable_key=rule.stable_key).order_by('-version')
-        new_rule = all_rules.first()
-        assert new_rule is not None
+        # Rule versions were removed (migration 0087): the update is persisted in place.
+        new_rule = SionPlanningRule.objects.get(id=rule.id)
         assert new_rule.import_item_id == item2.id
 
     def test_standard_target_cannot_be_cleared(self, authenticated_client, sion_norm, planning_rule_with_item):

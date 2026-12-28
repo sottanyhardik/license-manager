@@ -55,9 +55,9 @@ class MastersQueryCountTests(TestCase):
     def test_item_names_constant_and_norm_details_sorted(self):
         norms = self._norms(3)
         self._items(norms, 2)
-        _, small = self._count("/api/masters/item-names/?page_size=50")
+        _, small = self._count("/api/masters/item-names/?page_size=200")
         self._items(norms, 8)
-        rows, large = self._count("/api/masters/item-names/?page_size=50")
+        rows, large = self._count("/api/masters/item-names/?page_size=200")
         self.assertGreaterEqual(len(rows), 10)
         self.assertLessEqual(large, small + 1, f"N+1 regression: {small} -> {large}")
         expected = ", ".join(sorted(n.norm_class for n in norms))

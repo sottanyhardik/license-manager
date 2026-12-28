@@ -4,7 +4,7 @@ from io import StringIO
 import pytest
 from django.core.management import call_command
 
-from apps.core.models import HeadSIONNormsModel, ItemNameModel, SionNormClassModel
+from apps.core.models import HeadSIONNormsModel, SionNormClassModel
 from apps.license.models import SionPlanningRule
 
 

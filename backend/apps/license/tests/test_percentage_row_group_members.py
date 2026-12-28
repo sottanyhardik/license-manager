@@ -7,7 +7,6 @@ from rest_framework.test import APIClient
 from apps.core.models import (
     HeadSIONNormsModel, ItemNameChildMembership, ItemNameModel, ItemNameNormMembership, SionNormClassModel,
 )
-from apps.license.models import SionPlanningRule
 
 
 @pytest.fixture

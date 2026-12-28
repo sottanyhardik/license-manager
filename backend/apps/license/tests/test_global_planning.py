@@ -1,5 +1,5 @@
 """Global Plan All / Plan Active: eligibility, job processing, lock, audit and API."""
-from datetime import date, timedelta
+from datetime import timedelta
 from decimal import Decimal
 from itertools import count
 from unittest.mock import patch
@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.core.models import ActivityLog, CompanyModel, HeadSIONNormsModel, PortModel, SionNormClassModel
-from apps.license.models import GlobalPlanningJob, GlobalPlanningJobItem, LicenseDetailsModel, LicenseExportItemModel
+from apps.license.models import GlobalPlanningJob, LicenseDetailsModel, LicenseExportItemModel
 from apps.license.services import global_planning as gp
 
 User = get_user_model()

@@ -3,7 +3,8 @@ from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
 from django.test import TransactionTestCase
 
-NEW_TABLES = {"license_productmatchdecision", "license_productmatchingjob", "license_producttextembedding", "license_productmatchsuggestion",
+NEW_TABLES = {"license_itempivotsnapshot",  # 0088
+              "license_productmatchdecision", "license_productmatchingjob", "license_producttextembedding", "license_productmatchsuggestion",
               # 0060 product intelligence registry
               "license_productalias", "license_productinteldataset", "license_productintelmodel", "license_productintelauditevent",
               "license_productmatchselection", "license_mappingchange",

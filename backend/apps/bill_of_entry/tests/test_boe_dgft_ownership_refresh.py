@@ -51,7 +51,6 @@ class BoeDgftOwnershipRefreshTests(BoeApiFixtureMixin, TestCase):
 
 class LicenceListDgftOwnershipRefreshTests(BoeApiFixtureMixin, TestCase):
     def test_licence_list_post_queues_the_filtered_licences(self):
-        from django.contrib.auth.models import Group
         user = self.make_role_user("LICENSE_MANAGER")
         company = self.make_company()
         lic = self.make_license(company)

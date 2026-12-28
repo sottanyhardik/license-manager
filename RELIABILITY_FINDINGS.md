@@ -28,7 +28,7 @@
 
 Security audit (static; 0 P0 / 2 P1 / 9 P2 / 7 P3; the deployment and server-config folders were not readable by the guard hook and were not reviewed):
 - S-1 P1 db-tools.sh:27,30 + backend/setup/* hold literal DB passwords in git. Rotate; history not cleaned.
-- S-2 P1 license/api/views/ledger.py:35,323 TRADE_VIEWER can create/overwrite purchase invoice copies (PERMISSION CHANGE).
+- S-2 P1 license/api/views/ledger.py TRADE_VIEWER could upload/overwrite or link purchase invoice copies. FIXED: `upload` and `recover-orphan` now need TRADE_MANAGER / LICENSE_MANAGER / LEDGER_MANAGER (new LicenseLedgerPackageWritePermission). Package creation/download stays open to viewers. PERMISSION CHANGE, requested by owner.
 - S-3 P2 password reset does not revoke refresh tokens (SIMPLE_JWT CHECK_REVOKE_TOKEN).
 - S-4 P2 /admin/ has no nginx rate limit.
 - S-5/6 P2 SECRET_KEY fallback + ALLOWED_HOSTS=* unless DJANGO_ENVIRONMENT=production (main + master-data-service).

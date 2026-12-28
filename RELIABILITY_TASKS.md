@@ -12,4 +12,4 @@ Branch feature/v5 @ 2e6220c7 (clean at start, 2026-12-28). Logs: /tmp/lm_base/.
 | T7 | Request-ID middleware / structured logging (F-B18) | P3 | sre | RECOMMENDATION (new feature) | |
 | T8 | Fix 3 stale app tests + 7 ruff F401 (test-only) | P3 | lead | DONE, verified (5 + 57 tests pass, ruff clean) | T2 |
 | T9 | architecture test test_views_orm_writes_do_not_grow FAILS (ORM writes in views grew: allotment/views_actions 6->9, license/universal_allocation 0->6, sion_planning_rule 13->16, planning_group 0->2, accounts/auth 0->1) | P2 | OWNER | OPEN: move writes to services or accept new baseline | |
-| T10 | Security P1s: literal DB passwords in tracked files; TRADE_VIEWER can write via ledger package upload | P1 | OWNER | BLOCKED: credential + permission change needs approval | |
+| T10 | Security P1s: (a) TRADE_VIEWER ledger package upload: DONE; (b) literal DB passwords in tracked files | P1 | OWNER | (a) fixed + tests; (b) BLOCKED: credential rotation needs owner | |

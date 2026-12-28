@@ -195,3 +195,56 @@ def test_recover_orphan_api_accepts_valid_unreferenced_purchase_invoice_key():
     finally:
         if default_storage.exists(key):
             default_storage.delete(key)
+
+
+def _package_with_purchase(owner, tag):
+    licence = LicenseDetailsModel.objects.create(license_number=f"PERM-{tag}")
+    sr = LicenseImportItemsModel.objects.create(license=licence, serial_number=1, quantity="1.000", cif_fc="1.00")
+    trade = _purchase(invoice_number=f"SUP/PERM/{tag}")
+    LicenseTradeLine.objects.create(trade=trade, sr_number=sr, qty_kg="1.000")
+    job = LicenseLedgerPackageJob.objects.create(
+        key=f"perm-job-{tag}", requested_by=owner, requested_ids=[licence.pk], expires_at=timezone.now(),
+    )
+    LicenseLedgerPackageItem.objects.create(job=job, license=licence, licence_number=licence.license_number)
+    return job, trade
+
+
+def _user_with_role(name, role):
+    from django.contrib.auth.models import Group
+
+    user = get_user_model().objects.create_user(name, password="pw")
+    user.groups.add(Group.objects.get_or_create(name=role)[0])
+    return user
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("action", ["upload", "recover-orphan"])
+def test_trade_viewer_cannot_change_a_purchase_invoice_copy(action):
+    """A read-only TRADE_VIEWER must not overwrite or link a trade's invoice copy (even on a job it owns)."""
+    from rest_framework.test import APIClient
+
+    viewer = _user_with_role(f"viewer-{action}", "TRADE_VIEWER")
+    job, trade = _package_with_purchase(viewer, f"v-{action}")
+    client = APIClient()
+    client.force_authenticate(viewer)
+    res = client.post(
+        f"/api/license-ledger/download-package/{job.key}/purchase-trades/{trade.pk}/{action}/",
+        {"source_storage_key": "trade/purchase_invoices/x.pdf", "evidence": _evidence(trade)}, format="json",
+    )
+    assert res.status_code == 403
+    trade.refresh_from_db()
+    assert not trade.purchase_invoice_copy
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("role", ["TRADE_MANAGER", "LICENSE_MANAGER", "LEDGER_MANAGER"])
+def test_write_roles_still_reach_the_package_upload_actions(role):
+    """Roles that may manage ledger packages are not blocked by the permission check (400 = validation, not 403)."""
+    from rest_framework.test import APIClient
+
+    user = _user_with_role(f"mgr-{role}", role)
+    job, trade = _package_with_purchase(user, f"m-{role}")
+    client = APIClient()
+    client.force_authenticate(user)
+    res = client.post(f"/api/license-ledger/download-package/{job.key}/purchase-trades/{trade.pk}/upload/", {}, format="multipart")
+    assert res.status_code == 400

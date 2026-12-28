@@ -15,7 +15,7 @@ from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from apps.accounts.permissions import LicenseLedgerViewPermission
+from apps.accounts.permissions import LicenseLedgerPackageWritePermission, LicenseLedgerViewPermission
 from apps.license.models import LicenseDetailsModel, IncentiveLicense
 
 logger = logging.getLogger(__name__)
@@ -319,7 +319,7 @@ class LicenseLedgerViewSet(viewsets.GenericViewSet):
         writer.writerows(rows)
         return response
 
-    @action(detail=False, methods=['post'], url_path=r'download-package/(?P<job_id>[^/.]+)/purchase-trades/(?P<trade_id>[^/.]+)/upload')
+    @action(detail=False, methods=['post'], url_path=r'download-package/(?P<job_id>[^/.]+)/purchase-trades/(?P<trade_id>[^/.]+)/upload', permission_classes=[LicenseLedgerPackageWritePermission])
     def package_purchase_upload(self, request, job_id=None, trade_id=None):
         from rest_framework.exceptions import ValidationError
         from apps.license.services.ledger_package_recovery import upload_purchase_document
@@ -339,7 +339,7 @@ class LicenseLedgerViewSet(viewsets.GenericViewSet):
             raise ValidationError({'file': str(exc)})
         return Response({'trade_id': trade.pk, 'status': 'uploaded'})
 
-    @action(detail=False, methods=['post'], url_path=r'download-package/(?P<job_id>[^/.]+)/purchase-trades/(?P<trade_id>[^/.]+)/recover-orphan')
+    @action(detail=False, methods=['post'], url_path=r'download-package/(?P<job_id>[^/.]+)/purchase-trades/(?P<trade_id>[^/.]+)/recover-orphan', permission_classes=[LicenseLedgerPackageWritePermission])
     def package_recover_orphan(self, request, job_id=None, trade_id=None):
         """Attach an existing storage object only with exact review evidence."""
         from rest_framework.exceptions import ValidationError

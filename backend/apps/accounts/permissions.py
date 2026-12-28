@@ -155,6 +155,21 @@ class LicenseLedgerViewPermission(permissions.BasePermission):
             'LICENSE_MANAGER', 'LEDGER_MANAGER',
         ])
 
+class LicenseLedgerPackageWritePermission(permissions.BasePermission):
+    """Ledger-package actions that change a trade's stored invoice copy.
+
+    Same audience as LicenseLedgerViewPermission minus the read-only TRADE_VIEWER:
+    a viewer may build and download packages but must not upload or link documents.
+    """
+
+    def has_permission(self, request, view):
+        if request.user and request.user.is_superuser:
+            return True
+        if not request.user or not request.user.is_authenticated:
+            return False
+        return request.user.has_any_role(['TRADE_MANAGER', 'LICENSE_MANAGER', 'LEDGER_MANAGER'])
+
+
 class AccountAccessPermission(permissions.BasePermission):
     """
     Accounts team: read BOE list + update invoice_no only.

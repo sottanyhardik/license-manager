@@ -1,0 +1,39 @@
+# Reliability findings (static read-only audit; not exhaustive; nothing here is verified by a failing test yet)
+| ID | Sev | Where | Finding | Status |
+|---|---|---|---|---|
+| F-B1 | P1 | backend/apps/core/scripts/calculate_balance.py:54,65,90,137 | debited CIF summed as float feeding allotted/debited value | OPEN - business-rule, owner approval |
+| F-B2 | P1 | same :187 | stored-vs-computed compare via float() can skip a real update | OPEN - business-rule |
+| F-B3 | P2 | bill_of_entry/services/boe_service.py:372-400 | BOE prefill CIF in float | OPEN - API type change |
+| F-B4/5 | P2 | license/api/views/item_report.py:410,436; license/models/header.py:632 | float casts for display | OPEN - API shape |
+| F-B6 | P2 | allotment/api/views.py:23-28 | `except Exception: pass` hides rate lookup failure | OPEN |
+| F-B7 | P2 | license/models/items.py:410,453 | broad except changes `usable` formula silently | OPEN - ask first |
+| F-B8 | P2 | core/tasks.py:13-26 | failed FX sync reported as Celery SUCCESS, no retry | FIXED (re-raise, time limit, no retry: DGFT 403 is not transient) |
+| F-B9 | P2 | core/tasks_materialized_views.py | audit was wrong on swallowing (already re-raised); no time_limit/retry | FIXED (limits + OperationalError retry) |
+| F-B10-12 | P2 | license/tasks.py:109,171; core/sync/tasks.py | sync tasks: FIXED (time limits only; periodic + idempotent). license tasks: OPEN, create_object idempotency and snapshot duration unverified |
+| F-B15 | P3 | core/views/activity_log.py:27 | pagination disabled | OPEN (clients may rely on bare list) |
+| F-B18 | P3 | HTTP path | no request-ID middleware | RECOMMENDATION |
+| F-F1 | P2 | frontend tokens in localStorage | XSS exposure; cookie move = backend change | RECOMMENDATION |
+| F-F3 | P2 | AllotmentFormModal.tsx:215-235 | parseFloat money math (suggestion only; backend recomputes - unverified) | OPEN |
+| F-F5 | P3 | pages/Settings.tsx:204 | empty catch on roles fetch | OPEN -> T5 |
+| F-F9 | P3 | api axios GET dedupe key | nested params dropped from key -> possible wrong collapse | OPEN (verify callers) |
+| F-F10 | P3 | App.tsx | single error boundary, no per-route reset | OPEN |
+| F-F14 | P3 | AllotmentAction.tsx:1138 | clipboard promise unhandled | OPEN -> T5 |
+| F-F14 | - | AllotmentAction.tsx:1138 | FALSE POSITIVE: .catch with toast already present | CLOSED |
+| F-F5 | P3 | Settings.tsx:204 | empty catch -> toast.error | FIXED (eslint+tsc clean) |
+| B-1 | P3 | test_output_item_persistence | stale: expected rule versions removed by migration 0087 | FIXED test, pass |
+| B-2 | P3 | test_product_matching_migrations | stale: table list lacked license_itempivotsnapshot (0088) | FIXED test, pass |
+| B-3 | P3 | test_masters_query_count | 41 seeded item names + 10 > page_size 50 | FIXED test (page_size 200), pass |
+| B-4 | P3 | 7 test files | unused imports (ruff F401) | FIXED |
+| B-5 | P2 | tests/architecture | ORM-writes-in-views ratchet fails | OPEN -> T9 |
+
+Security audit (static; 0 P0 / 2 P1 / 9 P2 / 7 P3; the deployment and server-config folders were not readable by the guard hook and were not reviewed):
+- S-1 P1 db-tools.sh:27,30 + backend/setup/* hold literal DB passwords in git. Rotate; history not cleaned.
+- S-2 P1 license/api/views/ledger.py:35,323 TRADE_VIEWER can create/overwrite purchase invoice copies (PERMISSION CHANGE).
+- S-3 P2 password reset does not revoke refresh tokens (SIMPLE_JWT CHECK_REVOKE_TOKEN).
+- S-4 P2 /admin/ has no nginx rate limit.
+- S-5/6 P2 SECRET_KEY fallback + ALLOWED_HOSTS=* unless DJANGO_ENVIRONMENT=production (main + master-data-service).
+- S-7 P2 nginx /index.html location drops security headers.
+- S-8 P2 no CSP; tokens in localStorage.
+- S-9 P2 licence PDF upload has no size/type/page cap.
+- S-10/11 P2 db-tools.sh dumps in /tmp unprotected; restore lacks ON_ERROR_STOP (reports success on SQL errors).
+- S-12..18 P3 media default-allow prefixes; http login fallback; QR fetch redirects; XFF audit IP; proxy URL logged; raw str(e) in 500s; update-balance imports a missing function.

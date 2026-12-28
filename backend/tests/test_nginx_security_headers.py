@@ -47,3 +47,20 @@ def test_locations_with_add_header_repeat_the_server_level_security_headers(conf
                 continue
             missing = {k: v for k, v in security.items() if loc["headers"].get(k) != v}
             assert not missing, f"{conf.name}: `{loc['name']}` drops inherited headers: {sorted(missing)}"
+
+
+def test_admin_locations_are_rate_limited():
+    import pathlib
+    import re
+
+    root = pathlib.Path(__file__).resolve().parents[2]
+    for name in (
+        "nginx-http-only.conf",
+        "nginx-labdhi.conf",
+        "nginx-license-manager.conf",
+        "nginx-license-tractor.conf",
+    ):
+        text = (root / name).read_text()
+        assert "limit_req_zone $binary_remote_addr zone=admin_limit" in text, name
+        block = re.search(r"location /admin/ \{(.*?)\n    \}", text, re.S)
+        assert block and "limit_req zone=admin_limit" in block.group(1), name

@@ -1,8 +1,8 @@
 # Reliability findings (static read-only audit; not exhaustive; nothing here is verified by a failing test yet)
 | ID | Sev | Where | Finding | Status |
 |---|---|---|---|---|
-| F-B1 | P1 | backend/apps/core/scripts/calculate_balance.py:54,65,90,137 | debited CIF summed as float feeding allotted/debited value | OPEN - business-rule, owner approval |
-| F-B2 | P1 | same :187 | stored-vs-computed compare via float() can skip a real update | OPEN - business-rule |
+| F-B1 | P1 | backend/apps/core/scripts/calculate_balance.py:54,65,90,137 | debited CIF summed as float feeding allotted/debited value | FIXED (BUSINESS-RULE CHANGE, owner-requested, auditor APPROVED): CIF Decimal + HALF_UP 2dp. Stored values differ only for a half-cent DEBIT sum (3-dp ledger imports); local DB: 0 of 8,063 items affected, production not checked |
+| F-B2 | P1 | same :187 | stored-vs-computed compare via float() can skip a real update | FIXED (Decimal compare, same change) |
 | F-B3 | P2 | bill_of_entry/services/boe_service.py:372-400 | BOE prefill CIF in float | OPEN - API type change |
 | F-B4/5 | P2 | license/api/views/item_report.py:410,436; license/models/header.py:632 | float casts for display | OPEN - API shape |
 | F-B6 | P2 | allotment/api/views.py:23-28 | `except Exception: pass` hides rate lookup failure | OPEN |

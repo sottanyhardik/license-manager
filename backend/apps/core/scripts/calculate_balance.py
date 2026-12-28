@@ -4,7 +4,7 @@ from django.apps import apps
 from django.db.models import Sum, Q
 
 from apps.core.constants import DEBIT, DEC_0
-from apps.core.utils.decimal_utils import to_decimal, to_float
+from apps.core.utils.decimal_utils import round_decimal, to_decimal, to_float
 
 
 def _get_aggregated_values(instance):
@@ -25,8 +25,9 @@ def _get_aggregated_values(instance):
       or two queries, zero when no row has a BOE); otherwise both are SQL
       aggregates.  The two paths give identical results.
 
-    Quantity terms are Decimal (no float); CIF terms keep their existing
-    float arithmetic unchanged.
+    Quantity and CIF terms are Decimal (no float). CIF is quantized to 2 dp
+    HALF_UP only at the edge (`calculate_*_value`). BUSINESS-RULE CHANGE
+    (owner-requested 2026-12-28): CIF was float arithmetic + binary round().
 
     allotment_details (AllotmentItems):
       `allotted_qty`/`allotted_value` (AT + AR, outstanding-only) are
@@ -51,7 +52,7 @@ def _get_aggregated_values(instance):
     # ------------------------------------------------------------------ #
     if 'item_details' in prefetch_cache:
         debit_rows = [r for r in prefetch_cache['item_details'] if r.transaction_type == DEBIT]
-        debited_value = sum(float(r.cif_fc or 0) for r in debit_rows)
+        debited_value = sum((to_decimal(r.cif_fc, DEC_0) for r in debit_rows), DEC_0)
         boe_ids = {r.bill_of_entry_id for r in debit_rows if r.bill_of_entry_id}
         hidden_ids = genuinely_hidden_boe_ids(boe_ids) if boe_ids else set()
         debited_qty = sum(
@@ -62,7 +63,7 @@ def _get_aggregated_values(instance):
         item_agg = instance.item_details.aggregate(
             debited_value=Sum('cif_fc', filter=Q(transaction_type=DEBIT))
         )
-        debited_value = to_float(item_agg['debited_value'])
+        debited_value = to_decimal(item_agg['debited_value'], DEC_0)
         debited_qty = to_decimal(
             exclude_hidden(instance.item_details.filter(transaction_type=DEBIT)).aggregate(
                 total=Sum('qty')
@@ -85,9 +86,9 @@ def _get_aggregated_values(instance):
         'debited_qty': debited_qty,
         'debited_value': debited_value,
         'aro_qty': DEC_0,
-        'aro_value': 0.0,
+        'aro_value': DEC_0,
         'allotted_qty': to_decimal(allotted_qty, DEC_0),
-        'allotted_value': to_float(allotted_value),
+        'allotted_value': to_decimal(allotted_value, DEC_0),
         'direct_sale_qty': to_decimal(direct_sale_qty, DEC_0),
     }
 
@@ -140,13 +141,13 @@ def calculate_allotted_quantity(instance, agg_values=None):
 def calculate_debited_value(instance, agg_values=None):
     if agg_values is None:
         agg_values = _get_aggregated_values(instance)
-    return round(agg_values['debited_value'] + agg_values['aro_value'], 2)
+    return round_decimal(agg_values['debited_value'] + agg_values['aro_value'], 2)
 
 
 def calculate_allotted_value(instance, agg_values=None):
     if agg_values is None:
         agg_values = _get_aggregated_values(instance)
-    return round(agg_values['allotted_value'], 2)
+    return round_decimal(agg_values['allotted_value'], 2)
 
 
 def calculate_available_value(instance):
@@ -184,7 +185,7 @@ def update_balance_values(item):
     # Iterate over each item in the dictionary
     for attr, value in values.items():
         # If the item's current value is different from the new value, update it
-        if float(getattr(item, attr)) != float(value):
+        if to_decimal(getattr(item, attr), DEC_0) != to_decimal(value, DEC_0):
             setattr(item, attr, value)
             is_changed = True
 

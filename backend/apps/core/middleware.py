@@ -22,8 +22,10 @@ class DisableCSRFForAPIMiddleware(MiddlewareMixin):
 # ── Activity / Audit Log Middleware ──────────────────────────────────────────
 import logging
 import os
+import re
 import sys
 import threading
+import uuid
 
 from django.db import connection
 
@@ -186,3 +188,25 @@ def _explicit(user, request, action, description, *, status_code):
         except Exception:
             _logger.exception('ActivityLog explicit write failed')
     _start_log_thread(_do)
+
+
+_REQUEST_ID_OK = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+class RequestIDMiddleware:
+    """Tag each request with an ID (reuse a sane inbound X-Request-ID, else make one).
+
+    Exposed as ``request.request_id`` and echoed in the ``X-Request-ID`` response header so a
+    user-reported failure can be matched to server logs. Inbound values are only trusted when
+    they are short and ``[A-Za-z0-9._-]`` (no header/log injection).
+    """
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        inbound = request.headers.get("X-Request-ID", "")
+        request.request_id = inbound if _REQUEST_ID_OK.match(inbound) else uuid.uuid4().hex
+        response = self.get_response(request)
+        response["X-Request-ID"] = request.request_id
+        return response

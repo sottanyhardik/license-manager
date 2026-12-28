@@ -70,6 +70,20 @@ class SkippedSourceReasonTests(ApprovalFixture):
         assert "row override" in ia._skipped_source_reason(self.r1.pk)
 
 
+class ConfirmSelectedParentTests(ApprovalFixture):
+    """Workspace Confirm on a norm-governed line confirms the chosen Item Name as its norm parent."""
+
+    def test_confirm_sets_norm_parent(self):
+        from apps.license.services import norm_import_mapping as nim
+        LicenseExportItemModel.objects.get_or_create(license=self.lic, norm_class=self.sion, defaults={"cif_fc": Decimal("100")})
+        sync_group_members(self.sion, self.pko, [self.olive])
+        out = nim.confirm_selected_parent(self.r1.pk, self.r1.mapping_source_revision, [self.pko.pk], None)
+        assert out["action"] == "NORM_PARENT_CONFIRMED"
+        self.r1.refresh_from_db()
+        assert self.r1.confirmed_norm_parent.parent_id == self.pko.pk
+        assert nim.confirm_selected_parent(self.r1.pk, self.r1.mapping_source_revision, [self.pko.pk], None) is None  # already confirmed
+
+
 class HsnChapterExceptionTests(ApprovalFixture):
     """An HSN outside the chapters an item is used for is refused, unless the caller adds the exception."""
 

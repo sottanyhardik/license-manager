@@ -156,6 +156,25 @@ def _apply(source, parent, *, user, action):
     transaction.on_commit(lambda: invalidate_cache("view:item_report*"), robust=True)
 
 
+def confirm_selected_parent(source_id, revision, item_ids, user):
+    """Workspace Confirm on a norm-governed, unconfirmed line: the chosen Item Name becomes the line's norm parent
+    (same path as the norm workflow). None when it does not apply, so the caller falls back to a description approval."""
+    source = LicenseImportItemsModel.objects.filter(pk=source_id).first()
+    if source is None or len(item_ids) != 1 or source.confirmed_norm_parent_id or source_id not in configured_source_ids([source]):
+        return None
+    recorded = _norms(source.license_id)
+    parents = _eligible_parents().filter(parent_id=item_ids[0])
+    if recorded:
+        parents = parents.filter(norm_id__in=recorded)
+    parent = parents.first() if parents.count() == 1 else None
+    if parent is None:
+        return None
+    confirm(source.license_id, parent.norm_id, [{"id": source_id, "parent_id": parent.pk, "revision": revision}], user)
+    return {"approval": None, "action": "NORM_PARENT_CONFIRMED", "records": 1, "licences": 1, "applied": 1, "unchanged": 0,
+            "overridden": 0, "conflicts": 0, "conflict_details": [], "conflict_licences": [], "mapping_change": None,
+            "applied_ids": [source_id], "added_sions": [], "affected_record_ids": [source_id], "reapproved_ids": []}
+
+
 @transaction.atomic
 def confirm(licence_id, norm_id, changes, user):
     if type(norm_id) is not int or not isinstance(changes, list) or not changes or len(changes) > 250:

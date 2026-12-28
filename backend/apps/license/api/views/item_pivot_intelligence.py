@@ -166,6 +166,7 @@ def _mapping_workspace_counts(tab=None, count=None):
 
 def _confirm_import_workspace(body, user):
     from apps.license.services.product_intelligence.mapping_workspace import pending_occurrences
+    from apps.license.services import norm_import_mapping
     from apps.license.services.product_intelligence import import_item_approval as ia
     from apps.license.services.product_matching import MatchValidationError, text_score
 
@@ -206,6 +207,10 @@ def _confirm_import_workspace(body, user):
         ia.lock_matching_licences((description, hsn) for _, hsn, description, *_ in decisions)
         results = {}
         for _, hsn, description, source_id, revision, version, versions in sorted(decisions):
+            norm_result = norm_import_mapping.confirm_selected_parent(source_id, revision, selected, user)
+            if norm_result is not None:
+                results[source_id] = norm_result
+                continue
             results[source_id] = ia.approve(
                 description=description, hsn=hsn, item_ids=selected, user=user,
                 source=ia.A.MAPPING_WORKSPACE, expected_version=version, workspace_source=(source_id, revision),

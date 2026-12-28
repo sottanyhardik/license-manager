@@ -17,7 +17,7 @@ logger = logging.getLogger("sync.tasks")
 try:
     from celery import shared_task
 
-    @shared_task(name="sync.pull_from_peers")
+    @shared_task(name="sync.pull_from_peers", soft_time_limit=1800, time_limit=1900)
     def pull_from_peers():
         """Pull changes from all active peers."""
         if not getattr(settings, "SYNC_ENABLED", False):
@@ -26,7 +26,7 @@ try:
         results = sync_from_all_peers()
         return {k: v for k, v in results.items()}
 
-    @shared_task(name="sync.process_media_tasks")
+    @shared_task(name="sync.process_media_tasks", soft_time_limit=1800, time_limit=1900)
     def process_media_tasks():
         """Process pending media sync downloads."""
         if not getattr(settings, "SYNC_ENABLED", False):
@@ -35,7 +35,7 @@ try:
         run_media_sync_worker()
         return "OK"
 
-    @shared_task(name="sync.push_changes")
+    @shared_task(name="sync.push_changes", soft_time_limit=1800, time_limit=1900)
     def push_changes(since=None):
         """Retry every unacknowledged immutable event to every active peer."""
         if not getattr(settings, "SYNC_ENABLED", False):

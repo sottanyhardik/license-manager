@@ -7,6 +7,7 @@ Scheduled tasks to keep materialized views fresh.
 import logging
 
 from celery import shared_task
+from django.db import OperationalError
 
 from apps.core.materialized_views import (
     get_materialized_view_stats,
@@ -16,8 +17,11 @@ from apps.core.materialized_views import (
 
 logger = logging.getLogger(__name__)
 
+# Refreshes are idempotent: retry only transient DB errors, and bound every run.
+_RETRY = dict(autoretry_for=(OperationalError,), retry_backoff=30, retry_backoff_max=300, max_retries=3)
 
-@shared_task
+
+@shared_task(soft_time_limit=600, time_limit=660, **_RETRY)
 def refresh_all_views_task():
     """
     Refresh all materialized views.
@@ -33,7 +37,7 @@ def refresh_all_views_task():
         raise
 
 
-@shared_task
+@shared_task(soft_time_limit=300, time_limit=360, **_RETRY)
 def refresh_license_balance_task():
     """Refresh only license balance view (faster, more frequent)."""
     try:
@@ -44,7 +48,7 @@ def refresh_license_balance_task():
         raise
 
 
-@shared_task
+@shared_task(soft_time_limit=300, time_limit=360, **_RETRY)
 def refresh_item_balance_task():
     """Refresh only item balance view."""
     try:
@@ -55,7 +59,7 @@ def refresh_item_balance_task():
         raise
 
 
-@shared_task
+@shared_task(soft_time_limit=300, time_limit=360, **_RETRY)
 def refresh_dashboard_stats_task():
     """Refresh dashboard stats view (less frequent)."""
     try:
@@ -66,7 +70,7 @@ def refresh_dashboard_stats_task():
         raise
 
 
-@shared_task
+@shared_task(soft_time_limit=120, time_limit=180)
 def check_materialized_view_health():
     """
     Check health of materialized views and log warnings.

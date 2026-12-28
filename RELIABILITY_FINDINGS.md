@@ -3,7 +3,7 @@
 |---|---|---|---|---|
 | F-B1 | P1 | backend/apps/core/scripts/calculate_balance.py:54,65,90,137 | debited CIF summed as float feeding allotted/debited value | FIXED (BUSINESS-RULE CHANGE, owner-requested, auditor APPROVED): CIF Decimal + HALF_UP 2dp. Stored values differ only for a half-cent DEBIT sum (3-dp ledger imports); local DB: 0 of 8,063 items affected, production not checked |
 | F-B2 | P1 | same :187 | stored-vs-computed compare via float() can skip a real update | FIXED (Decimal compare, same change) |
-| F-B3 | P2 | bill_of_entry/services/boe_service.py:372-400 | BOE prefill CIF in float | OPEN - API type change |
+| F-B3 | P2 | bill_of_entry/services/boe_service.py:372-400 | BOE prefill CIF in float | FIXED: Decimal, 2dp HALF_UP, floats only at the JSON edge (shape unchanged). Also found+fixed latent 500 on zero-CIF allotment items (non-existent `unit_price`); intended fallback pricing rule = OPEN owner question |
 | F-B4/5 | P2 | license/api/views/item_report.py:410,436; license/models/header.py:632 | float casts for display | OPEN - API shape |
 | F-B6 | P2 | allotment/api/views.py:23-28 | `except Exception: pass` hides rate lookup failure | OPEN |
 | F-B7 | P2 | license/models/items.py:410,453 | broad except changes `usable` formula silently | OPEN - ask first |

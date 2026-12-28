@@ -19,6 +19,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.bill_of_entry.models import BillOfEntryModel, RowDetails, genuinely_hidden_boe_ids
 from apps.core.constants import DEBIT, DEC_0
+from apps.core.utils.decimal_utils import round_decimal, to_decimal
 from apps.license.services.effective_cif_mode import (
     INDIVIDUAL_ITEM,
     resolve_effective_cif_mode,
@@ -369,7 +370,8 @@ def fetch_allotment_item_details(allotment_id: int, boe_id: int | None = None) -
         except BillOfEntryModel.DoesNotExist:
             pass  # New BOE — no existing items
 
-    exchange_rate = float(allotment.exchange_rate) if allotment.exchange_rate else 0.0
+    # Decimal end to end; floats only at the JSON edge (response shape unchanged).
+    exchange_rate = to_decimal(allotment.exchange_rate, DEC_0)
 
     item_details = []
     for allot_item in allotment.allotment_details.select_related("item__license", "item__hs_code").all():
@@ -379,13 +381,20 @@ def fetch_allotment_item_details(allotment_id: int, boe_id: int | None = None) -
         if license_item.id in existing_license_item_ids:
             continue
 
-        cif_fc = float(allot_item.cif_fc) if allot_item.cif_fc else 0.0
-        cif_inr = float(allot_item.cif_inr) if allot_item.cif_inr else (cif_fc * exchange_rate)
+        cif_fc = to_decimal(allot_item.cif_fc, DEC_0)
+        cif_inr = (
+            to_decimal(allot_item.cif_inr, DEC_0)
+            if allot_item.cif_inr
+            else round_decimal(cif_fc * exchange_rate, 2)
+        )
 
-        # Fall back to license-item unit price when allotment has no CIF
-        if cif_fc == 0.0 and license_item.unit_price and license_item.quantity:
-            cif_fc = float(license_item.unit_price * license_item.quantity)
-            cif_inr = cif_fc * exchange_rate
+        # Fall back to the licence-item unit price when the allotment has no CIF.  LicenseImportItemsModel has no
+        # `unit_price`, so this never applied (it used to raise AttributeError -> HTTP 500); the intended pricing
+        # rule is an open owner question, so CIF stays 0 for the user to enter.
+        unit_price = getattr(license_item, "unit_price", None)
+        if cif_fc == DEC_0 and unit_price and license_item.quantity:
+            cif_fc = round_decimal(to_decimal(unit_price, DEC_0) * to_decimal(license_item.quantity, DEC_0), 2)
+            cif_inr = round_decimal(cif_fc * exchange_rate, 2)
 
         item_details.append({
             "sr_number": license_item.id,
@@ -395,12 +404,12 @@ def fetch_allotment_item_details(allotment_id: int, boe_id: int | None = None) -
             "qty": float(allot_item.qty) if allot_item.qty else (
                 float(license_item.quantity) if license_item.quantity else 0.0
             ),
-            "cif_fc": cif_fc,
-            "cif_inr": cif_inr,
+            "cif_fc": float(cif_fc),
+            "cif_inr": float(cif_inr),
         })
 
     return {
-        "exchange_rate": exchange_rate,
+        "exchange_rate": float(exchange_rate),
         "product_name": allotment.item_name or "",
         "port": allotment.port.id if allotment.port else None,
         "port_name": allotment.port.name if allotment.port else "",

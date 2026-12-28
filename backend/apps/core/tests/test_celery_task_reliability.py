@@ -40,3 +40,31 @@ def test_view_refresh_retries_only_transient_db_errors(task):
 
 def test_exchange_rate_task_does_not_auto_retry():
     assert not getattr(tasks.fetch_exchange_rates, "autoretry_for", ())
+
+
+def test_license_tasks_have_limits_and_retry_on_db_errors():
+    from django.db import OperationalError
+
+    from apps.license.tasks import process_single_license_task, refresh_item_pivot_snapshot
+
+    for task in (process_single_license_task, refresh_item_pivot_snapshot):
+        assert task.soft_time_limit == 600 and task.time_limit == 660
+        assert OperationalError in task.autoretry_for
+        assert task.max_retries == 3
+
+
+@pytest.mark.django_db
+def test_process_single_license_rolls_back_partial_import():
+    from unittest import mock
+
+    from apps.core.models import CompanyModel
+    from apps.license.tasks import process_single_license_task
+
+    def boom(data):
+        CompanyModel.objects.create(iec="ROLLBACK01", name="x")
+        raise ValueError("mid-import failure")
+
+    with mock.patch("scripts.parse_ledger.create_object", side_effect=boom):
+        with pytest.raises(ValueError):
+            process_single_license_task.run({"lic_no": "X"})
+    assert not CompanyModel.objects.filter(iec="ROLLBACK01").exists()

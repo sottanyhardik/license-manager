@@ -112,14 +112,25 @@ def _transient(exc: Exception) -> bool:
     queue="celery",
     acks_late=True,
     reject_on_worker_lost=True,
+    autoretry_for=(OperationalError,),
+    retry_backoff=30,
+    retry_backoff_max=300,
+    max_retries=3,
+    soft_time_limit=600,
+    time_limit=660,
 )
 def process_single_license_task(self, dict_data: dict) -> dict:
-    """Create or update one licence parsed from an uploaded ledger file."""
+    """Create or update one licence parsed from an uploaded ledger file.
+
+    create_object upserts by natural key, so a redelivery converges; the single
+    transaction also means a killed worker never leaves a half-imported licence.
+    """
     from scripts.parse_ledger import create_object
 
     license_no = dict_data.get("lic_no", "Unknown")
     logger.info("Processing uploaded ledger licence %s (task=%s)", license_no, self.request.id)
-    license_number = create_object(dict_data)
+    with transaction.atomic():
+        license_number = create_object(dict_data)
     return {
         "status": "SUCCESS",
         "license_number": license_number,
@@ -168,7 +179,11 @@ def replan_sion_batch(request_ids: list[int]):
     return {"processed": len(results), "results": results}
 
 
-@shared_task(name="planning.refresh_item_pivot_snapshot", queue=QUEUE, acks_late=True)
+@shared_task(
+    name="planning.refresh_item_pivot_snapshot", queue=QUEUE, acks_late=True,
+    autoretry_for=(OperationalError,), retry_backoff=30, retry_backoff_max=300, max_retries=3,
+    soft_time_limit=600, time_limit=660,
+)
 def refresh_item_pivot_snapshot(sion_norm: str = "", source: str = "MANUAL", source_ref: str = ""):
     from apps.license.services.item_pivot_snapshot import refresh_snapshot
     row = refresh_snapshot(sion_norm, source=source, source_ref=source_ref)

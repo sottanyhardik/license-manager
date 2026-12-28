@@ -41,7 +41,7 @@ Security audit (static; 0 P0 / 2 P1 / 9 P2 / 7 P3; the deployment and server-con
   - S-14 QR fetch redirects: FIXED (manual hop-by-hop DGFT host check, max 5, http/https only).
   - S-15 XFF audit IP: FIXED (last XFF entry, the one nginx appends; first is spoofable).
   - S-16 proxy URL logged: FIXED (host only; URL may carry credentials).
-  - S-18 update-balance imports missing `apps.license.tasks.update_all_license_balances`: OPEN, endpoints item-pivot/update-balance and reconciliation/recalculate raise ImportError (500). Needs an owner decision: restore a task (git: 60d189c7) or repoint at the `update_balance_cif` command; balance-recalculation work, cif-balance-auditor review.
+  - S-18 update-balance missing task: FIXED (cherry-pick of 9ffec366 restores `license.update_all_license_balances` + beat 10am/8pm IST; BUSINESS-RULE CHANGE: null threshold 500 -> 100; balance write moved to services/balance_store.py for the architecture ratchet). cif-balance-auditor verdict: see report.
   - S-12 media default-allow prefixes: OPEN (avatars/, entity_* are intentionally any-authenticated; deny-by-default could break them; owner decision).
   - S-13 http login fallback: NOT LOCATED (no http fallback found in Login.tsx/axios/accounts); needs the original audit pointer.
   - S-17 raw str(e) in 500s: OPEN (~155 sites; needs a per-endpoint sweep, not a one-line fix).

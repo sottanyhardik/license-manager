@@ -700,9 +700,8 @@ def update_all_license_balances(self, license_status: str = "all") -> dict:
     from decimal import Decimal
 
     from apps.core.scripts.calculate_balance import update_balance_values
-    from apps.license.models import (
-        LicenseBalance, LicenseDetailsModel, LicenseFlags, LicenseImportItemsModel,
-    )
+    from apps.license.models import LicenseDetailsModel, LicenseFlags, LicenseImportItemsModel
+    from apps.license.services.balance_store import store_license_balance
     from apps.license.signals import _update_all_import_items_available_value
     from apps.license.services.balance_calculator import LicenseBalanceCalculator
 
@@ -723,16 +722,12 @@ def update_all_license_balances(self, license_status: str = "all") -> dict:
             lic = LicenseDetailsModel.objects.select_related("balance", "flags").get(pk=pk)
             with transaction.atomic():
                 balance = LicenseBalanceCalculator.calculate_financial_balance(lic)
-                balance_row, _ = LicenseBalance.objects.get_or_create(license=lic)
                 flags_row, _ = LicenseFlags.objects.get_or_create(license=lic)
                 # Always overwrite with the freshly calculated balance (no
                 # "only if changed" / size threshold) so a wrong stored
                 # balance of any size is corrected.
                 balance = balance.quantize(Decimal("0.01"))
-                changed = (balance_row.balance_cif or Decimal("0")) != balance
-                LicenseBalance.objects.filter(pk=balance_row.pk).update(balance_cif=balance)
-                if hasattr(lic, "balance"):
-                    lic.balance.refresh_from_db(fields=["balance_cif"])
+                changed = store_license_balance(lic, balance)
 
                 # Items: pool-aware available_value, then qty/value/allotment figures.
                 _update_all_import_items_available_value(lic)

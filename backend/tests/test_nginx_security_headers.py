@@ -64,3 +64,17 @@ def test_admin_locations_are_rate_limited():
         assert "limit_req_zone $binary_remote_addr zone=admin_limit" in text, name
         block = re.search(r"location /admin/ \{(.*?)\n    \}", text, re.S)
         assert block and "limit_req zone=admin_limit" in block.group(1), name
+
+
+def test_csp_report_only_is_present_and_strict_on_scripts():
+    import pathlib
+    import re
+
+    root = pathlib.Path(__file__).resolve().parents[2]
+    for name in ("nginx-http-only.conf", "nginx-labdhi.conf", "nginx-license-manager.conf", "nginx-license-tractor.conf"):
+        text = (root / name).read_text()
+        policies = re.findall(r'add_header Content-Security-Policy-Report-Only "([^"]+)"', text)
+        assert policies, name
+        for policy in policies:
+            assert "script-src 'self';" in policy and "frame-ancestors 'self'" in policy, name
+            assert "'unsafe-eval'" not in policy, name

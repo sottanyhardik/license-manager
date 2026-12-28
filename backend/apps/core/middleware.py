@@ -54,7 +54,9 @@ def _uses_token_auth(request):
 def _get_client_ip(request):
     x_fwd = request.META.get('HTTP_X_FORWARDED_FOR')
     if x_fwd:
-        return x_fwd.split(',')[0].strip()
+        # nginx appends the real peer address as the LAST entry; earlier entries are client-supplied
+        # and spoofable, so the audit log must not trust the first one (one proxy: NUM_PROXIES=1).
+        return x_fwd.split(',')[-1].strip()
     return request.META.get('REMOTE_ADDR')
 
 

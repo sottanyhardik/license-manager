@@ -7,6 +7,7 @@ import logging
 import os
 import random
 import time
+from urllib.parse import urlparse
 
 import requests
 from django.conf import settings
@@ -120,7 +121,8 @@ def fetch_scrip_ownership(
             "http": proxy_url,
             "https": proxy_url,
         }
-        logger.info("Using proxy for DGFT request: %s", proxy_url[:50] if len(proxy_url) > 50 else proxy_url)
+        # Log host only: a proxy URL may embed user:password credentials.
+        logger.info("Using proxy for DGFT request: %s", urlparse(proxy_url).hostname or "configured")
 
     logger.debug("Fetching scrip ownership for %s issued %s (IEC: %s)", required_values["scrip_number"], required_values["scrip_issue_date"], required_values["iec_number"])
 

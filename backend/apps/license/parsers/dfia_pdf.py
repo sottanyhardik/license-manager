@@ -650,6 +650,30 @@ def _decode_qr_urls(pdf_bytes: bytes) -> list[str]:
     return urls
 
 
+_MAX_DGFT_REDIRECTS = 5
+
+
+def _get_dgft(session, url: str):
+    """GET ``url`` following redirects by hand, refusing any hop off the DGFT allow-list.
+
+    ``allow_redirects=True`` would check only the first host, so a redirect could pull the server
+    to an arbitrary internal/external address. Returns the final response, or None if a hop leaves DGFT.
+    """
+    from urllib.parse import urlparse
+
+    for _ in range(_MAX_DGFT_REDIRECTS + 1):
+        if urlparse(url).scheme not in ("http", "https") or urlparse(url).hostname not in _DGFT_HOSTS:
+            return None
+        resp = session.get(url, timeout=_DGFT_TIMEOUT, allow_redirects=False)
+        if not resp.is_redirect:
+            return resp
+        location = resp.headers.get("Location")
+        if not location:
+            return None
+        url = urljoin(url, location)
+    return None
+
+
 def _fetch_dgft_pdf_from_qr(qr_url: str) -> bytes | None:
     """Follow a DGFT verification-page QR URL to download the underlying PDF.
 
@@ -664,8 +688,8 @@ def _fetch_dgft_pdf_from_qr(qr_url: str) -> bytes | None:
         return None
     try:
         session = requests.Session()
-        page = session.get(qr_url, timeout=_DGFT_TIMEOUT, allow_redirects=True)
-        if page.status_code != 200:
+        page = _get_dgft(session, qr_url)
+        if page is None or page.status_code != 200:
             return None
         # The verification page contains a download link of the form
         #   href="downloadfileservlet/download?isDownload=true&UDIN=..."
@@ -679,8 +703,8 @@ def _fetch_dgft_pdf_from_qr(qr_url: str) -> bytes | None:
         download_url = urljoin(page.url, m.group(1))
         if urlparse(download_url).hostname not in _DGFT_HOSTS:
             return None
-        resp = session.get(download_url, timeout=_DGFT_TIMEOUT, allow_redirects=True)
-        if resp.status_code != 200 or not resp.content.startswith(b"%PDF"):
+        resp = _get_dgft(session, download_url)
+        if resp is None or resp.status_code != 200 or not resp.content.startswith(b"%PDF"):
             return None
         return resp.content
     except Exception:

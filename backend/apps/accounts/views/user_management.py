@@ -7,6 +7,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from ..permissions import UserManagementPermission
+from ..services import set_password_and_revoke_sessions
 from ..serializers import UserManagementSerializer, validate_user_password
 
 User = get_user_model()
@@ -89,8 +90,7 @@ class UserManagementViewSet(viewsets.ModelViewSet):
             validate_user_password(password, user)
         except serializers.ValidationError as exc:
             return Response(exc.detail, status=status.HTTP_400_BAD_REQUEST)
-        user.set_password(password)
-        user.save()
+        set_password_and_revoke_sessions(user, password)
         return Response({'message': 'Password reset successfully'})
 
     @action(detail=False, methods=['get'], url_path='available-roles')

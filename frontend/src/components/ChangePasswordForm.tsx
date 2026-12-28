@@ -48,6 +48,8 @@ export default function ChangePasswordForm({ onSuccess }: ChangePasswordFormProp
             await api.post("/auth/change-password/", {
                 current_password: currentPassword,
                 new_password: newPassword,
+                // Lets the server keep THIS session; every other session is signed out.
+                refresh: localStorage.getItem("refresh") ?? undefined,
             });
             setSuccess(true);
             setCurrentPassword("");

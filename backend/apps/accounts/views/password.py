@@ -17,6 +17,8 @@ from rest_framework.throttling import ScopedRateThrottle
 from django.conf import settings
 from django.db.models import Q
 
+from ..services import set_password_and_revoke_sessions
+
 User = get_user_model()
 logger = logging.getLogger(__name__)
 
@@ -105,8 +107,7 @@ class PasswordResetConfirmView(APIView):
         except DjangoValidationError as exc:
             return Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
 
-        user.set_password(new_password)
-        user.save()
+        set_password_and_revoke_sessions(user, new_password)
 
         return Response({"detail": "Password reset successful."}, status=status.HTTP_200_OK)
 
@@ -145,8 +146,7 @@ class ChangePasswordView(APIView):
         except DjangoValidationError as exc:
             return Response({"detail": exc.messages}, status=status.HTTP_400_BAD_REQUEST)
 
-        # Set and save new password
-        user.set_password(new_password)
-        user.save()
+        # Set the new password and end every other session; the caller's own (optional `refresh`) is kept.
+        set_password_and_revoke_sessions(user, new_password, keep_refresh=request.data.get("refresh"))
 
         return Response({"detail": "Password changed successfully."}, status=status.HTTP_200_OK)

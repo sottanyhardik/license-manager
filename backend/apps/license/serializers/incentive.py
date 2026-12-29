@@ -249,7 +249,12 @@ class LicenseItemPlanSerializer(serializers.ModelSerializer):
     def get_actual_license_balance_cif(self, obj):
         # Canonical financial balance after actual BOE/allotment utilization,
         # before future planning projections.
-        return f"{Decimal(obj.license.get_balance_cif or 0):.2f}"
+        # One balance computation per licence per request (it is ~7 queries);
+        # every plan row of a licence shares the same live value.
+        cache = self.context.setdefault("planning_license_balance_cif", {})
+        if obj.license_id not in cache:
+            cache[obj.license_id] = Decimal(obj.license.get_balance_cif or 0)
+        return f"{cache[obj.license_id]:.2f}"
 
     def _reconciliation(self, obj):
         from apps.license.services.planning_usage_reconciliation import reconcile_license_plans

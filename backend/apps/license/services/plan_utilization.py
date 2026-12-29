@@ -68,7 +68,7 @@ def plan_utilization_rows(
       hs_code               - first non-empty HS code among the group's members.
       serials               - sorted list of every member's serial_number.
       member_ids            - every member's import-item id, in serial order.
-      item_names            - deduped {id, name} dicts for every attached
+      item_names            - deduped {id, name, hs_code} dicts for every attached
                              ItemNameModel across all members, name-sorted.
       available_quantity    - Σ available_quantity across members (Decimal).
       total_quantity         - Σ quantity across members (Decimal).
@@ -113,7 +113,14 @@ def plan_utilization_rows(
     # local member ids may not represent the complete physical group.
     _items_explicit = items is not None
     if items is None:
-        items = list(license_obj.import_license.all())
+        # Honour a caller's prefetch; otherwise load names/HSN in bulk so the
+        # per-item `.items.all()` / `.hs_code` reads below stay O(1) queries.
+        items = license_obj.import_license.all()
+        if hasattr(items, "prefetch_related") and "import_license" not in getattr(
+            license_obj, "_prefetched_objects_cache", {}
+        ):
+            items = items.select_related("hs_code").prefetch_related("items")
+        items = list(items)
     items = sorted(items, key=lambda it: it.serial_number or 0)
 
     # Item.available_quantity is a denormalized post-commit convenience

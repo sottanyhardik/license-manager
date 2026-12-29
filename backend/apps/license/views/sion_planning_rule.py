@@ -223,8 +223,8 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         return SionPlanningRule.objects.select_related(
-            "sion", "created_by", "modified_by",
-        ).all()
+            "sion", "created_by", "modified_by", "import_item",
+        ).prefetch_related("unit_value_rows", "percentage_rows")
 
     @action(detail=False, methods=("get",), url_path="import-items")
     def import_items(self, request):

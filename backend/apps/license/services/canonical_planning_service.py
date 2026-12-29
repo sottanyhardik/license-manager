@@ -683,10 +683,8 @@ class CanonicalPlanningService:
     ) -> Dict[str, Any]:
         """Read-only canonical rows/totals for one selected SION population."""
         from apps.core.models import SionNormClassModel
+        from apps.license.models import SionPlanningRule
         from apps.license.services.plan_utilization import plan_utilization_rows
-        PlannerFactory = import_module(
-            "apps.license.services." + "planner_factory"
-        ).PlannerFactory
 
         sid = CanonicalPlanningService._strict_scalar_id(sion_id, "sion_id")
         lids = CanonicalPlanningService._strict_id_list(license_ids, "license_ids")
@@ -698,7 +696,9 @@ class CanonicalPlanningService:
         except SionNormClassModel.DoesNotExist:
             raise SionPlanningError("Selected SION is unavailable.", sion_id=sid)
         code = (sion.norm_class or "").strip().upper()
-        if not PlannerFactory.is_supported(code):
+        # `planner_factory` was removed (a82df2b9); planning is rule-driven, so
+        # a SION is plannable iff it has at least one active saved rule.
+        if not SionPlanningRule.objects.filter(sion_id=sid, is_active=True).exists():
             raise SionPlanningError(
                 f"No planning engine is registered for SION {code!r}.",
                 sion_id=sid, norm_class=code,

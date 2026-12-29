@@ -61,6 +61,13 @@ def _make_license(number, exporter, *, expiry_days=30):
     )
 
 
+def _credit(license_obj, amount):
+    """Give the licence a real export credit so its LIVE balance equals `amount`
+    (the report shows live item CIF, never the stored available_value cache)."""
+    from apps.license.models import LicenseExportItemModel
+    LicenseExportItemModel.objects.create(license=license_obj, cif_fc=Decimal(amount))
+
+
 def _make_import_item(
     license_obj,
     hs_code,
@@ -131,6 +138,8 @@ def test_item_report_includes_import_item_with_no_plan_and_filters_by_own_tag(
 def test_item_report_filters_min_balance_and_company_ids(report_viewer_client, item_report_masters):
     lic_a = _make_license("ITEM-REPORT-A", item_report_masters["parle"])
     lic_b = _make_license("ITEM-REPORT-B", item_report_masters["other"])
+    _credit(lic_a, "500.00")
+    _credit(lic_b, "50.00")
     item_a = _make_import_item(lic_a, item_report_masters["hs_code"], serial=1, available_value=Decimal("500.00"))
     item_b = _make_import_item(lic_b, item_report_masters["hs_code"], serial=1, available_value=Decimal("50.00"))
 
@@ -277,6 +286,7 @@ def test_item_report_unit_price_from_cif_fc_with_available_balance_fallback(
     to available_balance / actual available quantity only when it doesn't (e.g. an
     older/incomplete record with cif_fc still at its zero default)."""
     lic = _make_license("ITEM-REPORT-UNITPRICE", item_report_masters["parle"])
+    _credit(lic, "40.00")
     with_cif = _make_import_item(
         lic, item_report_masters["hs_code"], serial=1,
         quantity=Decimal("100.000"), cif_fc=Decimal("250.00"),
@@ -493,6 +503,8 @@ def test_item_report_excel_export_single_sheet_with_totals_row(report_viewer_cli
 
     lic_a = _make_license("ITEM-REPORT-ONESHEET-A", item_report_masters["parle"])
     lic_b = _make_license("ITEM-REPORT-ONESHEET-B", item_report_masters["other"])
+    _credit(lic_a, "500.00")
+    _credit(lic_b, "300.00")
     restricted = _make_import_item(
         lic_a, item_report_masters["hs_code"], condition_type="AU",
         available_value=Decimal("500.00"), available_quantity=Decimal("50.000"),
@@ -596,3 +608,42 @@ def test_item_report_excel_rows_match_json_rows(report_viewer_client, item_repor
         column_map={"available_quantity": 12, "available_balance": 14},
         header_row=1, key_field="license_number", key_column=2,
     )
+
+
+@pytest.mark.django_db
+def test_item_report_min_balance_and_value_use_live_capped_item_value(report_viewer_client, item_report_masters, monkeypatch):
+    """BUSINESS-RULE CHANGE (owner-approved D-A/D-D/D-E, 2026-11-20): the stored
+    available_value column is a cache. A stale-low cache must not hide a row whose
+    live value passes min_balance, and the shown value is capped at the licence balance."""
+    lic = _make_license("ITEM-REPORT-LIVE-VALUE", item_report_masters["parle"])
+    _credit(lic, "9000.00")
+    stale = _make_import_item(lic, item_report_masters["hs_code"], serial=1, available_value=Decimal("5.00"))
+
+    response = report_viewer_client.get(REPORT_URL, {"min_balance": 200})
+    rows = {r["id"]: r for r in response.json()["items"]}
+    assert rows[stale.id]["available_balance"] == 9000.0
+
+    # Stale-HIGH cache must not leak either, and an attributed value above the
+    # licence balance is capped at the licence balance (D-A).
+    from apps.license.services import condition_pool
+    monkeypatch.setattr(condition_pool, "available_value_bulk_map", lambda items, apply_pool=True: {i.id: Decimal("99999") for i in items})
+    rows = {r["id"]: r for r in report_viewer_client.get(REPORT_URL, {"min_balance": 0}).json()["items"]}
+    assert rows[stale.id]["available_balance"] == 9000.0
+    assert rows[stale.id]["available_balance"] <= rows[stale.id]["balance_cif"]
+
+
+@pytest.mark.django_db
+def test_item_report_min_avail_qty_filters_on_live_quantity(report_viewer_client, item_report_masters, monkeypatch):
+    """BUSINESS-RULE CHANGE (owner-approved D-F): min_avail_qty filters the live
+    quantity that is displayed, not the stored column."""
+    lic = _make_license("ITEM-REPORT-LIVE-QTY", item_report_masters["parle"])
+    _credit(lic, "900.00")
+    item = _make_import_item(lic, item_report_masters["hs_code"], available_quantity=Decimal("0.000"))
+    from apps.license.services.balance_calculator import ItemBalanceCalculator
+    monkeypatch.setattr(
+        ItemBalanceCalculator, "calculate_available_quantity_for_items",
+        staticmethod(lambda items: {i.id: Decimal("60.000") for i in items}),
+    )
+    rows = report_viewer_client.get(REPORT_URL, {"min_balance": 0, "min_avail_qty": 10}).json()["items"]
+    assert [r["id"] for r in rows] == [item.id]
+    assert report_viewer_client.get(REPORT_URL, {"min_balance": 0, "min_avail_qty": 61}).json()["items"] == []

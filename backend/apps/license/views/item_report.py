@@ -211,7 +211,7 @@ class ItemReportView(APIView):
             'license__notification_number',
             'license__purchase_status',
             'hs_code'
-        ).prefetch_related('items', latest_transfer_prefetch)
+        )
 
         # Apply license status filter
         if license_status == 'active':
@@ -237,13 +237,11 @@ class ItemReportView(APIView):
             from datetime import datetime as _dt
             items = items.filter(license__license_expiry_date__lte=_dt.strptime(expiry_date_to, '%Y-%m-%d').date())
 
-        # Filter by min_balance using stored available_value field (can be done in query)
-        # This pre-filters before iteration for better performance
-        items = items.filter(available_value__gte=min_balance)
-
-        # Filter by min_avail_qty (can be done in query)
-        if min_avail_qty > 0:
-            items = items.filter(available_quantity__gte=min_avail_qty)
+        # min_balance / min_avail_qty are applied below on the LIVE values the
+        # report displays (BUSINESS-RULE CHANGE, owner-approved D-D/D-E/D-F
+        # 2026-11-20): the stored available_value / available_quantity columns
+        # are caches that can be stale, so filtering on them dropped or kept
+        # rows that the displayed figure contradicted.
 
         # Filter by company IDs if specified
         if company_ids:
@@ -296,16 +294,31 @@ class ItemReportView(APIView):
         # license's own item rows always stay contiguous for grouping.
         items = items.order_by('license__license_expiry_date', 'license__license_number', 'serial_number')
 
-        # Materialise the queryset once so the plan pre-fetch can use the IDs
-        # without issuing a second DB round-trip.
         item_list = list(items)
 
-        # Use the live operational quantity map rather than the persisted
-        # column. It subtracts BOE debits, outstanding allotments and direct
-        # standalone sales, but linked purchase/sale transfers net to zero.
-        # This is the same source of truth used by the licence overview.
-        from apps.license.services.balance_calculator import ItemBalanceCalculator
+        # Live licence balance (single source of truth, see below), live item
+        # available quantity (balance engine: BOE debits, outstanding
+        # allotments, direct sales) and live item available CIF.
+        from apps.license.services.balance_calculator import ItemBalanceCalculator, LicenseBalanceCalculator
+        from apps.license.services.condition_pool import available_value_bulk_map
+        live_balance_by_license = LicenseBalanceCalculator.calculate_financial_balance_for_licenses(
+            {it.license_id for it in item_list}
+        )
         available_quantity_by_item = ItemBalanceCalculator.calculate_available_quantity_for_items(item_list)
+        # D-A: item available CIF is always capped at max(licence balance, 0).
+        live_value_by_item = {}
+        raw_value_by_item = available_value_bulk_map(item_list)
+        for it in item_list:
+            cap = max(live_balance_by_license.get(it.license_id, Decimal('0')), Decimal('0'))
+            live_value_by_item[it.id] = min(raw_value_by_item.get(it.id, Decimal('0')), cap)
+
+        item_list = [
+            it for it in item_list
+            if live_value_by_item[it.id] >= min_balance
+            and (min_avail_qty <= 0 or available_quantity_by_item.get(it.id, Decimal('0')) >= Decimal(str(min_avail_qty)))
+        ]
+        from django.db.models import prefetch_related_objects
+        prefetch_related_objects(item_list, 'items', latest_transfer_prefetch)
 
         # Utilization plan per item: read ONLY from persisted LicenseItemPlan.
         # No fallback to norm planning in read paths.
@@ -363,18 +376,6 @@ class ItemReportView(APIView):
             }
             _eff_cache[lid] = ('manual' if has_plan else '', plan_dict)
 
-        # Balance CIF must be identical everywhere in the app — read LIVE via
-        # the shared `LicenseBalanceCalculator` (same batched method the
-        # License List / Item Pivot Report views use), never the
-        # denormalized `LicenseDetailsModel.balance_cif` column directly,
-        # which is only refreshed by a background task/manual "Update
-        # Balance" trigger and can go stale relative to the live calculation.
-        # See `LicenseDetailsModel.get_balance_cif`'s docstring; must match
-        # every other "Balance CIF" in the app.
-        from apps.license.services.balance_calculator import LicenseBalanceCalculator
-        _report_license_ids = {it.license_id for it in item_list}
-        live_balance_by_license = LicenseBalanceCalculator.calculate_financial_balance_for_licenses(_report_license_ids)
-
         # Build report data
         from apps.license.services.plan_grouping import plan_group_key
         report_items = []
@@ -385,12 +386,8 @@ class ItemReportView(APIView):
             plan = _eff.get(item.id)
             _ms = manual_splits.get(item.id)
 
-            # Use the stored available_value field (updated by balance update task)
-            # This field already contains the correct value:
-            # - For restricted items: restriction-based calculated value
-            # - For non-restricted items: license balance_cif
-            # Note: Make sure to run "Update Balance" in Item Pivot Report to refresh these values
-            available_balance = float(item.available_value or 0)
+            # LIVE item available CIF, capped at the live licence balance (D-A/D-D).
+            available_balance = float(live_value_by_item[item.id])
 
             # Unit Price — the item's own originally-transacted per-unit CIF
             # (cif_fc / quantity). Falls back to the live available balance

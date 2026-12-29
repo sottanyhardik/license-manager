@@ -1,6 +1,6 @@
 """
 Shared "how is this import item being used" query — the single source of
-truth for BOE debits + open (non-BOE) allotments against one
+truth for BOE debits + outstanding allotments (engine release rule) against one
 `LicenseImportItemsModel` row.
 
 Before this module existed, this exact query pair (`RowDetails` DEBIT rows +
@@ -71,6 +71,21 @@ def rollup_actual_boe_debits_for_license(license_obj):
     }
 
 
+def _outstanding_allotments(**item_filter):
+    """Allotment rows that still reserve CIF/qty, by the balance engine's own release rule (DEC-03 C / DEC-14 B / DEC-07b):
+    a BOE link releases only when that BOE carries a DEBIT row; filter only, `contributed` equals the row's cif_fc/qty here."""
+    from django.db.models import Q
+
+    from apps.allotment.models import AllotmentItems
+    from apps.license.services.balance_calculator import LicenseBalanceCalculator
+
+    return (
+        LicenseBalanceCalculator._annotate_allotment_contribution(AllotmentItems.objects.filter(**item_filter))
+        .filter(Q(contributed__gt=0) | Q(contributed_qty__gt=0))
+        .select_related('allotment__company', 'allotment__planning_target_item')
+    )
+
+
 def get_item_usage(import_item):
     """
     Args:
@@ -79,11 +94,10 @@ def get_item_usage(import_item):
     Returns:
         dict with 'boes' (RowDetails queryset, DEBIT rows for this item,
         select_related for company/port) and 'allotments' (AllotmentItems
-        queryset, open/no-BOE rows for this item, select_related for
+        queryset, still-reserving rows for this item, select_related for
         company) — both lazy querysets, not yet evaluated.
     """
     from apps.bill_of_entry.models import RowDetails, annotate_and_exclude_hidden
-    from apps.allotment.models import AllotmentItems
 
     boes = (
         annotate_and_exclude_hidden(
@@ -99,11 +113,7 @@ def get_item_usage(import_item):
         )
         .select_related('bill_of_entry__company', 'bill_of_entry__port', 'bill_of_entry__planning_target_item')
     )
-    allotments = (
-        AllotmentItems.objects.filter(item=import_item, allotment__bill_of_entry__isnull=True)
-        .select_related('allotment__company', 'allotment__planning_target_item')
-    )
-    return {'boes': boes, 'allotments': allotments}
+    return {'boes': boes, 'allotments': _outstanding_allotments(item=import_item)}
 
 
 def get_item_usage_for_items(item_ids):
@@ -121,7 +131,6 @@ def get_item_usage_for_items(item_ids):
     from collections import defaultdict
 
     from apps.bill_of_entry.models import RowDetails, annotate_and_exclude_hidden
-    from apps.allotment.models import AllotmentItems
 
     ids = list(item_ids)
     result = {i: {'boes': [], 'allotments': []} for i in ids}
@@ -142,10 +151,7 @@ def get_item_usage_for_items(item_ids):
         boes_by_item[row.sr_number_id].append(row)
 
     allotments_by_item = defaultdict(list)
-    for row in (
-        AllotmentItems.objects.filter(item_id__in=ids, allotment__bill_of_entry__isnull=True)
-        .select_related('allotment__company', 'allotment__planning_target_item')
-    ):
+    for row in _outstanding_allotments(item_id__in=ids):
         allotments_by_item[row.item_id].append(row)
 
     for i in ids:

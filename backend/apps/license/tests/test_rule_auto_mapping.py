@@ -220,3 +220,36 @@ class PercentRuleConditionalGroupTests(ApprovalFixture):
         # Usage of every member is charged to the 60% VEG OIL row.
         assert {m.pk: group_parent_map(self.lic.pk).get(m.pk) for m in dairy} == {m.pk: veg.pk for m in dairy}
         assert verify_licence_mapping(self.lic.pk)["missing"] == []
+
+
+class RuleContextTests(ApprovalFixture):
+    def setUp(self):
+        super().setUp()
+        for lic in (self.lic, self.other):
+            LicenseExportItemModel.objects.get_or_create(license=lic, norm_class=self.sion, defaults={"cif_fc": Decimal("100")})
+        self.rule = SionPlanningRule.objects.create(
+            sion=self.sion, name="PKO rule", import_item=self.pko, unit=self.r1.unit, priority=1, is_active=True,
+            max_unit_price=Decimal("5"), expression={"field": "description", "op": "contains", "value": "Palm Kernel Oil"})
+
+    def test_rule_condition_sees_the_real_licence_balance_not_zero(self):
+        from unittest.mock import patch
+        from apps.license.services.balance_calculator import LicenseBalanceCalculator as C
+        self.rule.expression = {"op": "and", "conditions": [{"field": "description", "op": "contains", "value": "Palm Kernel Oil"},
+                                        {"field": "license_balance_cif", "op": "gt", "value": 50}]}
+        self.rule.save()
+        with patch.object(C, "calculate_financial_balance_for_licenses", return_value={self.lic.pk: Decimal("500")}):
+            assert map_licence_by_rules(self.lic.pk)["mapped"] == 3
+        for r in (self.r1, self.r2, self.foreign, self.no_hsn, self.diff_desc):
+            r.items.clear()
+        with patch.object(C, "calculate_financial_balance_for_licenses", return_value={self.lic.pk: Decimal("10")}):
+            assert map_licence_by_rules(self.lic.pk)["matched"] == 0
+
+    def test_rules_of_different_sions_are_not_ranked_by_one_global_priority(self):
+        from apps.license.services.product_intelligence.rule_auto_mapping import AMBIGUOUS, _matching_rule
+        other_sion = type(self.sion).objects.create(head_norm=self.sion.head_norm, norm_class="ZZ998", is_active=True)
+        rival = SionPlanningRule.objects.create(
+            sion=other_sion, name="rival", import_item=self.olive, unit=self.r1.unit, priority=1, is_active=True,
+            max_unit_price=Decimal("5"), expression={"field": "description", "op": "contains", "value": "Palm Kernel Oil"})
+        item = type(self.r1).objects.select_related("hs_code").prefetch_related("items").get(pk=self.r1.pk)
+        assert _matching_rule([self.rule, rival], item) is AMBIGUOUS
+        assert _matching_rule([self.rule], item) == self.rule

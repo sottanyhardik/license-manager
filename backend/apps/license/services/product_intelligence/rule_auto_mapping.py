@@ -19,11 +19,33 @@ from apps.license.services.sion_rule_engine import _item_context, evaluate_expre
 logger = logging.getLogger(__name__)
 
 
+AMBIGUOUS = object()  # rules of different SIONs match one line with different targets: owner decides, nothing is written
+
+
+def _ctx(item):
+    """Same evaluation context as planning: the real (capped) licence balance, set by `_set_balance`; never a made-up 0."""
+    return _item_context(item, getattr(item, "_rule_balance", Decimal("0")))
+
+
+def _set_balance(items, license_id) -> None:
+    from apps.license.services.balance_calculator import LicenseBalanceCalculator
+
+    balance = max(LicenseBalanceCalculator.calculate_financial_balance_for_licenses([license_id]).get(license_id, Decimal("0")), Decimal("0"))
+    for item in items:
+        item._rule_balance = balance
+
+
 def _matching_rule(rules, item):
-    # shortcut: balance-based rule conditions see 0 here, upgrade if a mapping rule needs the licence balance.
-    context = _item_context(item, Decimal("0"))
-    return next((rule for rule in rules if str(item.unit).casefold() == str(rule.unit).casefold()
-                 and evaluate_expression(rule.expression, context)), None)
+    """First matching rule per SION (priority is only comparable inside one SION); None, a rule, or AMBIGUOUS."""
+    context = _ctx(item)
+    first = {}
+    for rule in rules:
+        if rule.sion_id not in first and str(item.unit).casefold() == str(rule.unit).casefold() \
+                and evaluate_expression(rule.expression, context):
+            first[rule.sion_id] = rule
+    if len(first) > 1 and len({_target_ids(r, item) for r in first.values()}) > 1:
+        return AMBIGUOUS
+    return next(iter(first.values()), None)
 
 
 def _human_protected(items) -> dict:
@@ -107,7 +129,7 @@ def _members(rule, parent_id, item) -> list:
     if parent_id not in cache:
         from apps.license.services.group_membership_sync import members_for
         cache[parent_id] = [(m.product_id, m.match_expression) for m in members_for(rule.sion_id, parent_id)]
-    ctx = _item_context(item, Decimal("0")) if any(e for _, e in cache[parent_id]) else None
+    ctx = _ctx(item) if any(e for _, e in cache[parent_id]) else None
     return [i for i, e in cache[parent_id] if i != parent_id and (not e or evaluate_expression(e, ctx))]
 
 
@@ -119,7 +141,7 @@ def _parent_follows(rule, parent_id, item) -> bool:
         cache[parent_id] = (ItemNameNormMembership.objects.filter(norm_id=rule.sion_id, parent_id=parent_id, is_active=True)
                             .values_list("match_expression", flat=True).first())
     expression = cache[parent_id]
-    return not expression or evaluate_expression(expression, _item_context(item, Decimal("0")))
+    return not expression or evaluate_expression(expression, _ctx(item))
 
 
 def _with_parent(rule, parent_id, item) -> tuple:
@@ -165,6 +187,7 @@ def map_licence_by_rules(license_id: int, user=None) -> Counter:
                    .values_list("license__export_license__norm_class_id", flat=True)) - {None}
     rules = list(SionPlanningRule.objects.filter(sion_id__in=sion_ids, is_active=True).order_by("priority", "pk")
                  .prefetch_related("unit_value_rows", "percentage_rows"))
+    _set_balance(items, license_id)
     protected = _human_protected(items)
     targets = {}
     for item in items:
@@ -172,6 +195,9 @@ def map_licence_by_rules(license_id: int, user=None) -> Counter:
         if not (item.description or "").strip():
             continue
         rule = _matching_rule(rules, item)
+        if rule is AMBIGUOUS:
+            counts["conflicts"] += 1
+            continue
         if item.pk in protected:
             target = _target_ids(rule, item) if rule else ()
             if target and not set(target) <= {i.pk for i in item.items.all()}:
@@ -209,13 +235,14 @@ def verify_licence_mapping(license_id: int) -> dict:
                    .values_list("license__export_license__norm_class_id", flat=True)) - {None}
     rules = list(SionPlanningRule.objects.filter(sion_id__in=sion_ids, is_active=True).order_by("priority", "pk")
                  .prefetch_related("unit_value_rows", "percentage_rows"))
+    _set_balance(items, license_id)
     protected = _human_protected(items)
     checked, missing = 0, []
     for item in items:
         if item.pk in protected or not (item.description or "").strip():
             continue
         rule = _matching_rule(rules, item)
-        target = _target_ids(rule, item) if rule else ()
+        target = _target_ids(rule, item) if rule and rule is not AMBIGUOUS else ()
         if not target:
             continue
         checked += 1

@@ -281,3 +281,34 @@ def test_head_named_boe_stays_unambiguous_when_the_document_spans_unscoped_licen
     RowDetails.objects.create(bill_of_entry=boe, sr_number=peer, transaction_type=DEBIT, qty=5, cif_fc=10)
     attribution = load_norm_attributions([debit], [])[("BOE", debit.pk)]
     assert (attribution.exception, attribution.child_id) == ("", None)
+
+
+def test_failure_on_a_later_row_rolls_back_the_whole_confirmation(world):
+    from unittest import mock
+
+    from apps.license.models import NormImportApproval, ProductIntelAuditEvent
+    from apps.license.services import norm_import_mapping as nim
+
+    _, _, _, cases, source_for = world
+    norm, _, scope, _, licence, first = cases[0]
+    _, second = source_for(norm, serial=2, description="Other oils", licence=licence)
+    calls = {"n": 0}
+    real = nim._apply
+
+    def fail_on_second(*args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] == 2:
+            raise RuntimeError("store down")
+        return real(*args, **kwargs)
+
+    changes = [{"id": row.pk, "parent_id": scope.pk, "revision": 0} for row in (first, second)]
+    user = get_user_model().objects.get(username="norm-admin")
+    audit_before = ProductIntelAuditEvent.objects.count()
+    with mock.patch.object(nim, "_apply", side_effect=fail_on_second), pytest.raises(RuntimeError):
+        nim.confirm(licence.pk, norm.pk, changes, user)
+    assert calls["n"] == 2  # the first row really was applied before the failure
+    for row in (first, second):
+        row.refresh_from_db()
+        assert row.confirmed_norm_parent_id is None and row.mapping_source_revision == 0
+        assert not row.items.exists()
+    assert not NormImportApproval.objects.exists() and ProductIntelAuditEvent.objects.count() == audit_before

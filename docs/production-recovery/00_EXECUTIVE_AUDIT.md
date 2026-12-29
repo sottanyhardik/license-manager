@@ -33,6 +33,20 @@ Status: **IN PROGRESS**. Only the items marked VERIFIED were run; everything els
 | F-3 | Remaining work for F-2: replace the Python grouping with an SQL aggregate (group by description + HSN, anti-join on approvals) and paginate in the database. Needs a design pass — touches the pending-definition shared with `valid_links`/`load_source_identities`. | OPEN (high for ≥100k items) |
 | A-2 update | Real concurrency IS tested (`SimultaneousApprovalTests`, threaded, `TransactionTestCase`); A-2's "no threaded test" is withdrawn. | CLOSED |
 
+## Reconciliation: mapping ↔ planning ↔ Item Pivot (2026-12-29, local dev DB, read-only, nothing written)
+Local DB as found (re-synced by other sessions; figures are a snapshot): 4,396 active plans on 1,238 licences, 27,618 import items.
+
+| ID | Check | Result |
+|---|---|---|
+| G-1 | `audit_cross_surface_reconciliation --limit 150` (rolled back): 150 licences, 1,954 import items, 1,658 pivot cells. **Item Pivot and Item Report: 0 discrepancies against the canonical engine.** All 408 discrepancies are on the Import Items tab: RC3 stored columns (305; balance_qty drifts of 0.5–4.9 M units on 149/150 licences), RC11 import-item CIF = 0 (99), RC12 import vs export CIF (4). RC3/RC11/RC12 are the classified, owner-approved hybrid-storage items of the 2026-11-20 report (`SYSTEM_OWNER_DECISIONS` RC3/RC13 "Approved"); not new. | NO NEW DEFECT |
+| G-2 | `audit_license_item_plan_lifecycle --dry-run`: 0 duplicate active plan identities, 0 inactive/deleted/cancelled/contradictory, 0 orphans, 0 plans whose licence ≠ their import item's licence, 0 negative planned/remaining qty. | PASS |
+| G-3 | Plan product vs line mapping: 4,347 of 4,396 active plans carry a `planning_rule` and their product is a configured share of that rule (split / group members legitimately differ from the line's links). Of the 49 plans with no rule, **12 disagree with the mapping**: legacy E5 "Rule Special — SWP" auto-plans put quantity on Item Name 141 while the line is mapped to 168/305/263 (e.g. plans 10907, 10914, 10856, 10860, 10872, 10878). These come from the legacy planner, not the rule registry. | **OPEN — real disagreement** (mapping says one item, plan debits another; Item Pivot will show usage under the plan's item). Needs owner decision: re-map the lines or re-plan under the rule engine. |
+| G-4 | 3 active plans have no planning target item / plan identity (`MISSING_PLAN_IDENTITY`). | OPEN (low; list with the lifecycle audit) |
+| G-5 | 1,319 active plans have planned qty > 0 with unit price 0 and planned CIF 0 (all rule-driven); 62 have zero qty and zero CIF. | OPEN — owner to confirm these are intentionally qty-only plans (a plan with quantity but no CIF cannot be capped by CIF). |
+| G-6 | 427 import items have Σ active planned qty > the line's own `quantity` (241 by more than 2×; e.g. line 37057 qty 0.01 vs plan 9,594). Plans are anchored to an import line but the entitlement lives at norm/group level, so this is **not** shown to be a violation; the repo has no single check of the group-level quantity cap against plans. | OPEN — needs a group-level cap check before it can be called PASS or FAIL. |
+
+Not run: BOE/allotment/billing vs plan debits, CIF INR, full 2,182-licence run (150-licence sample took 38 s; the full run was not repeated), pivot-vs-plan per product cell.
+
 ## Evidence
 `TEST_DB_NAME=test_lmanagement_recov`: `test_rule_auto_mapping.py` 18 passed (exit 0); with `test_parent_link_rule.py`,
 `test_global_planning.py`, `test_classification_facade.py` the earlier run had 66 passed + 2 failing new-test constructions (since fixed, rerun of the first file only).

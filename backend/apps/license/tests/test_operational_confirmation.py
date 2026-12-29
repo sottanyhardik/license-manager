@@ -4,6 +4,7 @@ from decimal import Decimal
 import pytest
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
+from django.core.cache import cache
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from rest_framework.test import APIClient
@@ -15,12 +16,14 @@ from apps.bill_of_entry.models import BillOfEntryModel, RowDetails
 from apps.bill_of_entry.services.boe_service import hide_boe, restore_boe
 from apps.license.models import ImportItemMappingApproval, ProductIdentificationConfirmation
 from apps.license.services.product_intelligence import import_item_approval as approvals, operational_confirmation as operations
+from apps.license.services.product_intelligence.mapping_workspace import PENDING_COUNT_KEY
 from apps.license.tests.test_item_pivot_intelligence import IntelligenceFixture
 
 
 class OperationalConfirmationTests(IntelligenceFixture):
     def setUp(self):
         super().setUp()
+        cache.delete(PENDING_COUNT_KEY)  # Redis outlives the test run
         self.user = get_user_model().objects.create_user(username="operations")
         self.description = "Exact cane sugar"
         self.hsn = "17019990"
@@ -34,12 +37,13 @@ class OperationalConfirmationTests(IntelligenceFixture):
     def approve(self, source=None):
         source = source or self.source
         decisions = approvals.coverage([source])
-        return approvals.approve(
-            description=source.description, hsn=self.hsn, item_ids=[self.sugar.pk], user=self.user,
-            source=ImportItemMappingApproval.MAPPING_WORKSPACE,
-            expected_version=decisions[source.pk].version if source.pk in decisions else 0,
-            workspace_source=(source.pk, source.mapping_source_revision),
-        )
+        with self.captureOnCommitCallbacks(execute=True):  # drops the cached pending count, as in production
+            return approvals.approve(
+                description=source.description, hsn=self.hsn, item_ids=[self.sugar.pk], user=self.user,
+                source=ImportItemMappingApproval.MAPPING_WORKSPACE,
+                expected_version=decisions[source.pk].version if source.pk in decisions else 0,
+                workspace_source=(source.pk, source.mapping_source_revision),
+            )
 
     def queued(self, kind, **kwargs):
         result = operations.pending_rows(kind, **kwargs)

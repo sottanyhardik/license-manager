@@ -19,7 +19,7 @@ const EXPECTED = {
         ["Allotments", "/allotments"], ["Bill of Entry", "/bill-of-entries"], ["Trade In & Out", "/trades"],
         ["Reconciliation", "/reconciliation"], ["Reconciliation Issues", "/reconciliation-issues"],
     ],
-    Mapping: [["Item Name Mapping", "/mapping"], ["Automation", "/automation"]],
+    Mapping: [["Item Name Mapping", "/mapping"], ["Verification Queue", "/mapping/verification"], ["Automation", "/automation"]],
     Accounting: [
         ["Accounting Dashboard", "/accounting/dashboard"], ["Chart of Accounts", "/accounting/masters/accounts"],
         ["Account Groups", "/accounting/masters/groups"], ["Parties", "/accounting/masters/parties"],
@@ -106,7 +106,7 @@ describe("visibleNavGroups (role-based visibility)", () => {
     });
 
     it("shows the Mapping workspace on the Reports gate", () => {
-        expect(labelsByGroup(visibleNavGroups(withRoles([ROLES.LICENSE_MANAGER]))).Mapping).toEqual(["Item Name Mapping", "Automation"]);
+        expect(labelsByGroup(visibleNavGroups(withRoles([ROLES.LICENSE_MANAGER]))).Mapping).toEqual(["Item Name Mapping", "Verification Queue", "Automation"]);
         expect(labelsByGroup(visibleNavGroups(withRoles([ROLES.LICENSE_VIEWER]))).Mapping).toBeUndefined();
     });
 

@@ -56,6 +56,7 @@ const ActiveLicenses = lazy(() => import("../pages/reports/ActiveLicenses"));
 const DownloadLicense = lazy(() => import("../pages/reports/DownloadLicense"));
 const ItemPivotReport = lazyLoadWithRetry(() => import("../pages/reports/ItemPivotReport"));
 const ProductMappingWorkspace = lazyLoadWithRetry(() => import("../pages/mapping/ProductMappingWorkspace"));
+const VerificationQueue = lazyLoadWithRetry(() => import("../pages/mapping/VerificationQueue"));
 const AutomationDashboard = lazyLoadWithRetry(() => import("../pages/automation/AutomationDashboard"));
 const BulkProductMapping = lazyLoadWithRetry(() => import("../pages/mapping/BulkProductMapping"));
 const ItemReport = lazyLoadWithRetry(() => import("../pages/reports/ItemReport"));
@@ -115,6 +116,7 @@ const REPORT_ROUTES: [string, ReactElement][] = [
     ["/reports/item-pivot", <ItemPivotReport />],
     ["/mapping", <ProductMappingWorkspace />],
     ["/mapping/bulk", <BulkProductMapping />],
+    ["/mapping/verification", <VerificationQueue />],
     ["/automation", <AutomationDashboard />],
     ["/mapping/tools", <Navigate to="/mapping" replace />],
     ["/reports/item-report", <ItemReport />],

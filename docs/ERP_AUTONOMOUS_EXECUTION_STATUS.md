@@ -1236,3 +1236,16 @@ Next exact action:
 | Review | Independent reviewer `01a240be-5477-74d1-a735-83f109d1487d` reported two Important findings and one Minor. Fixed Important hidden identity metadata by adding hidden `TOTAL_Summary_Identities` sheet and tests. Fixed Important Decimal precision risk by writing Decimal values directly in Item Summary metric cells and adding 3dp/2dp export coverage. Fixed Minor by checking date-cell type before calling `.date()` in the test. |
 | Remaining | Item Pivot WPC and By Import Item export contracts need focused parity confirmation after this slice. Canonical mapping consolidation, universal search verification, PlanningGroup/optimizer integration, ledgers, reconciliation, permissions, performance and full acceptance remain incomplete. |
 | Next action | Continue Item Pivot acceptance with focused WPC and By Import Item export/UI parity checks, then canonical mapping tests. |
+
+<!-- CHECKPOINT:master-loop:BEGIN -->
+**Master loop — Phase 0 discovery DONE (2026-12-29, docs only, no tests run)** · `docs/master-loop/` (MASTER_AUDIT, ARCHITECTURE, MASTER_IMPLEMENTATION_PLAN, AGENT_TASKS, RISK_REGISTER, REGRESSION_TEST_PLAN)
+- Finding: mapping, planning, pivot, replan and audit already exist; MISSING = browser automation, encrypted credentials, source-document registry, automation job state, licence classifier, Verification Queue/Automation Dashboard UI.
+- Owner decisions pending (D1-D6 in MASTER_IMPLEMENTATION_PLAN.md): AI policy (2026-12-23 rejects it), portal authorisation, new deps (Playwright, cryptography), E132 cheese-rate/Rule 81, confidence bands, alias learning guard.
+- **P0b gate baseline VERIFIED (2026-12-29, feature/v5 @ 013c27d0 + uncommitted docs; local Postgres, TEST_DB_NAME=test_lmanagement_p0b), exit 0 for both:**
+  backend `manage.py check` PASS · `makemigrations --check` PASS · `pytest tests/` 258 passed, 1 skipped (3:47) · flake8 PASS · ruff F401 PASS · `pytest apps` 4,870 passed, 1 skipped (31:39);
+  frontend lint PASS · typecheck PASS · vitest 168 files / 1,195 tests passed · build PASS. Playwright e2e NOT run (not part of the gate). Logs: /tmp/p0b/{backend,frontend}.log.
+  The older recorded failures (18 backend, ruff F401, 1 xfail) no longer reproduce; the tree is green.
+- **P1a DONE (2026-12-29):** `core.SourceDocument` (migration `core/0026`, reversible: the backwards SQL only removes the new table), service `core/services/source_documents.py` (`register_document`, `is_known`, `record_upload`; unique (source, sha256); failures logged, never raised), wired into the BOE and licence parse-pdf uploads after validation. Tests: `apps/core/tests/test_source_documents.py` + architecture ratchet + upload-limit/security suites = 66 passed (exit 0); `makemigrations --check` clean; flake8 clean. Full gate not re-run (one integration gate at the end). **Dev DB not migrated** (approval needed) — until `migrate`, uploads still work (registration failure is swallowed).
+- Next: P1b (automation job state) — ungated.
+- Data note: this session applied Item Name mappings/parents to the local DB (E1, E5, E5-2, E126, J373, A3627, PP, E132 + BOE/allotment document targets); not yet reviewed by cif-balance-auditor (R14).
+<!-- CHECKPOINT:master-loop:END -->

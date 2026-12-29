@@ -1017,3 +1017,33 @@ class ItemNameMergeAudit(models.Model):
     class Meta:
         ordering = ["pk"]
         indexes = [models.Index(fields=["merge", "phase"])]
+
+
+class SourceDocument(models.Model):
+    """Provenance + dedupe registry for every document the app ingests (P1a).
+
+    Metadata only — the file itself stays where its owning model stores it. One row per
+    (source, sha256): re-ingesting identical bytes from the same source returns the existing row.
+    """
+    UPLOAD, ICEGATE, DGFT, OTHER_SOURCE = "UPLOAD", "ICEGATE", "DGFT", "OTHER"
+    SOURCE_CHOICES = [(UPLOAD, "Manual upload"), (ICEGATE, "ICEGATE"), (DGFT, "DGFT"), (OTHER_SOURCE, "Other")]
+    BOE_PDF, LICENCE_PDF, TRANSFER_LETTER, OTHER = "BOE_PDF", "LICENCE_PDF", "TRANSFER_LETTER", "OTHER"
+    KIND_CHOICES = [(BOE_PDF, "BOE PDF"), (LICENCE_PDF, "Licence PDF"), (TRANSFER_LETTER, "Transfer letter"), (OTHER, "Other")]
+
+    source = models.CharField(max_length=16, choices=SOURCE_CHOICES)
+    kind = models.CharField(max_length=24, choices=KIND_CHOICES)
+    sha256 = models.CharField(max_length=64)
+    size = models.PositiveBigIntegerField()
+    source_url = models.TextField(blank=True)
+    original_filename = models.CharField(max_length=255, blank=True)
+    fetched_at = models.DateTimeField(default=timezone.now)
+    metadata = models.JSONField(default=dict, blank=True)
+    created_on = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-id"]
+        constraints = [models.UniqueConstraint(fields=["source", "sha256"], name="uniq_source_document_source_sha256")]
+        indexes = [models.Index(fields=["sha256"])]
+
+    def __str__(self) -> str:
+        return f"{self.source}/{self.kind} {self.sha256[:12]}"

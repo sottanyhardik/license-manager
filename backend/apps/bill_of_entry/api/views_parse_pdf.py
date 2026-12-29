@@ -22,6 +22,8 @@ from apps.allotment.models import AllotmentModel
 from apps.bill_of_entry.models import BillOfEntryModel
 from apps.bill_of_entry.parsers.boe_pdf import parse_boe_pdf
 from apps.bill_of_entry.services.boe_documents import validate_boe_pdf
+from apps.core.models import SourceDocument
+from apps.core.services.source_documents import record_upload
 from apps.core.models import CompanyModel, ExchangeRateModel, PortModel
 from apps.license.models import LicenseDetailsModel, LicenseImportItemsModel
 
@@ -276,6 +278,7 @@ class BOEPdfParseView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        record_upload(upload, kind=SourceDocument.BOE_PDF)
         try:
             parsed = parse_boe_pdf(upload)
         except Exception:  # noqa: BLE001 - never echo parser internals (D9)

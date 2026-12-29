@@ -24,6 +24,8 @@ from apps.core.models import (
     SchemeCode,
 )
 from apps.bill_of_entry.services.boe_documents import validate_boe_pdf
+from apps.core.models import SourceDocument
+from apps.core.services.source_documents import record_upload
 from apps.license.models import LicenseDetailsModel
 from apps.license.parsers.dfia_pdf import parse_dfia_pdf
 
@@ -195,6 +197,7 @@ class LicensePdfParseView(APIView):
         except DjangoValidationError as exc:
             return Response({"detail": " ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
 
+        record_upload(upload, kind=SourceDocument.LICENCE_PDF)
         try:
             parsed = parse_dfia_pdf(upload)
         except Exception as exc:

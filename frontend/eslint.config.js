@@ -33,7 +33,7 @@ const unusedVarsConfig = {
 }
 
 export default defineConfig([
-  globalIgnores(['dist', 'playwright-report', 'test-results']),
+  globalIgnores(['dist', 'playwright-report', 'test-results', 'route-browser-test.js']),
   {
     files: ['jest.config.js'],
     languageOptions: {

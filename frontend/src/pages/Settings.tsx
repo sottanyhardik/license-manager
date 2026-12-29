@@ -202,7 +202,7 @@ export default function Settings() {
         loadUsers();
         api.get("auth/users/available-roles/")
             .then(r => setAvailableRoles(r.data))
-            .catch(() => {});
+            .catch(() => toast.error("Failed to load roles"));
     }, [currentUser?.is_superuser]);
 
     const loadUsers = async () => {

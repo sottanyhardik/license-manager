@@ -98,6 +98,7 @@ export const NAV_GROUPS: readonly NavGroup[] = [
         sections: [{
             items: [
                 { path: "/mapping", label: "Item Name Mapping", icon: "tags" },
+                { path: "/automation", label: "Automation", icon: "speedometer2" },
             ],
         }],
     },

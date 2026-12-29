@@ -143,6 +143,19 @@ class DescriptionMappingTests(pivot_fixture.IntelligenceFixture):
         assert self.links(self.b1) == [[self.pko.pk]]
         assert auto_apply(self.b1.pk) == ImportItemDescriptionMapping.AUTO  # idempotent hook
 
+    def test_failure_after_links_are_written_rolls_the_whole_save_back(self):
+        from unittest import mock
+        before = (self.links(self.a1, self.b1), ImportDescriptionMapping.objects.count(), MappingChange.objects.count(),
+                  LicenseReplanRequest.objects.count())
+        with mock.patch("apps.license.services.product_intelligence.description_mapping.ProductIntelAuditEvent.objects.create",
+                        side_effect=RuntimeError("audit store down")):
+            with pytest.raises(RuntimeError), self.captureOnCommitCallbacks(execute=True) as callbacks:
+                save_mapping(description="PALM KERNEL OIL", item_ids=[self.pko.pk], user=self.user)
+        assert not callbacks  # no replan is published for a rolled-back change
+        assert (self.links(self.a1, self.b1), ImportDescriptionMapping.objects.count(), MappingChange.objects.count(),
+                LicenseReplanRequest.objects.count()) == before
+        assert not ImportDescriptionMappingVersion.objects.exists() and not ImportItemDescriptionMapping.objects.exists()
+
     def test_validation_and_api(self):
         with pytest.raises(MatchValidationError):
             save_mapping(description="PALM KERNEL OIL", item_ids=[], user=self.user)

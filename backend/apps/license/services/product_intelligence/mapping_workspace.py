@@ -2,12 +2,16 @@
 from collections import Counter, defaultdict
 from typing import NamedTuple
 
+from django.core.cache import cache
 from django.db.models import Q
 
 from apps.core.models import ItemNameModel
 from apps.license.models import ImportItemNameOverride, LicenseImportItemsModel
 from apps.license.services.product_intelligence import description_mapping as dm, import_item_approval as ia
 from apps.license.services.product_matching import normalise, text_score, tokens
+
+
+PENDING_COUNT_KEY = "license:mapping-workspace:pending-count"
 
 
 class Source(NamedTuple):
@@ -101,6 +105,8 @@ def _similar(page, groups):
 
 def workspace_rows(*, q="", hsn="", sion="", offset=0, limit=50, count_only=False, active_only=False):
     offset, limit = max(0, offset), max(1, min(limit, 200))
+    if count_only and not active_only and (cached := cache.get(PENDING_COUNT_KEY)) is not None:
+        return cached  # shortcut: the full-table scan below is ~4 s per 28k import items, upgrade to an SQL aggregate
     groups, decisions, pending = _groups()
     if active_only:  # only records on licences that have not expired (same definition as Plan Active)
         from django.utils import timezone
@@ -109,6 +115,8 @@ def workspace_rows(*, q="", hsn="", sion="", offset=0, limit=50, count_only=Fals
         pending = {identity: kept for identity, records in pending.items()
                    if (kept := [m for m in records if m.licence_id in live])}
     if count_only:
+        if not active_only:  # same 60 s cache + commit-time invalidation as the other mapping counts
+            cache.set(PENDING_COUNT_KEY, len(pending), 60)
         return len(pending)
     if sion:
         by_licence = dm._licence_sions(member.licence_id for records in pending.values() for member in records)

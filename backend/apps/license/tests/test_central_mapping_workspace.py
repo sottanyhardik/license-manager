@@ -52,6 +52,20 @@ class MappingWorkspaceTests(ApprovalFixture):
         assert response.status_code == status, response.content
         return response.json()
 
+    def test_pending_count_is_served_from_cache_until_a_mapping_commit_drops_it(self):
+        from django.core.cache import cache
+        from django.test.utils import CaptureQueriesContext
+        from apps.license.services.product_intelligence.item_name_mapping import drop_counts_cache
+        from apps.license.services.product_intelligence.mapping_workspace import PENDING_COUNT_KEY, workspace_rows
+        cache.delete(PENDING_COUNT_KEY)
+        first = workspace_rows(count_only=True)
+        with CaptureQueriesContext(connection) as queries:
+            assert workspace_rows(count_only=True) == first
+        assert len(queries) == 0
+        drop_counts_cache()
+        assert cache.get(PENDING_COUNT_KEY) is None
+        assert workspace_rows(count_only=True) == first
+
     def test_exact_hsn_filter_does_not_change_tab_counts(self):
         unfiltered = self.read()
         filtered = self.read(hsn=HSN)

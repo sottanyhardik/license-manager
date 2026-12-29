@@ -516,6 +516,9 @@ def drop_counts_cache() -> None:
     from django.core.cache import cache
 
     cache.delete(COUNTS_CACHE_KEY)
+    from apps.license.services.product_intelligence.mapping_workspace import PENDING_COUNT_KEY
+
+    cache.delete(PENDING_COUNT_KEY)
 
 
 def _counts() -> dict:

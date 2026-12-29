@@ -1,4 +1,5 @@
 from collections import defaultdict
+from apps.core.constants import NULL_BALANCE_THRESHOLD
 from datetime import date
 from decimal import Decimal
 
@@ -121,12 +122,12 @@ def add_license_report_action(viewset_class):
         if is_null is False:
             license_list = [
                 lic for lic in license_list
-                if live_balance_by_license.get(lic.id, DECIMAL_ZERO) >= 200
+                if live_balance_by_license.get(lic.id, DECIMAL_ZERO) >= NULL_BALANCE_THRESHOLD
             ]
         elif is_null is True:
             license_list = [
                 lic for lic in license_list
-                if live_balance_by_license.get(lic.id, DECIMAL_ZERO) < 200
+                if live_balance_by_license.get(lic.id, DECIMAL_ZERO) < NULL_BALANCE_THRESHOLD
             ]
 
         # Group licenses by notification number

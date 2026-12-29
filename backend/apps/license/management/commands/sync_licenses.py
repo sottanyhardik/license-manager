@@ -25,7 +25,7 @@ from django.db.models import Sum
 
 from apps.allotment.models import AllotmentItems
 from apps.bill_of_entry.models import RowDetails
-from apps.core.constants import DEBIT
+from apps.core.constants import DEBIT, NULL_BALANCE_THRESHOLD
 from apps.license.models import (
     LicenseBalance,
     LicenseDetailsModel,
@@ -34,7 +34,6 @@ from apps.license.models import (
 )
 
 MONEY_PLACES = Decimal("0.01")
-NULL_BALANCE_THRESHOLD = Decimal("100")
 
 
 def _quantize_money(value):

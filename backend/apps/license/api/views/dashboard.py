@@ -3,6 +3,7 @@ Dashboard API View
 Provides unified endpoint for all dashboard data in a single API call
 """
 from datetime import date, timedelta
+from apps.core.constants import NULL_BALANCE_THRESHOLD
 from decimal import Decimal
 
 from dateutil.relativedelta import relativedelta
@@ -139,7 +140,7 @@ class DashboardDataView(APIView):
             expiring_candidate_ids, expiring_live_balance = expiring_context
         expiring_count = sum(
             1 for lid in expiring_candidate_ids
-            if expiring_live_balance.get(lid, Decimal('0')) >= Decimal('100.00')
+            if expiring_live_balance.get(lid, Decimal('0')) >= NULL_BALANCE_THRESHOLD
         )
 
         return {
@@ -259,7 +260,7 @@ class DashboardDataView(APIView):
 
         licenses = [
             license_obj for license_obj in candidates
-            if live_balance_map.get(license_obj.id, Decimal('0')) >= Decimal('100.00')
+            if live_balance_map.get(license_obj.id, Decimal('0')) >= NULL_BALANCE_THRESHOLD
         ][:5]
 
         licenses_data = []

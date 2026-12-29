@@ -2,6 +2,7 @@
 import logging
 import threading
 from contextlib import contextmanager
+from apps.core.constants import NULL_BALANCE_THRESHOLD
 from decimal import Decimal
 
 from django.core.exceptions import ValidationError
@@ -316,7 +317,7 @@ def update_license_flags(license_instance):
             balance_updates['balance_cif'] = balance
 
         # BUSINESS RULE: Null DFIA = balance < $100
-        new_is_null = balance < Decimal('100')
+        new_is_null = balance < NULL_BALANCE_THRESHOLD
         if license_instance.is_null != new_is_null:
             flag_updates['is_null'] = new_is_null
     except Exception:

@@ -1,6 +1,7 @@
 # license/views/license.py
 import logging
 from decimal import Decimal
+from apps.core.constants import NULL_BALANCE_THRESHOLD
 from django.db import transaction
 from django.utils import timezone
 from rest_framework.decorators import action
@@ -217,7 +218,7 @@ class LicenseDetailsViewSet(_LicenseDetailsViewSetBase):
 
     Filter Logic:
     - is_expired: True when license_expiry_date < today, False when license_expiry_date >= today
-    - is_null: True when balance_cif < 200, False when balance_cif >= 200
+    - is_null: True when balance_cif < 100, False when balance_cif >= 100
     """
     permission_classes = [LicensePermission]
     lookup_value_regex = '[^/]+'  # Allow both numbers and strings
@@ -743,12 +744,12 @@ class LicenseDetailsViewSet(_LicenseDetailsViewSetBase):
             candidate_ids = list(qs.values_list('id', flat=True))
             live_balance_by_license = LicenseBalanceCalculator.calculate_financial_balance_for_licenses(candidate_ids)
             if is_null_value in ("True", "true", "1", True):
-                # Show null licenses: live balance < 200
-                matching_ids = [i for i in candidate_ids if live_balance_by_license.get(i, Decimal('0')) < 200]
+                # Show null licenses: live balance < 100
+                matching_ids = [i for i in candidate_ids if live_balance_by_license.get(i, Decimal('0')) < NULL_BALANCE_THRESHOLD]
                 qs = qs.filter(id__in=matching_ids)
             elif is_null_value in ("False", "false", "0", False):
-                # Show non-null licenses: live balance >= 200
-                matching_ids = [i for i in candidate_ids if live_balance_by_license.get(i, Decimal('0')) >= 200]
+                # Show non-null licenses: live balance >= 100
+                matching_ids = [i for i in candidate_ids if live_balance_by_license.get(i, Decimal('0')) >= NULL_BALANCE_THRESHOLD]
                 qs = qs.filter(id__in=matching_ids)
 
         # Handle is_planned filter - based on whether the license has a manual

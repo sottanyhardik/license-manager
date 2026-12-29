@@ -261,7 +261,7 @@ class ItemPivotViewSet(ItemPivotItemNameMappingMixin, ItemPivotMappingChangeMixi
         This task:
         1. Updates balance_cif for all licenses using LicenseBalanceCalculator
         2. Updates is_expired based on license_expiry_date
-        3. Updates is_null based on balance < $500
+        3. Updates is_null based on balance < $100
         4. Updates is_active based on expiry (mark inactive if expired)
         5. Checks and updates restriction flags on import items
 

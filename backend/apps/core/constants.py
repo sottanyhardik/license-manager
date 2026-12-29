@@ -92,3 +92,8 @@ LM = "LM"
 # ───────────────────────────────
 DEC_0 = Decimal("0.00")
 DEC_000 = Decimal("0.000")
+
+
+# Owner decision 2026-12-28: a licence is "null" when its CIF balance is below this value (USD).
+# Single source for the stored flag, the live-balance list/report filters and validation.
+NULL_BALANCE_THRESHOLD = Decimal("100")

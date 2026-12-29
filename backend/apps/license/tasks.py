@@ -699,13 +699,14 @@ def update_all_license_balances(self, license_status: str = "all") -> dict:
     """
     from decimal import Decimal
 
+    from apps.core.constants import NULL_BALANCE_THRESHOLD
     from apps.core.scripts.calculate_balance import update_balance_values
     from apps.license.models import LicenseDetailsModel, LicenseFlags, LicenseImportItemsModel
     from apps.license.services.balance_store import store_license_balance
     from apps.license.signals import _update_all_import_items_available_value
     from apps.license.services.balance_calculator import LicenseBalanceCalculator
 
-    threshold = Decimal("100")
+    threshold = NULL_BALANCE_THRESHOLD
     qs = LicenseDetailsModel.objects.all().order_by("id")
     if license_status == "active":
         qs = qs.filter(flags__is_active=True)
@@ -738,7 +739,11 @@ def update_all_license_balances(self, license_status: str = "all") -> dict:
                 # Flags last, from the fresh balance.
                 is_expired = bool(lic.license_expiry_date and lic.license_expiry_date < today)
                 is_null = balance < threshold
-                new_flags = {"is_expired": is_expired, "is_null": is_null, "is_active": not is_expired}
+                # is_active is deactivate-only (owner decision 2026-12-28): expiry switches it off, but the
+                # task never switches an inactive licence back on (users can deactivate manually).
+                new_flags = {"is_expired": is_expired, "is_null": is_null}
+                if is_expired:
+                    new_flags["is_active"] = False
                 diff = {k: v for k, v in new_flags.items() if getattr(flags_row, k) != v}
                 if diff:
                     if "is_null" in diff and not is_null:

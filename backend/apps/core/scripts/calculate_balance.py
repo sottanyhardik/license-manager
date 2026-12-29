@@ -1,4 +1,5 @@
 from decimal import Decimal, ROUND_HALF_UP
+from apps.core.constants import NULL_BALANCE_THRESHOLD
 
 from django.apps import apps
 from django.db.models import Sum, Q
@@ -164,7 +165,6 @@ def calculate_available_value(instance):
 
 
 def update_balance_values(item):
-    from decimal import Decimal
 
     # OPTIMIZATION: Get all aggregated values in just 2 queries instead of 6
     agg_values = _get_aggregated_values(item)
@@ -203,7 +203,7 @@ def update_balance_values(item):
 
         license = item.license
         balance_cif = license.get_balance_cif
-        is_null = balance_cif < Decimal("100")
+        is_null = balance_cif < NULL_BALANCE_THRESHOLD
         if license.is_null != is_null:
             LicenseFlags.objects.update_or_create(
                 license=license,

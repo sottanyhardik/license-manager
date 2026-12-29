@@ -6,6 +6,7 @@ with detailed item-level balance information for each license.
 """
 
 from datetime import date, timedelta
+from apps.core.constants import NULL_BALANCE_THRESHOLD
 from decimal import Decimal
 from typing import Dict, List, Any
 
@@ -113,7 +114,7 @@ class ExpiringLicensesReportView(APIView):
         for license_obj in licenses:
             # Skip licenses with balance less than 100
             balance = license_obj.get_balance_cif
-            if balance < Decimal('100.00'):
+            if balance < NULL_BALANCE_THRESHOLD:
                 continue
 
             license_data = self._build_license_data(license_obj)

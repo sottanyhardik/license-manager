@@ -5,6 +5,7 @@ This module handles business rule validation for licenses and items.
 """
 
 from datetime import timedelta
+from apps.core.constants import NULL_BALANCE_THRESHOLD
 from decimal import Decimal
 
 from django.utils import timezone
@@ -45,8 +46,8 @@ class LicenseValidationService:
 
         # Check balance
         balance = to_decimal(getattr(license_obj, "get_balance_cif", DEC_0), DEC_0)
-        if balance < 500:
-            errors.append("License balance is below minimum threshold (500)")
+        if balance < NULL_BALANCE_THRESHOLD:
+            errors.append(f"License balance is below minimum threshold ({NULL_BALANCE_THRESHOLD})")
 
         # Check AU status
         if license_obj.is_au:
@@ -319,7 +320,7 @@ class LicenseValidationService:
 
         # Check if null (low balance)
         balance = to_decimal(getattr(license_obj, "get_balance_cif", DEC_0), DEC_0)
-        flags['is_null'] = balance < 500
+        flags['is_null'] = balance < NULL_BALANCE_THRESHOLD
 
         # Check if expired
         flags['is_expired'] = is_date_expired(license_obj.license_expiry_date)

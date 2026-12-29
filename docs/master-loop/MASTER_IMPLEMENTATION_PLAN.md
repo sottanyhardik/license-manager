@@ -10,7 +10,7 @@ its own tests and a short report. Owner decisions (section 1) gate the phases th
 | D2 | Confirm authorisation to automate DGFT/ICEGATE via credentials; CAPTCHA/OTP/MFA are human hand-off only. | P1 |
 | D3 | Approve new dependencies: Playwright (+Chromium) and `cryptography`; name the key source (env / secret manager). | P1 |
 | D4 | E132: close legacy $7.00 vs active $5.50 cheese rate; confirm Rule 81 definition. | P4 E132 sign-off |
-| D5 | Confidence bands: keep 95/90/80 or change to 95 / 80-94 / <80. | P3 |
+| D5 | Confidence bands: **DECIDED 2026-12-29 — keep 95/90/80** (equivalent to 95 / 80-94 / <80). | P3 (unblocked) |
 | D6 | Alias learning guard: require review before a correction is reused as a 100% alias? | P3 |
 
 ## 2. Phases
@@ -23,7 +23,7 @@ its own tests and a short report. Owner decisions (section 1) gate the phases th
 | P1c | Credential vault + encrypted `PortalCredential`; `BrowserSession` metadata | D2, D3 | security tests (no plaintext, no log leakage) |
 | P1d | Browser worker (single headless Chromium, resource blocking, HTTP-first) on its own low-concurrency queue | P1b, P1c, D3 | measured RAM/CPU before vs after |
 | P2 | Extraction: licence category classifier (UNKNOWN stays UNKNOWN), OCR fallback for BOE, normalisation, duplicate detection | P1a | fixtures; no fabricated fields |
-| P3a | Mapping engine: no new store; expose evidence + confidence on existing suggestions; make bands configurable (D5) | D5 | existing mapping tests green |
+| P3a | Mapping engine: no new store; confidence/evidence already on every suggestion; **DONE:** bands exposed as data (`band_policy()` in `/matching/`). Not configurable (D5 keep). UI display is P5. | D5 (decided) | existing mapping tests green |
 | P3b | Learning guard on alias reuse (D6) + provenance | D6 | tests: wrong correction can be revoked, no entrenchment |
 | P3c | AI-assisted step only if D1 reverses; otherwise keep advisory MiniLM | D1 | owner approval |
 | P4 | Planning: add rule-version snapshot to plan provenance (additive); explanation per allocation; E132 regression pins | D4 | E132 tests + cif-balance-auditor |

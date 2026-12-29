@@ -245,7 +245,7 @@ class ItemPivotMatchingMixin:
     @action(detail=False, methods=["get"], url_path="matching")
     def matching(self, request):
         from apps.license.models import ProductMatchDecision, ProductMatchingJob
-        from apps.license.services.product_matching import matching_groups, matching_summary, suggest
+        from apps.license.services.product_matching import band_policy, matching_groups, matching_summary, suggest
         from apps.license.services.product_matching_semantic import finalise
 
         suggestions = finalise(suggest(matching_groups(build_intelligence(select_pivot_licenses(**_filters(request.query_params))))))
@@ -253,7 +253,7 @@ class ItemPivotMatchingMixin:
         job = ProductMatchingJob.objects.first()
         return Response({
             "matcher": "deterministic-v1 + local MiniLM semantic candidates", "can_approve": _can_approve(request.user),
-            "summary": matching_summary(suggestions), "suggestions": suggestions, "latest_job": _job_payload(job),
+            "summary": matching_summary(suggestions), "band_policy": band_policy(), "suggestions": suggestions, "latest_job": _job_payload(job),
             "decisions": [{
                 "id": d.pk, "decision": d.decision, "source_description": d.source_description, "hsn_code": d.hsn_code,
                 "sion": getattr(d.sion, "norm_class", None), "suggested_item": getattr(d.suggested_item, "name", None),

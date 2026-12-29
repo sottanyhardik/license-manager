@@ -395,6 +395,19 @@ def _band(row: dict) -> dict:
     return {"band": "UNCLASSIFIED", "action": "KEEP_SEPARATE"}
 
 
+def band_policy() -> dict:
+    """The confidence bands as data (single source for the UI). Derived from HIGH/STRONG/REVIEW so it cannot drift from ``_band``."""
+    return {
+        "bulk_min": HIGH, "review_min": REVIEW, "conflict_blocks_approval": True,
+        "bands": [
+            {"band": "HIGH", "min": HIGH, "max": 100, "action": "BULK_REVIEW", "bulk_eligible": True},
+            {"band": "STRONG", "min": STRONG, "max": HIGH - 1, "action": "APPROVE_REQUIRED", "bulk_eligible": False},
+            {"band": "REVIEW", "min": REVIEW, "max": STRONG - 1, "action": "MANUAL_REVIEW", "bulk_eligible": False},
+            {"band": "UNCLASSIFIED", "min": 0, "max": REVIEW - 1, "action": "KEEP_SEPARATE", "bulk_eligible": False},
+        ],
+    }
+
+
 def merge_ai(row: dict, ai: dict | None) -> dict:
     """Fold an AI classification into a deterministic suggestion. AI can choose another candidate and add
     conflicts; it can never clear a deterministic conflict or pick outside the candidate list."""

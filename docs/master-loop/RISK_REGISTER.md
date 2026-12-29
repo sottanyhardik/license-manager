@@ -10,7 +10,7 @@
 | R6 | Learning loop entrenches errors: a correction becomes a 100% alias, no decay | High | mapping audit | Alias provenance + review gate; no auto-approve from AI. |
 | R7 | E132 drift: legacy $7.00 vs active $5.50 cheese rate can coexist; Rule 81 unverified; migration never updates existing rule | High | mapping audit | D4: owner decides; no silent replacement; pin with `test_e132_cheese_rate_switch.py`. |
 | R8 | Many parallel planners/stores give different results; `PLANNING_RULE_SAVE_APPLIES` gated off (F4a-c open) | Medium | mapping audit | No new engine; route through canonical service; retire legacy only with owner approval. |
-| R9 | Confidence bands differ from prompt (95/90/80 vs 95/80-94/<80) | Low | mapping audit | D5: keep existing or align; config-only. |
+| R9 | ~~Confidence bands differ from prompt~~ CLOSED 2026-12-29: owner kept the current bands (95 HIGH / 90 STRONG / 80 REVIEW); they already equal 95 / 80-94 / <80 in effect | Low | mapping audit | `band_policy()` now exposes them to the UI. |
 | R10 | SionPlanningRule edited in place, no versioning: plans not replayable | Medium | planning audit | Add rule version snapshot in plan provenance (additive). |
 | R11 | Baseline gates red (backend ruff F401, recorded failures, Playwright 52 failed) | Medium | QA audit | Establish a verified baseline before any change; do not weaken tests. |
 | R12 | No dead-letter queue; retries only on OperationalError | Medium | infra audit | Automation job states + bounded retry + DLQ state. |

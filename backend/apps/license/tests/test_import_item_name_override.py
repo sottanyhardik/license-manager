@@ -53,6 +53,18 @@ class OverrideTests(pivot_fixture.IntelligenceFixture):
     def save(self, *changes, **kw):
         return svc.save_overrides(license_id=self.lic.pk, changes=list(changes), user=self.user, **kw)
 
+    def test_failure_after_links_are_written_rolls_every_row_back(self):
+        from unittest import mock
+        rows = (self.r1, self.r2)
+        before = ([self.links(r) for r in rows], ImportItemNameOverride.objects.count(), MappingChange.objects.count(),
+                  LicenseReplanRequest.objects.count(), ProductIntelAuditEvent.objects.count())
+        with mock.patch("apps.license.services.replan_requests.mark_license_replan_source_changed", side_effect=RuntimeError("queue down")):
+            with pytest.raises(RuntimeError), self.captureOnCommitCallbacks(execute=True) as callbacks:
+                self.save(*(self.change(r, self.olive) for r in rows))
+        assert not callbacks
+        assert ([self.links(r) for r in rows], ImportItemNameOverride.objects.count(), MappingChange.objects.count(),
+                LicenseReplanRequest.objects.count(), ProductIntelAuditEvent.objects.count()) == before
+
     def financials(self):
         ids = [self.lic.pk, self.other.pk]
         rows = list(LicenseImportItemsModel.objects.filter(license_id__in=ids).order_by("pk").values_list(

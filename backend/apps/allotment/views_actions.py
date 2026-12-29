@@ -1,13 +1,13 @@
 # allotment/views_actions.py
 import logging
 from datetime import datetime
-from decimal import Decimal, InvalidOperation, ROUND_DOWN, ROUND_UP
+from decimal import Decimal, InvalidOperation, ROUND_DOWN, ROUND_HALF_UP, ROUND_UP
 from io import BytesIO
 
 from django.conf import settings
 from django.db import transaction
 from django.db.models import Q, Count, Sum
-from django.http import HttpResponse
+from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404
 from reportlab.lib import colors
 from reportlab.lib.enums import TA_CENTER, TA_LEFT
@@ -18,13 +18,13 @@ from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, 
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import APIException, ValidationError
 from rest_framework.viewsets import ViewSet
 
 from apps.accounts.permissions import AllotmentPermission
 from apps.allotment.models import AllotmentModel, AllotmentItems
 from apps.core.utils.exceptions import api_error, _safe_int
-from apps.allotment.serializers import AllotmentSerializer
+from apps.allotment.serializers import AllotmentSerializer, detail_rows_prefetch
 from apps.license.models import LicenseImportItemsModel
 from apps.license.serializers import LicenseImportItemSerializer
 from apps.license.services.effective_cif_mode import effective_source_row_cif_available
@@ -146,15 +146,33 @@ class AllotmentActionViewSet(ViewSet):
             item_name_id=allotment.planning_target_item_id,
             is_active=True, is_deleted=False, is_cancelled=False,
         ).select_related('license', 'import_item'))
-        from apps.license.services.plan_lifecycle import resolve_plan_sion
-        resolutions = [resolve_plan_sion(plan) for plan in candidate_plans]
-        if any(resolution.status == 'AMBIGUOUS' for resolution in resolutions):
+        # One batched SION read for every candidate licence.  Mirrors
+        # plan_lifecycle.resolve_plan_sion (which costs one query per plan):
+        # no norm -> unresolved, several -> AMBIGUOUS, exactly one -> RESOLVED.
+        from apps.core.models import SionNormClassModel
+        norms_by_license = {}
+        license_ids = {plan.license_id for plan in candidate_plans if plan.import_item_id and plan.license_id and plan.item_name_id}
+        if license_ids:
+            for lid, norm_id, norm_class in SionNormClassModel.objects.filter(
+                export_item__license_id__in=license_ids,
+            ).order_by('id').values_list('export_item__license_id', 'id', 'norm_class'):
+                norms_by_license.setdefault(lid, []).append((norm_id, norm_class))
+        resolved_sion = {}  # plan id -> (status, sion_code)
+        for plan in candidate_plans:
+            norms = norms_by_license.get(plan.license_id, []) if plan.import_item_id and plan.license_id and plan.item_name_id else []
+            if not norms:
+                resolved_sion[plan.id] = ('UNRESOLVED', None)
+            elif len(norms) != 1:
+                resolved_sion[plan.id] = ('AMBIGUOUS', None)
+            else:
+                resolved_sion[plan.id] = ('RESOLVED', norms[0][1])
+        if any(status == 'AMBIGUOUS' for status, _code in resolved_sion.values()):
             return 'AMBIGUOUS_ACTIVE_PLAN', None, None
-        sions = {resolution.sion_code for resolution in resolutions if resolution.status == 'RESOLVED'}
+        sions = {code for status, code in resolved_sion.values() if status == 'RESOLVED'}
         if len(sions) != 1:
             return 'NO_ACTIVE_PLAN', None, None
         sion = next(iter(sions))
-        plans = LicenseItemPlan.objects.filter(id__in=[p.id for p, r in zip(candidate_plans, resolutions) if r.sion_code == sion])
+        plans = LicenseItemPlan.objects.filter(id__in=[p.id for p in candidate_plans if resolved_sion[p.id][1] == sion])
         # Multiple active rows for one complete allocation identity are not
         # "pick latest" candidates.  Route initialization must fail closed so
         # a repair can establish one current plan deliberately.
@@ -258,7 +276,7 @@ class AllotmentActionViewSet(ViewSet):
           on the plan line itself (comma-separated)
         """
         allotment = get_object_or_404(
-            AllotmentModel.objects.select_related('company', 'port', 'related_company', 'planning_target_item').prefetch_related('allotment_details__item__license__exporter'), pk=pk)
+            AllotmentModel.objects.select_related('company', 'port', 'related_company', 'planning_target_item').prefetch_related(detail_rows_prefetch()), pk=pk)
         # The response serializes this same prefetched request snapshot.  Seed
         # the model's derived totals from it so AllotmentSerializer does not
         # repeat three aggregate queries; never persist these values or reuse
@@ -562,6 +580,9 @@ class AllotmentActionViewSet(ViewSet):
         billed_no_boe_qty_map = billed_no_boe_qty_bulk_map(page_item_ids)
 
         # Serialize the data
+        # Without this map LicenseImportItemSerializer.get_boe_debited_quantity
+        # runs one aggregate per row (N+1); plan mode already supplies it.
+        from apps.license.services.balance_calculator import ItemBalanceCalculator as _BoeQtyCalc
         license_serializer = LicenseImportItemSerializer(
             paginated_items, many=True,
             context={
@@ -570,6 +591,7 @@ class AllotmentActionViewSet(ViewSet):
                 'plan_map': plan_map,
                 'billed_no_boe_map': billed_no_boe_map,
                 'billed_no_boe_qty_map': billed_no_boe_qty_map,
+                'boe_debited_quantity_map': _BoeQtyCalc.calculate_debited_quantity_for_items(page_item_ids),
             }
         )
         allotment_serializer = AllotmentSerializer(allotment, context={'request': request})
@@ -599,6 +621,13 @@ class AllotmentActionViewSet(ViewSet):
         individual_ids = individual_licence_ids(i.license_id for i in paginated_items)
         from apps.license.services.balance_calculator import ItemBalanceCalculator as _IBC
         live_qty_map = _IBC.calculate_available_quantity_for_items(paginated_items)
+        # Legacy (non-individual) licences resolve to the live licence-wide
+        # financial balance, so one batched read per page replaces the per-row
+        # ledger projection (which also computed an unused item balance).
+        from apps.license.services.balance_calculator import LicenseBalanceCalculator as _LBC_page
+        licence_balance_map = _LBC_page.calculate_financial_balance_for_licenses(
+            {i.license_id for i in paginated_items if i.license_id}
+        )
         for row, item in zip(available_items_data, paginated_items):
             live_qty = live_qty_map.get(item.id, item.available_quantity or Decimal('0.000'))
             status = plan_status_map.get(item.id)
@@ -610,11 +639,17 @@ class AllotmentActionViewSet(ViewSet):
             # The individual-CIF branch is keyed solely by this persisted
             # import row.  The supplied map is intentionally preserved as the
             # exact legacy expression for NULL/False licences.
-            effective_actual_cif = effective_source_row_cif_available(
-                licence=item.license,
-                item=item,
-                legacy_available=lambda item_id=item.id: available_value_map.get(item_id) or Decimal('0.00'),
-            )
+            if item.license_id in individual_ids:
+                # Seed the licence-wide balance the projection would otherwise
+                # query per row (request-local, never persisted).
+                item.license._effective_cif_license_balance = licence_balance_map.get(item.license_id, Decimal('0.00'))
+                effective_actual_cif = effective_source_row_cif_available(
+                    licence=item.license,
+                    item=item,
+                    legacy_available=lambda item_id=item.id: available_value_map.get(item_id) or Decimal('0.00'),
+                )
+            else:
+                effective_actual_cif = max(licence_balance_map.get(item.license_id, Decimal('0.00')), Decimal('0'))
             row['raw_available_cif'] = str(effective_actual_cif)
             row['source_row_id'] = item.pk
             row['authoritative_available_cif'] = str(effective_actual_cif)
@@ -1067,6 +1102,9 @@ class AllotmentActionViewSet(ViewSet):
         first = first[0] if isinstance(first, list) and first and isinstance(first[0], dict) else {}
         try:
             return self._allocate_items_atomic(request, pk=pk)
+        except (Http404, APIException):
+            # Missing allotment etc. are client errors (404/4xx), not 500s.
+            raise
         except Exception:
             logger.exception(
                 "Allocation failed",
@@ -1178,6 +1216,11 @@ class AllotmentActionViewSet(ViewSet):
                     'error': 'Quantity and CIF values must be valid numbers.',
                 })
                 continue
+
+            if cif_inr <= 0 and cif_fc > 0 and (allotment.exchange_rate or 0) > 0:
+                # The UI sends only cif_fc.  Derive INR with the same formula
+                # AllotmentModel.save() uses for the parent, not a stored 0.
+                cif_inr = (cif_fc * Decimal(str(allotment.exchange_rate))).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
             final_settlement_request = (
                 qty == remaining_requirement_qty
@@ -1566,11 +1609,9 @@ class AllotmentActionViewSet(ViewSet):
                 update_balance_values(source_item)
 
         # Refresh allotment to get updated balanced_quantity
-        allotment.refresh_from_db()
-
         # Serialize allotment data to return updated balance
-        from apps.allotment.serializers import AllotmentSerializer
-        allotment_data = AllotmentSerializer(allotment).data
+        from apps.allotment.serializers import AllotmentSerializer, load_allotment_for_response
+        allotment_data = AllotmentSerializer(load_allotment_for_response(allotment.pk)).data
 
         # A request is an atomic command, not a best-effort import.  Returning
         # an error after persisting only some rows makes retries double-debit
@@ -1674,6 +1715,10 @@ class AllotmentActionViewSet(ViewSet):
             }, status=status.HTTP_200_OK)
 
         except Exception as e:
+            # The error is swallowed into a 400, so the surrounding
+            # @transaction.atomic would otherwise COMMIT a half-finished delete
+            # (row gone, source balance/replan not refreshed).
+            transaction.set_rollback(True)
             return Response(
                 api_error('Failed to delete allotment item', e, __name__),
                 status=status.HTTP_400_BAD_REQUEST,

@@ -8,6 +8,41 @@ from apps.core.serializers.fields import IndianDateField
 from apps.license.serializers.license import PlanningOptionSerializer
 
 
+def detail_rows_prefetch():
+    """Prefetch for ``allotment_details`` so AllotmentItemSerializer is O(1) queries per page."""
+    from django.db.models import Prefetch
+    from apps.license.models import LicenseItemPlan
+    return Prefetch(
+        'allotment_details',
+        queryset=AllotmentItems.objects.select_related(
+            'item__hs_code', 'item__license__purchase_status', 'item__license__ownership__current_owner',
+            'item__license__balance', 'item__license__exporter', 'item__license__port',
+        ).prefetch_related(Prefetch(
+            'item__utilization_plans', queryset=LicenseItemPlan.objects.select_related('item_name'),
+        )),
+    )
+
+
+def load_allotment_for_response(pk):
+    """Fresh allotment with prefetched rows and totals derived from that same snapshot.
+
+    Re-reading (instead of refresh_from_db) matters: the derived totals are
+    cached_property values that refresh_from_db does not clear, so a reused
+    instance reports pre-write quantities.  Request-local, never persisted.
+    """
+    from decimal import Decimal
+    allotment = (
+        AllotmentModel.objects.select_related('company', 'port', 'related_company', 'planning_target_item')
+        .prefetch_related(detail_rows_prefetch()).get(pk=pk)
+    )
+    rows = list(allotment.allotment_details.all())
+    qty = sum((Decimal(str(r.qty or 0)) for r in rows), Decimal('0.000'))
+    allotment.__dict__['alloted_quantity'] = qty
+    allotment.__dict__['allotted_value'] = sum((Decimal(str(r.cif_fc or 0)) for r in rows), Decimal('0.00'))
+    allotment.__dict__['balanced_quantity'] = max(Decimal(str(allotment.required_quantity or 0)) - qty, Decimal('0.000'))
+    return allotment
+
+
 class ListProjectionDecimalField(serializers.DecimalField):
     """Serialize a list annotation exactly like the legacy model property.
 
@@ -313,6 +348,16 @@ class AllotmentSerializer(serializers.ModelSerializer):
             'related_company_name', 'display_label', 'allotment_details',
             'allotted_items_count', 'allocated_licenses_count'
         ]
+
+    def validate_required_quantity(self, value):
+        """An edit may not shrink the requirement below what is already allocated."""
+        # Unchanged value passes: a legacy over-allotted record must stay editable.
+        if (self.instance is not None and value is not None and value != self.instance.required_quantity
+                and value < self.instance.alloted_quantity):
+            raise serializers.ValidationError(
+                f"Required quantity cannot be less than the quantity already allotted ({self.instance.alloted_quantity})."
+            )
+        return value
 
     def create(self, validated_data):
         """Set default values for type and exchange_rate if not provided"""

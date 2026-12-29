@@ -34,3 +34,20 @@ def cap_violations(license_ids=None) -> list[dict]:
     out += [{"kind": "CIF", "license_id": lid, "group": "", "planned": c, "cap": licence_cif[lid]}
             for lid, c in planned_cif.items() if c > licence_cif[lid] + CIF_TOL]
     return out
+
+
+def debit_findings() -> dict:
+    """Read-only: plan lines whose live PLAN-basis allotment usage exceeds what is planned (`over_consumed`), and PLAN-basis
+    allotment lines whose (licence, target item) has no active plan (`orphan_debits`). Uses the enforcement's own status."""
+    from apps.allotment.models import AllotmentItems
+    from apps.license.services.plan_enforcement import plan_line_status_for_many
+
+    plans = list(LicenseItemPlan.objects.filter(is_active=True, is_deleted=False, is_cancelled=False).select_related("import_item"))
+    status = plan_line_status_for_many(plans)
+    over = [{"plan_id": p.pk, "license_id": p.license_id, "item_name_id": p.item_name_id, "planned": s["original_quantity"], "used": s["used_quantity"]}
+            for p in plans if (s := status.get(p.pk)) and s["used_quantity"] > s["original_quantity"] + QTY_TOL]
+    planned = {(p.license_id, p.item_name_id) for p in plans}
+    orphans = [{"allotment_item_id": a.pk, "license_id": a.item.license_id, "target_item_id": a.planning_target_item_id, "qty": a.qty}
+               for a in AllotmentItems.objects.filter(allocation_basis="PLAN").select_related("item")
+               if (a.item.license_id, a.planning_target_item_id) not in planned]
+    return {"over_consumed": over, "orphan_debits": orphans}

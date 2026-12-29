@@ -45,7 +45,16 @@ Local DB as found (re-synced by other sessions; figures are a snapshot): 4,396 a
 | G-5 | 1,319 active plans have planned qty > 0 with unit price 0 and planned CIF 0 (all rule-driven); 62 have zero qty and zero CIF. | OPEN — owner to confirm these are intentionally qty-only plans (a plan with quantity but no CIF cannot be capped by CIF). |
 | G-6 | Group-level cap check (`services/plan_cap_audit.py`, `manage.py audit_plan_group_caps`, read-only). Quantity cap = Σ quantity of the plan group (licence + HSN + description, `plan_group_key`, the same grouping the enforcement uses); CIF cap = Σ export-item CIF of the licence. Local DB: **0 quantity violations over 4,213 plan groups, 0 licences with planned CIF above export CIF.** The 427 line-level cases are anchored plans within their group cap, not over-plans. Test: `PlanGroupCapAuditTests` (anchor line < plan < group cap passes; group and CIF overshoot are both reported). | PASS (local DB snapshot) |
 
-Not run: BOE/allotment/billing vs plan debits, CIF INR, full 2,182-licence run (150-licence sample took 38 s; the full run was not repeated), pivot-vs-plan per product cell.
+
+### BOE / allotment debits against plans (local DB snapshot, read-only; `audit_plan_group_caps` now also prints these)
+| ID | Check | Result |
+|---|---|---|
+| H-1 | Plan lines whose live PLAN-basis allotment usage exceeds the planned qty (uses `plan_line_status_for_many`, whose `remaining` is floored at 0 and so hides the overshoot). | **34 of 4,396 lines on 33 licences (29 live, 4 expired); 33 also exceed planned CIF.** Examples: plan 75188 planned 0, used 66,203; plan 105208 planned 189.5, used 23,699; plan 33934 planned 31.8, used 21,893. 14 of these plans were re-saved on 2026-12-29, i.e. consistent with a **re-plan shrinking the plan below allotments already made** (plan rows are disposable projections; allotments persist). OPEN — owner/operations review; no data changed. |
+| H-2 | PLAN-basis allotment lines whose (licence, target item) has no active plan. | **22 of 89 lines, 157,183 qty, 20 licences (17 live, 3 expired); all 20 licences do have active plans, just not for that target item.** Same likely cause as H-1 (re-plan or re-mapping changed the plan's product set while the allotment kept the old target). OPEN — needs review; overlaps H-1 on only 3 licences. |
+| H-3 | BOE debit rows: 22,644, all with a licence line (0 without `sr_number`), **0 duplicate (BOE, line, qty, CIF) rows.** 11,739 debit rows sit on 993 licences that have no active plan (informational: unplanned/finished licences). | PASS (duplicates, missing source) |
+| H-4 | Tests: `PlanDebitAuditTests` (over-consumed line and orphan debit both reported, clean state reports none). | VERIFIED (8 passed in file) |
+
+Not run: BOE debit attribution to plan lines (BOE debits are not linked to plan rows by design), billed CIF vs plans, CIF INR, full 2,182-licence run (150-licence sample took 38 s; the full run was not repeated), pivot-vs-plan per product cell.
 
 ## Evidence
 `TEST_DB_NAME=test_lmanagement_recov`: `test_rule_auto_mapping.py` 18 passed (exit 0); with `test_parent_link_rule.py`,

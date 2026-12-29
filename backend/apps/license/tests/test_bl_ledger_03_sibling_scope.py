@@ -56,3 +56,19 @@ class PlanGroupCapAuditTests(Ledger03SiblingScopeTests):
         assert cap_violations() == []
         self._plan(self.a, "60", "6000")  # 210 > 200 and 11000 > licence export CIF 10000
         assert {(v["kind"], v["planned"], v["cap"]) for v in cap_violations()} == {("QTY", Decimal("210"), Decimal("200")), ("CIF", Decimal("11000"), Decimal("10000"))}
+
+
+class PlanDebitAuditTests(Ledger03SiblingScopeTests):
+    def test_over_consumed_plan_line_and_orphan_plan_debit_are_reported(self):
+        from apps.core.models import ItemNameModel
+        from apps.license.services.plan_cap_audit import debit_findings
+        planned_item, other_item = ItemNameModel.objects.create(name="PLANNED X"), ItemNameModel.objects.create(name="UNPLANNED Y")
+        plan = LicenseItemPlan.objects.create(license=self.license, import_item=self.a, item_name=planned_item, planned_quantity=Decimal("50"), planned_cif_fc=Decimal("500"),
+                                              baseline_used_quantity=Decimal("0"), baseline_used_cif_fc=Decimal("0"))
+        assert debit_findings() == {"over_consumed": [], "orphan_debits": []}
+        for item, target, qty in ((self.a, planned_item, "80"), (self.b, other_item, "10")):
+            AllotmentItems.objects.create(allotment=self.allotment, item=item, qty=Decimal(qty), cif_fc=Decimal("1"), cif_inr=Decimal("1"),
+                                          allocation_basis="PLAN", planning_target_item=target)
+        found = debit_findings()
+        assert [(r["plan_id"], r["planned"], r["used"]) for r in found["over_consumed"]] == [(plan.pk, Decimal("50"), Decimal("80"))]
+        assert [(r["target_item_id"], r["qty"]) for r in found["orphan_debits"]] == [(other_item.pk, Decimal("10"))]

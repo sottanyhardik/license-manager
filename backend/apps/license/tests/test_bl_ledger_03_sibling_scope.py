@@ -43,3 +43,16 @@ class Ledger03SiblingScopeTests(LicenseBalanceLedgerFixtureMixin, TestCase):
         status = plan_status_for(self.a)
         self.assertEqual(status["remaining_quantity"], Decimal("70"))
         self.assertEqual(status["remaining_cif_fc"], Decimal("7000"))
+
+
+class PlanGroupCapAuditTests(Ledger03SiblingScopeTests):
+    def _plan(self, item, qty, cif="0"):
+        return LicenseItemPlan.objects.create(license=self.license, import_item=item, planned_quantity=Decimal(qty), planned_cif_fc=Decimal(cif),
+                                              baseline_used_quantity=Decimal("0"), baseline_used_cif_fc=Decimal("0"))
+
+    def test_group_cap_is_the_group_quantity_not_the_anchor_line(self):
+        from apps.license.services.plan_cap_audit import cap_violations
+        self._plan(self.a, "150", "5000")  # a alone has 100, its group (a+b) has 200: allowed
+        assert cap_violations() == []
+        self._plan(self.a, "60", "6000")  # 210 > 200 and 11000 > licence export CIF 10000
+        assert {(v["kind"], v["planned"], v["cap"]) for v in cap_violations()} == {("QTY", Decimal("210"), Decimal("200")), ("CIF", Decimal("11000"), Decimal("10000"))}

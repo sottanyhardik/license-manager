@@ -66,6 +66,19 @@ def _positive_issue(issue):
     )
 
 
+def _latest_transfer_text(license_obj):
+    """Same text as `LicenseDetailsModel.latest_transfer`, read from the view's
+    `transfers_ordered` prefetch so it costs no query per licence."""
+    ordered = getattr(license_obj, "transfers_ordered", None)
+    if ordered is None:
+        return getattr(license_obj, "latest_transfer", None)
+    if ordered:
+        return ordered[0]
+    if license_obj.current_owner:
+        return f"Current Owner is {license_obj.current_owner.name}"
+    return "Data Not Found"
+
+
 def _merge_plan_cell(existing, candidate):
     """Coalesce plan lines targeting one canonical pivot identity.
 
@@ -562,6 +575,7 @@ class ItemPivotService:
                 unique_issues[(license_obj.id, issue.get("canonical_item_id"), issue.get("sion"), issue["type"])] = issue
             issues = list(unique_issues.values())
             group.setdefault("_licence_objects", []).append(license_obj)
+            latest_transfer = _latest_transfer_text(license_obj)
             group["licenses"].append({
                 "license_id": license_obj.id, "license_number": license_obj.license_number,
                 "expiry_date": license_obj.license_expiry_date.isoformat() if license_obj.license_expiry_date else None,
@@ -569,8 +583,8 @@ class ItemPivotService:
                 "purchase_status": {"id": purchase_status_id, "name": purchase_status_name},
                 "condition_available": bool(getattr(license_obj, "condition_sheet", None)),
                 "condition_sheet": getattr(license_obj, "condition_sheet", None),
-                "transfer_available": bool(getattr(license_obj, "latest_transfer", None)),
-                "latest_transfer": str(getattr(license_obj, "latest_transfer", "") or ""),
+                "transfer_available": bool(latest_transfer),
+                "latest_transfer": str(latest_transfer or ""),
                 "total_cif": _text(total_cif), "debited_cif": _text(debited_cif), "allotted_cif": _text(allotted_cif),
                 "planned_cif": _text(planned_cif), "balance_cif": _text(max(total_cif - debited_cif - allotted_cif, ZERO_CIF)), "items": cells,
                 "issues": issues, "issue_count": len(issues),

@@ -142,20 +142,20 @@ def _workbook_for_export():
 def _excel_categories_for_licence(workbook, number):
     """Return {hsn: {category}} for the licence's row in whichever sheet holds it.
 
-    The category sits in row 1 at the first column of its span; later columns of
+    Row 1 is the notification title; the category sits in row 2 at the first column of its span; later columns of
     the same span are blank, so the last non-empty header to the left applies.
     """
     for sheet in workbook.worksheets:
-        for row in sheet.iter_rows(min_row=3, max_col=2):
+        for row in sheet.iter_rows(min_row=4, max_col=2):
             if str(row[1].value) != number:
                 continue
             categories = {}
             current = None
             for col in range(10, sheet.max_column + 1):
-                header = sheet.cell(1, col).value
+                header = sheet.cell(2, col).value
                 if header:
                     current = header
-                if sheet.cell(2, col).value == "HSN CODE":
+                if sheet.cell(3, col).value == "HSN CODE":
                     hsn = sheet.cell(row[0].row, col).value
                     if hsn not in (None, ""):
                         categories.setdefault(str(hsn), set()).add(current)
@@ -176,7 +176,7 @@ def test_excel_export_places_each_line_under_its_category(a3627_licences):
 @pytest.mark.django_db
 def test_excel_export_uses_no_obsolete_labels(a3627_licences):
     workbook = _workbook_for_export()
-    headers = {str(c.value) for sheet in workbook.worksheets for c in sheet[1] if c.value}
+    headers = {str(c.value) for sheet in workbook.worksheets for c in sheet[2] if c.value}
     for obsolete in ("Aluminium Oxide", "Soda Ash", "Titanium Dioxide", "Wooden Sheets / Pallets", "BB-Board"):
         assert obsolete not in headers
 
@@ -230,13 +230,13 @@ def test_rutile_cell_carries_balance_cif_over_balance_qty(pivot_client, a3627_li
 def test_excel_rutile_block_has_unit_price_after_balance_qty(a3627_licences):
     workbook = _workbook_for_export()
     for sheet in workbook.worksheets:
-        rutile_cols = [c for c in range(10, sheet.max_column + 1) if sheet.cell(1, c).value == "RUTILE"]
+        rutile_cols = [c for c in range(10, sheet.max_column + 1) if sheet.cell(2, c).value == "RUTILE"]
         if not rutile_cols:
             continue
         start = rutile_cols[0]
-        labels = [sheet.cell(2, c).value for c in range(start, start + 14)]
-        assert labels[9] == "BALANCE QTY"
-        assert labels[10] == "UNIT PRICE"
+        labels = [sheet.cell(3, c).value for c in range(start, start + 5)]
+        assert labels[3] == "BALANCE QTY"
+        assert labels[4] == "UNIT PRICE"
         break
     else:
         raise AssertionError("no RUTILE block in the workbook")

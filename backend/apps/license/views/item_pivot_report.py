@@ -8,6 +8,7 @@ Similar to the GE DFIA report format.
 import hashlib
 import logging
 from collections import defaultdict
+from datetime import datetime
 from decimal import Decimal
 from typing import Dict, List, Any
 
@@ -560,6 +561,16 @@ class ItemPivotReportView(APIView):
         expiry_date_to = request.GET.get('expiry_date_to')      # YYYY-MM-DD
         purchase_status = request.GET.get('purchase_status')    # Comma-separated codes
         license_numbers = request.GET.get('license_numbers')    # Comma-separated; overrides all other filters
+
+        # Malformed filters are a client error, not a 500.
+        try:
+            for _d in (expiry_date_from, expiry_date_to):
+                if _d:
+                    datetime.strptime(_d, '%Y-%m-%d')
+            for _ids in (company_ids, exclude_company_ids):
+                [int(c) for c in (_ids or '').split(',') if c.strip()]
+        except ValueError:
+            return JsonResponse({'error': 'Invalid expiry date (YYYY-MM-DD) or company id filter.'}, status=400)
 
         # For Excel export, use streaming approach to avoid timeout
         if output_format == 'excel':

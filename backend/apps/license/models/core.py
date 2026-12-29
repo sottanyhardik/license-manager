@@ -1094,9 +1094,11 @@ class LicenseImportItemsModel(models.Model):
         # (zero) item CIF retains the authoritative live Financial Ledger
         # fallback; never use the denormalized LicenseBalance cache here.
         from apps.license.services.balance_calculator import ItemBalanceCalculator
+        license_balance = LicenseBalanceCalculator.calculate_financial_balance(self.license)
         if ItemBalanceCalculator.has_item_attributed_cif(self):
-            return ItemBalanceCalculator.calculate_item_attributed_balance(self)
-        return LicenseBalanceCalculator.calculate_financial_balance(self.license)
+            # D-A (owner 2026-11-20): never exceeds the licence balance.
+            return min(ItemBalanceCalculator.calculate_item_attributed_balance(self), license_balance)
+        return license_balance
 
     @cached_property
     def license_expiry(self) -> Optional[date]:

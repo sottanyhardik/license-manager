@@ -170,5 +170,10 @@ def requeue(job_id: int) -> J:
     return _move(job, J.PENDING, "requeued by operator")
 
 
+def save_progress(job_id: int, result: dict) -> bool:
+    """Persist partial step results of a RUNNING job (no state change). False if the job is no longer running."""
+    return bool(J.objects.filter(pk=job_id, status=J.RUNNING).update(result=result, updated_on=timezone.now()))
+
+
 def is_cancelled(job_id: int) -> bool:
     return J.objects.filter(pk=job_id, status=J.CANCELLED).exists()

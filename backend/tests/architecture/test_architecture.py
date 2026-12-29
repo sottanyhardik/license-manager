@@ -19,7 +19,8 @@ ALLOWED_EDGES = {
     ("accounting", "license"),  # E2E seed command creates licence fixtures (test_* DB only)
     ("accounting", "trade"),
     ("accounts", "core"),
-    ("automation", "accounts"),  # P5a: dashboard API reuses ReportPermission (read-only)
+    ("automation", "accounts"),
+    ("automation", "license"),  # P6: the licence pipeline calls existing license services (mapping rules, replan, reconciliation)  # P5a: dashboard API reuses ReportPermission (read-only)
     ("allotment", "accounts"),
     ("allotment", "bill_of_entry"),
     ("allotment", "core"),

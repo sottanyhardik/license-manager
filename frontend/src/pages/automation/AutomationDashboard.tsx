@@ -10,12 +10,16 @@ import api from "@/api/axios";
 import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { EmptyState, InlineError, LoadingState, StatusBadge, type Tone } from "@/components/shared";
+import { openAuthedFile } from "@/utils/documentDownload";
+import { toast } from "sonner";
 
 type Totals = Record<string, number>;
 type ByType = { job_type: string; total: number; pending: number; running: number; needs_human: number; failed: number; dead: number; succeeded: number; last_success_at: string | null };
 type HumanJob = { id: number; job_type: string; key: string; reason: string; prompt: string; waiting_since: string };
 type Failure = { id: number; job_type: string; key: string; status: string; attempts: number; max_attempts: number; last_error: string; updated_on: string };
-type Dashboard = { generated_at: string; totals: Totals; by_type: ByType[]; needs_human: HumanJob[]; recent_failures: Failure[]; last_success_at: string | null };
+type PipelineRow = { license_id: number; license_number: string; unmapped: number; blank_description: number; needs_verification: boolean; discrepancies: number; by_cause: Record<string, number>; finished_at: string | null };
+type Pipeline = { licences_checked: number; needs_verification: number; with_discrepancies: number; by_cause: Record<string, number>; exceptions: PipelineRow[] };
+type Dashboard = { generated_at: string; totals: Totals; by_type: ByType[]; needs_human: HumanJob[]; recent_failures: Failure[]; last_success_at: string | null; pipeline: Pipeline };
 type Counts = Record<"import" | "boe" | "allotment", { records: number; descriptions: number }>;
 
 const when = (iso: string | null) => (iso ? new Date(iso).toLocaleString() : "—");
@@ -111,6 +115,39 @@ export default function AutomationDashboard() {
                                         </tbody>
                                     </table>
                                 </div>
+                            )}
+                        </section>
+
+                        <section aria-label="Licence pipeline results" className="rounded-lg border border-border/70 bg-card p-4">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                                <h2 className="text-sm font-semibold">Licence pipeline results</h2>
+                                {d.pipeline.exceptions.length > 0 && (
+                                    <Button type="button" size="sm" variant="outline"
+                                        onClick={() => void openAuthedFile("automation/pipeline-report/", "licence-pipeline-exceptions.csv").catch(() => toast.error("Could not download the report"))}>
+                                        Download exceptions (CSV)
+                                    </Button>
+                                )}
+                            </div>
+                            {d.pipeline.licences_checked === 0 ? <EmptyState title="No licence has been checked yet" description="Run the licence pipeline (manage.py run_licence_pipeline) to see results here." /> : (
+                                <>
+                                    <p className="mt-1 text-sm">
+                                        <strong>{d.pipeline.licences_checked}</strong> licence(s) checked · <strong>{d.pipeline.needs_verification}</strong> with unmapped lines · <strong>{d.pipeline.with_discrepancies}</strong> with reconciliation discrepancies
+                                        {Object.keys(d.pipeline.by_cause).length > 0 && <> ({Object.entries(d.pipeline.by_cause).map(([k, n]) => `${k}: ${n}`).join(", ")})</>}
+                                    </p>
+                                    {d.pipeline.exceptions.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">No exceptions in the latest runs.</p> : (
+                                        <table className="mt-2 w-full text-sm">
+                                            <thead><tr className="text-left text-xs text-muted-foreground"><th className="py-1 pr-3">Licence</th><th className="pr-3">Unmapped</th><th className="pr-3">Blank desc.</th><th className="pr-3">Discrepancies</th><th>Checked</th></tr></thead>
+                                            <tbody>
+                                                {d.pipeline.exceptions.map((r) => (
+                                                    <tr key={r.license_id} className="border-t border-border/50 tabular-nums">
+                                                        <td className="py-1 pr-3 font-medium">{r.license_number}</td><td className="pr-3">{r.unmapped}</td><td className="pr-3">{r.blank_description}</td>
+                                                        <td className="pr-3">{r.discrepancies}{Object.keys(r.by_cause).length > 0 && ` (${Object.keys(r.by_cause).join(", ")})`}</td><td>{when(r.finished_at)}</td>
+                                                    </tr>
+                                                ))}
+                                            </tbody>
+                                        </table>
+                                    )}
+                                </>
                             )}
                         </section>
 

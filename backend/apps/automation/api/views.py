@@ -1,11 +1,13 @@
 """Read-only Automation Dashboard API (P5a)."""
 from django.db.models import Count, Max, Q
+from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.permissions import ReportPermission
 from apps.automation.models import AutomationJob as J
+from apps.automation.services import reports
 
 LIST_LIMIT = 20
 
@@ -34,4 +36,14 @@ class AutomationDashboardView(APIView):
             "needs_human": [dict(zip(("id", "job_type", "key", "reason", "prompt", "waiting_since"), row)) for row in needs_human],
             "recent_failures": failures,
             "last_success_at": J.objects.filter(status=J.SUCCEEDED).aggregate(m=Max("finished_at"))["m"],
+            "pipeline": reports.pipeline_summary(),
         })
+
+
+class PipelineReportCsvView(APIView):
+    permission_classes = [ReportPermission]
+
+    def get(self, request):
+        response = HttpResponse(reports.exceptions_csv(), content_type="text/csv; charset=utf-8")
+        response["Content-Disposition"] = 'attachment; filename="licence-pipeline-exceptions.csv"'
+        return response

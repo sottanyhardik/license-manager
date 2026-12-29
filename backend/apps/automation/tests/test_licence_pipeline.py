@@ -64,3 +64,15 @@ class CommandTests(ApprovalFixture):
         again = StringIO()
         call_command("run_licence_pipeline", self.lic.license_number, stdout=again)
         assert "(existing)" in again.getvalue() and "not runnable now" in again.getvalue()
+
+    def test_batch_mode_and_argument_check(self):
+        from io import StringIO
+
+        import pytest
+        from django.core.management import CommandError, call_command
+
+        out = StringIO()
+        call_command("run_licence_pipeline", "--active", "--limit", "1", stdout=out)
+        assert out.getvalue().count("job ") == 1 and "status=SUCCEEDED" in out.getvalue()
+        with pytest.raises(CommandError):
+            call_command("run_licence_pipeline")

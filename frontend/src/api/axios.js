@@ -52,6 +52,15 @@ api.interceptors.request.use((config) => {
 //     metadata endpoint.
 const _getInFlight = new Map(); // url -> Promise<axiosResponse>
 
+/** JSON with object keys sorted at every level, so equal params give equal keys regardless of depth/order. */
+export function stableStringify(value) {
+    return JSON.stringify(value, (_key, v) =>
+        v && typeof v === "object" && !Array.isArray(v)
+            ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, v[k]]))
+            : v,
+    );
+}
+
 const _origGet = api.get.bind(api);
 api.get = (url, config = {}) => {
     // Skip dedup if caller used signal/cancelToken (they want fine control).
@@ -60,10 +69,10 @@ api.get = (url, config = {}) => {
     }
     // Key includes the URL plus any params so paginated/filtered requests
     // don't share a single promise.
-    const paramKey = config.params
-        ? JSON.stringify(config.params, Object.keys(config.params).sort())
-        : "";
-    const key = `${url}|${paramKey}`;
+    // Recursively key-sorted: an array replacer in JSON.stringify is a whitelist applied at every
+    // depth, which dropped nested params and let different filters share one request.
+    const paramKey = config.params ? stableStringify(config.params) : "";
+    const key = `${url}|${config.responseType || ""}|${paramKey}`;
 
     let pending = _getInFlight.get(key);
     if (!pending) {

@@ -1983,7 +1983,10 @@ def update_balance(sender, instance, **kwargs):
         try:
             update_balance_values(instance)
         except Exception:
-            pass
+            import logging
+            logging.getLogger(__name__).exception(
+                "update_balance_values failed for import item %s", instance.pk
+            )
 
     try:
         transaction.on_commit(_job)

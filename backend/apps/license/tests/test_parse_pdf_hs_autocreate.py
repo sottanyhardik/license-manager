@@ -5,7 +5,6 @@ from django.contrib.auth import get_user_model
 
 from apps.accounts.permissions import LicensePermission
 from apps.core.models import HSCodeModel, PortModel, NotificationNumber, SchemeCode
-from apps.license.tests.conftest import SAMPLE_PDF_DATA
 
 User = get_user_model()
 

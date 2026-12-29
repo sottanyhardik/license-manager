@@ -17,6 +17,9 @@ Status: **IN PROGRESS**. Only the items marked VERIFIED were run; everything els
 | R-5 | `RULE_AUTO_LINK` still read in `signals.py:358,473` (documented OFF). | OPEN |
 | R-6 | E132 cheese rate $7.00 vs $5.50 differs by DB (`license.0086`); owner decision pending. | OWNER DECISION |
 
+| A-1 | Atomicity audit of `import_item_approval` (`approve`, `revoke`, `repoint`, `_apply_records`): one `transaction.atomic`, row locks in a fixed order (identity → approval → licences → records), optimistic `expected_version` / `expected_links` / workspace revision checks, idempotent `UNCHANGED` path (no new version/MappingChange), replan requests are durable rows coalesced per licence and published only `on_commit`. No defect found. Gap closed: no test pinned rollback — added `test_failure_after_the_links_are_written_rolls_the_whole_confirmation_back` (approval, links, MappingChange, version, replan request all rolled back; no on_commit callbacks). | VERIFIED (47 passed) |
+| A-2 | `repoint` relies on the caller's transaction (`select_for_update` raises outside one) — safe but undocumented by a test. Concurrent-approval behaviour is covered only by the version-conflict test, not a threaded test. | OPEN (low) |
+
 ## Evidence
 `TEST_DB_NAME=test_lmanagement_recov`: `test_rule_auto_mapping.py` 18 passed (exit 0); with `test_parent_link_rule.py`,
 `test_global_planning.py`, `test_classification_facade.py` the earlier run had 66 passed + 2 failing new-test constructions (since fixed, rerun of the first file only).

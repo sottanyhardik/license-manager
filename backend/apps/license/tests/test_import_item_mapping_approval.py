@@ -220,6 +220,18 @@ class ApprovalTests(ApprovalFixture):
         v = ImportItemMappingApprovalVersion.objects.get(version=2)
         assert v.item_id == self.olive.pk and v.previous_item_id == self.pko.pk and v.records == 3 and v.licences == 2 and v.mapping_change_id
 
+    def test_failure_after_the_links_are_written_rolls_the_whole_confirmation_back(self):
+        from apps.license.models import LicenseReplanRequest
+        before = (self.links(self.r1), ImportItemMappingApproval.objects.count(), MappingChange.objects.count(),
+                  LicenseReplanRequest.objects.count())
+        with mock.patch.object(ia, "_audit", side_effect=RuntimeError("audit store down")):
+            with pytest.raises(RuntimeError), self.captureOnCommitCallbacks(execute=True) as callbacks:
+                self.approve(self.pko)
+        assert not callbacks  # nothing is published (no replan, no cache drop) for a rolled-back change
+        assert (self.links(self.r1), ImportItemMappingApproval.objects.count(), MappingChange.objects.count(),
+                LicenseReplanRequest.objects.count()) == before
+        assert not ImportItemMappingApprovalVersion.objects.exists()
+
     def test_stale_version_is_a_concurrency_error(self):
         self.approve(self.pko)
         self.approve(self.olive)

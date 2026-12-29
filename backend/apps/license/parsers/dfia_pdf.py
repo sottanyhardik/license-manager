@@ -27,6 +27,8 @@ from urllib.parse import urljoin
 
 from pypdf import PdfReader
 
+from apps.license.parsers.licence_category import classify_licence_text
+
 _MIN_TEXT_CHARS = 800  # below this we treat the PDF as scanned
 
 # Hosts we will follow QR links to (defence in depth — we don't want a
@@ -1010,6 +1012,7 @@ def parse_dfia_pdf(source) -> dict[str, Any]:
 
     condition_sheet = _extract_condition_sheet(text)
     item_conditions = _parse_item_conditions(condition_sheet, items)
+    licence_category, category_evidence = classify_licence_text(raw_text)
 
     return {
         "license_number": license_number,
@@ -1033,4 +1036,6 @@ def parse_dfia_pdf(source) -> dict[str, Any]:
         "item_conditions": item_conditions,
         "is_ocr": used_ocr,
         "source_kind": source_kind,
+        "licence_category": licence_category,  # DFIA/MEIS/SEIS/OTHER/UNKNOWN — informational; UNKNOWN is never assumed
+        "category_evidence": category_evidence,
     }

@@ -14,6 +14,8 @@ from typing import Any
 
 from pypdf import PdfReader
 
+from apps.core.services.ocr import ocr_pdf_pages
+
 
 _BE_HEADER_RX = re.compile(r"^\s*(\d{6,10})\s+(\d{2}/\d{2}/\d{4})\s*$", re.MULTILINE)
 _IEC_RX = re.compile(r"\b(\d{10})\s*/\s*(\d{1,3})\b")
@@ -95,9 +97,26 @@ def _extract_address_block(page_text: str, company_name: str) -> str:
     return "\n".join(out).strip()
 
 
+def _source_bytes(source) -> bytes:
+    if isinstance(source, (bytes, bytearray)):
+        return bytes(source)
+    if hasattr(source, "read"):
+        source.seek(0)
+        data = source.read()
+        source.seek(0)
+        return data
+    with open(source, "rb") as fh:
+        return fh.read()
+
+
 def extract_pages(source) -> list[str]:
     reader = PdfReader(source)
-    return [(p.extract_text() or "") for p in reader.pages]
+    pages = [(p.extract_text() or "") for p in reader.pages]
+    if any(p.strip() for p in pages):
+        return pages
+    # A scanned BOE has no text layer: fall back to OCR (empty list when OCR tooling is unavailable).
+    ocr = ocr_pdf_pages(_source_bytes(source))
+    return ocr if any(p.strip() for p in ocr) else pages
 
 
 def parse_boe_pdf(source) -> dict[str, Any]:

@@ -17,7 +17,7 @@
 | F-F3 | P2 | AllotmentFormModal.tsx:215-235 | parseFloat money math (suggestion only; backend recomputes - unverified) | FIXED (uncommitted): exact BigInt decimal helper (utils/exactDecimal.ts, 5 tests); form suggestions no longer use float; no component test |
 | F-F5 | P3 | pages/Settings.tsx:204 | empty catch on roles fetch | OPEN -> T5 |
 | F-F9 | P3 | api axios GET dedupe key | nested params dropped from key -> possible wrong collapse | FIXED (uncommitted): recursive stable key + responseType in key; 4 tests, red on old code |
-| F-F10 | P3 | App.tsx | single error boundary, no per-route reset | OPEN |
+| F-F10 | P3 | App.tsx | single error boundary, no per-route reset | FIXED (uncommitted): ErrorBoundary resetKey + Try again; AdminLayout wraps page in a per-route boundary (nav survives, resets on navigation); 3 tests |
 | F-F14 | P3 | AllotmentAction.tsx:1138 | clipboard promise unhandled | OPEN -> T5 |
 | F-F14 | - | AllotmentAction.tsx:1138 | FALSE POSITIVE: .catch with toast already present | CLOSED |
 | F-F5 | P3 | Settings.tsx:204 | empty catch -> toast.error | FIXED (eslint+tsc clean) |

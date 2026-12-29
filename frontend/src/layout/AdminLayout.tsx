@@ -4,6 +4,7 @@ import { BarChart3, Boxes, FilePlus2, Receipt, type LucideIcon } from "lucide-re
 import { usePageTitle } from "../hooks/usePageTitle";
 import { useParsingStatus } from "@/context/ParsingStatusContext";
 import TopNav from "../components/TopNav";
+import ErrorBoundary from "../components/ErrorBoundary";
 import TaskFAB from "../components/TaskFAB";
 import ParsingStatusDisplay from "../components/ParsingStatusDisplay";
 import { cn } from "@/lib/utils";
@@ -53,7 +54,7 @@ export default function AdminLayout({ children }) {
                         aria-atomic="true"
                         className="visually-hidden"
                     />
-                    {children}
+                    <ErrorBoundary resetKey={pathname}>{children}</ErrorBoundary>
                 </div>
             </main>
 

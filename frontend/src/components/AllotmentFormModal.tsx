@@ -7,6 +7,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { AlertCircle, Building2, Check, DollarSign, FileText, Loader2, Package, ToggleRight, TriangleAlert, X } from "lucide-react";
+import { divRound, isPositiveDec, mulRound } from "@/utils/exactDecimal";
 
 export default function AllotmentFormModal({ show, onHide, allotmentId = null, mode = 'create', onSuccess, onSaveNavigate }) {
     const [formData, setFormData] = useState<Record<string, any>>({
@@ -209,60 +210,53 @@ export default function AllotmentFormModal({ show, onHide, allotmentId = null, m
             const updates: Record<string, any> = { [field]: value };
             const currentData: Record<string, any> = { ...prev, ...updates };
 
+            // Exact decimal helpers (no float): these are suggestions the user can still edit.
             // Auto-calculate cif_fc from unit_value_per_unit and required_quantity
             if ((field === "unit_value_per_unit" || field === "required_quantity" || field === "exchange_rate")
                 && currentData.unit_value_per_unit && currentData.required_quantity) {
-                const unitValue = parseFloat(currentData.unit_value_per_unit);
-                const requiredQty = parseFloat(currentData.required_quantity);
-                if (!isNaN(unitValue) && !isNaN(requiredQty) && requiredQty > 0) {
-                    updates.cif_fc = (unitValue * requiredQty).toFixed(2);
-                    currentData.cif_fc = updates.cif_fc;
+                if (isPositiveDec(currentData.required_quantity)) {
+                    const cifFc = mulRound(currentData.unit_value_per_unit, currentData.required_quantity, 2);
+                    if (cifFc !== null) {
+                        updates.cif_fc = cifFc;
+                        currentData.cif_fc = cifFc;
+                    }
                 }
             }
             // If cif_fc provided but unit_value not, calculate unit_value
             else if (field === "cif_fc" && currentData.cif_fc && currentData.required_quantity && !currentData.unit_value_per_unit) {
-                const cifFc = parseFloat(currentData.cif_fc);
-                const requiredQty = parseFloat(currentData.required_quantity);
-                if (!isNaN(cifFc) && !isNaN(requiredQty) && requiredQty > 0) {
-                    updates.unit_value_per_unit = (Math.ceil((cifFc / requiredQty) * 1000) / 1000).toFixed(3);
-                    currentData.unit_value_per_unit = updates.unit_value_per_unit;
+                const unit = divRound(currentData.cif_fc, currentData.required_quantity, 3, "ceil");
+                if (unit !== null) {
+                    updates.unit_value_per_unit = unit;
+                    currentData.unit_value_per_unit = unit;
                 }
             }
 
             // Calculate cif_fc from cif_inr and exchange_rate
             if ((field === "cif_inr" || field === "exchange_rate") && currentData.cif_inr && currentData.exchange_rate) {
-                const cifInr = parseFloat(currentData.cif_inr);
-                const exchangeRate = parseFloat(currentData.exchange_rate);
-                if (!isNaN(cifInr) && !isNaN(exchangeRate) && exchangeRate > 0) {
-                    updates.cif_fc = (cifInr / exchangeRate).toFixed(2);
-                    currentData.cif_fc = updates.cif_fc;
+                const cifFc = divRound(currentData.cif_inr, currentData.exchange_rate, 2, "half-up");
+                if (cifFc !== null) {
+                    updates.cif_fc = cifFc;
+                    currentData.cif_fc = cifFc;
 
                     // Also calculate unit_value_per_unit if we have required_quantity
                     if (currentData.required_quantity) {
-                        const requiredQty = parseFloat(currentData.required_quantity);
-                        if (!isNaN(requiredQty) && requiredQty > 0) {
-                            updates.unit_value_per_unit = (Math.ceil((parseFloat(updates.cif_fc) / requiredQty) * 1000) / 1000).toFixed(3);
-                        }
+                        const unit = divRound(cifFc, currentData.required_quantity, 3, "ceil");
+                        if (unit !== null) updates.unit_value_per_unit = unit;
                     }
                 }
             }
             // Calculate cif_inr from cif_fc and exchange_rate
             else if ((field === "cif_fc" || field === "exchange_rate") && currentData.cif_fc && currentData.exchange_rate) {
-                const cifFc = parseFloat(currentData.cif_fc);
-                const exchangeRate = parseFloat(currentData.exchange_rate);
-                if (!isNaN(cifFc) && !isNaN(exchangeRate) && exchangeRate > 0) {
-                    updates.cif_inr = (cifFc * exchangeRate).toFixed(2);
+                if (isPositiveDec(currentData.exchange_rate)) {
+                    const cifInr = mulRound(currentData.cif_fc, currentData.exchange_rate, 2);
+                    if (cifInr !== null) updates.cif_inr = cifInr;
                 }
             }
 
             // Calculate unit_value_per_unit from cif_fc and required_quantity
             if ((field === "cif_fc" || field === "required_quantity") && currentData.cif_fc && currentData.required_quantity) {
-                const cifFc = parseFloat(currentData.cif_fc);
-                const requiredQty = parseFloat(currentData.required_quantity);
-                if (!isNaN(cifFc) && !isNaN(requiredQty) && requiredQty > 0 &&
-                    (field === "cif_fc" || field === "required_quantity")) {
-                    updates.unit_value_per_unit = (Math.ceil((cifFc / requiredQty) * 1000) / 1000).toFixed(3);
-                }
+                const unit = divRound(currentData.cif_fc, currentData.required_quantity, 3, "ceil");
+                if (unit !== null) updates.unit_value_per_unit = unit;
             }
 
             return { ...prev, ...updates };

@@ -14,7 +14,7 @@
 | F-B15 | P3 | core/views/activity_log.py:27 | pagination disabled | FIXED (uncommitted): already capped (default 100, max 1000); added optional ?offset, bare list kept |
 | F-B18 | P3 | HTTP path | no request-ID middleware | FIXED (uncommitted): RequestIDMiddleware + X-Request-ID response header; log correlation not wired (no LOGGING config) |
 | F-F1 | P2 | frontend tokens in localStorage | XSS exposure; cookie move = backend change | RECOMMENDATION |
-| F-F3 | P2 | AllotmentFormModal.tsx:215-235 | parseFloat money math (suggestion only; backend recomputes - unverified) | OPEN |
+| F-F3 | P2 | AllotmentFormModal.tsx:215-235 | parseFloat money math (suggestion only; backend recomputes - unverified) | FIXED (uncommitted): exact BigInt decimal helper (utils/exactDecimal.ts, 5 tests); form suggestions no longer use float; no component test |
 | F-F5 | P3 | pages/Settings.tsx:204 | empty catch on roles fetch | OPEN -> T5 |
 | F-F9 | P3 | api axios GET dedupe key | nested params dropped from key -> possible wrong collapse | OPEN (verify callers) |
 | F-F10 | P3 | App.tsx | single error boundary, no per-route reset | OPEN |

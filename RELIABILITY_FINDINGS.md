@@ -13,19 +13,18 @@
 | F-B10-12 | P2 | license/tasks.py:109,171; core/sync/tasks.py | sync tasks: FIXED (time limits only; periodic + idempotent). license tasks: FIXED (uncommitted): limits 600/660, retry on OperationalError, ledger upload in one transaction (rolls back partial import)|
 | F-B15 | P3 | core/views/activity_log.py:27 | pagination disabled | FIXED (uncommitted): already capped (default 100, max 1000); added optional ?offset, bare list kept |
 | F-B18 | P3 | HTTP path | no request-ID middleware | FIXED (uncommitted): RequestIDMiddleware + X-Request-ID response header; log correlation not wired (no LOGGING config) |
+| F-B13, F-B14, F-B16, F-B17 | - | - | ids not present in this tracker or the audit output kept in the repo | NOT TRACKED: cannot be fixed without the original description |
 | F-F1 | P2 | frontend tokens in localStorage | XSS exposure; cookie move = backend change | RECOMMENDATION |
 | F-F3 | P2 | AllotmentFormModal.tsx:215-235 | parseFloat money math (suggestion only; backend recomputes - unverified) | FIXED (uncommitted): exact BigInt decimal helper (utils/exactDecimal.ts, 5 tests); form suggestions no longer use float; no component test |
-| F-F5 | P3 | pages/Settings.tsx:204 | empty catch on roles fetch | OPEN -> T5 |
 | F-F9 | P3 | api axios GET dedupe key | nested params dropped from key -> possible wrong collapse | FIXED (uncommitted): recursive stable key + responseType in key; 4 tests, red on old code |
 | F-F10 | P3 | App.tsx | single error boundary, no per-route reset | FIXED (uncommitted): ErrorBoundary resetKey + Try again; AdminLayout wraps page in a per-route boundary (nav survives, resets on navigation); 3 tests |
-| F-F14 | P3 | AllotmentAction.tsx:1138 | clipboard promise unhandled | OPEN -> T5 |
 | F-F14 | - | AllotmentAction.tsx:1138 | FALSE POSITIVE: .catch with toast already present | CLOSED |
 | F-F5 | P3 | Settings.tsx:204 | empty catch -> toast.error | FIXED (eslint+tsc clean) |
 | B-1 | P3 | test_output_item_persistence | stale: expected rule versions removed by migration 0087 | FIXED test, pass |
 | B-2 | P3 | test_product_matching_migrations | stale: table list lacked license_itempivotsnapshot (0088) | FIXED test, pass |
 | B-3 | P3 | test_masters_query_count | 41 seeded item names + 10 > page_size 50 | FIXED test (page_size 200), pass |
 | B-4 | P3 | 7 test files | unused imports (ruff F401) | FIXED |
-| B-5 | P2 | tests/architecture | ORM-writes-in-views ratchet fails | OPEN -> T9 |
+| B-5 | P2 | tests/architecture | ORM-writes-in-views ratchet fails | FIXED (d2ec0fbf, service extraction; baseline not raised) |
 
 Security audit (static; 0 P0 / 2 P1 / 9 P2 / 7 P3; the deployment and server-config folders were not readable by the guard hook and were not reviewed):
 - S-1 P1 db-tools.sh:27,30 + backend/setup/* hold literal DB passwords in git. Rotate; history not cleaned.

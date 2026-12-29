@@ -6,6 +6,7 @@ with detailed item-level balance information for each license.
 """
 
 from datetime import date, timedelta
+from apps.core.utils.exceptions import api_error
 from apps.core.constants import NULL_BALANCE_THRESHOLD
 from decimal import Decimal
 from typing import Dict, List, Any
@@ -55,9 +56,7 @@ class ExpiringLicensesReportView(APIView):
         try:
             report_data = self.generate_report(days, sion_norm, license_type)
         except Exception as e:
-            return JsonResponse({
-                'error': str(e)
-            }, status=500)
+            return JsonResponse(api_error('An internal error occurred.', e, __name__), status=500)
 
         if output_format == 'excel':
             return self.export_to_excel(report_data, days)
@@ -697,9 +696,7 @@ class ExpiringLicensesViewSet(viewsets.ViewSet):
             report_data = report_view.generate_report(days, sion_norm, license_type)
             return Response(report_data)
         except Exception as e:
-            return Response({
-                'error': str(e)
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response(api_error('An internal error occurred.', e, __name__), status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     @action(detail=False, methods=['get'])
     def export(self, request):
@@ -723,9 +720,7 @@ class ExpiringLicensesViewSet(viewsets.ViewSet):
             report_data = report_view.generate_report(days, sion_norm, license_type)
             return report_view.export_to_excel(report_data, days)
         except Exception as e:
-            return Response({
-                'error': str(e)
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response(api_error('An internal error occurred.', e, __name__), status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     @action(detail=False, methods=['get'])
     def summary(self, request):

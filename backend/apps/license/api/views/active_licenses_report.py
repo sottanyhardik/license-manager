@@ -6,6 +6,7 @@ with detailed item-level balance information for each license.
 """
 
 from datetime import date, timedelta
+from apps.core.utils.exceptions import api_error
 from apps.core.constants import NULL_BALANCE_THRESHOLD
 from decimal import Decimal
 from typing import Dict, List, Any
@@ -62,9 +63,7 @@ class ActiveLicensesReportView(APIView):
         try:
             report_data = self.generate_report(days, sion_norm, license_type)
         except Exception as e:
-            return JsonResponse({
-                'error': str(e)
-            }, status=500)
+            return JsonResponse(api_error('An internal error occurred.', e, __name__), status=500)
 
         if output_format == 'excel':
             return self.export_to_excel(report_data, days)

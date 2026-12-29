@@ -4,6 +4,7 @@ All figures come from the canonical Item Pivot engine via ``services.item_report
 """
 import logging
 from datetime import date
+from apps.core.utils.exceptions import api_error
 
 from django.core.exceptions import ValidationError
 from django.http import HttpResponse, JsonResponse
@@ -53,7 +54,7 @@ class ItemReportProductsView(_Base):
             return JsonResponse({"page": exc.messages}, status=400)
         except Exception as exc:  # same contract as the Item Report view
             logger.exception("Error generating product-wise item report")
-            return JsonResponse({"error": str(exc)}, status=500)
+            return JsonResponse(api_error('An internal error occurred.', exc, __name__), status=500)
 
 
 class ItemReportProductDrilldownView(_Base):
@@ -70,7 +71,7 @@ class ItemReportProductDrilldownView(_Base):
             data = service.build_drilldown(filters, key)
         except Exception as exc:
             logger.exception("Error generating product drill-down")
-            return JsonResponse({"error": str(exc)}, status=500)
+            return JsonResponse(api_error('An internal error occurred.', exc, __name__), status=500)
         if data is None:
             return JsonResponse({"key": "Product not found in this scope."}, status=404)
         return JsonResponse(data, safe=False)

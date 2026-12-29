@@ -10,6 +10,7 @@ report on planned/split utilization data.
 import logging
 
 from django.db.models import Prefetch
+from apps.core.utils.exceptions import api_error
 from django.http import JsonResponse, HttpResponse
 from rest_framework import viewsets
 from rest_framework.decorators import action
@@ -71,14 +72,14 @@ class PlannedReportView(APIView):
             report_data = self.generate_report(item_names, company_ids, exclude_company_ids, min_balance, min_avail_qty, license_status, is_restricted, purchase_status, product_description, hsn_code, norms, notification_numbers, expiry_date_from, expiry_date_to)
         except Exception as e:
             logger.exception("Error generating planned report")
-            return JsonResponse({'error': str(e)}, status=500)
+            return JsonResponse(api_error('An internal error occurred.', e, __name__), status=500)
 
         if output_format == 'excel':
             try:
                 return self.export_to_excel(report_data)
             except Exception as e:
                 logger.exception("Error exporting planned report to Excel")
-                return JsonResponse({'error': str(e)}, status=500)
+                return JsonResponse(api_error('An internal error occurred.', e, __name__), status=500)
 
         return JsonResponse(report_data, safe=False)
 

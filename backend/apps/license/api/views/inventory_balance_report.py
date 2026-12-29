@@ -12,6 +12,7 @@ For each item, it displays:
 """
 
 from decimal import Decimal
+from apps.core.utils.exceptions import api_error
 from typing import Dict, List, Any
 
 from django.conf import settings
@@ -63,9 +64,7 @@ class InventoryBalanceReportView(APIView):
                 'error': f'SION norm "{sion_norm}" not found'
             }, status=404)
         except Exception as e:
-            return JsonResponse({
-                'error': str(e)
-            }, status=500)
+            return JsonResponse(api_error('An internal error occurred.', e, __name__), status=500)
 
         # Return in requested format
         if output_format == 'excel':

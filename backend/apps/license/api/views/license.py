@@ -1,6 +1,7 @@
 # license/views/license.py
 import logging
 from decimal import Decimal
+from apps.core.utils.exceptions import api_error
 from apps.core.constants import NULL_BALANCE_THRESHOLD
 from django.db import transaction
 from django.utils import timezone
@@ -1289,7 +1290,7 @@ class LicenseDetailsViewSet(_LicenseDetailsViewSetBase):
         except Exception as e:
             logger.error(f"Error saving document for license {pk}: {str(e)}", exc_info=True)
             return Response(
-                {"error": f"Failed to save document: {str(e)}"},
+                api_error('Failed to save document', e, __name__),
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 

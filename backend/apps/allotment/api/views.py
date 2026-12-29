@@ -2,6 +2,7 @@
 import logging
 
 from django.db import transaction
+from apps.core.utils.exceptions import api_error
 from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -374,7 +375,7 @@ def copy_allotment(self, request, pk=None):
 
     except Exception as e:
         return Response(
-            {'error': str(e)},
+            api_error('An internal error occurred.', e, __name__),
             status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
 
@@ -401,7 +402,7 @@ def destroy_allotment(self, request, pk=None):
         )
     except Exception as e:
         return Response(
-            {'error': str(e)},
+            api_error('An internal error occurred.', e, __name__),
             status=status.HTTP_500_INTERNAL_SERVER_ERROR
         )
 

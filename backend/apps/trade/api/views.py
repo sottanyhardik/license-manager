@@ -1,6 +1,7 @@
 # trade/views.py
 
 from rest_framework.decorators import action
+from apps.core.utils.exceptions import api_error
 from rest_framework.response import Response
 from rest_framework import status
 from django.http import HttpResponse
@@ -443,7 +444,7 @@ class EnhancedLicenseTradeViewSet(LicenseTradeViewSet):
 
         except Exception as e:
             return Response(
-                {"error": f"Failed to generate PDF: {str(e)}"},
+                api_error('Failed to generate PDF', e, __name__),
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 
@@ -485,7 +486,7 @@ class EnhancedLicenseTradeViewSet(LicenseTradeViewSet):
 
         except Exception as e:
             return Response(
-                {"error": f"Failed to generate PDF: {str(e)}"},
+                api_error('Failed to generate PDF', e, __name__),
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR
             )
 

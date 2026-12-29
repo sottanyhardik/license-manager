@@ -8,6 +8,7 @@ Provides inventory balance reports by SION norm with:
 """
 
 from rest_framework import viewsets, status
+from apps.core.utils.exceptions import api_error
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from apps.accounts.permissions import ReportPermission
@@ -96,9 +97,7 @@ class InventoryBalanceViewSet(viewsets.ViewSet):
                 'error': f'SION norm "{sion_norm}" not found'
             }, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
-            return Response({
-                'error': str(e)
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response(api_error('An internal error occurred.', e, __name__), status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     @action(detail=True, methods=['get'])
     def export(self, request, pk=None):
@@ -127,9 +126,7 @@ class InventoryBalanceViewSet(viewsets.ViewSet):
                 'error': f'SION norm "{sion_norm}" not found'
             }, status=status.HTTP_404_NOT_FOUND)
         except Exception as e:
-            return Response({
-                'error': str(e)
-            }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+            return Response(api_error('An internal error occurred.', e, __name__), status=status.HTTP_500_INTERNAL_SERVER_ERROR)
 
     @action(detail=False, methods=['get'])
     def summary(self, request):

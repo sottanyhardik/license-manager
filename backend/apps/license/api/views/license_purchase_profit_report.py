@@ -33,6 +33,7 @@ GET parameters:
 import functools
 import logging
 from datetime import datetime
+from apps.core.utils.exceptions import api_error
 from io import BytesIO
 from typing import Any, Dict, List, Optional
 
@@ -178,7 +179,7 @@ class LicensePurchaseProfitReportView(APIView):
             )
         except Exception as e:
             logger.exception("Error generating License Purchase & Profit Report")
-            return JsonResponse({'error': str(e)}, status=500)
+            return JsonResponse(api_error('An internal error occurred.', e, __name__), status=500)
 
         if output_format == 'excel':
             try:
@@ -188,7 +189,7 @@ class LicensePurchaseProfitReportView(APIView):
                 )
             except Exception as e:
                 logger.exception("Error exporting License Purchase & Profit Report to Excel")
-                return JsonResponse({'error': str(e)}, status=500)
+                return JsonResponse(api_error('An internal error occurred.', e, __name__), status=500)
 
         if output_format == 'pdf':
             try:
@@ -198,7 +199,7 @@ class LicensePurchaseProfitReportView(APIView):
                 )
             except Exception as e:
                 logger.exception("Error exporting License Purchase & Profit Report to PDF")
-                return JsonResponse({'error': str(e)}, status=500)
+                return JsonResponse(api_error('An internal error occurred.', e, __name__), status=500)
 
         return JsonResponse(report_data, safe=False)
 

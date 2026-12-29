@@ -492,7 +492,6 @@ class LicenseActionViewSet(ViewSet):
                 {
                     'success': False,
                     'error': 'Unexpected error fetching ownership',
-                    'detail': str(e),
                 },
                 status=status.HTTP_500_INTERNAL_SERVER_ERROR,
             )

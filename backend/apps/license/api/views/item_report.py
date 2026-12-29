@@ -4,6 +4,7 @@ Item Report - List all License Import Items with filters and inline editing supp
 
 import logging
 from decimal import Decimal
+from apps.core.utils.exceptions import api_error
 
 from django.core.exceptions import ValidationError
 
@@ -127,7 +128,7 @@ class ItemReportView(APIView):
                 prepare_wpc_report(report_data)
         except Exception as e:
             logger.exception("Error generating item report")
-            return JsonResponse({'error': str(e)}, status=500)
+            return JsonResponse(api_error('An internal error occurred.', e, __name__), status=500)
 
         if output_format == 'excel':
             try:
@@ -137,7 +138,7 @@ class ItemReportView(APIView):
                 return self.export_to_excel(report_data)
             except Exception as e:
                 logger.exception("Error exporting item report to Excel")
-                return JsonResponse({'error': str(e)}, status=500)
+                return JsonResponse(api_error('An internal error occurred.', e, __name__), status=500)
 
         return JsonResponse(apply_report_page(report_data, "items", pagination), safe=False)
 

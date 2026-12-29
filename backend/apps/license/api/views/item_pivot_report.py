@@ -12,6 +12,7 @@ name is re-exported here so existing imports / patches keep working.
 import hashlib
 import logging
 from collections import defaultdict  # noqa: F401  re-export: facade module, names consumed via old view-module path/patches
+from apps.core.utils.exceptions import api_error
 from decimal import Decimal  # noqa: F401  re-export: facade module, names consumed via old view-module path/patches
 from typing import Dict, List, Any  # noqa: F401  re-export: facade module, names consumed via old view-module path/patches
 
@@ -115,9 +116,7 @@ class ItemPivotReportView(ItemPivotGenerateMixin, ItemPivotRowMixin, ItemPivotEx
                 return self.export_to_excel_streaming(days, sion_norm, company_ids, exclude_company_ids, min_balance, license_status, expiry_date_from, expiry_date_to, purchase_status, license_numbers=license_numbers)
             except Exception as e:
                 logger.exception("Error exporting item pivot report to Excel")
-                return JsonResponse({
-                    'error': str(e)
-                }, status=500)
+                return JsonResponse(api_error('An internal error occurred.', e, __name__), status=500)
 
         # The pivot is a large, read-only DTO and may take several seconds to
         # calculate.  Cache by the complete normalized request so repeated tab
@@ -138,9 +137,7 @@ class ItemPivotReportView(ItemPivotGenerateMixin, ItemPivotRowMixin, ItemPivotEx
                                                license_status, expiry_date_from, expiry_date_to, purchase_status,
                                                license_numbers=license_numbers)
         except Exception as e:
-            return JsonResponse({
-                'error': str(e)
-            }, status=500)
+            return JsonResponse(api_error('An internal error occurred.', e, __name__), status=500)
 
         cache.set(cache_key, report_data, timeout=300)
         return JsonResponse(report_data, safe=False)
@@ -202,7 +199,7 @@ class ItemPivotViewSet(ItemPivotItemNameMappingMixin, ItemPivotMappingChangeMixi
             return Response(result)
         except Exception as e:
             logger.exception("Error generating item pivot report")
-            return Response({"error": str(e)}, status=500)
+            return Response(api_error('An internal error occurred.', e, __name__), status=500)
 
     @action(detail=False, methods=['get'], url_path='task-status/(?P<task_id>[^/.]+)')
     def task_status(self, request, task_id=None):

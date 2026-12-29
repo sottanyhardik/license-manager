@@ -152,9 +152,12 @@ class EntitlementPlanningService:
         items = list(licence.import_license.select_related("hs_code").prefetch_related("items")
                      .order_by("serial_number", "pk"))
 
+        from apps.license.services.balance_calculator import LicenseBalanceCalculator
+        # Same capped licence balance the rule engine and rule auto-mapping use (never None / 0).
+        balance = max(LicenseBalanceCalculator.calculate_financial_balance_for_licenses([licence.pk]).get(licence.pk, Decimal("0")), Decimal("0"))
         matched: dict[int, list] = {rule.pk: [] for rule in rules}
         for item in items:
-            context = _item_context(item, None)
+            context = _item_context(item, balance)
             for rule in rules:
                 try:
                     hit = evaluate_expression(rule.expression or {}, context)

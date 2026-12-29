@@ -12,8 +12,8 @@ Status: **IN PROGRESS**. Only the items marked VERIFIED were run; everything els
 |---|---|---|
 | R-1 | `rule_auto_mapping._matching_rule` evaluated rule conditions with licence balance **0** (planning uses the real capped balance) — mapping and planning could disagree on any `license_balance_cif` rule. | FIXED, VERIFIED |
 | R-2 | Rules of **different SIONs** were ranked by one global `priority`; a rule from SION A could win over SION B on a multi-SION licence. Now first match per SION; differing targets across SIONs = ambiguous, counted as a conflict, nothing written. | FIXED, VERIFIED |
-| R-3 | Facade is consumed only by Item Pivot; planning/attribution call `load_source_identities` directly (same identity source, but `classify_product` product group is pivot-only). | OPEN |
-| R-4 | `entitlement_planning_service.py:157` passes `None` as licence balance to `_item_context`. | OPEN (verify intent) |
+| R-3 | Facade is consumed only by Item Pivot. Analysis: every identity consumer (planning groups, attribution, pivot) already calls the one `load_source_identities`; `classify_product` (product group) has no planning consumer. No competing engine. Pinned by `test_product_group_classification_has_one_entry_point` (only the facade may call `classify_product`). | RESOLVED, VERIFIED |
+| R-4 | `entitlement_planning_service._groups` passed `None` as licence balance to `_item_context`; now the same capped financial balance as the rule engine. No dedicated test for a balance-conditioned rule here. | FIXED, existing tests pass |
 | R-5 | `RULE_AUTO_LINK` still read in `signals.py:358,473` (documented OFF). | OPEN |
 | R-6 | E132 cheese rate $7.00 vs $5.50 differs by DB (`license.0086`); owner decision pending. | OWNER DECISION |
 
@@ -23,4 +23,4 @@ Status: **IN PROGRESS**. Only the items marked VERIFIED were run; everything els
 Not run: full backend gate, frontend gates, perf, Celery reliability, red-team review.
 
 ## Next
-R-4, then R-3 (route planning through the facade), then mapping-confirmation atomicity audit (`import_item_approval.py`).
+R-4/R-3 done (42 passed, exit 0: entitlement, apply-targets, facade, architecture). Next: mapping-confirmation atomicity audit (`import_item_approval.py`).

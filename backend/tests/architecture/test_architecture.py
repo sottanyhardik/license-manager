@@ -175,6 +175,19 @@ def test_single_balance_engine():
     assert not bad, "Balance math must live in apps/license/services/:\n" + "\n".join(bad)
 
 
+def test_product_group_classification_has_one_entry_point():
+    """Mapping, planning and Item Pivot share one product-group answer: only the facade may call classify_product."""
+    allowed = {"classification_facade.py", "product_classification.py"}
+    bad = []
+    for rel, tree in _modules():
+        if rel.name in allowed:
+            continue
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and getattr(node.func, "id", getattr(node.func, "attr", "")) == "classify_product":
+                bad.append(f"{rel}:{node.lineno}")
+    assert not bad, "Use classification_facade.product_group(), not classify_product():\n" + "\n".join(bad)
+
+
 # ---------------------------------------------------------------------------
 # Extended rules (shrink-only ratchets). Baselines dated 2026-11-16.
 # Keys use (app, module basename), never the full path, so file moves and

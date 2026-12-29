@@ -56,6 +56,26 @@ Local DB as found (re-synced by other sessions; figures are a snapshot): 4,396 a
 
 Not run: BOE debit attribution to plan lines (BOE debits are not linked to plan rows by design), billed CIF vs plans, CIF INR, full 2,182-licence run (150-licence sample took 38 s; the full run was not repeated), pivot-vs-plan per product cell.
 
+### Full cross-surface run (2026-12-29, local DB snapshot, `audit_cross_surface_reconciliation`, exit 0, 8 min 41 s, rolled back)
+2,258 licences, 27,618 import items, 18,266 pivot cells, **3,312 discrepancies** (baseline 2026-11-20: 2,182 licences, 4,831). The raw JSON was in `/tmp` and was lost with a session restart; the figures below are from the run's printed summary.
+
+| Root cause | Now | Baseline | Reading |
+|---|---|---|---|
+| RC4 Item Report stored available value | 0 | 3,055 | gone (fixed after D-A) |
+| RC3 Import Items tab stored columns | 2,469 (balance_qty 2,107; allotted_cif 166; allotted_qty 169; debited_qty 15; debited_cif 11; balance_cif 1) | 973 | **up 2.5×**. balance_qty sizes: <1: 119, 1–100: 1,815, 100–10,000: 9, ≥10,000: 164. The 1–100 band is the whole-unit display floor (D-F, still undecided); the 164 ≥10,000 are real stale stored values. |
+| RC11 / RC12 import vs export CIF | 639 / 84 | 632 / 80 | unchanged class (data shape), owner-approved |
+| RC7 filter scope | 82 | 69 | NULL `purchase_status` licences missing from the pivot |
+| RC2 / RC8 | 11 / 11 | 11 / 11 | unchanged, legitimate and unlabelled |
+| **RC9 pivot licence row vs Σ item cells** | **16 licences (allotted_cif only; Δ 665,624)** | **0** | **NEW since baseline** |
+
+Item Pivot vs canonical engine on the licence-level totals: no new defect; the pivot's item cells are the only new gap (RC9).
+
+| ID | Finding | State |
+|---|---|---|
+| I-1 | **RC9 (new, 16 licences: 0311004902, 0311020049, 0311020834, 0311021410, 0311021572, 0311021950, 0311022073/4, 0311023048, 0311027755, 5211010506/1748/6747/6983/7930/8539).** The licence-level pivot row shows `allotted_cif` > 0 while Σ item cells show 0.00. In 0311021410 the licence figure (75,616.20) equals exactly one allotment item (AI 8532, DWP, E5); every allotment item on these licences is type AT, basis ACTUAL, linked to one BOE (M2M), with no planning target. So the licence engine still treats that allotment as outstanding while the cells exclude BOE-linked allotments. Pivot changes of 2026-12-22/23 (several marked BUSINESS-RULE CHANGE) landed after the baseline's RC9 = 0. Cause not yet isolated (the probe of the BOE rows / formal allocations for AI 8532 was interrupted). | OPEN — real mapping/pivot gap; needs the BOE-row and `BOEAllotmentAllocation` check for AI 8532, then `cif-balance-auditor` review |
+| I-2 | RC3 grew from 973 to 2,469 and 164 licences have ≥10,000-unit stale `balance_qty`. Stored columns are refreshed by the balance task, which was changed on 2026-12 (`3dae83a7`: deactivate-only for `is_active`), and the local DB is re-synced by other sessions, so this may be snapshot staleness rather than a regression. Not isolated. | OPEN — rerun `update_all_license_balances` equivalent on a copy and re-measure |
+| I-3 | Process note: my 60 s pending-count cache (`f03a0e36`) made `test_operational_confirmation` read a stale count; I had not run that suite. A peer session fixed the test (`85fee775`). The cache is Redis-backed, so it persists across test runs. | CLOSED (fixed by peer); I should have run the dependent suites |
+
 ## Evidence
 `TEST_DB_NAME=test_lmanagement_recov`: `test_rule_auto_mapping.py` 18 passed (exit 0); with `test_parent_link_rule.py`,
 `test_global_planning.py`, `test_classification_facade.py` the earlier run had 66 passed + 2 failing new-test constructions (since fixed, rerun of the first file only).

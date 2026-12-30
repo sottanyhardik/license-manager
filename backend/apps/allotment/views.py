@@ -162,7 +162,8 @@ AllotmentViewSet = add_grouped_export_action(AllotmentViewSet)
 AllotmentViewSet.permission_classes = [AllotmentPermission]
 AllotmentViewSet.filterset_class = AllotmentFilterSet
 AllotmentViewSet.filter_backends = [DjangoFilterBackend, CombinedFilterBackend, EnhancedSearchFilter, AdvancedOrderingFilter]
-AllotmentViewSet.search_fields = ['item_name', 'company__name', 'invoice', 'bl_detail', 'port__name']
+AllotmentViewSet.search_fields = ['item_name', 'company__name', 'invoice', 'bl_detail', 'port__name',
+                                'allotment_details__item__license__license_number']
 AllotmentViewSet.ordering_fields = ['estimated_arrival_date', 'modified_on', 'company__name', 'item_name']
 
 # Add default filters and performance optimizations
@@ -378,6 +379,12 @@ def destroy_allotment(self, request, pk=None):
     try:
         # Get object directly from model without filters
         allotment = AllotmentModel.objects.get(pk=pk)
+        # Deleting would silently drop the M2M link and orphan the BOE's debit.
+        if allotment.bill_of_entry.exists():
+            return Response(
+                {'error': 'Allotment is linked to a Bill of Entry; unlink the BOE before deleting.'},
+                status=status.HTTP_400_BAD_REQUEST
+            )
         allotment.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
     except AllotmentModel.DoesNotExist:

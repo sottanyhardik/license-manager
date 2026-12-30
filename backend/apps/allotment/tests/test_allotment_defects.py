@@ -95,3 +95,29 @@ def test_multi_row_request_cannot_exceed_requirement(api, company):
     ]}, format="json")
     assert response.status_code == 400
     assert not AllotmentItems.objects.filter(allotment=allotment).exists()  # all-or-nothing
+
+
+def test_search_box_finds_allotment_by_licence_number(api, company):
+    allotment = make_allotment(company, 1)
+    number = allotment.allotment_details.get().item.license.license_number
+    found = api.get("/api/allotments/", {"search": number}).data
+    ids = [r["id"] for r in (found["results"] if isinstance(found, dict) else found)]
+    assert allotment.id in ids
+    miss = api.get("/api/allotments/", {"search": "NO-SUCH-LICENCE"}).data
+    assert not (miss["results"] if isinstance(miss, dict) else miss)
+
+
+def test_delete_blocked_when_linked_to_a_bill_of_entry(api, company):
+    from apps.bill_of_entry.models import BillOfEntryModel
+    from apps.core.models import PortModel
+    from apps.allotment.models import AllotmentModel
+
+    allotment = make_allotment(company, 0)
+    port = PortModel.objects.create(name="Del Port", code="DLP1")
+    boe = BillOfEntryModel.objects.create(company=company, port=port, bill_of_entry_number="BOE-DEL-1")
+    boe.allotment.add(allotment)
+    response = api.delete(f"/api/allotments/{allotment.id}/")
+    assert response.status_code == 400
+    assert AllotmentModel.objects.filter(pk=allotment.pk).exists()
+    boe.allotment.clear()
+    assert api.delete(f"/api/allotments/{allotment.id}/").status_code == 204

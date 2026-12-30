@@ -228,7 +228,8 @@ class TestCanonicalAllocationScenarios:
 
     def test_16_pair_mismatch_rejected(self, api, company):
         item, target = source(company, "16"), allotment(company)
-        response = allocate(api, target, item.pk, "10", "99.99")
+        # Pair tolerance is +/-0.01 (d89d9d91); 99.98 vs 10 x 10.00 is outside it.
+        response = allocate(api, target, item.pk, "10", "99.98")
         assert response.status_code == 400 and response.data["errors"][0]["code"] == "ALLOCATION_PAIR_MISMATCH"
 
     def test_17_large_batch(self, api, company):

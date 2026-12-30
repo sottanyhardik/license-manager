@@ -647,3 +647,25 @@ def test_item_report_min_avail_qty_filters_on_live_quantity(report_viewer_client
     rows = report_viewer_client.get(REPORT_URL, {"min_balance": 0, "min_avail_qty": 10}).json()["items"]
     assert [r["id"] for r in rows] == [item.id]
     assert report_viewer_client.get(REPORT_URL, {"min_balance": 0, "min_avail_qty": 61}).json()["items"] == []
+
+
+def test_item_report_available_balance_total_is_licence_balance_once(report_viewer_client, item_report_masters):
+    """Owner decision: Available Balance totals sum the LICENCE balance once per
+    licence (not the first item's value), in the API field and the Excel total."""
+    from io import BytesIO
+
+    from openpyxl import load_workbook
+
+    lic = _make_license("ITEM-REPORT-TOTAL-ONCE", item_report_masters["parle"])
+    _credit(lic, "500.00")
+    for serial in (1, 2):
+        _make_import_item(lic, item_report_masters["hs_code"], serial=serial, cif_fc=Decimal("100.00"))
+
+    data = report_viewer_client.get(REPORT_URL, {"min_balance": 0}).json()
+    rows = [i for i in data["items"] if i["license_number"] == lic.license_number]
+    assert len(rows) == 2
+    assert all(r["license_running_balance"] == pytest.approx(500.0) for r in rows)
+
+    response = report_viewer_client.get(REPORT_URL, {"min_balance": 0, "format": "excel"})
+    ws = load_workbook(BytesIO(response.content), data_only=True)["Item Report"]
+    assert ws.cell(row=ws.max_row, column=14).value == pytest.approx(500.0)

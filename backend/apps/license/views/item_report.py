@@ -428,6 +428,8 @@ class ItemReportView(APIView):
                 'available_balance': available_balance,
                 'unit_price': unit_price,
                 'balance_cif': float(live_balance_by_license.get(item.license_id, Decimal('0'))),
+                # Licence-level value summed once per licence in totals (owner decision).
+                'license_running_balance': float(max(live_balance_by_license.get(item.license_id, Decimal('0')), Decimal('0'))),
                 'is_restricted': item.is_restricted,
                 'condition_type': item.condition_type or '',
                 'notes': item.license.balance_report_notes or '',
@@ -696,7 +698,7 @@ class ItemReportView(APIView):
         total_planned_cif = sum(item.get('planned_cif') or 0 for item in items)
         unique_license_balances = {}
         for item in items:
-            unique_license_balances.setdefault(item['license_id'], item['available_balance'])
+            unique_license_balances.setdefault(item['license_id'], item['license_running_balance'])
         total_available_balance = sum(unique_license_balances.values())
 
         totals_row = current_row

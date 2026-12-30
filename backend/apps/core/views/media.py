@@ -50,6 +50,7 @@ def _required_read_roles(rel_path):
     - ``trade/...``             -> ``LicenseTrade`` (purchase invoice copy)
     - ``license_purchases/...`` -> ``LicensePurchase`` (invoice copy)
     - ``companies/...``         -> ``CompanyModel`` (logo/signature/stamp)
+    - ``tl/...``, ``exports/...`` -> licence read roles (no owning row)
 
     Returns ``None`` when ``rel_path`` doesn't fall under one of those
     prefixes (e.g. unrelated application assets) — those keep the original
@@ -95,6 +96,12 @@ def _required_read_roles(rel_path):
         ).exists():
             return []
         return CompanyPermission.required_roles_for_read
+
+    # Transfer letters and generated exports have no owning row to look up, so
+    # they follow the licence read roles (owner decision). Other prefixes
+    # (avatars/, entity_*/) stay open to any authenticated user.
+    if rel_path.startswith(("tl/", "exports/")):
+        return LicensePermission.required_roles_for_read
 
     return None
 

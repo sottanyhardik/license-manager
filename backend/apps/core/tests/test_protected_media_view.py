@@ -382,3 +382,24 @@ class TestRegressionScopeBeyondTheOriginalLicense:
         allowed_client = _client_for(allowed_user)
         _assert_get_status(allowed_client, f"/api/media/{rel_old}", 200)
         _assert_get_status(allowed_client, f"/api/media/{rel_recent}", 200)
+
+
+class TestTransferLetterAndExportFolders:
+    """tl/ and exports/ follow the licence read roles; other folders stay open."""
+
+    @pytest.mark.parametrize("rel", ["tl/letter.pdf", "exports/report.xlsx"])
+    def test_user_without_licence_role_is_blocked(self, dev_media, rel):
+        _write(dev_media, rel)
+        client = _client_for(_make_user("no_role_" + rel[:2]))
+        _assert_get_status(client, f"/api/media/{rel}", 404)
+
+    @pytest.mark.parametrize("rel", ["tl/letter.pdf", "exports/report.xlsx"])
+    def test_licence_viewer_can_read(self, dev_media, rel):
+        _write(dev_media, rel)
+        client = _client_for(_make_user("viewer_" + rel[:2], roles=["LICENSE_VIEWER"]))
+        _assert_get_status(client, f"/api/media/{rel}", 200)
+
+    def test_avatars_stay_open_to_any_authenticated_user(self, dev_media):
+        _write(dev_media, "avatars/a.png")
+        client = _client_for(_make_user("plain_user"))
+        _assert_get_status(client, "/api/media/avatars/a.png", 200)

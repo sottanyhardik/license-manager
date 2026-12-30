@@ -136,8 +136,30 @@ def test_planning_norms_query_count_is_bounded(client):
     q1, ms1 = _measure(client, "/api/license-item-plans/planning-norms/", {"license_ids": a})
     q20, ms20 = _measure(client, "/api/license-item-plans/planning-norms/", {"license_ids": b})
     print(f"PLANNING_NORMS N=1 {q1}q {ms1:.0f}ms | N=20 {q20}q {ms20:.0f}ms")
-    # Known residual: plan_utilization_rows runs ~17 fixed balance/usage queries
-    # PER LICENCE (cross-licence batching would touch balance_calculator, a
-    # shared file). Per-licence cost must stay constant, never per-item.
-    assert q20 <= q1 + 19 * 19
+    # Balance, availability, usage and plan maps are computed once for all licences.
+    assert q20 <= q1 + 3
 
+
+@pytest.mark.django_db
+def test_batched_plan_utilization_matches_per_licence_rows():
+    """Batching across licences must not change a single value."""
+    from apps.allotment.models import AllotmentItems, AllotmentModel
+    from apps.license.services.plan_utilization import (
+        plan_utilization_rows, plan_utilization_rows_for_licenses,
+    )
+    lics = [_plan_license(n) for n in (2, 3, 4)]
+    # Consume part of one licence so balances/usage differ between licences.
+    item = lics[1].import_license.first()
+    AllotmentItems.objects.create(
+        allotment=AllotmentModel.objects.create(company=lics[1].exporter), item=item,
+        qty=Decimal("40"), cif_fc=Decimal("40"), cif_inr=Decimal("40"),
+    )
+    fresh = list(
+        LicenseDetailsModel.objects.filter(pk__in=[lic.pk for lic in lics])
+        .prefetch_related("import_license__items", "import_license__hs_code").order_by("pk")
+    )
+    batched = plan_utilization_rows_for_licenses(fresh)
+    for lic in fresh:
+        expected = plan_utilization_rows(LicenseDetailsModel.objects.get(pk=lic.pk))
+        assert batched[lic.pk] == expected
+        assert any(r["allocated_qty"] for r in expected) or lic.pk != lics[1].pk

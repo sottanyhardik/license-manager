@@ -508,7 +508,7 @@ class CanonicalPlanningService:
         """Read-only canonical rows/totals for one selected SION population."""
         from apps.core.models import SionNormClassModel
         from apps.license.models import SionPlanningRule
-        from apps.license.services.plan_utilization import plan_utilization_rows
+        from apps.license.services.plan_utilization import plan_utilization_rows_for_licenses
 
         sid = CanonicalPlanningService._strict_scalar_id(sion_id, "sion_id")
         lids = CanonicalPlanningService._strict_id_list(license_ids, "license_ids")
@@ -556,8 +556,9 @@ class CanonicalPlanningService:
         hsn_term = (hsn or "").strip().casefold()
         product_term = (product or "").strip().casefold()
         rows = []
+        rows_by_license = plan_utilization_rows_for_licenses(licenses)
         for license_obj in licenses:
-            for row in plan_utilization_rows(license_obj):
+            for row in rows_by_license[license_obj.id]:
                 checks = []
                 if hsn_term:
                     checks.append(hsn_term in str(row.get("hs_code") or "").casefold())

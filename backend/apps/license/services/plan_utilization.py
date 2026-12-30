@@ -52,6 +52,7 @@ def plan_utilization_rows(
     *,
     plan_map: Optional[Dict[int, Dict[str, Any]]] = None,
     items: Optional[List[Any]] = None,
+    batch: Optional[Dict[str, Any]] = None,
 ) -> List[Dict[str, Any]]:
     """
     Group `license_obj`'s import items by `plan_grouping.plan_group_key` and
@@ -103,6 +104,10 @@ def plan_utilization_rows(
         `license_obj.import_license.all()`. Sorted by `serial_number` in
         Python (not via `.order_by()`, which would issue a fresh query
         against any prefetch cache the caller already populated).
+      batch: maps already computed for MANY licences by
+        `plan_utilization_rows_for_licenses` (keys `live_available`,
+        `status`, `plan_map`, `balance_cif`); skips this licence's own
+        balance/usage/plan queries. Only valid with the default `items`.
     """
     from apps.license.services.plan_enforcement import plan_status_for, plan_status_for_items
     from apps.license.services.plan_grouping import plan_group_key
@@ -128,15 +133,22 @@ def plan_utilization_rows(
     # must instead use the Balance Engine's batched live calculation so a
     # just-created debit cannot temporarily inflate plan feasibility.
     from apps.license.services.balance_calculator import ItemBalanceCalculator
-    live_available_by_item = ItemBalanceCalculator.calculate_available_quantity_for_items(items)
+    live_available_by_item = (
+        batch["live_available"] if batch
+        else ItemBalanceCalculator.calculate_available_quantity_for_items(items)
+    )
 
     # Resolve every group's original/allotted/baseline totals in one batched
     # pass.  The former per-group `plan_status_for_ids` path repeated aggregate
     # queries for every row and grew linearly with the number of planning items.
-    status_by_item = None if _items_explicit else plan_status_for_items(items)
+    status_by_item = (
+        None if _items_explicit
+        else batch["status"] if batch
+        else plan_status_for_items(items)
+    )
 
     if plan_map is None:
-        plan_map = plan_map_for_license(license_obj.id)
+        plan_map = batch["plan_map"] if batch else plan_map_for_license(license_obj.id)
 
     groups: Dict[str, Dict[str, Any]] = {}
     order: List[str] = []
@@ -189,7 +201,11 @@ def plan_utilization_rows(
         if member_plan:
             group["splits"].extend(member_plan.get("splits", []))
 
-    license_balance_cif = _dec(getattr(license_obj, "get_balance_cif", DEC_0), DEC_0)
+    license_balance_cif = _dec(
+        batch["balance_cif"].get(license_obj.id, DEC_0) if batch
+        else getattr(license_obj, "get_balance_cif", DEC_0),
+        DEC_0,
+    )
     effective_license_balance_cif = effective_planning_balance_cif(license_balance_cif)
     rows: List[Dict[str, Any]] = []
     for key in order:
@@ -324,3 +340,32 @@ def plan_utilization_rows(
         rows.append(group)
 
     return rows
+
+
+def plan_utilization_rows_for_licenses(licenses) -> Dict[int, List[Dict[str, Any]]]:
+    """`{license_id: plan_utilization_rows(license)}` for MANY licences in a
+    fixed number of queries (the per-licence balance, availability, usage and
+    plan maps are computed once across all of them).
+
+    Licences should arrive with `import_license__items` / `import_license__hs_code`
+    prefetched; otherwise each one loads its own items (the old behaviour).
+    """
+    from apps.license.services.balance_calculator import ItemBalanceCalculator, LicenseBalanceCalculator
+    from apps.license.services.plan_enforcement import plan_status_for_items
+    from apps.license.services.plan_reporting import plan_map_for_import_items
+
+    licenses = list(licenses)
+    items_by_license = {
+        lic.id: sorted(lic.import_license.all(), key=lambda it: it.serial_number or 0)
+        for lic in licenses
+    }
+    all_items = [it for items in items_by_license.values() for it in items]
+    batch = {
+        "live_available": ItemBalanceCalculator.calculate_available_quantity_for_items(all_items),
+        "status": plan_status_for_items(all_items),
+        "plan_map": plan_map_for_import_items([it.id for it in all_items]),
+        "balance_cif": LicenseBalanceCalculator.calculate_financial_balance_for_licenses(
+            [lic.id for lic in licenses]
+        ),
+    }
+    return {lic.id: plan_utilization_rows(lic, batch=batch) for lic in licenses}

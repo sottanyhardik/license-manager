@@ -286,12 +286,12 @@ def _resolve_available_value(item, balance_map: dict, pools_map: dict, attribute
     # A positive import-credit CIF is item-attributed. Absence from this map
     # means the row has no individual CIF and retains the live licence-level
     # Financial Ledger fallback.
-    # D-A (owner 2026-11-20): an item's attributed value never exceeds the
-    # licence balance.
+    # D-A (owner 2026-11-20): an item's attributed value never exceeds
+    # max(licence balance, 0).
     attributed = attributed_map.get(item.id)
     if attributed is None:
         return license_balance
-    return min(attributed, license_balance)
+    return min(attributed, max(license_balance, DEC_0))
 
 
 def available_value_bulk_map(items, apply_pool: bool = True) -> dict[int, Decimal]:

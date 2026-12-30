@@ -49,3 +49,13 @@ def test_single_matches_bulk():
         single = LicenseImportItemsModel.available_value_calculated.fget(item)
     bulk = _resolve_available_value(item, {7: Decimal("12.92")}, {}, {1: Decimal("243456.90")})
     assert single == bulk
+
+
+def test_negative_licence_balance_gives_zero_in_single_and_bulk():
+    item = _item()
+    with patch(f"{BAL}.LicenseBalanceCalculator.calculate_financial_balance", return_value=Decimal("-5.00")), \
+         patch(f"{BAL}.ItemBalanceCalculator.has_item_attributed_cif", return_value=True), \
+         patch(f"{BAL}.ItemBalanceCalculator.calculate_item_attributed_balance", return_value=Decimal("100.00")):
+        single = LicenseImportItemsModel.available_value_calculated.fget(item)
+    bulk = _resolve_available_value(item, {7: Decimal("-5.00")}, {}, {1: Decimal("100.00")})
+    assert single == bulk == Decimal("0")

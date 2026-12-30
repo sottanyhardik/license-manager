@@ -1097,7 +1097,7 @@ class LicenseImportItemsModel(models.Model):
         license_balance = LicenseBalanceCalculator.calculate_financial_balance(self.license)
         if ItemBalanceCalculator.has_item_attributed_cif(self):
             # D-A (owner 2026-11-20): never exceeds the licence balance.
-            return min(ItemBalanceCalculator.calculate_item_attributed_balance(self), license_balance)
+            return min(ItemBalanceCalculator.calculate_item_attributed_balance(self), max(license_balance, DEC_0))
         return license_balance
 
     @cached_property

@@ -3,6 +3,7 @@ import { Link, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Download, FileUp, RefreshCw, TriangleAlert } from "lucide-react";
 import { toast } from "sonner";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import PageHeader from "@/components/PageHeader";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -16,7 +17,10 @@ const text = (row: ReadinessRow, ...keys: string[]) => {
 const id = (row: ReadinessRow, ...keys: string[]) => text(row, ...keys);
 function RowTable({ rows, columns }: { rows: ReadinessRow[]; columns: Array<[string, string]> }) {
     if (!rows.length) return <p className="p-4 text-sm text-muted-foreground">No records.</p>;
-    return <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-left text-xs"><thead><tr className="border-b bg-muted/60">{columns.map(([key, label]) => <th key={key} className="px-3 py-2 font-semibold">{label}</th>)}</tr></thead><tbody>{rows.map((row, index) => <tr key={id(row, "id", "trade_id", "sale_id", "association_id") + index} className="border-b last:border-0">{columns.map(([key]) => <td key={key} className="px-3 py-2 align-top">{text(row, key)}</td>)}</tr>)}</tbody></table></div>;
+    return <Table label="Package readiness records" className="min-w-[900px] text-xs">
+        <TableHeader><TableRow>{columns.map(([key, label]) => <TableHead key={key}>{label}</TableHead>)}</TableRow></TableHeader>
+        <TableBody>{rows.map((row, index) => <TableRow key={id(row, "id", "trade_id", "sale_id", "association_id") + index}>{columns.map(([key]) => <TableCell key={key} className="align-top">{text(row, key)}</TableCell>)}</TableRow>)}</TableBody>
+    </Table>;
 }
 
 function UploadPurchase({ jobId, row, onDone }: { jobId: string; row: ReadinessRow; onDone: () => void }) {

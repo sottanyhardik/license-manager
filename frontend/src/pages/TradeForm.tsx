@@ -1279,7 +1279,7 @@ export default function TradeForm() {
                                 </button>
                             </div>
                             <div className="p-0 overflow-x-auto">
-                    <Table label="Trade line items" containerClassName="overflow-visible rounded-none border-0" focusable={false}>
+                    <Table label="Trade line items" className="min-w-[1000px]" containerClassName="overflow-visible rounded-none border-0" focusable={false}>
                         <TableHeader className="bg-muted/40 border-b-2 border-border">
                             <TableRow>
                                 <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold w-[3%]">#</TableHead>

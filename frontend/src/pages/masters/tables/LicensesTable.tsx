@@ -1119,19 +1119,12 @@ const LicenseRow = memo(function LicenseRow({
         >
             {/* ── Collapsed / always-visible header ─────────────────── */}
             {/*
-              Outer element is a <div role="button"> — NOT <button> — because
-              it contains an interactive <button> (the license-number PDF link).
-              Nested <button> inside <button> is invalid HTML (causes hydration
-              errors in React 18). Using a div with role/tabIndex/keyboard
-              handler preserves full accessibility.
+              The whole header is click-to-toggle for pointer users, but it is a plain div: it contains
+              interactive controls (the PDF link and the chevron), and a role="button" parent would nest
+              them. Keyboard and screen-reader users toggle through the chevron <button> below.
             */}
             <div
-                role="button"
-                tabIndex={0}
                 onClick={onToggle}
-                onKeyDown={(e) => (e.key === "Enter" || e.key === " ") && onToggle()}
-                aria-expanded={expanded}
-                aria-controls={`license-content-${item.id}`}
                 className="group w-full cursor-pointer text-left"
             >
                 <div className="license-row__header flex flex-wrap items-center gap-x-4 gap-y-1.5 px-5 py-3.5">
@@ -1195,13 +1188,21 @@ const LicenseRow = memo(function LicenseRow({
                                 Balance CIF <span className="ml-1">${Number(item.get_balance_cif || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                             </span>
                         )}
-                        <ChevronDown
-                        className={cn(
-                            "size-4 shrink-0 text-muted-foreground/60 transition-transform duration-200",
-                            expanded && "rotate-180"
-                        )}
-                        aria-hidden="true"
-                        />
+                        <button
+                            type="button"
+                            aria-expanded={expanded}
+                            aria-controls={`license-content-${item.id}`}
+                            aria-label={`${expanded ? "Collapse" : "Expand"} license ${item.license_number || item.id}`}
+                            className="rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                            <ChevronDown
+                                className={cn(
+                                    "size-4 shrink-0 text-muted-foreground/60 transition-transform duration-200",
+                                    expanded && "rotate-180"
+                                )}
+                                aria-hidden="true"
+                            />
+                        </button>
                     </span>
                 </div>
             </div>
@@ -1414,8 +1415,8 @@ export default function LicensesTable({
     return (
         <div className="license-list flex flex-col gap-2" role="list" aria-label="Licenses">
             {data.map((item) => (
+                <div role="listitem" key={item.id}>
                 <LicenseRow
-                    key={item.id}
                     item={item}
                     expanded={expandedId === item.id}
                     onToggle={() => handleToggle(item.id)}
@@ -1430,6 +1431,7 @@ export default function LicensesTable({
                     onFetchDGFT={onFetchOwnership}
                     onDGFTComplete={onDGFTComplete}
                 />
+                </div>
             ))}
         </div>
     );

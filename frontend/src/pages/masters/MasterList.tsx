@@ -594,7 +594,9 @@ export default function MasterList() {
         // paged or changed a filter on Licences, BOEs, Trades, or another
         // master list, leaving the visible search box disconnected from the
         // query.  All entities now use the same round-trippable state.
-        if (!entityName) return;
+        // Wait for the init effect: on mount filterParams is still the empty initial
+        // state and would strip URL filters (then re-trigger init with defaults).
+        if (!entityName || !filtersReady) return;
         const params = new URLSearchParams();
         Object.entries(filterParams).forEach(([key, value]) => {
             if (value !== '' && value != null) params.set(key, String(value));
@@ -608,7 +610,7 @@ export default function MasterList() {
         const current = new URLSearchParams(location.search);
         current.sort();
         if (nextSearch !== current.toString()) navigate({ search: nextSearch }, { replace: true });
-    }, [entityName, filterParams, currentPage, location.search, navigate]);
+    }, [entityName, filterParams, currentPage, location.search, navigate, filtersReady]);
 
     const handlePageChange = (page) => {
         setCurrentPage(page);

@@ -115,6 +115,19 @@ export default function DebouncedAsyncSelect({
 
             const options = [];
 
+            // Batch the uncached numeric ids into one list call (?id=1,2,3) and seed the
+            // shared cache; anything the endpoint doesn't return falls back to per-id GET.
+            const missing = items.filter(i => typeof i !== 'object' && /^\d+$/.test(String(i).trim())
+                && !_fkDetailCache.has(`${baseEndpoint}${parseInt(String(i), 10)}/`));
+            if (missing.length > 1) {
+                try {
+                    const {data} = await api.get(baseEndpoint, {params: {id: missing.join(','), page_size: missing.length}});
+                    for (const row of data.results || data || []) {
+                        if (row?.id != null) _fkDetailCache.set(`${baseEndpoint}${row.id}/`, row);
+                    }
+                } catch { /* per-id fallback below */ }
+            }
+
             for (const item of items) {
                 if (typeof item === 'object' && item[valueField]) {
                     options.push(formatOption(item));

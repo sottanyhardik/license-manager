@@ -548,6 +548,7 @@ PurchaseStatusViewSet = MasterViewSet.create_viewset(
         "filter": {
             "is_active": {"type": "exact"},
             "code": {"type": "exact"},
+            "id": {"type": "in"},  # batch lookup of selected filter chips
         },
         "list_display": ["code", "label", "is_active", "display_order"],
         "form_fields": ["code", "label", "is_active", "display_order"],

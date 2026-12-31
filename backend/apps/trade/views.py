@@ -12,7 +12,7 @@ from .models import IncentiveTradeLine, LicenseTrade, LicenseTradeLine, LicenseT
 from .serializers import (
     LicenseTradeSerializer,
     TradeLineSimpleSerializer,
-    LicenseTradePaymentSerializer
+    StandaloneTradePaymentSerializer,
 )
 from .services.trade_service import (
     parse_date_strict,
@@ -691,9 +691,9 @@ TradeLineViewSet = MasterViewSet.create_viewset(
 TradeLineViewSet.permission_classes = [TradePermission]
 
 
-TradePaymentViewSet = MasterViewSet.create_viewset(
+_TradePaymentBaseViewSet = MasterViewSet.create_viewset(
     LicenseTradePayment,
-    LicenseTradePaymentSerializer,
+    StandaloneTradePaymentSerializer,
     config={
         "search": ["note"],
         "filter": {
@@ -716,4 +716,13 @@ TradePaymentViewSet = MasterViewSet.create_viewset(
         "ordering": ["-date", "-id"]
     }
 )
+
+
+class TradePaymentViewSet(_TradePaymentBaseViewSet):
+    def perform_create(self, serializer):
+        # LicenseTradePayment has no created_by (MasterViewSet would pass it and crash: DEF-005);
+        # skipping it also skips the MDS path, which is correct (not an MDS master).
+        serializer.save()
+
+
 TradePaymentViewSet.permission_classes = [TradePermission]

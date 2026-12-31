@@ -55,6 +55,25 @@ class LicenseTradePaymentSerializer(serializers.ModelSerializer):
         fields = ('id', 'date', 'amount', 'note')
 
 
+class StandaloneTradePaymentSerializer(LicenseTradePaymentSerializer):
+    """Payment serializer for the standalone /api/payments/ endpoint.
+
+    The nested serializer above gets ``trade`` from its parent trade, so it has no
+    ``trade`` field. Standalone writes must name the trade (a required FK on the model).
+    """
+
+    class Meta(LicenseTradePaymentSerializer.Meta):
+        fields = ('id', 'trade', 'date', 'amount', 'note')
+
+    def get_fields(self):
+        fields = super().get_fields()
+        # A payment cannot be moved to another trade: that would silently shift settled money
+        # between two trades' balances with no audit trail (it was impossible before DEF-005).
+        if self.instance is not None:
+            fields['trade'].read_only = True
+        return fields
+
+
 class LicenseTradeLineSerializer(serializers.ModelSerializer):
     """Serializer for trade line items"""
     id = serializers.CharField(required=False, allow_null=True, allow_blank=True)

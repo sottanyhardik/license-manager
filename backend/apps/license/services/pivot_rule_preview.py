@@ -11,6 +11,7 @@ so a rare planned-only difference can still occur; the preview answers "which li
 from __future__ import annotations
 
 from collections import defaultdict
+from dataclasses import replace
 from datetime import timedelta
 
 from django.db.models import OuterRef, Subquery
@@ -34,12 +35,25 @@ def to_row(rule: PivotCategoryRule) -> RuleRow:
     )
 
 
-def rule_sets(*, upsert: PivotCategoryRule | None = None, delete_id: int | None = None):
-    """(current, proposed) active rule sets. ``upsert`` is an unsaved/edited instance (new when it has no pk)."""
+class StaleOrder(ValueError):
+    """The ids of a reorder are not exactly the rules of that scope and stage any more."""
+
+
+def rule_sets(*, upsert: PivotCategoryRule | None = None, delete_id: int | None = None,
+              reorder: tuple[str, int, list[int]] | None = None):
+    """(current, proposed) active rule sets. ``upsert`` is an unsaved/edited instance (new when it has no pk);
+    ``reorder`` is (norm scope, stage, rule ids in the proposed order), renumbered 10, 20, 30... like the save."""
     saved = list(PivotCategoryRule.objects.all())
     if not saved:  # the engine's own fallback while the table is empty
         return default_rules(), default_rules()
     current = tuple(to_row(r) for r in saved if r.is_active)
+    if reorder is not None:
+        scope, stage, ids = reorder
+        group = {r.pk for r in saved if r.norm_scope == scope and r.stage == stage}
+        if len(ids) != len(set(ids)) or set(ids) != group:
+            raise StaleOrder("The list changed. Reload the rules and try again.")
+        priority = {pk: (i + 1) * 10 for i, pk in enumerate(ids)}
+        return current, tuple(replace(to_row(r), priority=priority.get(r.pk, r.priority)) for r in saved if r.is_active)
     kept = [r for r in saved if r.pk != delete_id and not (upsert is not None and upsert.pk == r.pk)]
     if upsert is not None:
         kept.append(upsert)
@@ -60,8 +74,9 @@ def _lines():
     )
 
 
-def preview_change(*, upsert: PivotCategoryRule | None = None, delete_id: int | None = None) -> dict:
-    current, proposed = rule_sets(upsert=upsert, delete_id=delete_id)
+def preview_change(*, upsert: PivotCategoryRule | None = None, delete_id: int | None = None,
+                   reorder: tuple[str, int, list[int]] | None = None) -> dict:
+    current, proposed = rule_sets(upsert=upsert, delete_id=delete_id, reorder=reorder)
     groups = defaultdict(lambda: {"licences": {}, "lines": 0})  # (hsn, text, norm) -> holders
     scanned_lines, scanned_licences = 0, set()
     for licence_id, number, hsn, description, norm in _lines().iterator():

@@ -70,7 +70,10 @@ export type PivotImpact = {
     scanned_lines: number; scanned_licences: number; moved_lines: number; moved_licences: number;
     truncated: boolean; moves: PivotImpactMove[];
 };
-export type PivotPreviewRequest = { id?: number; rule: Partial<PivotRuleInput> } | { delete_id: number };
+export type PivotPreviewRequest =
+    | { id?: number; rule: Partial<PivotRuleInput> }
+    | { delete_id: number }
+    | { reorder: { norm_scope: string; stage: number; ids: number[] } };
 
 /** Which DFIAs would change pivot column if this change were saved. Writes nothing. */
 export const previewPivotChange = (body: PivotPreviewRequest) =>

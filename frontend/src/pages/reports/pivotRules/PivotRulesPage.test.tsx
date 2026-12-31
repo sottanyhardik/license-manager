@@ -28,8 +28,18 @@ const META: apiModule.PivotRuleMeta = {
 
 const renderPage = () => render(<MemoryRouter><PivotRulesPage /></MemoryRouter>);
 
+const NO_MOVE: apiModule.PivotImpact = { scanned_lines: 10, scanned_licences: 5, moved_lines: 0, moved_licences: 0, truncated: false, moves: [] };
+const MOVES: apiModule.PivotImpact = {
+    scanned_lines: 4027, scanned_licences: 287, moved_lines: 131, moved_licences: 102, truncated: false,
+    moves: [{
+        from: "PKO", to: null, lines: 131, licences: 102, licence_numbers: ["0311050782", "0311050983"],
+        examples: [{ hsn: "15131100", description: "Vegetable Shortening", norm: "E5", lines: 4, licence_numbers: ["0311050782"] }],
+    }],
+};
+
 beforeEach(() => {
     vi.clearAllMocks();
+    api.previewPivotChange.mockResolvedValue(NO_MOVE); // by default a change moves no DFIA, so it applies at once
     api.listPivotRules.mockResolvedValue(RULES);
     api.getPivotRuleMeta.mockResolvedValue(META);
     api.updatePivotRule.mockResolvedValue(RULES[0]);
@@ -195,6 +205,93 @@ describe("PivotRulesPage", () => {
             expect(await screen.findByText(/131 lines in 102 DFIAs would change pivot column/)).toBeInTheDocument();
             expect(api.previewPivotChange).toHaveBeenCalledWith({ delete_id: 1 });
             expect(api.deletePivotRule).not.toHaveBeenCalled();
+        });
+    });
+
+    describe("preview step for the switch and reorder", () => {
+        const four = [
+            rule({ id: 10, category: "ALPHA", priority: 10, key: "T.A" }),
+            rule({ id: 11, category: "BETA", priority: 20, key: "T.B" }),
+        ];
+        const dataTransfer = { setData: vi.fn(), effectAllowed: "" };
+        const row = (name: string) => screen.getByText(name).closest("tr") as HTMLElement;
+
+        beforeEach(() => {
+            api.listPivotRules.mockResolvedValue(four);
+            api.reorderPivotRules.mockResolvedValue([{ ...four[1], priority: 10 }, { ...four[0], priority: 20 }]);
+            api.updatePivotRule.mockResolvedValue(four[0]);
+        });
+
+        it("asks before switching a rule off when DFIAs would move, and changes nothing until confirmed", async () => {
+            api.previewPivotChange.mockResolvedValue(MOVES);
+            renderPage();
+            fireEvent.click(await screen.findByRole("switch", { name: "ALPHA active" }));
+
+            const dialog = await screen.findByRole("dialog");
+            expect(api.previewPivotChange).toHaveBeenCalledWith({ id: 10, rule: { is_active: false } });
+            expect(within(dialog).getByText("Turn off “ALPHA”")).toBeInTheDocument();
+            expect(dialog).toHaveTextContent("131 lines in 102 DFIAs would change pivot column.");
+            expect(api.updatePivotRule).not.toHaveBeenCalled();
+            expect(screen.getByRole("switch", { name: "ALPHA active", hidden: true })).toBeChecked(); // dialog hides the page behind it
+
+            fireEvent.click(within(dialog).getByRole("button", { name: /apply change/i }));
+            await waitFor(() => expect(api.updatePivotRule).toHaveBeenCalledWith(10, { is_active: false }));
+            await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        });
+
+        it("leaves the rule alone when the user cancels", async () => {
+            api.previewPivotChange.mockResolvedValue(MOVES);
+            renderPage();
+            fireEvent.click(await screen.findByRole("switch", { name: "ALPHA active" }));
+            fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+            await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+            expect(api.updatePivotRule).not.toHaveBeenCalled();
+        });
+
+        it("applies a switch straight away, without a dialog, when no DFIA would move", async () => {
+            renderPage();
+            fireEvent.click(await screen.findByRole("switch", { name: "ALPHA active" }));
+            await waitFor(() => expect(api.updatePivotRule).toHaveBeenCalledWith(10, { is_active: false }));
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+        });
+
+        it("previews a drag with the proposed order and only saves it once confirmed", async () => {
+            api.previewPivotChange.mockResolvedValue(MOVES);
+            renderPage();
+            await screen.findByText("ALPHA");
+            fireEvent.dragStart(row("ALPHA"), { dataTransfer });
+            fireEvent.drop(row("BETA"), { dataTransfer });
+
+            const dialog = await screen.findByRole("dialog");
+            expect(api.previewPivotChange).toHaveBeenCalledWith({ reorder: { norm_scope: "", stage: 0, ids: [11, 10] } });
+            expect(within(dialog).getByText(/Move “ALPHA” in the rule order/)).toBeInTheDocument();
+            expect(api.reorderPivotRules).not.toHaveBeenCalled();
+            // the list still shows the old order behind the dialog
+            expect(screen.getAllByRole("row", { hidden: true }).slice(1).map((r) => r.textContent?.match(/ALPHA|BETA/)?.[0])).toEqual(["ALPHA", "BETA"]);
+
+            fireEvent.click(within(dialog).getByRole("button", { name: /apply change/i }));
+            await waitFor(() => expect(api.reorderPivotRules).toHaveBeenCalledWith({ norm_scope: "", stage: 0, ids: [11, 10] }));
+        });
+
+        it("drops a cancelled drag without saving anything", async () => {
+            api.previewPivotChange.mockResolvedValue(MOVES);
+            renderPage();
+            await screen.findByText("ALPHA");
+            fireEvent.dragStart(row("ALPHA"), { dataTransfer });
+            fireEvent.drop(row("BETA"), { dataTransfer });
+            fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+            await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+            expect(api.reorderPivotRules).not.toHaveBeenCalled();
+        });
+
+        it("offers to apply anyway when the impact cannot be checked", async () => {
+            api.previewPivotChange.mockRejectedValue({ response: { status: 500 } });
+            renderPage();
+            fireEvent.click(await screen.findByRole("switch", { name: "ALPHA active" }));
+            const dialog = await screen.findByRole("dialog");
+            expect(dialog).toHaveTextContent("The impact could not be checked. Apply anyway?");
+            fireEvent.click(within(dialog).getByRole("button", { name: /apply change/i }));
+            await waitFor(() => expect(api.updatePivotRule).toHaveBeenCalledWith(10, { is_active: false }));
         });
     });
 });

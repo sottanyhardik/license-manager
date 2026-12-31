@@ -13,8 +13,9 @@ import { cn } from "@/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
     deletePivotRule, getPivotRuleMeta, listPivotRules, previewPivotChange, reorderPivotRules, testPivotRule, updatePivotRule,
-    type PivotImpact, type PivotRule, type PivotRuleMeta, type PivotRuleTestResult,
+    type PivotImpact, type PivotPreviewRequest, type PivotRule, type PivotRuleMeta, type PivotRuleTestResult,
 } from "@/services/api/pivotRuleApi";
+import ChangeConfirmDialog, { type PendingChange } from "./ChangeConfirmDialog";
 import ColumnOrderPanel from "./ColumnOrderPanel";
 import RuleSheet from "./RuleSheet";
 import { moveTo } from "./columnOrder";
@@ -66,6 +67,10 @@ export default function PivotRulesPage() {
     const [dragId, setDragId] = useState<number | null>(null);
     const [overId, setOverId] = useState<number | null>(null);
     const [reordering, setReordering] = useState(false);
+    const [checking, setChecking] = useState(false);
+    const [applying, setApplying] = useState(false);
+    const [pending, setPending] = useState<PendingChange | null>(null);
+    const busy = reordering || checking || applying;
 
     const load = useCallback(async () => {
         try {
@@ -83,29 +88,51 @@ export default function PivotRulesPage() {
     );
     const draft = useMemo(() => newDraft(scope, (visible[visible.length - 1]?.priority ?? 0) + 10), [scope, visible]);
 
-    const toggle = async (rule: PivotRule, active: boolean) => {
-        try { await updatePivotRule(rule.id, { is_active: active }); await load(); } catch { toast.error("Could not change the rule."); }
+    // Preview first. When no DFIA would move the change is applied straight away; otherwise the user confirms it.
+    const withPreview = async (request: PivotPreviewRequest, title: string, apply: () => Promise<void>) => {
+        if (busy) return;
+        setChecking(true);
+        let impact: PivotImpact | null = null;
+        try { impact = await previewPivotChange(request); } catch { impact = null; }
+        setChecking(false);
+        if (impact && !impact.moved_licences) { await apply(); return; }
+        setPending({ title, impact, apply });
     };
+    const confirmPending = async () => {
+        if (!pending) return;
+        setApplying(true);
+        try { await pending.apply(); } finally { setApplying(false); setPending(null); }
+    };
+    const cancelPending = () => { setPending(null); setDragId(null); setOverId(null); };
+
+    const toggle = (rule: PivotRule, active: boolean) => withPreview(
+        { id: rule.id, rule: { is_active: active } },
+        `Turn ${active ? "on" : "off"} “${rule.category || rule.key}”`,
+        async () => { try { await updatePivotRule(rule.id, { is_active: active }); await load(); } catch { toast.error("Could not change the rule."); } },
+    );
     const remove = async () => {
         if (!toDelete) return;
         try { await deletePivotRule(toDelete.id); toast.success("Rule deleted."); setToDelete(null); await load(); } catch { toast.error("Could not delete the rule."); }
     };
     // Rules only reorder inside their own stage (a stage is a resolution group, e.g. "exactly one name matches").
-    const moveRule = async (sourceId: number, targetId: number) => {
-        const source = visible.find((r) => r.id === sourceId), target = visible.find((r) => r.id === targetId);
-        if (!source || !target || source.id === target.id || source.stage !== target.stage || reordering) return;
-        const group = visible.filter((r) => r.stage === source.stage).map((r) => r.id);
-        const ids = moveTo(group, group.indexOf(sourceId), group.indexOf(targetId));
+    const applyOrder = async (stage: number, ids: number[]) => {
         setRules((all) => all.map((r) => ids.includes(r.id) ? { ...r, priority: (ids.indexOf(r.id) + 1) * 10 } : r)); // optimistic
         setReordering(true);
         try {
-            const fresh = await reorderPivotRules({ norm_scope: scope, stage: source.stage, ids });
+            const fresh = await reorderPivotRules({ norm_scope: scope, stage, ids });
             setRules((all) => all.map((r) => fresh.find((f) => f.id === r.id) ?? r));
             toast.success("Order saved. The pivot re-maps on its next load.");
         } catch (e: any) {
             toast.error(e?.response?.status === 409 ? "The rules changed meanwhile. Reloaded." : "Could not save the new order.");
             await load();
         } finally { setReordering(false); setDragId(null); setOverId(null); }
+    };
+    const moveRule = async (sourceId: number, targetId: number) => {
+        const source = visible.find((r) => r.id === sourceId), target = visible.find((r) => r.id === targetId);
+        if (!source || !target || source.id === target.id || source.stage !== target.stage || busy) return;
+        const group = visible.filter((r) => r.stage === source.stage).map((r) => r.id);
+        const ids = moveTo(group, group.indexOf(sourceId), group.indexOf(targetId));
+        await withPreview({ reorder: { norm_scope: scope, stage: source.stage, ids } }, `Move “${source.category || source.key}” in the rule order`, () => applyOrder(source.stage, ids));
     };
     const stepRule = (rule: PivotRule, delta: number) => {
         const group = visible.filter((r) => r.stage === rule.stage);
@@ -149,7 +176,7 @@ export default function PivotRulesPage() {
                     <TableBody>
                         {visible.map((rule) => <TableRow key={rule.id} data-rule-id={rule.id}
                             className={cn(rule.is_active ? "" : "opacity-50", dragId === rule.id && "opacity-40", overId === rule.id && dragId !== rule.id && "bg-primary/10")}
-                            draggable={!reordering}
+                            draggable={!busy}
                             onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(rule.id)); setDragId(rule.id); }}
                             onDragOver={(e) => { if (dragId !== null) { e.preventDefault(); setOverId(rule.id); } }}
                             onDrop={(e) => { e.preventDefault(); if (dragId !== null) void moveRule(dragId, rule.id); }}
@@ -177,6 +204,7 @@ export default function PivotRulesPage() {
             )}
         </CardContent></Card>
         <TestPanel scopes={scopes} scope={scope} />
+        <ChangeConfirmDialog pending={pending} applying={applying} onCancel={cancelPending} onConfirm={confirmPending} />
         </>}
         {meta && <RuleSheet open={sheetOpen} rule={editing} draft={draft} meta={meta} onClose={() => setSheetOpen(false)} onSaved={() => { setSheetOpen(false); void load(); }} />}
         <ConfirmDialog show={!!toDelete} title="Delete this rule?" severity="danger" confirmText="Delete"

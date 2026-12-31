@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from apps.accounts.permissions import LicensePermission
 from apps.license.models import PivotCategoryRule, PivotNormColumns
 from apps.license.services import pivot_rule_engine as engine
-from apps.license.services.pivot_rule_preview import preview_change
+from apps.license.services.pivot_rule_preview import StaleOrder, preview_change
 from apps.license.services.product_classification import classify_product
 
 # What the rule editor may offer. Keys are the engine's leaf ops.
@@ -87,8 +87,18 @@ class PivotCategoryRuleViewSet(viewsets.ModelViewSet):
         """Which DFIAs would change pivot column if this change were saved. Nothing is written.
 
         Body is one of ``{"rule": {...fields}, "id": <existing id, optional>}`` (create, edit, or
-        switch on/off) or ``{"delete_id": <id>}``."""
+        switch on/off), ``{"delete_id": <id>}`` or ``{"reorder": {"norm_scope", "stage", "ids"}}``."""
         data = request.data
+        if isinstance(data.get("reorder"), dict):
+            body = data["reorder"]
+            try:
+                stage, ids = int(body.get("stage", 0)), [int(i) for i in body.get("ids") or []]
+            except (TypeError, ValueError):
+                return Response({"ids": "Rule ids and stage must be whole numbers."}, status=400)
+            try:
+                return Response(preview_change(reorder=(str(body.get("norm_scope") or "").strip().upper(), stage, ids)))
+            except StaleOrder as exc:
+                return Response({"ids": str(exc)}, status=409)
         if data.get("delete_id") is not None:
             try:
                 delete_id = int(data["delete_id"])

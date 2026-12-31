@@ -122,3 +122,38 @@ def test_viewers_cannot_preview():
     client = APIClient()
     client.force_authenticate(viewer)
     assert client.post(reverse(URL), {"delete_id": 1}, format="json").status_code == 403
+
+
+# --- reorder preview ----------------------------------------------------------------------
+
+def _generic_ids():
+    return list(PivotCategoryRule.objects.filter(norm_scope="", stage=0).order_by("priority", "id").values_list("id", flat=True))
+
+
+def test_reordering_is_previewed_without_saving(admin, dfias):
+    # A line matching both rules goes to whichever is first, so swapping them moves exactly that DFIA.
+    PivotCategoryRule.objects.create(norm_scope="", priority=1, category="SWEETENER", key="T.SW",
+                                     condition={"op": "text_any", "value": ["sugar"]})
+    LicenseImportItemsModel.objects.filter(license__license_number="PV-SUGAR").update(description="dietary fibre with sugar", hs_code=HSCodeModel.objects.get_or_create(hs_code="08021100")[0])
+    ids = _generic_ids()
+    sweet, fibre = (PivotCategoryRule.objects.get(norm_scope="", category=c).id for c in ("SWEETENER", "DIETARY FIBRE"))
+    assert ids.index(sweet) < ids.index(fibre)  # SWEETENER wins today
+    swapped = [fibre if i == sweet else sweet if i == fibre else i for i in ids]
+
+    body = _preview(admin, {"reorder": {"norm_scope": "", "stage": 0, "ids": swapped}})
+    assert [(m["from"], m["to"], m["licence_numbers"]) for m in body["moves"]] == [("SWEETENER", "DIETARY FIBRE", ["PV-SUGAR"])]
+    assert _generic_ids() == ids  # nothing was renumbered
+
+
+def test_an_unchanged_order_moves_nothing(admin, dfias):
+    assert _preview(admin, {"reorder": {"norm_scope": "", "stage": 0, "ids": _generic_ids()}})["moved_licences"] == 0
+
+
+@pytest.mark.parametrize("mutate", [lambda ids: ids[:-1], lambda ids: ids + [ids[0]], lambda ids: ids + [10**9]])
+def test_a_stale_reorder_preview_is_a_conflict(admin, dfias, mutate):
+    response = admin.post(reverse(URL), {"reorder": {"norm_scope": "", "stage": 0, "ids": mutate(_generic_ids())}}, format="json")
+    assert response.status_code == 409
+
+
+def test_a_malformed_reorder_preview_is_a_bad_request(admin, dfias):
+    assert admin.post(reverse(URL), {"reorder": {"norm_scope": "", "stage": "x", "ids": [1]}}, format="json").status_code == 400

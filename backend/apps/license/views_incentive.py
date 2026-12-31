@@ -1,6 +1,9 @@
+import copy
+
 from django_filters import rest_framework as filters
 
 from apps.accounts.permissions import IncentiveLicensePermission
+from apps.core.models import PortModel
 from apps.core.views.master_view import MasterViewSet
 from apps.core.views.views import enhance_config_with_fk
 from apps.license.models import IncentiveLicense
@@ -37,7 +40,7 @@ class IncentiveLicenseViewSetClass(MasterViewSet):
         return queryset
 
 
-IncentiveLicenseViewSet = IncentiveLicenseViewSetClass.create_viewset(
+_IncentiveLicenseBaseViewSet = IncentiveLicenseViewSetClass.create_viewset(
     model=IncentiveLicense,
     serializer=IncentiveLicenseSerializer,
     config=enhance_config_with_fk(
@@ -131,7 +134,6 @@ IncentiveLicenseViewSet = IncentiveLicenseViewSetClass.create_viewset(
                     'type': 'fk',
                     'label': 'Port Code',
                     'required': False,
-                    'default': 513,  # INNSA1 - NHAVA SHEVA SEA
                     'fk_endpoint': '/api/masters/ports/',
                 },
                 'is_active': {
@@ -168,3 +170,17 @@ IncentiveLicenseViewSet = IncentiveLicenseViewSetClass.create_viewset(
         }
     )
 )
+
+
+class IncentiveLicenseViewSet(_IncentiveLicenseBaseViewSet):
+    # Default port for new incentive licences (INNSA1 - NHAVA SHEVA SEA). Looked up by code on
+    # every request: a primary key is not portable between databases (DEF-008).
+    DEFAULT_PORT_CODE = 'INNSA1'
+
+    @property
+    def field_meta(self):
+        meta = copy.deepcopy(_IncentiveLicenseBaseViewSet.field_meta)
+        port_id = PortModel.objects.filter(code=self.DEFAULT_PORT_CODE).values_list('id', flat=True).first()
+        if port_id is not None:
+            meta['port_code']['default'] = port_id
+        return meta

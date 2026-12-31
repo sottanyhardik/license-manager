@@ -331,6 +331,7 @@ def update_license_flags(license_instance):
     # This ensures that when Item A gets debited, Items B, C, D also get updated
     if balance_changed:
         _update_all_import_items_available_value(license_instance)
+        _enqueue_replan(license_instance.pk, "balance_changed", source_model="license.LicenseBalance", source_pk=license_instance.pk)
 
 
 @receiver(post_save, sender=LicenseDetailsModel)

@@ -42,6 +42,21 @@ class TestLicenseReplanRequests(LicenseBalanceLedgerFixtureMixin, TestCase):
         assert LicenseReplanRequest.objects.filter(license=self.license).count() == 1
         delay.assert_called_once()
 
+    @patch("apps.license.tasks.dispatch_replan_requests.delay")
+    def test_balance_change_queues_replan_but_unchanged_balance_does_not(self, delay):
+        from decimal import Decimal
+        from unittest.mock import PropertyMock
+        from apps.license.signals import update_license_flags
+
+        lic = LicenseDetailsModel.objects.get(pk=self.license.pk)
+        with patch.object(LicenseDetailsModel, "get_balance_cif", new_callable=PropertyMock, return_value=lic.balance_cif):
+            update_license_flags(lic)
+        assert not LicenseReplanRequest.objects.filter(license=lic, reason="balance_changed").exists()
+
+        with patch.object(LicenseDetailsModel, "get_balance_cif", new_callable=PropertyMock, return_value=lic.balance_cif + Decimal("1234.00")):
+            update_license_flags(lic)
+        assert LicenseReplanRequest.objects.filter(license=lic, reason="balance_changed").count() == 1
+
     def test_unique_constraint_fallback_leaves_calling_transaction_usable(self):
         """A raced active-request insert must not poison allocation's atomic block."""
         existing = LicenseReplanRequest.objects.create(

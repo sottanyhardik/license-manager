@@ -609,7 +609,7 @@ def update_all_license_balances(self, license_status: str = "all") -> dict:
     from apps.license.models import (
         LicenseBalance, LicenseDetailsModel, LicenseFlags, LicenseImportItemsModel,
     )
-    from apps.license.signals import _update_all_import_items_available_value
+    from apps.license.signals import _enqueue_replan, _update_all_import_items_available_value
     from apps.license.services.balance_calculator import LicenseBalanceCalculator
 
     threshold = Decimal("100")
@@ -642,6 +642,8 @@ def update_all_license_balances(self, license_status: str = "all") -> dict:
 
                 # Items: pool-aware available_value, then qty/value/allotment figures.
                 _update_all_import_items_available_value(lic)
+                if changed:
+                    _enqueue_replan(lic.pk, "balance_changed", source_model="license.LicenseBalance", source_pk=lic.pk)
                 for item in LicenseImportItemsModel.objects.filter(license=lic):
                     update_balance_values(item)
                     stats["items_refreshed"] += 1

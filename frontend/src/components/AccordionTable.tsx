@@ -1,4 +1,5 @@
 import {useState, Fragment} from "react";
+import { Table as UiTable, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {Link} from "react-router-dom";
 import {toast} from "sonner";
 import api from "../api/axios";
@@ -248,10 +249,9 @@ export default function AccordionTable({data, columns, loading, onDelete, basePa
                     <Icon name={getIcon()} className="size-4" aria-hidden="true" />
                     {fieldKey.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase())}
                 </div>
-                <div className="table-responsive">
-                    <table className="table table-sm">
-                        <thead>
-                        <tr>
+                <UiTable label={fieldKey.replace(/_/g, " ")}>
+                        <TableHeader className="uppercase tracking-wide">
+                        <TableRow>
                             {visibleFields.map(field => {
                                 // Hide headers based on billing mode for trade lines
                                 if (fieldKey === 'lines' && items.length > 0 && items[0].mode) {
@@ -271,20 +271,20 @@ export default function AccordionTable({data, columns, loading, onDelete, basePa
                                 }
 
                                 return (
-                                    <th
+                                    <TableHead
                                         scope="col"
                                         key={field.name}
                                         className={isNumericColumn(field.name) ? "text-right" : ""}
                                     >
                                         {field.label || field.name.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase())}
-                                    </th>
+                                    </TableHead>
                                 );
                             })}
-                        </tr>
-                        </thead>
-                        <tbody>
+                        </TableRow>
+                        </TableHeader>
+                        <TableBody>
                         {items.map((item, idx) => (
-                            <tr key={item.id || idx}>
+                            <TableRow key={item.id || idx}>
                                 {visibleFields.map(field => {
                                     // Skip fields based on billing mode for trade lines
                                     if (fieldKey === 'lines' && item.mode) {
@@ -343,47 +343,45 @@ export default function AccordionTable({data, columns, loading, onDelete, basePa
                                     }
 
                                     return (
-                                        <td key={field.name} className={(isDecimalField || isIntegerField) ? "text-end" : ""}>
+                                        <TableCell key={field.name} className={(isDecimalField || isIntegerField) ? "text-end" : ""}>
                                             {value}
-                                        </td>
+                                        </TableCell>
                                     );
                                 })}
-                            </tr>
+                            </TableRow>
                         ))}
-                        </tbody>
-                    </table>
-                </div>
+                        </TableBody>
+                    </UiTable>
             </div>
         );
     };
 
     return (
-        <div className="table-responsive">
-            <table className="table">
-                <thead>
-                <tr>
-                    <th scope="col" className="w-10"></th>
+        <UiTable label="Records">
+                <TableHeader className="uppercase tracking-wide">
+                <TableRow>
+                    <TableHead className="w-10"></TableHead>
                     {columns.map((col) => (
-                        <th
+                        <TableHead
                             scope="col"
                             key={col}
                             className={isNumericColumn(col) ? "text-right" : ""}
                         >
                             {col.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase())}
-                        </th>
+                        </TableHead>
                     ))}
-                    <th scope="col" className="w-[120px]">Actions</th>
-                </tr>
-                </thead>
-                <tbody>
+                    <TableHead className="w-[120px]">Actions</TableHead>
+                </TableRow>
+                </TableHeader>
+                <TableBody>
                 {data.map((item) => {
                     const isExpanded = expandedRows.has(item.id);
 
                     return (
                         <Fragment key={item.id}>
                             {/* Main Row */}
-                            <tr className={isExpanded ? "table-active" : ""}>
-                                <td>
+                            <TableRow className={isExpanded ? "table-active" : ""}>
+                                <TableCell>
                                     <button
                                         className="cursor-pointer border-0 bg-transparent p-0 text-primary hover:opacity-70"
                                         onClick={() => toggleRow(item.id, item)}
@@ -391,7 +389,7 @@ export default function AccordionTable({data, columns, loading, onDelete, basePa
                                     >
                                         <span className={`inline-block transition-transform ${isExpanded ? 'rotate-90' : 'rotate-0'}`}><ChevronRight className="size-4" /></span>
                                     </button>
-                                </td>
+                                </TableCell>
                                 {columns.map((col) => {
                                     // Convert head__name to head_name for annotated fields
                                     const fieldKey = col.replace(/__/g, '_');
@@ -416,7 +414,7 @@ export default function AccordionTable({data, columns, loading, onDelete, basePa
                                         const boolValue = typeof value === 'boolean' ? value : false;
 
                                         return (
-                                            <td key={col}>
+                                            <TableCell key={col}>
                                                 {/* Accessible toggle — no Bootstrap dependency */}
                                                 <label className="inline-flex cursor-pointer items-center gap-1.5">
                                                     <input
@@ -441,7 +439,7 @@ export default function AccordionTable({data, columns, loading, onDelete, basePa
                                                     </span>
                                                     {isToggling && <Loader2 className="size-3.5 animate-spin text-primary" />}
                                                 </label>
-                                            </td>
+                                            </TableCell>
                                         );
                                     }
 
@@ -449,7 +447,7 @@ export default function AccordionTable({data, columns, loading, onDelete, basePa
                                     const isCurrentlyEditing = isEditing(item, col);
 
                                     return (
-                                        <td
+                                        <TableCell
                                             key={col}
                                             onClick={() => !isCurrentlyEditing && handleCellClick(item, col)}
                                             className={[
@@ -503,10 +501,10 @@ export default function AccordionTable({data, columns, loading, onDelete, basePa
                                                     )}
                                                 </span>
                                             )}
-                                        </td>
+                                        </TableCell>
                                     );
                                 })}
-                                <td>
+                                <TableCell>
                                     <div className="flex items-center gap-2">
                                         {customActions.map((action, idx) => {
                                             if (action.showIf && !action.showIf(item)) {
@@ -532,13 +530,13 @@ export default function AccordionTable({data, columns, loading, onDelete, basePa
                                             <Trash2 className="size-4" aria-hidden="true" />
                                         </Button>
                                     </div>
-                                </td>
-                            </tr>
+                                </TableCell>
+                            </TableRow>
 
                             {/* Nested Row (Expanded) */}
                             {isExpanded && (
-                                <tr className="border-0">
-                                    <td colSpan={columns.length + 2} className="border-0 bg-muted/20 p-5">
+                                <TableRow>
+                                    <TableCell colSpan={columns.length + 2} className="border-0 bg-muted/20 p-5">
                                         {loadingNested[item.id] ? (
                                             <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">
                                                 <Loader2 className="size-4 animate-spin text-primary" />
@@ -557,14 +555,13 @@ export default function AccordionTable({data, columns, loading, onDelete, basePa
                                                 );
                                             })
                                         )}
-                                    </td>
-                                </tr>
+                                    </TableCell>
+                                </TableRow>
                             )}
                         </Fragment>
                     );
                 })}
-                </tbody>
-            </table>
-        </div>
+                </TableBody>
+            </UiTable>
     );
 }

@@ -2,6 +2,7 @@
  * Premium loading fallbacks — skeleton-first, no spinners for page loads.
  * All inline styles converted to Tailwind utilities.
  */
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ShieldCheck } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 
@@ -35,33 +36,31 @@ export function FullPageLoader() {
 
 export function TableSkeletonLoader({ rows = 6, columns = 5 }) {
     return (
-        <div className="table-responsive">
-            <table className="table mb-0" aria-busy="true">
-                <thead>
-                    <tr>
+        <Table label="Loading table" aria-busy="true">
+                <TableHeader>
+                    <TableRow>
                         {Array.from({ length: columns }).map((_, i) => (
-                            <th key={i} scope="col">
+                            <TableHead key={i} scope="col">
                                 <Skeleton className="h-2.5 w-3/5" />
-                            </th>
+                            </TableHead>
                         ))}
-                    </tr>
-                </thead>
-                <tbody>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
                     {Array.from({ length: rows }).map((_, ri) => (
-                        <tr key={ri}>
+                        <TableRow key={ri}>
                             {Array.from({ length: columns }).map((_, ci) => (
-                                <td key={ci}>
+                                <TableCell key={ci}>
                                     <Skeleton
                                         className="h-3"
                                         style={{ width: `${45 + ci * 10}%` }}
                                     />
-                                </td>
+                                </TableCell>
                             ))}
-                        </tr>
+                        </TableRow>
                     ))}
-                </tbody>
-            </table>
-        </div>
+                </TableBody>
+            </Table>
     );
 }
 

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import { AlertTriangle, CheckCircle2, CloudOff, DatabaseZap, RefreshCw } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
@@ -153,27 +154,26 @@ export default function MdsStatusCard() {
                         </div>
 
                         {/* Models table */}
-                        <div className="overflow-x-auto">
-                            <table className="table table-hover mb-0">
-                                <thead>
-                                    <tr>
-                                        <th scope="col" className="pl-0">Model</th>
-                                        <th scope="col" className="text-end">Rows</th>
-                                        <th scope="col">Last Synced</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
+                        <Table label="Mirrored models">
+                                <TableHeader className="uppercase tracking-wide">
+                                    <TableRow>
+                                        <TableHead className="pl-0">Model</TableHead>
+                                        <TableHead className="text-end">Rows</TableHead>
+                                        <TableHead scope="col">Last Synced</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
                                     {status.models.map((m) => {
                                         const stale = isModelStale(m.last_synced_at);
                                         return (
-                                            <tr key={m.model_label}>
-                                                <td className="pl-0 text-xs font-medium">
+                                            <TableRow key={m.model_label}>
+                                                <TableCell className="pl-0 text-xs font-medium">
                                                     {m.model_label}
-                                                </td>
-                                                <td className="text-end text-xs tabular-nums text-muted-foreground">
+                                                </TableCell>
+                                                <TableCell className="text-end text-xs tabular-nums text-muted-foreground">
                                                     {m.count.toLocaleString()}
-                                                </td>
-                                                <td
+                                                </TableCell>
+                                                <TableCell
                                                     className="whitespace-nowrap text-xs"
                                                     title={absoluteTime(m.last_synced_at)}
                                                 >
@@ -184,23 +184,22 @@ export default function MdsStatusCard() {
                                                             {relativeTime(m.last_synced_at)}
                                                         </span>
                                                     )}
-                                                </td>
-                                            </tr>
+                                                </TableCell>
+                                            </TableRow>
                                         );
                                     })}
                                     {status.models.length === 0 && (
-                                        <tr>
-                                            <td
+                                        <TableRow>
+                                            <TableCell
                                                 colSpan={3}
                                                 className="py-8 text-center text-xs text-muted-foreground"
                                             >
                                                 No mirrored models reported.
-                                            </td>
-                                        </tr>
+                                            </TableCell>
+                                        </TableRow>
                                     )}
-                                </tbody>
-                            </table>
-                        </div>
+                                </TableBody>
+                            </Table>
                     </div>
                 )}
             </CardContent>

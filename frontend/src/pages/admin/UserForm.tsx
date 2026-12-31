@@ -232,9 +232,9 @@ export default function UserForm({ userId: id, onDone }: { userId?: string; onDo
                         Cancel
                     </Button>
                     {isEdit && (
-                        <Button type="button" variant="outline" className="ml-auto" onClick={() => setShowPwReset(v => !v)}>
+                        <Button type="button" variant="outline" className="sm:ml-auto" aria-label="Reset Password" onClick={() => setShowPwReset(v => !v)}>
                             <KeyRound className="size-4" />
-                            Reset Password
+                            <span className="hidden sm:inline">Reset Password</span>
                         </Button>
                     )}
                   </div>

@@ -30,5 +30,5 @@ Run: `THEME=dark npx playwright test e2e/consolidation.visual.spec.ts` (files ge
 - 31/31 captured, no console errors, no horizontal overflow at 1440 or 390, and axe `color-contrast` reported no violations on any screen.
 - Visually checked: reports hub, licence overview Items tab with usage drill-down, trade drawer, users edit drawer (390). Tokens, tables, drawers, select and switches all render correctly in dark.
 - One run lost a test to a navigation race in the harness (users edit drawer, 390); it passed on rerun.
-- Seen in both themes, not fixed: at 390 px the users drawer's sticky footer wraps to two rows (Save/Cancel, then Reset Password), using about 14% of the screen height.
+- Fixed afterwards: at 390 px the users drawer's sticky footer wrapped to two rows (about 14% of the screen). Reset Password is now icon-only below 640 px (accessible name unchanged) and sits next to Cancel; the bar is one row (66 px) down to 320 px wide.
 - Axe only judges elements it can compute a background for; text over the drawer overlay and gradients can be reported as "incomplete" rather than failing, so a clean result is not proof of every pair passing.

@@ -309,7 +309,7 @@ function BoeSection({ boes, openingCif }: { boes: BoeEntry[]; openingCif: number
                 </div>
             ) : (
                 /* Compact table for >10 rows */
-                <Table label="Ledger balance after">
+                <Table label="Ledger balance after" className="text-xs">
                         <TableHeader className="uppercase tracking-wide">
                             <TableRow>
                                 <TableHead>BOE No.</TableHead>
@@ -418,7 +418,7 @@ function AllotmentSection({ allotments }: { allotments: AllotmentEntry[] }) {
                     })}
                 </div>
             ) : (
-                <Table label="Ledger CIF">
+                <Table label="Ledger CIF" className="text-xs">
                         <TableHeader className="uppercase tracking-wide">
                             <TableRow>
                                 <TableHead>Allotment</TableHead>

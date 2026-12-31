@@ -44,4 +44,9 @@ describe("Table", () => {
         render(<Table label="Rows" maxHeight="70vh"><TableBody /></Table>);
         expect(screen.getByRole("region", { name: "Rows" })).toHaveStyle({ maxHeight: "70vh" });
     });
+
+    it("is not a focusable region when nested (focusable=false)", () => {
+        render(<Table label="Nested" focusable={false}><TableBody /></Table>);
+        expect(screen.queryByRole("region", { name: "Nested" })).toBeNull();
+    });
 });

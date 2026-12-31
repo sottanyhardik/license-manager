@@ -78,7 +78,7 @@ function TransactionLedger({ data, navigate }: { data: LicenseWiseData; navigate
                             <button type="button" onClick={() => navigate(`/license-ledger/${license.license_id}`)} className="ml-auto text-xs font-semibold underline underline-offset-2 hover:text-primary-foreground/80">Details</button>
                         )}
                     </div>
-                    <Table label="Licence transactions">
+                    <Table label="Licence transactions" className="text-xs">
                             <TableHeader className="uppercase tracking-wide">
                                 <TableRow>
                                     <TableHead className="px-2.5">Company</TableHead>
@@ -157,7 +157,7 @@ function LicenseWiseLedger({
                                         <span className="hidden text-xs tabular-nums lg:inline">Sale: {fmt(sion.total_sale_bill_inr)}</span>
                                         <span className={cn("text-xs font-semibold tabular-nums", sion.total_profit_loss_inr >= 0 ? "text-success" : "text-destructive")}>P/L {fmt(sion.total_profit_loss_inr)}</span>
                                     </div>
-                                    <Table label="Licence transactions">
+                                    <Table label="Licence transactions" className="text-xs">
                                             <TableHeader className="uppercase tracking-wide"><TableRow>
                                                 <TableHead className="px-2.5 py-1"><span className="sr-only">Select</span></TableHead>
                                                 <TableHead className="px-2.5 py-1">License</TableHead>
@@ -277,7 +277,7 @@ function LicenseWiseLedger({
                     </div>
 
                     {/* ── Companies table ────────────────────────────── */}
-                    <Table label={`Companies for ${lic.license_number}`}>
+                    <Table label={`Companies for ${lic.license_number}`} className="text-xs">
                         <TableHeader className="uppercase tracking-wide">
                             <TableRow>
                                 <TableHead className="px-2.5 py-1 font-bold text-foreground">Company</TableHead>

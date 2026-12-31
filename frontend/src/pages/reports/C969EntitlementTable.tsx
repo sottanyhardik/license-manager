@@ -67,7 +67,7 @@ function UnrecognisedTable({ items }: { items: UnrecognisedItem[] }) {
             </CardHeader>
             {items.length > 0 && (
                 <CardContent className="p-0">
-                    <Table label="Unclassified C969 lines">
+                    <Table label="Unclassified C969 lines" className="text-xs">
                             <TableHeader className="uppercase tracking-wide">
                                 <TableRow>
                                     {["IMPORT ITEM ID", "SERIAL NO", "LICENCE", "ORIGINAL DESCRIPTION", "QUANTITY", "UNIT", "CURRENT CLASSIFIER", "SUGGESTED CLASSIFIER"].map((label) => (
@@ -107,7 +107,7 @@ export default function C969EntitlementTable({ data, licenceCount }: { data: C96
                     <p className="text-xs opacity-80">{licenceCount != null ? `${licenceCount} Licences · ` : ""}{rows.length} categories</p>
                 </CardHeader>
                 <CardContent className="p-0">
-                    <Table label="C969 total summary">
+                    <Table label="C969 total summary" className="text-xs">
                             <TableHeader className="uppercase tracking-wide">
                                 <TableRow>
                                     {columns.map((column) => (
@@ -177,7 +177,7 @@ export function C969GroupSummary({ group }: { group: { c969_entitlement: C969Ent
     const licenseCount = rows.reduce((max, row) => Math.max(max, row.license_count), 0);
     return (
         <CardContent className="p-0">
-            <Table label="C969 group summary">
+            <Table label="C969 group summary" className="text-xs">
                     <TableHeader className="uppercase tracking-wide">
                         <TableRow>
                             {GROUP_SUMMARY_COLUMNS.map((column) => (

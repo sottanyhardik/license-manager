@@ -249,7 +249,7 @@ export default function AccordionTable({data, columns, loading, onDelete, basePa
                     <Icon name={getIcon()} className="size-4" aria-hidden="true" />
                     {fieldKey.replace(/_/g, " ").replace(/\b\w/g, l => l.toUpperCase())}
                 </div>
-                <UiTable label={fieldKey.replace(/_/g, " ")}>
+                <UiTable label={fieldKey.replace(/_/g, " ")} focusable={false}>
                         <TableHeader className="uppercase tracking-wide">
                         <TableRow>
                             {visibleFields.map(field => {
@@ -537,7 +537,7 @@ export default function AccordionTable({data, columns, loading, onDelete, basePa
 
                             {/* Nested Row (Expanded) */}
                             {isExpanded && (
-                                <TableRow>
+                                <TableRow className="border-0 hover:bg-transparent">
                                     <TableCell colSpan={columns.length + 2} className="border-0 bg-muted/20 p-5">
                                         {loadingNested[item.id] ? (
                                             <div className="flex items-center gap-2 py-3 text-sm text-muted-foreground">

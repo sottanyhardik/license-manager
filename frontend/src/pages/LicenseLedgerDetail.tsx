@@ -276,9 +276,19 @@ function LedgerItemsCell({ itemNames }: { itemNames: string[] | undefined }) {
 
 // ─── Main component ──────────────────────────────────────────────────────────────
 
-export default function LicenseLedgerDetail() {
-    const { licenseId, itemId } = useParams();
+interface LicenseLedgerDetailProps {
+    /** Set when shown inside the ledger drawer: ids come from the caller and Back closes the drawer. */
+    licenseId?: string;
+    itemId?: string;
+    onClose?: () => void;
+}
+
+export default function LicenseLedgerDetail({ licenseId: licenseIdProp, itemId: itemIdProp, onClose }: LicenseLedgerDetailProps = {}) {
+    const params = useParams();
+    const licenseId = licenseIdProp ?? params.licenseId;
+    const itemId = itemIdProp ?? params.itemId;
     const navigate = useNavigate();
+    const goBack = () => (onClose ? onClose() : navigate(-1));
     const location = useLocation();
     const [ledger, setLedger] = useState<CanonicalLedgerResponse | null>(null);
     const [loading, setLoading] = useState(true);
@@ -336,7 +346,7 @@ export default function LicenseLedgerDetail() {
                     <TriangleAlert className="size-4 shrink-0" aria-hidden="true" />
                     {error}
                 </div>
-                <Button onClick={() => navigate(-1)}>
+                <Button onClick={goBack}>
                     <ArrowLeft className="size-4" aria-hidden="true" />Go Back
                 </Button>
             </div>
@@ -388,12 +398,12 @@ export default function LicenseLedgerDetail() {
     const showPurchaseWarning = !hasPurchases || isNegativeBalance;
 
     return (
-        <div className="min-h-screen bg-muted/40">
+        <div className={cn(!onClose && "min-h-screen", "bg-muted/40")}>
             {/* ── Toolbar (compact) ─────────────────────────────── */}
             <div className="sticky top-0 z-20 border-b border-border-strong bg-foreground px-3 py-1.5 shadow-sm sm:px-5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
-                        <Button variant="secondary" size="sm" onClick={() => navigate(-1)}>
+                        <Button variant="secondary" size="sm" onClick={goBack}>
                             <ArrowLeft className="size-3.5" aria-hidden="true" />
                             <span className="hidden sm:inline">Back</span>
                         </Button>
@@ -554,7 +564,7 @@ export default function LicenseLedgerDetail() {
                                 Starting state
                             </span>
                         </div>
-                        <Table label="Opening balance" className="bg-card">
+                        <Table label="Opening balance" className="bg-card text-xs">
                                 <LedgerColumnHeader isDFIA={isDFIA} billCurrency={billCurrency} />
                                 <TableBody>
                                     <TableRow className="border-b border-border bg-muted/50">
@@ -613,7 +623,7 @@ export default function LicenseLedgerDetail() {
                             </div>
 
                             {/* Company ledger table */}
-                            <Table label="Company ledger" className="bg-card">
+                            <Table label="Company ledger" className="bg-card text-xs">
                                     <LedgerColumnHeader isDFIA={isDFIA} billCurrency={billCurrency} />
                                     <TableBody>
                                         {txns.map((txn, ti) => {

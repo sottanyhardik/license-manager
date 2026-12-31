@@ -11,6 +11,7 @@ function Table({
     label,
     maxHeight,
     containerClassName,
+    focusable = true,
     children,
     ...props
 }: React.ComponentProps<"table"> & {
@@ -20,12 +21,14 @@ function Table({
     maxHeight?: string;
     /** Extra classes for the scroll region (e.g. legacy `table-responsive-mobile` card layout). */
     containerClassName?: string;
+    /** Set false for a table nested inside another scroll region, so it is not a second tab stop. */
+    focusable?: boolean;
 }) {
     return (
         <div
-            role="region"
-            aria-label={label}
-            tabIndex={0}
+            role={focusable ? "region" : undefined}
+            aria-label={focusable ? label : undefined}
+            tabIndex={focusable ? 0 : undefined}
             data-slot="table-container"
             style={maxHeight ? { maxHeight } : undefined}
             className={cn("relative w-full overflow-auto rounded-md border border-border bg-card focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40", containerClassName)}

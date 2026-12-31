@@ -83,8 +83,8 @@ export default function ItemUtilizationMatrix({ headers, rows, totals, staticTot
                 <h5 className="mb-0 text-sm font-semibold">Item Utilization Matrix</h5>
             </div>
             <CardContent className="p-0">
-                <Table label="Item utilisation matrix">
-                        <TableHeader className="uppercase tracking-wide">
+                <Table label="Item utilisation matrix" maxHeight="70vh">
+                        <TableHeader className="z-20 uppercase tracking-wide">
                             <TableRow>
                                 <TableHead rowSpan={2} scope="col" className="sticky left-0 z-30 bg-muted px-3 py-2 text-left text-xs font-semibold text-muted-foreground">License No.</TableHead>
                                 <TableHead rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-left text-xs font-semibold text-muted-foreground">License Date</TableHead>

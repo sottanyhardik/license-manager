@@ -1,4 +1,5 @@
 import { Fragment } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -82,106 +83,104 @@ export default function ItemUtilizationMatrix({ headers, rows, totals, staticTot
                 <h5 className="mb-0 text-sm font-semibold">Item Utilization Matrix</h5>
             </div>
             <CardContent className="p-0">
-                <div className="max-h-[70vh] w-full overflow-auto">
-                    <table className="w-full border-collapse text-sm">
-                        <thead className="sticky top-0 z-20">
-                            <tr>
-                                <th rowSpan={2} scope="col" className="sticky left-0 z-30 bg-muted px-3 py-2 text-left text-xs font-semibold text-muted-foreground">License No.</th>
-                                <th rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-left text-xs font-semibold text-muted-foreground">License Date</th>
-                                <th rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-left text-xs font-semibold text-muted-foreground">Expiry Date</th>
-                                <th rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-left text-xs font-semibold text-muted-foreground">Exporter</th>
-                                <th rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-left text-xs font-semibold text-muted-foreground">Norm(s)</th>
-                                <th rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-left text-xs font-semibold text-muted-foreground">Purchase From</th>
-                                <th rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-right text-xs font-semibold text-muted-foreground">Purchase Amount</th>
-                                <th rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-right text-xs font-semibold text-muted-foreground">Purchase $</th>
-                                <th rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-right text-xs font-semibold text-muted-foreground">Sale Amount</th>
-                                <th rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-right text-xs font-semibold text-muted-foreground">Sale $</th>
-                                <th rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-right text-xs font-semibold text-muted-foreground">Profit / Loss</th>
-                                <th rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-right text-xs font-semibold text-muted-foreground">Trade Balance ($)</th>
+                <Table label="Item utilisation matrix">
+                        <TableHeader className="uppercase tracking-wide">
+                            <TableRow>
+                                <TableHead rowSpan={2} scope="col" className="sticky left-0 z-30 bg-muted px-3 py-2 text-left text-xs font-semibold text-muted-foreground">License No.</TableHead>
+                                <TableHead rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-left text-xs font-semibold text-muted-foreground">License Date</TableHead>
+                                <TableHead rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-left text-xs font-semibold text-muted-foreground">Expiry Date</TableHead>
+                                <TableHead rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-left text-xs font-semibold text-muted-foreground">Exporter</TableHead>
+                                <TableHead rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-left text-xs font-semibold text-muted-foreground">Norm(s)</TableHead>
+                                <TableHead rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-left text-xs font-semibold text-muted-foreground">Purchase From</TableHead>
+                                <TableHead rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-right text-xs font-semibold text-muted-foreground">Purchase Amount</TableHead>
+                                <TableHead rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-right text-xs font-semibold text-muted-foreground">Purchase $</TableHead>
+                                <TableHead rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-right text-xs font-semibold text-muted-foreground">Sale Amount</TableHead>
+                                <TableHead rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-right text-xs font-semibold text-muted-foreground">Sale $</TableHead>
+                                <TableHead rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-right text-xs font-semibold text-muted-foreground">Profit / Loss</TableHead>
+                                <TableHead rowSpan={2} scope="col" className="bg-muted px-3 py-2 text-right text-xs font-semibold text-muted-foreground">Trade Balance ($)</TableHead>
                                 {headers.map((header) => (
-                                    <th
+                                    <TableHead
                                         key={header}
                                         colSpan={3}
                                         scope="colgroup"
                                         className="border-l-2 border-border bg-muted px-3 py-2 text-center text-xs font-semibold text-muted-foreground"
                                     >
                                         {header}
-                                    </th>
+                                    </TableHead>
                                 ))}
-                            </tr>
-                            <tr>
+                            </TableRow>
+                            <TableRow>
                                 {headers.map((header) => (
                                     <Fragment key={header}>
-                                        <th scope="col" className="border-l-2 border-border bg-muted px-3 py-1.5 text-right text-xs font-semibold text-muted-foreground">Qty</th>
-                                        <th scope="col" className="bg-muted px-3 py-1.5 text-right text-xs font-semibold text-muted-foreground">CIF $</th>
-                                        <th scope="col" className="bg-muted px-3 py-1.5 text-right text-xs font-semibold text-muted-foreground">Bill ₹</th>
+                                        <TableHead numeric className="border-l-2 border-border bg-muted text-xs text-muted-foreground">Qty</TableHead>
+                                        <TableHead numeric className="bg-muted text-xs text-muted-foreground">CIF $</TableHead>
+                                        <TableHead numeric className="bg-muted text-xs text-muted-foreground">Bill ₹</TableHead>
                                     </Fragment>
                                 ))}
-                            </tr>
-                        </thead>
-                        <tbody>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
                             {rows.map((row, idx) => (
-                                <tr
+                                <TableRow
                                     key={row.license_number}
                                     className={cn(
                                         "border-b border-border/60 hover:bg-muted/60",
                                         idx % 2 === 1 && "bg-muted/25",
                                     )}
                                 >
-                                    <td className="sticky left-0 z-10 bg-inherit px-3 py-2 font-semibold">{row.license_number}</td>
-                                    <td className="whitespace-nowrap px-3 py-2">{formatDate(row.license_date)}</td>
-                                    <td className="whitespace-nowrap px-3 py-2">{formatDate(row.expiry_date)}</td>
-                                    <td className="max-w-[220px] truncate px-3 py-2" title={row.exporter}>{row.exporter}</td>
-                                    <td className="px-3 py-2">
+                                    <TableCell className="sticky left-0 z-10 bg-inherit font-semibold">{row.license_number}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{formatDate(row.license_date)}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{formatDate(row.expiry_date)}</TableCell>
+                                    <TableCell className="max-w-[220px] truncate" title={row.exporter}>{row.exporter}</TableCell>
+                                    <TableCell>
                                         <div className="flex flex-wrap gap-1">
                                             {row.norms.map((n) => (
                                                 <Badge key={n} variant="secondary">{n}</Badge>
                                             ))}
                                         </div>
-                                    </td>
-                                    <td className="max-w-[220px] truncate px-3 py-2" title={row.purchase_from}>{row.purchase_from}</td>
-                                    <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(row.purchase_amount)}</td>
-                                    <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(row.purchase_usd)}</td>
-                                    <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(row.sale_amount)}</td>
-                                    <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(row.sale_usd)}</td>
-                                    <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(row.profit_loss)}</td>
-                                    <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(row.trade_balance_usd)}</td>
+                                    </TableCell>
+                                    <TableCell className="max-w-[220px] truncate" title={row.purchase_from}>{row.purchase_from}</TableCell>
+                                    <TableCell numeric className="whitespace-nowrap">{money(row.purchase_amount)}</TableCell>
+                                    <TableCell numeric className="whitespace-nowrap">{money(row.purchase_usd)}</TableCell>
+                                    <TableCell numeric className="whitespace-nowrap">{money(row.sale_amount)}</TableCell>
+                                    <TableCell numeric className="whitespace-nowrap">{money(row.sale_usd)}</TableCell>
+                                    <TableCell numeric className="whitespace-nowrap">{money(row.profit_loss)}</TableCell>
+                                    <TableCell numeric className="whitespace-nowrap">{money(row.trade_balance_usd)}</TableCell>
                                     {headers.map((header) => {
                                         const cell = row.items[header] ?? EMPTY_CELL;
                                         return (
                                             <Fragment key={header}>
-                                                <td className="whitespace-nowrap border-l-2 border-border/60 px-3 py-2 text-right tabular-nums">{qty(cell.qty)}</td>
-                                                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(cell.cif)}</td>
-                                                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(cell.bill)}</td>
+                                                <TableCell numeric className="whitespace-nowrap border-l-2 border-border/60">{qty(cell.qty)}</TableCell>
+                                                <TableCell numeric className="whitespace-nowrap">{money(cell.cif)}</TableCell>
+                                                <TableCell numeric className="whitespace-nowrap">{money(cell.bill)}</TableCell>
                                             </Fragment>
                                         );
                                     })}
-                                </tr>
+                                </TableRow>
                             ))}
-                        </tbody>
+                        </TableBody>
                         <tfoot className="sticky bottom-0 z-20">
-                            <tr className="border-t-2 border-border bg-muted font-bold">
-                                <td colSpan={6} className="sticky left-0 z-10 bg-muted px-3 py-2 text-right">Grand Total</td>
-                                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(staticTotals.purchaseAmount)}</td>
-                                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(staticTotals.purchaseUsd)}</td>
-                                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(staticTotals.saleAmount)}</td>
-                                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(staticTotals.saleUsd)}</td>
-                                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(staticTotals.profitLoss)}</td>
-                                <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(staticTotals.tradeBalanceUsd)}</td>
+                            <TableRow>
+                                <TableCell colSpan={6} className="sticky left-0 z-10 bg-muted px-3 py-2 text-right">Grand Total</TableCell>
+                                <TableCell numeric className="whitespace-nowrap">{money(staticTotals.purchaseAmount)}</TableCell>
+                                <TableCell numeric className="whitespace-nowrap">{money(staticTotals.purchaseUsd)}</TableCell>
+                                <TableCell numeric className="whitespace-nowrap">{money(staticTotals.saleAmount)}</TableCell>
+                                <TableCell numeric className="whitespace-nowrap">{money(staticTotals.saleUsd)}</TableCell>
+                                <TableCell numeric className="whitespace-nowrap">{money(staticTotals.profitLoss)}</TableCell>
+                                <TableCell numeric className="whitespace-nowrap">{money(staticTotals.tradeBalanceUsd)}</TableCell>
                                 {headers.map((header) => {
                                     const cell = totals[header] ?? EMPTY_CELL;
                                     return (
                                         <Fragment key={header}>
-                                            <td className="whitespace-nowrap border-l-2 border-border px-3 py-2 text-right tabular-nums">{qty(cell.qty)}</td>
-                                            <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(cell.cif)}</td>
-                                            <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(cell.bill)}</td>
+                                            <TableCell numeric className="whitespace-nowrap border-l-2 border-border">{qty(cell.qty)}</TableCell>
+                                            <TableCell numeric className="whitespace-nowrap">{money(cell.cif)}</TableCell>
+                                            <TableCell numeric className="whitespace-nowrap">{money(cell.bill)}</TableCell>
                                         </Fragment>
                                     );
                                 })}
-                            </tr>
+                            </TableRow>
                         </tfoot>
-                    </table>
-                </div>
+                    </Table>
             </CardContent>
         </Card>
     );

@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useNavigate } from 'react-router-dom';
 import { toast } from "sonner";
 import api from '../api/axios';
@@ -77,45 +78,43 @@ function TransactionLedger({ data, navigate }: { data: LicenseWiseData; navigate
                             <button type="button" onClick={() => navigate(`/license-ledger/${license.license_id}`)} className="ml-auto text-xs font-semibold underline underline-offset-2 hover:text-primary-foreground/80">Details</button>
                         )}
                     </div>
-                    <div className="overflow-x-auto">
-                        <table className="w-full border-collapse text-xs">
-                            <thead className="sticky top-0 z-10">
-                                <tr className="border-b bg-muted/70 text-left text-muted-foreground">
-                                    <th className="px-2.5 py-1.5 font-semibold">Company</th>
-                                    <th className="hidden px-2.5 py-1.5 font-semibold lg:table-cell">SION</th>
-                                    <th className="px-2.5 py-1.5 font-semibold">Date</th>
-                                    <th className="hidden px-2.5 py-1.5 font-semibold sm:table-cell">Counterparty</th>
-                                    <th className="px-2.5 py-1.5 font-semibold">Invoice</th>
-                                    <th className="px-2.5 py-1.5 font-semibold">Type</th>
-                                    <th className="hidden px-2.5 py-1.5 font-semibold lg:table-cell">Product</th>
-                                    <th className="px-2.5 py-1.5 text-right font-semibold">FC Amount</th>
-                                    <th className="px-2.5 py-1.5 text-right font-semibold">INR Amount</th>
-                                </tr>
-                            </thead>
-                            <tbody>
+                    <Table label="Licence transactions">
+                            <TableHeader className="uppercase tracking-wide">
+                                <TableRow>
+                                    <TableHead className="px-2.5">Company</TableHead>
+                                    <TableHead className="hidden px-2.5 lg:table-cell">SION</TableHead>
+                                    <TableHead className="px-2.5">Date</TableHead>
+                                    <TableHead className="hidden px-2.5 sm:table-cell">Counterparty</TableHead>
+                                    <TableHead className="px-2.5">Invoice</TableHead>
+                                    <TableHead className="px-2.5">Type</TableHead>
+                                    <TableHead className="hidden px-2.5 lg:table-cell">Product</TableHead>
+                                    <TableHead numeric className="px-2.5">FC Amount</TableHead>
+                                    <TableHead numeric className="px-2.5">INR Amount</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
                                 {license.transactions.map((transaction) => {
                                     const isPurchase = transaction.transaction_type === 'PURCHASE';
-                                    return <tr key={`${transaction.transaction_type}-${transaction.trade_id}`} className={cn("border-b last:border-b-0", isPurchase ? "bg-success/[0.06]" : "bg-info/[0.06]")}>
-                                        <td className="px-2.5 py-1 font-medium">{transaction.company_name}</td>
-                                        <td className="hidden px-2.5 py-1 lg:table-cell text-xs">{transaction.sion_norms || license.sion_norms || '—'}</td>
-                                        <td className="px-2.5 py-1 whitespace-nowrap text-xs">{transaction.invoice_date}</td>
-                                        <td className="hidden px-2.5 py-1 text-xs sm:table-cell">{transaction.party_name}</td>
-                                        <td className="px-2.5 py-1 font-medium text-xs">{transaction.invoice_number}</td>
-                                        <td className="px-2.5 py-1"><Badge variant={isPurchase ? 'default' : 'info'} className={cn("text-xs", isPurchase && "bg-success hover:bg-success")}>{transaction.transaction_type}</Badge></td>
-                                        <td className="hidden px-2.5 py-1 text-xs lg:table-cell">{transaction.item_names.join(', ') || '—'}</td>
-                                        <td className="px-2.5 py-1 text-right tabular-nums text-xs">{fmtFc(transaction.amount)}</td>
-                                        <td className="px-2.5 py-1 text-right font-medium tabular-nums text-xs">{fmtInr(transaction.bill_amount)}</td>
-                                    </tr>;
+                                    return <TableRow key={`${transaction.transaction_type}-${transaction.trade_id}`} className={cn("border-b last:border-b-0", isPurchase ? "bg-success/[0.06]" : "bg-info/[0.06]")}>
+                                        <TableCell className="px-2.5 py-1 font-medium">{transaction.company_name}</TableCell>
+                                        <TableCell className="hidden px-2.5 py-1 lg:table-cell text-xs">{transaction.sion_norms || license.sion_norms || '—'}</TableCell>
+                                        <TableCell className="px-2.5 py-1 whitespace-nowrap text-xs">{transaction.invoice_date}</TableCell>
+                                        <TableCell className="hidden px-2.5 py-1 text-xs sm:table-cell">{transaction.party_name}</TableCell>
+                                        <TableCell className="px-2.5 py-1 font-medium text-xs">{transaction.invoice_number}</TableCell>
+                                        <TableCell className="px-2.5 py-1"><Badge variant={isPurchase ? 'default' : 'info'} className={cn("text-xs", isPurchase && "bg-success hover:bg-success")}>{transaction.transaction_type}</Badge></TableCell>
+                                        <TableCell className="hidden px-2.5 py-1 text-xs lg:table-cell">{transaction.item_names.join(', ') || '—'}</TableCell>
+                                        <TableCell numeric className="px-2.5 py-1 text-xs">{fmtFc(transaction.amount)}</TableCell>
+                                        <TableCell numeric className="px-2.5 py-1 font-medium text-xs">{fmtInr(transaction.bill_amount)}</TableCell>
+                                    </TableRow>;
                                 })}
-                                <tr className="border-t-2 border-primary bg-primary/5 font-bold">
-                                    <td colSpan={8} className="px-2.5 py-1.5 text-xs uppercase">License Total</td>
-                                    <td className={cn("px-2.5 py-1.5 text-right tabular-nums text-xs", license.profit_loss >= 0 ? "text-success" : "text-destructive")}>
+                                <TableRow>
+                                    <TableCell colSpan={8} className="px-2.5 py-1.5 text-xs uppercase">License Total</TableCell>
+                                    <TableCell className={cn("px-2.5 py-1.5 text-right tabular-nums text-xs", license.profit_loss >= 0 ? "text-success" : "text-destructive")}>
                                         {fmtInr(license.purchase_bill_total)} / {fmtInr(license.sale_bill_total)}
-                                    </td>
-                                </tr>
-                            </tbody>
-                        </table>
-                    </div>
+                                    </TableCell>
+                                </TableRow>
+                            </TableBody>
+                        </Table>
                 </section>
             ))}
         </div>
@@ -158,32 +157,31 @@ function LicenseWiseLedger({
                                         <span className="hidden text-xs tabular-nums lg:inline">Sale: {fmt(sion.total_sale_bill_inr)}</span>
                                         <span className={cn("text-xs font-semibold tabular-nums", sion.total_profit_loss_inr >= 0 ? "text-success" : "text-destructive")}>P/L {fmt(sion.total_profit_loss_inr)}</span>
                                     </div>
-                                    <div className="overflow-x-auto">
-                                        <table className="w-full border-collapse text-xs">
-                                            <thead><tr className="border-y bg-primary/5 text-left">
-                                                <th className="px-2.5 py-1"><span className="sr-only">Select</span></th>
-                                                <th className="px-2.5 py-1 font-semibold">License</th>
-                                                <th className="hidden px-2.5 py-1 font-semibold lg:table-cell">Type</th>
-                                                <th className="hidden px-2.5 py-1 font-semibold sm:table-cell">Date</th>
-                                                <th className="hidden px-2.5 py-1 font-semibold lg:table-cell">1st Pur</th>
-                                                <th className="px-2.5 py-1 text-right font-semibold">Balance</th>
-                                                <th className="px-2.5 py-1 text-right font-semibold">Purchase</th>
-                                                <th className="hidden px-2.5 py-1 text-right font-semibold sm:table-cell">Sale</th>
-                                                <th className="hidden px-2.5 py-1 text-right font-semibold sm:table-cell">P/L</th>
-                                                <th className="px-2.5 py-1" />
-                                            </tr></thead>
-                                            <tbody>{sion.licenses.map((license) => (
-                                                <tr key={license.license_id} className={cn("border-b last:border-b-0", !license.has_purchase_bill && "bg-destructive/10 text-destructive")}>
-                                                    <td className="px-2.5 py-1"><input type="checkbox" checked={selectedLicenseIds.has(String(license.license_id))} onChange={() => onToggleLicense(String(license.license_id))} aria-label={`Select licence ${license.license_number}`} /></td>
-                                                    <td className="px-2.5 py-1 font-semibold text-xs">{license.license_number}{!license.has_purchase_bill && <span className="ml-1.5 rounded bg-destructive px-1 py-0.5 text-xs font-bold text-destructive-foreground">NO BILL</span>}</td>
-                                                    <td className="hidden px-2.5 py-1 text-xs lg:table-cell">{license.license_type}</td>
-                                                    <td className="hidden px-2.5 py-1 text-xs sm:table-cell">{license.license_date}</td>
-                                                    <td className="hidden px-2.5 py-1 text-xs lg:table-cell">{license.first_purchase_date}</td>
-                                                    <td className="px-2.5 py-1 text-right tabular-nums text-xs">{formatIndianNumber(license.current_balance, 2)}</td>
-                                                    <td className="px-2.5 py-1 text-right tabular-nums text-xs">{fmt(license.purchase_bill_inr)}</td>
-                                                    <td className="hidden px-2.5 py-1 text-right tabular-nums text-xs sm:table-cell">{fmt(license.sale_bill_inr)}</td>
-                                                    <td className={cn("hidden px-2.5 py-1 text-right font-semibold tabular-nums text-xs sm:table-cell", license.profit_loss_inr >= 0 ? "text-success" : "text-destructive")}>{fmt(license.profit_loss_inr)}</td>
-                                                    <td className="px-2.5 py-1 text-right">
+                                    <Table label="Licence transactions">
+                                            <TableHeader className="uppercase tracking-wide"><TableRow>
+                                                <TableHead className="px-2.5 py-1"><span className="sr-only">Select</span></TableHead>
+                                                <TableHead className="px-2.5 py-1">License</TableHead>
+                                                <TableHead className="hidden px-2.5 py-1 lg:table-cell">Type</TableHead>
+                                                <TableHead className="hidden px-2.5 py-1 sm:table-cell">Date</TableHead>
+                                                <TableHead className="hidden px-2.5 py-1 lg:table-cell">1st Pur</TableHead>
+                                                <TableHead numeric className="px-2.5 py-1">Balance</TableHead>
+                                                <TableHead numeric className="px-2.5 py-1">Purchase</TableHead>
+                                                <TableHead numeric className="hidden px-2.5 py-1 sm:table-cell">Sale</TableHead>
+                                                <TableHead numeric className="hidden px-2.5 py-1 sm:table-cell">P/L</TableHead>
+                                                <TableHead className="px-2.5 py-1" />
+                                            </TableRow></TableHeader>
+                                            <TableBody>{sion.licenses.map((license) => (
+                                                <TableRow key={license.license_id} className={cn("border-b last:border-b-0", !license.has_purchase_bill && "bg-destructive/10 text-destructive")}>
+                                                    <TableCell className="px-2.5 py-1"><input type="checkbox" checked={selectedLicenseIds.has(String(license.license_id))} onChange={() => onToggleLicense(String(license.license_id))} aria-label={`Select licence ${license.license_number}`} /></TableCell>
+                                                    <TableCell className="px-2.5 py-1 font-semibold text-xs">{license.license_number}{!license.has_purchase_bill && <span className="ml-1.5 rounded bg-destructive px-1 py-0.5 text-xs font-bold text-destructive-foreground">NO BILL</span>}</TableCell>
+                                                    <TableCell className="hidden px-2.5 py-1 text-xs lg:table-cell">{license.license_type}</TableCell>
+                                                    <TableCell className="hidden px-2.5 py-1 text-xs sm:table-cell">{license.license_date}</TableCell>
+                                                    <TableCell className="hidden px-2.5 py-1 text-xs lg:table-cell">{license.first_purchase_date}</TableCell>
+                                                    <TableCell numeric className="px-2.5 py-1 text-xs">{formatIndianNumber(license.current_balance, 2)}</TableCell>
+                                                    <TableCell numeric className="px-2.5 py-1 text-xs">{fmt(license.purchase_bill_inr)}</TableCell>
+                                                    <TableCell numeric className="hidden px-2.5 py-1 text-xs sm:table-cell">{fmt(license.sale_bill_inr)}</TableCell>
+                                                    <TableCell className={cn("hidden px-2.5 py-1 text-right font-semibold tabular-nums text-xs sm:table-cell", license.profit_loss_inr >= 0 ? "text-success" : "text-destructive")}>{fmt(license.profit_loss_inr)}</TableCell>
+                                                    <TableCell numeric className="px-2.5 py-1">
                                                         <button
                                                             type="button"
                                                             className="text-xs font-semibold text-primary hover:underline"
@@ -192,11 +190,10 @@ function LicenseWiseLedger({
                                                             Ledger
                                                         </button>
                                                         {license.license_type === 'DFIA' && <button type="button" className="ml-1.5 text-xs font-semibold text-primary hover:underline" onClick={() => onDownloadCustomLedger(String(license.license_id))}>PDF</button>}
-                                                    </td>
-                                                </tr>
-                                            ))}</tbody>
-                                        </table>
-                                    </div>
+                                                    </TableCell>
+                                                </TableRow>
+                                            ))}</TableBody>
+                                        </Table>
                                 </section>
                             ))}
                             <div className="flex flex-wrap justify-end gap-3 border-t-2 border-primary px-3 py-1.5 text-xs font-bold">
@@ -280,74 +277,73 @@ function LicenseWiseLedger({
                     </div>
 
                     {/* ── Companies table ────────────────────────────── */}
-                    <div className="overflow-x-auto" role="region" aria-label={`Companies for ${lic.license_number}`} tabIndex={0}>
-                    <table className="w-full border-collapse text-xs">
-                        <thead>
-                            <tr className="border-b-2 border-border bg-muted/50">
-                                <th scope="col" className="px-2.5 py-1 text-left font-bold text-foreground">Company</th>
-                                <th scope="col" className="hidden px-2.5 py-1 text-left font-bold text-foreground sm:table-cell">Type</th>
-                                <th scope="col" className="hidden px-2.5 py-1 text-left font-bold text-foreground lg:table-cell">Date</th>
-                                <th scope="col" className="px-2.5 py-1 text-right font-bold text-success">Purchase</th>
-                                <th scope="col" className="px-2.5 py-1 text-right font-bold text-destructive">Sale</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                    <Table label={`Companies for ${lic.license_number}`}>
+                        <TableHeader className="uppercase tracking-wide">
+                            <TableRow>
+                                <TableHead className="px-2.5 py-1 font-bold text-foreground">Company</TableHead>
+                                <TableHead className="hidden px-2.5 py-1 font-bold text-foreground sm:table-cell">Type</TableHead>
+                                <TableHead className="hidden px-2.5 py-1 font-bold text-foreground lg:table-cell">Date</TableHead>
+                                <TableHead numeric className="px-2.5 py-1 font-bold text-success">Purchase</TableHead>
+                                <TableHead numeric className="px-2.5 py-1 font-bold text-destructive">Sale</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
                             {lic.companies.map((company, ci) => (
                                 <React.Fragment key={company.company_id}>
                                     {/* Company grouping header */}
-                                    <tr className={cn(
+                                    <TableRow className={cn(
                                         ci > 0 ? "border-t-2 border-border" : "",
                                         ci % 2 === 0 ? "bg-primary/5" : "bg-muted/40",
                                     )}>
-                                        <td colSpan={5} className="px-2.5 py-1 text-xs font-bold text-foreground">
+                                        <TableCell colSpan={5} className="px-2.5 py-1 text-xs font-bold text-foreground">
                                             <span className="flex items-center gap-1">
                                                 <Building2 className="size-3.5 shrink-0" aria-hidden="true" />
                                                 {company.company_name}
                                             </span>
-                                        </td>
-                                    </tr>
+                                        </TableCell>
+                                    </TableRow>
 
                                     {/* Purchase rows */}
                                     {company.purchases.map((row) => (
-                                        <tr key={`p-${row.trade_id}`} className="border-b border-success/20 bg-success/[0.06]">
-                                            <td className="px-2.5 py-1 pl-5">
+                                        <TableRow key={`p-${row.trade_id}`} className="border-b border-success/20 bg-success/[0.06]">
+                                            <TableCell className="px-2.5 py-1 pl-5">
                                                 <span className="flex items-center gap-1 text-foreground">
                                                     <ArrowDownCircle className="size-3 shrink-0" aria-hidden="true" />
                                                     <span className="text-xs">Purchase</span>
                                                 </span>
-                                            </td>
-                                            <td className="hidden px-2.5 py-1 text-xs text-muted-foreground sm:table-cell">{lic.license_type}</td>
-                                            <td className="hidden px-2.5 py-1 text-xs text-muted-foreground lg:table-cell">{row.invoice_date}</td>
-                                            <td className="px-2.5 py-1 text-right text-xs font-semibold text-success">{fmt(row.amount)}</td>
-                                            <td className="px-2.5 py-1" />
-                                        </tr>
+                                            </TableCell>
+                                            <TableCell className="hidden px-2.5 py-1 text-xs text-muted-foreground sm:table-cell">{lic.license_type}</TableCell>
+                                            <TableCell className="hidden px-2.5 py-1 text-xs text-muted-foreground lg:table-cell">{row.invoice_date}</TableCell>
+                                            <TableCell numeric className="px-2.5 py-1 text-xs font-semibold text-success">{fmt(row.amount)}</TableCell>
+                                            <TableCell className="px-2.5 py-1" />
+                                        </TableRow>
                                     ))}
 
                                     {/* Sale rows */}
                                     {company.sales.map((row) => (
-                                        <tr key={`s-${row.trade_id}`} className="border-b border-destructive/20 bg-destructive/[0.06]">
-                                            <td className="px-2.5 py-1 pl-5">
+                                        <TableRow key={`s-${row.trade_id}`} className="border-b border-destructive/20 bg-destructive/[0.06]">
+                                            <TableCell className="px-2.5 py-1 pl-5">
                                                 <span className="flex items-center gap-1 text-foreground">
                                                     <ArrowUpCircle className="size-3 shrink-0" aria-hidden="true" />
                                                     <span className="text-xs">Sale</span>
                                                 </span>
-                                            </td>
-                                            <td className="hidden px-2.5 py-1 text-xs text-muted-foreground sm:table-cell">{lic.license_type}</td>
-                                            <td className="hidden px-2.5 py-1 text-xs text-muted-foreground lg:table-cell">{row.invoice_date}</td>
-                                            <td className="px-2.5 py-1" />
-                                            <td className="px-2.5 py-1 text-right text-xs font-semibold text-destructive">{fmt(row.amount)}</td>
-                                        </tr>
+                                            </TableCell>
+                                            <TableCell className="hidden px-2.5 py-1 text-xs text-muted-foreground sm:table-cell">{lic.license_type}</TableCell>
+                                            <TableCell className="hidden px-2.5 py-1 text-xs text-muted-foreground lg:table-cell">{row.invoice_date}</TableCell>
+                                            <TableCell className="px-2.5 py-1" />
+                                            <TableCell numeric className="px-2.5 py-1 text-xs font-semibold text-destructive">{fmt(row.amount)}</TableCell>
+                                        </TableRow>
                                     ))}
 
                                     {/* Company total row */}
-                                    <tr className="bg-primary font-bold text-primary-foreground">
-                                        <td colSpan={3} className="px-2.5 py-1 text-right text-xs">
+                                    <TableRow>
+                                        <TableCell colSpan={3} className="px-2.5 py-1 text-right text-xs">
                                             Total
-                                        </td>
-                                        <td className="px-2.5 py-1 text-right text-xs text-emerald-300">
+                                        </TableCell>
+                                        <TableCell numeric className="px-2.5 py-1 text-xs text-emerald-300">
                                             {fmt(company.purchase_total)}
-                                        </td>
-                                        <td className="px-2.5 py-1 text-right text-xs text-red-300">
+                                        </TableCell>
+                                        <TableCell numeric className="px-2.5 py-1 text-xs text-red-300">
                                             {fmt(company.sale_total)}
                                             <span className={cn(
                                                 "ml-1 text-xs",
@@ -355,13 +351,12 @@ function LicenseWiseLedger({
                                             )}>
                                                 {company.profit_loss >= 0 ? '+' : ''}{fmt(company.profit_loss)}
                                             </span>
-                                        </td>
-                                    </tr>
+                                        </TableCell>
+                                    </TableRow>
                                 </React.Fragment>
                             ))}
-                        </tbody>
-                    </table>
-                    </div>
+                        </TableBody>
+                    </Table>
                 </div>
             ))}
         </div>

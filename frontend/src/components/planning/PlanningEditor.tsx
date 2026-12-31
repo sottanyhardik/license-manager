@@ -40,6 +40,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -511,6 +512,7 @@ function InlineEditor({
 export default function PlanningEditor({
     licenseId, licenseNumber: _licenseNumber, balanceCif = 0, canWrite, onSaved,
 }: PlanningEditorProps) {
+    const { showConfirm, confirmDialog } = useConfirmDialog();
     const [loading, setLoading]           = useState(false);
     const [isPlanning, setIsPlanning]     = useState(false);
 
@@ -843,7 +845,7 @@ export default function PlanningEditor({
         const savedSplitIds = g.splits.map((sp) => sp.id).filter((id): id is number => id !== null);
         if (savedSplitIds.length === 0) return;
 
-        const ok = window.confirm(`Delete the plan for "${g.description}"?\n\nThis removes every saved planning entry for this item and cannot be undone.`);
+        const ok = await showConfirm({ title: "Delete plan", message: `Delete the plan for "${g.description}"?\n\nThis removes every saved planning entry for this item and cannot be undone.`, severity: "danger", confirmText: "Delete" });
         if (!ok) return;
 
         setDeletingGroupId(gId);
@@ -858,7 +860,7 @@ export default function PlanningEditor({
         } finally {
             setDeletingGroupId(null);
         }
-    }, [groups, editingGroupId, load, onSaved]);
+    }, [groups, editingGroupId, load, onSaved, showConfirm]);
 
     // ── Auto Plan ────────────────────────────────────────────────────────
 
@@ -946,6 +948,7 @@ export default function PlanningEditor({
 
     return (
         <div className="py-3 space-y-4">
+            {confirmDialog}
             {/* ── Header ───────────────────────────────────────────── */}
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">

@@ -3,6 +3,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AuthContext } from "../context/AuthContext";
 import useSpeechRecognition from "../hooks/useSpeechRecognition";
+import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 import { AlertCircle, Check, CheckSquare, ChevronDown, ClipboardCheck, OctagonX, Trash2, X } from "lucide-react";
 import {
     TASK_PRIORITY,
@@ -153,6 +154,7 @@ function parseVoiceCommand(rawText, users) {
 // ---------------------------------------------------------------------------
 
 export default function TaskDrawer({ show, onClose }) {
+    const { showConfirm, confirmDialog } = useConfirmDialog();
     const { user } = useContext(AuthContext) || {};
     const qc = useQueryClient();
 
@@ -361,8 +363,8 @@ export default function TaskDrawer({ show, onClose }) {
         rejectMutation.mutate({ id: task.id, reason });
     };
 
-    const handleDelete = (task) => {
-        if (!window.confirm("Delete this task?")) return;
+    const handleDelete = async (task) => {
+        if (!(await showConfirm({ title: "Delete task", message: "Delete this task?", severity: "danger", confirmText: "Delete" }))) return;
         deleteMutation.mutate(task.id);
     };
 
@@ -393,6 +395,7 @@ export default function TaskDrawer({ show, onClose }) {
 
     return (
         <>
+            {confirmDialog}
             <div
                 onClick={onClose}
                 style={{

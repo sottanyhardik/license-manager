@@ -1,4 +1,5 @@
 import PageHeader from "@/components/PageHeader";
+import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -21,6 +22,7 @@ import { AlertCircle, ArrowLeft, ArrowLeftRight, Award, Building2, Calculator, C
 import { cn } from "@/lib/utils";
 
 export default function TradeForm() {
+    const { showConfirm, confirmDialog } = useConfirmDialog();
     const { id } = useParams();
     const navigate = useNavigate();
     const isEdit = Boolean(id);
@@ -61,7 +63,7 @@ export default function TradeForm() {
         const target = formData.direction === 'SALE' ? 'Purchase' : 'Sale';
         const sourceParty = formData.from_company?.name || 'the source company';
         const destinationParty = formData.to_company?.name || 'the destination company';
-        if (!window.confirm(`Create linked ${target}?\n${sourceParty} → ${destinationParty}\nAll licence lines and commercial amounts will be copied.`)) return;
+        if (!(await showConfirm({ title: `Create linked ${target}?`, message: `${sourceParty} → ${destinationParty}\nAll licence lines and commercial amounts will be copied.`, severity: 'info', confirmText: 'Create' }))) return;
         setCopyingCounterpart(true);
         try {
             const action = formData.direction === 'SALE' ? 'copy-to-purchase' : 'copy-to-sale';
@@ -840,6 +842,7 @@ export default function TradeForm() {
 
     return (
         <main className="trade-form-page min-h-screen bg-background" >
+            {confirmDialog}
             <PageHeader
                 pretitle="Trades"
                 title={<span className="flex items-center gap-2"><ArrowLeftRight className="size-5" aria-hidden="true" />{isEdit ? 'Edit Trade' : 'New Trade'}</span>}

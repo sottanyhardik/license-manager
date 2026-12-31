@@ -1,5 +1,6 @@
 import { Layers, MapPin, X } from "lucide-react";
 import { formatTruthyInr } from "./masterDisplayFormatters";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 
 interface BoeMergeModalProps {
@@ -16,13 +17,13 @@ interface BoeMergeModalProps {
 /** BOE merge modal — extracted verbatim from MasterList. */
 export default function BoeMergeModal({ mergeBoeTarget, closeMergeModal, mergeCandidatesLoading, mergeCandidates, mergeBoeSource, setMergeBoeSource, mergeBoeLoading, doMerge }: BoeMergeModalProps) {
     return (
-                <div className="fixed inset-0 z-[1060] flex items-center justify-center bg-black/45 p-3" onClick={closeMergeModal}>
-                    <div role="dialog" aria-modal="true" aria-labelledby="merge-boe-title" className="max-h-[calc(100dvh-1.5rem)] w-[560px] max-w-[95vw] overflow-y-auto rounded-lg border border-border bg-card p-4 shadow-[0_8px_32px_rgba(0,0,0,0.18)]" onClick={e => e.stopPropagation()}>
+        <Dialog open onOpenChange={(open) => { if (!open) closeMergeModal(); }}>
+            <DialogContent showCloseButton={false} aria-describedby={undefined} className="max-h-[calc(100dvh-1.5rem)] w-[560px] max-w-[95vw] gap-0 overflow-y-auto p-4">
                         <div className="flex items-center justify-between mb-4">
-                            <h2 id="merge-boe-title" className="m-0 flex items-center gap-1.5 text-sm font-bold text-foreground">
+                            <DialogTitle className="m-0 flex items-center gap-1.5 text-sm font-semibold text-foreground">
                                 <Layers className="size-4" aria-hidden="true" />
                                 Merge BOE: <span className="text-violet-600">{mergeBoeTarget.bill_of_entry_number}</span>
-                            </h2>
+                            </DialogTitle>
                             <button type="button" onClick={closeMergeModal} aria-label="Close merge BOE dialog" className="flex size-8 items-center justify-center rounded bg-transparent text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                                 <X className="size-4" aria-hidden="true" />
                             </button>
@@ -124,7 +125,7 @@ export default function BoeMergeModal({ mergeBoeTarget, closeMergeModal, mergeCa
                                 }
                             </button>
                         </div>
-                    </div>
-                </div>
+            </DialogContent>
+        </Dialog>
     );
 }

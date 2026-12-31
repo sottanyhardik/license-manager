@@ -10,6 +10,7 @@ import { openLicenseCopyPdf } from "../../../utils/licenseCopyPdf";
 import { formatTruthyIndianNumber, formatTruthyInr } from "../masterDisplayFormatters";
 
 interface AllotmentsTableProps {
+    showConfirm: (cfg: { title?: string; message?: string; severity?: string; confirmText?: string }) => Promise<unknown>;
     loading: boolean;
     data: any[];
     canWrite: boolean;
@@ -28,7 +29,7 @@ interface AllotmentsTableProps {
  * config-driven <EntityTable> decomposition. Behaviour unchanged.
  */
 export default function AllotmentsTable({
-    loading, data, canWrite, entityName, filterParams, currentPage, pageSize,
+    showConfirm, loading, data, canWrite, entityName, filterParams, currentPage, pageSize,
     navigate, onDelete, expandedAllotments, toggleAllotment,
 }: AllotmentsTableProps) {
     return (
@@ -75,7 +76,7 @@ export default function AllotmentsTable({
                                                     onClick: () => { saveFilterState(entityName, { filters: filterParams, pagination: { currentPage, pageSize }, search: '' }); navigate(`/allotments/${item.id}/edit`); } },
                                                 canWrite && { icon: 'copy', title: 'Copy', tone: 'info',
                                                     onClick: async () => {
-                                                        if (!window.confirm(`Create a copy of allotment ${item.invoice || 'this allotment'}?`)) return;
+                                                        if (!(await showConfirm({ title: 'Copy allotment', message: `Create a copy of allotment ${item.invoice || 'this allotment'}?`, severity: 'info', confirmText: 'Copy' }))) return;
                                                         try {
                                                             const r = await api.post(`allotments/${item.id}/copy/`);
                                                             toast.success('Allotment copied. Opening in edit mode...');

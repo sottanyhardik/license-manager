@@ -1,4 +1,5 @@
 import { Link as LinkIcon, Loader2, X } from "lucide-react";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { cn } from "@/lib/utils";
 import { clickable } from "@/utils/clickable.ts";
 import { formatTruthyInr } from "./masterDisplayFormatters";
@@ -16,19 +17,13 @@ interface LinkTradeModalProps {
 /** "Link Trade" search modal — extracted verbatim from MasterList. */
 export default function LinkTradeModal({ linkModalTrade, closeLinkModal, linkSearch, setLinkSearch, linkSearching, linkResults, confirmLink }: LinkTradeModalProps) {
     return (
-        <div className="fixed inset-0 z-[1060] flex items-center justify-center bg-black/45 p-3" onClick={closeLinkModal}>
-            <div
-                role="dialog"
-                aria-modal="true"
-                aria-labelledby="link-trade-title"
-                className="max-h-[calc(100dvh-1.5rem)] w-[480px] max-w-[95vw] overflow-y-auto rounded-lg border border-border bg-card p-4 shadow-[0_8px_32px_rgba(0,0,0,0.18)]"
-                onClick={e => e.stopPropagation()}
-            >
+        <Dialog open onOpenChange={(open) => { if (!open) closeLinkModal(); }}>
+            <DialogContent showCloseButton={false} aria-describedby={undefined} className="max-h-[calc(100dvh-1.5rem)] w-[480px] max-w-[95vw] gap-0 overflow-y-auto p-4">
                 <div className="mb-4 flex items-center justify-between">
-                    <h2 id="link-trade-title" className="m-0 flex items-center gap-1.5 text-sm font-bold text-foreground">
+                    <DialogTitle className="m-0 flex items-center gap-1.5 text-sm font-semibold text-foreground">
                         <LinkIcon className="size-4" aria-hidden="true" />
                         Link Trade: <span className="text-primary">{linkModalTrade.invoice_number || 'No Invoice'}</span>
-                    </h2>
+                    </DialogTitle>
                     <button
                         type="button"
                         onClick={closeLinkModal}
@@ -91,7 +86,7 @@ export default function LinkTradeModal({ linkModalTrade, closeLinkModal, linkSea
                         Type an invoice number to search
                     </div>
                 )}
-            </div>
-        </div>
+            </DialogContent>
+        </Dialog>
     );
 }

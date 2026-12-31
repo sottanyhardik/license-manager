@@ -1,29 +1,30 @@
 import { useEffect, useRef } from "react";
-import { createPortal } from "react-dom";
 import { AlertTriangle, CheckCircle, Info, XOctagon } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Button } from "@/components/ui/button";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogTitle } from "@/components/ui/dialog";
 
 // Severity → icon, icon container classes, confirm button classes
 const SEVERITY_CONFIG = {
     danger: {
         Icon: XOctagon,
         iconCls: "bg-destructive/10 text-destructive",
-        confirmCls: "bg-destructive text-white hover:bg-destructive/90",
+        confirmCls: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
     },
     warning: {
         Icon: AlertTriangle,
         iconCls: "bg-warning/10 text-warning",
-        confirmCls: "bg-warning text-white hover:bg-warning/90",
+        confirmCls: "bg-warning text-white hover:bg-warning/90 dark:text-background",
     },
     info: {
         Icon: Info,
         iconCls: "bg-info/10 text-info",
-        confirmCls: "bg-primary text-white hover:bg-primary/90",
+        confirmCls: "bg-primary text-primary-foreground hover:bg-primary/90",
     },
     success: {
         Icon: CheckCircle,
         iconCls: "bg-success/10 text-success",
-        confirmCls: "bg-success text-white hover:bg-success/90",
+        confirmCls: "bg-success text-white hover:bg-success/90 dark:text-background",
     },
 } as const;
 
@@ -59,138 +60,53 @@ export const ConfirmDialog = ({
     confirmButtonClassName = "",
     cancelButtonClassName = "",
 }: ConfirmDialogProps) => {
-    const dialogRef = useRef<HTMLDivElement>(null);
     const confirmButtonRef = useRef<HTMLButtonElement>(null);
-    const previousFocusRef = useRef<Element | null>(null);
     const cfg = SEVERITY_CONFIG[severity as Severity] ?? SEVERITY_CONFIG.warning;
     const { Icon } = cfg;
 
-    // Focus management: restore previous focus on close; focus confirm on open
-    useEffect(() => {
-        if (!show) return;
-        previousFocusRef.current = document.activeElement;
-        const t = setTimeout(() => confirmButtonRef.current?.focus(), 60);
-
-        // Tab-trap within dialog
-        const onTab = (e: KeyboardEvent) => {
-            if (e.key !== "Tab" || !dialogRef.current) return;
-            const focusable = dialogRef.current.querySelectorAll<HTMLElement>(
-                "button:not([disabled]), [tabindex]:not([tabindex='-1'])"
-            );
-            if (!focusable.length) return;
-            const first = focusable[0], last = focusable[focusable.length - 1];
-            if (e.shiftKey) {
-                if (document.activeElement === first) { e.preventDefault(); last.focus(); }
-            } else {
-                if (document.activeElement === last) { e.preventDefault(); first.focus(); }
-            }
-        };
-        document.addEventListener("keydown", onTab);
-        return () => {
-            clearTimeout(t);
-            document.removeEventListener("keydown", onTab);
-            (previousFocusRef.current as HTMLElement | null)?.focus();
-        };
-    }, [show]);
-
-    // Escape = cancel, Enter = confirm
+    // Enter = confirm (kept from the previous implementation) when focus is not on a button; a focused
+    // button already activates itself on Enter, so handling it here too would fire onConfirm twice.
     useEffect(() => {
         if (!show) return;
         const handler = (e: KeyboardEvent) => {
-            if (e.key === "Escape") onCancel();
-            else if (e.key === "Enter") onConfirm();
+            if (e.key !== "Enter" || e.defaultPrevented) return;
+            if ((e.target as HTMLElement | null)?.closest("button")) return;
+            onConfirm();
         };
         document.addEventListener("keydown", handler);
         return () => document.removeEventListener("keydown", handler);
-    }, [show, onConfirm, onCancel]);
+    }, [show, onConfirm]);
 
-    // Prevent body scroll while open
-    useEffect(() => {
-        document.body.style.overflow = show ? "hidden" : "";
-        return () => { document.body.style.overflow = ""; };
-    }, [show]);
-
-    if (!show) return null;
-
-    // Portalled to <body> — rendered inline, `fixed inset-0` would center
-    // within whatever ancestor happens to establish a containing block for
-    // fixed-position descendants (any transform/filter/perspective/contain
-    // up the tree, e.g. AdminLayout's scrollable <main>), not the real
-    // viewport. Portalling guarantees this dialog always centers on the
-    // actual screen regardless of where it's rendered from.
-    return createPortal(
-        /* Backdrop */
-        <div
-            className="fixed inset-0 z-[1060] flex items-center justify-center p-4"
-            style={{ background: "rgba(0,0,0,0.48)", backdropFilter: "blur(3px)", animation: "tb-fade-in 120ms ease both" }}
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="confirm-dialog-title"
-            aria-describedby="confirm-dialog-message"
-            onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }}
-        >
-            {/* Panel */}
-            <div
-                ref={dialogRef}
-                className="w-full max-w-[420px] overflow-hidden rounded-lg border border-border bg-card shadow-lg"
-                style={{ animation: "tb-panel-enter 160ms var(--tb-ease) both" }}
+    // Radix Dialog supplies the focus trap, focus restoration, Escape, scroll lock and portal.
+    return (
+        <Dialog open={show} onOpenChange={(open) => { if (!open) onCancel(); }}>
+            <DialogContent
+                role="alertdialog"
+                showCloseButton={false}
+                className="z-[1061] max-w-[420px] gap-0 overflow-hidden p-0"
+                onOpenAutoFocus={(e) => { e.preventDefault(); confirmButtonRef.current?.focus(); }}
             >
-                {/* Body */}
                 <div className="flex items-start gap-4 px-6 py-6">
-                    {/* Severity icon */}
-                    <span className={cn(
-                        "flex size-11 shrink-0 items-center justify-center rounded-lg",
-                        cfg.iconCls
-                    )}>
+                    <span className={cn("flex size-11 shrink-0 items-center justify-center rounded-lg", cfg.iconCls)}>
                         <Icon className="size-6" strokeWidth={1.75} aria-hidden="true" />
                     </span>
-
-                    {/* Text */}
                     <div className="min-w-0 flex-1">
-                        <h5
-                            id="confirm-dialog-title"
-                            className="mb-2 text-base font-semibold leading-tight tracking-tight text-foreground"
-                        >
-                            {title}
-                        </h5>
-                        <p
-                            id="confirm-dialog-message"
-                            className="text-sm leading-relaxed text-muted-foreground"
-                        >
-                            {message}
-                        </p>
+                        <DialogTitle className="mb-2 text-base leading-tight text-foreground">{title}</DialogTitle>
+                        <DialogDescription className="whitespace-pre-line text-sm">{message}</DialogDescription>
                     </div>
                 </div>
-
-                {/* Footer */}
-                <div className="flex items-center justify-end gap-3 border-t border-border/60 bg-muted/30 px-6 py-5">
+                <DialogFooter className="items-center gap-3 border-t border-border/60 bg-muted/30 px-6 py-4 sm:flex-row">
                     {showCancelButton && (
-                        <button
-                            type="button"
-                            onClick={onCancel}
-                            className={cn(
-                                "inline-flex h-10 min-w-[88px] items-center justify-center rounded-lg border border-border bg-card px-4 text-sm font-medium text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 cursor-pointer",
-                                cancelButtonClassName
-                            )}
-                        >
+                        <Button type="button" variant="outline" onClick={onCancel} className={cn("min-w-[88px]", cancelButtonClassName)}>
                             {cancelText}
-                        </button>
+                        </Button>
                     )}
-                    <button
-                        ref={confirmButtonRef}
-                        type="button"
-                        onClick={onConfirm}
-                        className={cn(
-                            "inline-flex h-10 min-w-[88px] items-center justify-center rounded-lg px-4 text-sm font-semibold shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 cursor-pointer",
-                            confirmButtonClassName || cfg.confirmCls
-                        )}
-                    >
+                    <Button ref={confirmButtonRef} type="button" onClick={onConfirm} className={cn("min-w-[88px] font-semibold", confirmButtonClassName || cfg.confirmCls)}>
                         {confirmText}
-                    </button>
-                </div>
-            </div>
-        </div>,
-        document.body
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
     );
 };
 

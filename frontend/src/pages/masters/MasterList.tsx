@@ -340,7 +340,7 @@ export default function MasterList() {
     };
 
     // Confirmation dialog hook
-    const { confirmDelete, confirmDangerousAction, confirmDialog } = useConfirmDialog();
+    const { confirmDelete, confirmDangerousAction, confirmDialog, showConfirm } = useConfirmDialog();
 
     // ---------------------------------------------------------------------------
     // Filter initialization — runs once on entity change to resolve the initial
@@ -1193,6 +1193,7 @@ export default function MasterList() {
                                                     <div className="self-center">
                                                         {invoiceChip}
                                                     </div>
+                            showConfirm={showConfirm}
                                                 )}
                                             </div>
                                         </EntityCard>

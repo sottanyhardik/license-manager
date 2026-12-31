@@ -1509,6 +1509,20 @@ class AllotmentActionViewSet(ViewSet):
                         else Decimal('0') if license_item.cif_fc is not None else None
                     ),
                 )
+                # D-D (owner): with Is Restricted = Yes the shared %-condition
+                # pool is a hard ceiling, exactly as on the candidate list.  Read
+                # live per row (a write earlier in this request changes the pool),
+                # and only for items that actually carry a "%" condition.
+                _pool_raw = allocation.get('is_restricted', request.data.get('is_restricted', ''))
+                if (
+                    str(_pool_raw).strip().lower() in ('true', '1', 'yes')
+                    and (license_item.condition_type or '').strip().endswith('%')
+                ):
+                    from apps.license.services.condition_pool import available_value_bulk_map as _avbm
+                    available_cif = min(
+                        available_cif,
+                        max(Decimal(str(_avbm([license_item], apply_pool=True).get(license_item.id) or 0)), Decimal('0')),
+                    )
                 if live_licence_balance < cif_fc:
                     errors.append({
                         'item_id': item_id,

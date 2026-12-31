@@ -40,7 +40,7 @@ export default function LicensePlanningPanel({
     return (
         <Dialog open={show} onOpenChange={(open) => { if (!open) onHide?.(); }}>
             {/* Sized like the app's other big-table report modals (see
-                LicenseBalanceModal/TransferLetterModal) — near-full viewport
+                TransferLetterModal) — near-full viewport
                 so the 10-column grouped table and its split sub-rows fit
                 without the cramped double-scroll (horizontal + vertical)
                 max-w-4xl caused. overflow-y-auto still lets it scroll on

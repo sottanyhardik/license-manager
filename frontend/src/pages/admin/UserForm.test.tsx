@@ -1,5 +1,4 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { AuthContext } from "../../context/AuthContext";
@@ -56,13 +55,9 @@ beforeAll(() => {
 
 function renderEditForm() {
     render(
-        <MemoryRouter initialEntries={["/admin/users/2/edit"]}>
-            <AuthContext.Provider value={authValue}>
-                <Routes>
-                    <Route path="/admin/users/:id/edit" element={<UserForm />} />
-                </Routes>
-            </AuthContext.Provider>
-        </MemoryRouter>,
+        <AuthContext.Provider value={authValue}>
+            <UserForm userId="2" onDone={vi.fn()} />
+        </AuthContext.Provider>,
     );
 }
 

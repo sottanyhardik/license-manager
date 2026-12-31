@@ -1,8 +1,6 @@
-import PageHeader from "@/components/PageHeader";
 import { useContext, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
-import { ArrowLeft, Check, X, KeyRound, ShieldCheck, UserRound } from "lucide-react";
+import { Check, X, KeyRound, ShieldCheck, UserRound } from "lucide-react";
 
 import { createUser, getAvailableRoles, getUser, resetPassword, updateUser } from "../../api/users";
 import { AuthContext } from "../../context/AuthContext";
@@ -34,9 +32,8 @@ const emptyForm: UserFormData = {
     is_active: true, is_staff: false, is_superuser: false, roles: [],
 };
 
-export default function UserForm() {
-    const { id } = useParams();
-    const navigate = useNavigate();
+/** Create/edit form shown inside the Users drawer. `userId` set = edit; `onDone` fires after save or cancel. */
+export default function UserForm({ userId: id, onDone }: { userId?: string; onDone: () => void }) {
     const { user: currentUser } = useContext(AuthContext);
     const isEdit = Boolean(id);
 
@@ -108,7 +105,7 @@ export default function UserForm() {
                 await createUser(payload);
                 toast.success("User created");
             }
-            navigate("/admin/users");
+            onDone();
         } catch (err: unknown) {
             const { fieldErrors: errors } = extractFormErrors(err);
             setFieldErrors(errors);
@@ -144,15 +141,8 @@ export default function UserForm() {
     };
 
     return (
-        <div className="pb-20">
-            <PageHeader
-                pretitle="Admin"
-                title={isEdit ? "Edit user access" : "Create user"}
-                description="Manage account details, operational roles, and access flags."
-                actions={<Button variant="outline" size="sm" onClick={() => navigate("/admin/users")}><ArrowLeft className="size-4" />Back to users</Button>}
-            />
-
-            <form onSubmit={handleSubmit} className="flex max-w-4xl flex-col gap-3">
+        <div>
+            <form onSubmit={handleSubmit} className="flex flex-col gap-3">
                 {/* Account details */}
                 <Card>
                     <CardHeader className="flex-row items-center gap-2 border-b py-3"><UserRound className="size-4 text-muted-foreground" aria-hidden="true" /><CardTitle className="text-sm">Account details</CardTitle></CardHeader>
@@ -193,16 +183,16 @@ export default function UserForm() {
                     <CardHeader className="flex-row items-center gap-2 border-b py-3"><ShieldCheck className="size-4 text-muted-foreground" aria-hidden="true" /><CardTitle className="text-sm">Access flags</CardTitle></CardHeader>
                     <CardContent className="flex flex-wrap gap-x-8 gap-y-3 pt-4">
                         <label className="flex cursor-pointer items-center gap-2.5 text-sm">
-                            <Switch checked={form.is_active} onCheckedChange={(c) => setFlag("is_active", c)} />
+                            <Switch className="shrink-0" checked={form.is_active} onCheckedChange={(c) => setFlag("is_active", c)} />
                             Active
                         </label>
                         <label className="flex cursor-pointer items-center gap-2.5 text-sm">
-                            <Switch checked={form.is_staff} onCheckedChange={(c) => setFlag("is_staff", c)} />
+                            <Switch className="shrink-0" checked={form.is_staff} onCheckedChange={(c) => setFlag("is_staff", c)} />
                             Staff (Django admin)
                         </label>
                         {currentUser?.is_superuser && (
                             <label className="flex cursor-pointer items-center gap-2.5 text-sm">
-                                <Switch checked={form.is_superuser} onCheckedChange={(c) => setFlag("is_superuser", c)} />
+                                <Switch className="shrink-0" checked={form.is_superuser} onCheckedChange={(c) => setFlag("is_superuser", c)} />
                                 Super Admin (bypasses all role checks)
                             </label>
                         )}
@@ -212,7 +202,7 @@ export default function UserForm() {
                 {/* Roles */}
                 <Card>
                     <CardHeader className="flex-row items-center gap-2 border-b py-3"><ShieldCheck className="size-4 text-muted-foreground" aria-hidden="true" /><CardTitle className="text-sm">Roles</CardTitle></CardHeader>
-                    <CardContent className="grid grid-cols-1 gap-2 pt-4 sm:grid-cols-2 lg:grid-cols-3">
+                    <CardContent className="grid grid-cols-1 gap-2 pt-4 sm:grid-cols-2">
                         {availableRoles.map((code) => {
                             const checked = form.roles.includes(code);
                             return (
@@ -231,13 +221,13 @@ export default function UserForm() {
                     </CardContent>
                 </Card>
 
-                <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-background/95 px-4 py-3 shadow-sm backdrop-blur sm:left-[var(--sidebar-width,0px)] sm:px-6">
-                  <div className="mx-auto flex max-w-4xl flex-wrap gap-2">
+                <div className="sticky bottom-0 -mx-6 -mb-6 border-t border-border bg-card px-6 py-3">
+                  <div className="flex flex-wrap gap-2">
                     <Button type="submit" disabled={saving}>
                         <Check className="size-4" />
                         {saving ? "Saving…" : isEdit ? "Save Changes" : "Create User"}
                     </Button>
-                    <Button type="button" variant="outline" onClick={() => navigate("/admin/users")}>
+                    <Button type="button" variant="outline" onClick={onDone}>
                         <X className="size-4" />
                         Cancel
                     </Button>

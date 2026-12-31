@@ -58,7 +58,7 @@ export default function LicenseExportPanel({
 
     return (
         <>
-            <PageHeader pretitle="Reports" title={title} description={description} />
+            <PageHeader breadcrumbs={[{ label: "Reports", to: "/reports" }, { label: title }]} title={title} description={description} />
 
             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                 <Card>

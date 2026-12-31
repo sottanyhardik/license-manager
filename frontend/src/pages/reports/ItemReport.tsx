@@ -124,7 +124,7 @@ export default function ItemReport() {
     return (
         <div className="min-h-screen bg-background">
             <PageHeader
-                pretitle="Reports"
+                breadcrumbs={[{ label: "Reports", to: "/reports" }, { label: "Item Report" }]}
                 title="Item Report"
                 description={
                     reportData ? (

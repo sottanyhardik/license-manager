@@ -80,7 +80,8 @@ label.required::after {
 
 /* ── Touch targets (44px minimum on mobile) ── */
 @media (max-width: 768px) {
-    button,
+    /* Switches and checkboxes are buttons too, but their label is the touch target; 44px would turn the track into a tall oval. */
+    button:not([role="switch"]):not([role="checkbox"]),
     a.btn,
     input[type="submit"],
     input[type="button"],

@@ -4,6 +4,9 @@ import { formatDate } from "../utils/dateFormatter";
 import { ArrowLeftRight, Check, Copy, Download, Eye, FileText, Inbox, LogIn, Pencil, Trash2, X } from "lucide-react";
 import Icon from "@/components/Icon";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+
+const RESPONSIVE_CARDS = "table-responsive-mobile"; // legacy CSS turns rows into cards on narrow screens (uses td[data-label])
 
 // customActions pass `icon` as either a lucide PascalCase name or a legacy
 // Bootstrap-icon kebab name. Resolve PascalCase here; fall back to <Icon> (bi map).
@@ -36,33 +39,33 @@ const SKELETON_WIDTHS = ["w-4/5", "w-3/5", "w-2/3", "w-3/4", "w-1/2", "w-4/5", "
 
 function TableSkeleton({ colCount = 5, rowCount = 6 }) {
     return (
-        <table className="table mb-0" aria-busy="true" aria-label="Loading…">
-            <thead>
-                <tr>
+        <Table label="Data table" containerClassName={RESPONSIVE_CARDS} aria-busy="true">
+            <TableHeader>
+                <TableRow>
                     {Array.from({ length: colCount }).map((_, i) => (
-                        <th scope="col" key={i}><Skeleton className={`h-2.5 ${SKELETON_WIDTHS[i % SKELETON_WIDTHS.length]}`} /></th>
+                        <TableHead key={i}><Skeleton className={`h-2.5 ${SKELETON_WIDTHS[i % SKELETON_WIDTHS.length]}`} /></TableHead>
                     ))}
-                    <th scope="col"><Skeleton className="h-2.5 w-14" /></th>
-                </tr>
-            </thead>
-            <tbody>
+                    <TableHead><Skeleton className="h-2.5 w-14" /></TableHead>
+                </TableRow>
+            </TableHeader>
+            <TableBody>
                 {Array.from({ length: rowCount }).map((_, ri) => (
-                    <tr key={ri}>
+                    <TableRow key={ri}>
                         {Array.from({ length: colCount }).map((_, ci) => (
-                            <td key={ci}>
+                            <TableCell key={ci}>
                                 <Skeleton className={`h-3 ${SKELETON_WIDTHS[(ri + ci) % SKELETON_WIDTHS.length]}`} />
-                            </td>
+                            </TableCell>
                         ))}
-                        <td>
+                        <TableCell>
                             <div className="flex gap-1">
                                 <Skeleton className="size-7 rounded-md" />
                                 <Skeleton className="size-7 rounded-md" />
                             </div>
-                        </td>
-                    </tr>
+                        </TableCell>
+                    </TableRow>
                 ))}
-            </tbody>
-        </table>
+            </TableBody>
+        </Table>
     );
 }
 
@@ -182,11 +185,7 @@ export default function DataTable({
     };
 
     if (loading) {
-        return (
-            <div className="app-data-table table-responsive-mobile" role="region" aria-label="Data table" tabIndex={0}>
-                <TableSkeleton colCount={Math.max(columns.length, 3)} rowCount={7} />
-            </div>
-        );
+        return <TableSkeleton colCount={Math.max(columns.length, 3)} rowCount={7} />;
     }
 
     if (data.length === 0) {
@@ -202,25 +201,20 @@ export default function DataTable({
     }
 
     return (
-        <div className="app-data-table table-responsive-mobile" role="region" aria-label="Data table" tabIndex={0}>
-            <table className="table table-hover">
-                <thead>
-                    <tr>
+        <Table label="Data table" containerClassName={RESPONSIVE_CARDS}>
+                <TableHeader>
+                    <TableRow>
                         {columns.map(col => (
-                            <th
-                                scope="col"
-                                key={col}
-                                className={isNumericColumn(col) ? "text-right" : ""}
-                            >
+                            <TableHead key={col} numeric={isNumericColumn(col)}>
                                 {formatColumnName(col)}
-                            </th>
+                            </TableHead>
                         ))}
-                        <th scope="col" className="w-[110px] text-center">Actions</th>
-                    </tr>
-                </thead>
-                <tbody>
+                        <TableHead className="w-[110px] text-center">Actions</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
                     {data.map((item, index) => (
-                        <tr key={item.id || index} style={getRowStyle ? getRowStyle(item) : {}}>
+                        <TableRow key={item.id || index} style={getRowStyle ? getRowStyle(item) : {}}>
                             {columns.map(col => {
                                 const fieldKey = col.replace(/__/g, "_");
                                 const value = item[fieldKey] ?? item[col];
@@ -228,7 +222,7 @@ export default function DataTable({
                                 const isCurrentlyEditing = isEditing(item, col);
 
                                 return (
-                                    <td
+                                    <TableCell
                                         key={col}
                                         data-label={formatColumnName(col)}
                                         onClick={() => {
@@ -238,10 +232,8 @@ export default function DataTable({
                                                 handleCellClick(item, col);
                                             }
                                         }}
-                                        className={[
-                                            isEditableField ? "cursor-pointer" : "",
-                                            isNumericColumn(col) ? "text-right tabular-nums" : "",
-                                        ].filter(Boolean).join(" ") || undefined}
+                                        numeric={isNumericColumn(col)}
+                                        className={isEditableField ? "cursor-pointer" : undefined}
                                         title={
                                             isEditableField && typeof value === "boolean"
                                                 ? "Click to toggle"
@@ -292,10 +284,10 @@ export default function DataTable({
                                                 )}
                                             </span>
                                         )}
-                                    </td>
+                                    </TableCell>
                                 );
                             })}
-                            <td className="text-center" data-label="Actions">
+                            <TableCell className="text-center" data-label="Actions">
                                 <div className="inline-flex items-center gap-1">
                                     {customActions.map((action, idx) => {
                                         if (action.showIf && !action.showIf(item)) return null;
@@ -332,11 +324,10 @@ export default function DataTable({
                                         </button>
                                     )}
                                 </div>
-                            </td>
-                        </tr>
+                            </TableCell>
+                        </TableRow>
                     ))}
-                </tbody>
-            </table>
-        </div>
+                </TableBody>
+        </Table>
     );
 }

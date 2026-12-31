@@ -1,13 +1,48 @@
 import * as React from "react";
+import { Link, useInRouterContext } from "react-router-dom";
 import { cn } from "@/lib/utils";
 
+export interface Breadcrumb {
+    label: string;
+    /** Omit for the current page (and for parents that have no route of their own). */
+    to?: string;
+}
+
 interface PageHeaderProps {
+    /** Trail shown above the title, e.g. [{label:"Users", to:"/admin/users"}, {label:"Edit user"}]. Replaces `pretitle`. */
+    breadcrumbs?: Breadcrumb[];
     pretitle?: React.ReactNode;
     title?: React.ReactNode;
     description?: React.ReactNode;
     actions?: React.ReactNode;
     children?: React.ReactNode;
     className?: string;
+}
+
+function BreadcrumbTrail({ items }: { items: Breadcrumb[] }) {
+    // Pages are also rendered standalone (unit tests, previews); a plain anchor keeps the trail usable there.
+    const inRouter = useInRouterContext();
+    return (
+        <nav aria-label="Breadcrumb" className="mb-1 text-xs font-medium text-muted-foreground">
+            <ol className="flex flex-wrap items-center gap-1.5">
+                {items.map((crumb, i) => {
+                    const last = i === items.length - 1;
+                    return (
+                        <li key={`${crumb.label}-${i}`} className="flex items-center gap-1.5">
+                            {crumb.to && !last ? (
+                                inRouter
+                                    ? <Link to={crumb.to} className="hover:text-foreground hover:underline">{crumb.label}</Link>
+                                    : <a href={crumb.to} className="hover:text-foreground hover:underline">{crumb.label}</a>
+                            ) : (
+                                <span aria-current={last ? "page" : undefined}>{crumb.label}</span>
+                            )}
+                            {!last && <span aria-hidden="true" className="opacity-50">/</span>}
+                        </li>
+                    );
+                })}
+            </ol>
+        </nav>
+    );
 }
 
 /**
@@ -18,6 +53,7 @@ interface PageHeaderProps {
  * and next actions together without competing with the working content below.
  */
 export default function PageHeader({
+    breadcrumbs,
     pretitle,
     title,
     description,
@@ -35,7 +71,9 @@ export default function PageHeader({
         >
             {/* Left: Breadcrumb + title + description */}
             <div className="min-w-0 flex-1">
-                {pretitle && (
+                {breadcrumbs && breadcrumbs.length > 0 ? (
+                    <BreadcrumbTrail items={breadcrumbs} />
+                ) : pretitle && (
                     <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                         {pretitle}
                     </div>

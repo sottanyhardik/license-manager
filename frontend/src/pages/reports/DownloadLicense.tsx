@@ -124,7 +124,7 @@ export default function DownloadLicense() {
     return (
         <>
             <PageHeader
-                pretitle="Reports / Download License"
+                breadcrumbs={[{ label: "Reports", to: "/reports" }, { label: "Download License" }]}
                 title="Download License"
                 description="Export per-license balance summaries as Excel"
             />

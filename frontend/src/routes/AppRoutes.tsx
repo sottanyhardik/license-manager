@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactElement } from "react";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 
+import AllotmentsRoute from "./AllotmentsRoute";
 import ProtectedRoute from "./ProtectedRoute";
 import AdminLayout from "../layout/AdminLayout";
 import { PageLoader } from "../components/LoadingFallback";
@@ -11,20 +12,19 @@ import PasswordReset from "../pages/auth/PasswordReset";
 import Unauthorized from "../pages/errors/Unauthorized";
 import NotFound from "../pages/errors/NotFound";
 import Forbidden from "../pages/Forbidden";
-import { REPORT_ROLES } from "./authorizationRoles";
+import { ALLOTMENT_ROLES, BOE_DOCUMENT_ROLES, BOE_ROLES, INCENTIVE_LICENSE_ROLES, LEDGER_MANAGE_ROLES, LEDGER_ROLES, LEDGER_UPLOAD_ROLES, LICENSE_OVERVIEW_ROLES, LICENSE_ROLES, RECONCILIATION_READ_ROLES, RECONCILIATION_WRITE_ROLES, REPORT_ROLES, TRADE_ROLES, USER_ADMIN_ROLES } from "./authorizationRoles";
 
 const UserList = lazyLoadWithRetry(() => import("../pages/admin/UserList"));
-const UserForm = lazyLoadWithRetry(() => import("../pages/admin/UserForm"));
 const ActivityLog = lazyLoadWithRetry(() => import("../pages/admin/ActivityLog"));
 
 const Dashboard = lazyLoadWithRetry(() => import("../pages/Dashboard"));
-const Settings = lazyLoadWithRetry(() => import("../pages/Settings"));
 const Profile = lazyLoadWithRetry(() => import("../pages/Profile"));
 const MasterList = lazyLoadWithRetry(() => import("../pages/masters/MasterList"));
 const MasterForm = lazyLoadWithRetry(() => import("../pages/masters/MasterForm"));
 const AllotmentAction = lazyLoadWithRetry(() => import("../pages/AllotmentAction"));
 const BOETransferLetter = lazyLoadWithRetry(() => import("../pages/BOETransferLetter"));
 
+const ReportsHub = lazy(() => import("../pages/reports/ReportsHub"));
 const SionE1 = lazy(() => import("../pages/reports/SionE1"));
 const SionE5 = lazy(() => import("../pages/reports/SionE5"));
 const SionE126 = lazy(() => import("../pages/reports/SionE126"));
@@ -41,8 +41,7 @@ const TradeForm = lazy(() => import("../pages/TradeForm"));
 const ReconciliationPanel = lazyLoadWithRetry(() => import("../pages/ReconciliationPanel"));
 const ReconciliationIssues = lazyLoadWithRetry(() => import("../pages/ReconciliationIssues"));
 const LedgerUpload = lazy(() => import("../pages/LedgerUpload"));
-const LicenseLedger = lazy(() => import("../pages/LicenseLedger"));
-const LicenseLedgerDetail = lazy(() => import("../pages/LicenseLedgerDetail"));
+const LicenseLedgerWorkspace = lazy(() => import("../pages/LicenseLedgerWorkspace"));
 const LicenseLedgerPackageReadiness = lazyLoadWithRetry(() => import("../pages/LicenseLedgerPackageReadiness"));
 const LicenseDownloadRequests = lazyLoadWithRetry(() => import("../pages/LicenseDownloadRequests"));
 const LicenseDownloadRequestDetail = lazyLoadWithRetry(() => import("../pages/LicenseDownloadRequestDetail"));
@@ -105,7 +104,7 @@ export default function AppRoutes() {
 
                 {/* License CRUD */}
                 <Route path="/licenses" element={
-                    <ProtectedRoute requiredAnyRole={["LICENSE_MANAGER", "LICENSE_VIEWER"]}>
+                    <ProtectedRoute requiredAnyRole={LICENSE_ROLES}>
                         <AdminLayout><MasterList /></AdminLayout>
                     </ProtectedRoute>
                 } />
@@ -126,19 +125,11 @@ export default function AppRoutes() {
                 } />
 
                 {/* Allotment CRUD */}
-                <Route path="/allotments" element={
-                    <ProtectedRoute requiredAnyRole={["ALLOTMENT_MANAGER", "ALLOTMENT_VIEWER"]}>
-                        <AdminLayout><MasterList /></AdminLayout>
-                    </ProtectedRoute>
-                } />
-                <Route path="/allotments/create" element={
-                    <ProtectedRoute requiredRole="ALLOTMENT_MANAGER">
-                        <AdminLayout><MasterForm /></AdminLayout>
-                    </ProtectedRoute>
-                } />
-                <Route path="/allotments/:id/edit" element={
-                    <ProtectedRoute requiredRole="ALLOTMENT_MANAGER">
-                        <AdminLayout><MasterForm /></AdminLayout>
+                {/* One element for list + create/edit drawer, so opening the drawer doesn't remount the list. */}
+                {/* ALLOTMENT_MANAGER is enforced for create/edit inside AllotmentsRoute (viewers get /403). */}
+                <Route path="/allotments/*" element={
+                    <ProtectedRoute requiredAnyRole={ALLOTMENT_ROLES}>
+                        <AdminLayout><AllotmentsRoute /></AdminLayout>
                     </ProtectedRoute>
                 } />
                 <Route path="/allotments/:id/allocate" element={
@@ -148,6 +139,11 @@ export default function AppRoutes() {
                 } />
 
                 {/* Reports */}
+                <Route path="/reports" element={
+                    <ProtectedRoute requiredAnyRole={REPORT_ROLES}>
+                        <AdminLayout><ReportsHub /></AdminLayout>
+                    </ProtectedRoute>
+                } />
                 {REPORT_ROUTES.map(([path, element]) => (
                     <Route key={path} path={path} element={
                         <ProtectedRoute requiredAnyRole={REPORT_ROLES}>
@@ -158,7 +154,7 @@ export default function AppRoutes() {
 
                 {/* Bill of Entry CRUD */}
                 <Route path="/bill-of-entries" element={
-                    <ProtectedRoute requiredAnyRole={["BOE_MANAGER", "BOE_VIEWER", "TL_GENERATE", "ACCOUNT_ACCESS"]}>
+                    <ProtectedRoute requiredAnyRole={BOE_ROLES}>
                         <AdminLayout><MasterList /></AdminLayout>
                     </ProtectedRoute>
                 } />
@@ -173,14 +169,14 @@ export default function AppRoutes() {
                     </ProtectedRoute>
                 } />
                 <Route path="/bill-of-entries/:id/generate-transfer-letter" element={
-                    <ProtectedRoute requiredAnyRole={["BOE_MANAGER", "BOE_VIEWER", "TL_GENERATE"]}>
+                    <ProtectedRoute requiredAnyRole={BOE_DOCUMENT_ROLES}>
                         <AdminLayout><BOETransferLetter /></AdminLayout>
                     </ProtectedRoute>
                 } />
 
                 {/* Trade CRUD */}
                 <Route path="/trades" element={
-                    <ProtectedRoute requiredAnyRole={["TRADE_MANAGER", "TRADE_VIEWER"]}>
+                    <ProtectedRoute requiredAnyRole={TRADE_ROLES}>
                         <AdminLayout><MasterList /></AdminLayout>
                     </ProtectedRoute>
                 } />
@@ -197,7 +193,7 @@ export default function AppRoutes() {
 
                 {/* Reconciliation */}
                 <Route path="/reconciliation" element={
-                    <ProtectedRoute requiredAnyRole={["BOE_MANAGER", "TRADE_MANAGER", "ACCOUNT_ACCESS"]}>
+                    <ProtectedRoute requiredAnyRole={RECONCILIATION_WRITE_ROLES}>
                         <AdminLayout><ReconciliationPanel /></AdminLayout>
                     </ProtectedRoute>
                 } />
@@ -205,14 +201,14 @@ export default function AppRoutes() {
                     /reconciliation above. Gated on ReconciliationPermission.read_roles
                     (backend/apps/accounts/permissions.py) since it only reads. */}
                 <Route path="/reconciliation-issues" element={
-                    <ProtectedRoute requiredAnyRole={["TRADE_MANAGER", "TRADE_VIEWER", "BOE_MANAGER", "BOE_VIEWER", "ACCOUNT_ACCESS", "TL_GENERATE"]}>
+                    <ProtectedRoute requiredAnyRole={RECONCILIATION_READ_ROLES}>
                         <AdminLayout><ReconciliationIssues /></AdminLayout>
                     </ProtectedRoute>
                 } />
 
                 {/* Incentive License CRUD */}
                 <Route path="/incentive-licenses" element={
-                    <ProtectedRoute requiredAnyRole={["INCENTIVE_LICENSE_MANAGER", "INCENTIVE_LICENSE_VIEWER"]}>
+                    <ProtectedRoute requiredAnyRole={INCENTIVE_LICENSE_ROLES}>
                         <AdminLayout><MasterList /></AdminLayout>
                     </ProtectedRoute>
                 } />
@@ -229,44 +225,35 @@ export default function AppRoutes() {
 
                 {/* Ledger */}
                 <Route path="/ledger-upload" element={
-                    <ProtectedRoute requiredAnyRole={["LICENSE_MANAGER", "LEDGER_MANAGER"]}>
+                    <ProtectedRoute requiredAnyRole={LEDGER_UPLOAD_ROLES}>
                         <AdminLayout><LedgerUpload /></AdminLayout>
                     </ProtectedRoute>
                 } />
-                <Route path="/license-ledger" element={
-                    <ProtectedRoute requiredAnyRole={["LICENSE_MANAGER", "TRADE_MANAGER", "TRADE_VIEWER", "LEDGER_MANAGER"]}>
-                        <AdminLayout><LicenseLedger /></AdminLayout>
-                    </ProtectedRoute>
-                } />
                 <Route path="/license-ledger/download-requests" element={
-                    <ProtectedRoute requiredAnyRole={["LICENSE_MANAGER", "TRADE_MANAGER", "TRADE_VIEWER", "LEDGER_MANAGER"]}>
+                    <ProtectedRoute requiredAnyRole={LEDGER_ROLES}>
                         <AdminLayout><LicenseDownloadRequests /></AdminLayout>
                     </ProtectedRoute>
                 } />
                 <Route path="/license-ledger/download-requests/:requestId" element={
-                    <ProtectedRoute requiredAnyRole={["LICENSE_MANAGER", "TRADE_MANAGER", "TRADE_VIEWER", "LEDGER_MANAGER"]}>
+                    <ProtectedRoute requiredAnyRole={LEDGER_ROLES}>
                         <AdminLayout><LicenseDownloadRequestDetail /></AdminLayout>
                     </ProtectedRoute>
                 } />
                 <Route path="/license-ledger/package-readiness/:jobId" element={
-                    <ProtectedRoute requiredAnyRole={["LICENSE_MANAGER", "TRADE_MANAGER", "LEDGER_MANAGER"]}>
+                    <ProtectedRoute requiredAnyRole={LEDGER_MANAGE_ROLES}>
                         <AdminLayout><LicenseLedgerPackageReadiness /></AdminLayout>
                     </ProtectedRoute>
                 } />
-                <Route path="/license-ledger/:licenseId/:itemId" element={
-                    <ProtectedRoute requiredAnyRole={["LICENSE_MANAGER", "TRADE_MANAGER", "TRADE_VIEWER", "LEDGER_MANAGER"]}>
-                        <AdminLayout><LicenseLedgerDetail /></AdminLayout>
-                    </ProtectedRoute>
-                } />
-                <Route path="/license-ledger/:licenseId" element={
-                    <ProtectedRoute requiredAnyRole={["LICENSE_MANAGER", "TRADE_MANAGER", "TRADE_VIEWER", "LEDGER_MANAGER"]}>
-                        <AdminLayout><LicenseLedgerDetail /></AdminLayout>
+                {/* List + statement drawer in one element so opening a statement doesn't remount the list. Specific /license-ledger/* routes above win over this splat. */}
+                <Route path="/license-ledger/*" element={
+                    <ProtectedRoute requiredAnyRole={LEDGER_ROLES}>
+                        <AdminLayout><LicenseLedgerWorkspace /></AdminLayout>
                     </ProtectedRoute>
                 } />
 
                 {/* License Overview dashboard — replaces the old Balance Workspace */}
                 <Route path="/licenses/:id/overview" element={
-                    <ProtectedRoute requiredAnyRole={["LICENSE_MANAGER", "LICENSE_VIEWER", "BOE_MANAGER", "BOE_VIEWER", "TRADE_MANAGER", "TRADE_VIEWER"]}>
+                    <ProtectedRoute requiredAnyRole={LICENSE_OVERVIEW_ROLES}>
                         <AdminLayout><LicenseOverviewPage /></AdminLayout>
                     </ProtectedRoute>
                 } />
@@ -283,7 +270,7 @@ export default function AppRoutes() {
                 {/* Settings + Profile */}
                 <Route path="/settings" element={
                     <ProtectedRoute requireSuperuser>
-                        <AdminLayout><Settings /></AdminLayout>
+                        <Navigate to="/admin/users" replace />
                     </ProtectedRoute>
                 } />
                 <Route path="/profile" element={
@@ -299,34 +286,25 @@ export default function AppRoutes() {
                     </ProtectedRoute>
                 } />
                 <Route path="/masters/:entity/create" element={
-                    <ProtectedRoute requiredAnyRole={["USER_MANAGER"]}>
+                    <ProtectedRoute requiredAnyRole={USER_ADMIN_ROLES}>
                         <AdminLayout><MasterForm /></AdminLayout>
                     </ProtectedRoute>
                 } />
                 <Route path="/masters/:entity/:id/edit" element={
-                    <ProtectedRoute requiredAnyRole={["USER_MANAGER"]}>
+                    <ProtectedRoute requiredAnyRole={USER_ADMIN_ROLES}>
                         <AdminLayout><MasterForm /></AdminLayout>
                     </ProtectedRoute>
                 } />
 
                 {/* Admin — Users */}
-                <Route path="/admin/users" element={
-                    <ProtectedRoute requiredAnyRole={["USER_MANAGER"]}>
+                {/* One element for list + create/edit drawer so opening the drawer doesn't remount the list */}
+                <Route path="/admin/users/*" element={
+                    <ProtectedRoute requiredAnyRole={USER_ADMIN_ROLES}>
                         <AdminLayout><UserList /></AdminLayout>
                     </ProtectedRoute>
                 } />
-                <Route path="/admin/users/create" element={
-                    <ProtectedRoute requiredAnyRole={["USER_MANAGER"]}>
-                        <AdminLayout><UserForm /></AdminLayout>
-                    </ProtectedRoute>
-                } />
-                <Route path="/admin/users/:id/edit" element={
-                    <ProtectedRoute requiredAnyRole={["USER_MANAGER"]}>
-                        <AdminLayout><UserForm /></AdminLayout>
-                    </ProtectedRoute>
-                } />
                 <Route path="/admin/activity-log" element={
-                    <ProtectedRoute requiredAnyRole={["USER_MANAGER"]}>
+                    <ProtectedRoute requiredAnyRole={USER_ADMIN_ROLES}>
                         <AdminLayout><ActivityLog /></AdminLayout>
                     </ProtectedRoute>
                 } />

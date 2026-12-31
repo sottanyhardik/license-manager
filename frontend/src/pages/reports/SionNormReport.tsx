@@ -275,7 +275,7 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
     if (loading) {
         return (
             <>
-                <PageHeader pretitle="Reports" title={title} />
+                <PageHeader breadcrumbs={[{ label: "Reports", to: "/reports" }, { label: title }]} title={title} />
                 <div className="flex items-center gap-2 p-6 text-muted-foreground">
                     <Loader2 className="size-5 animate-spin text-primary" aria-hidden="true" /> Loading…
                 </div>
@@ -288,7 +288,7 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
     if (groups.length === 0) {
         return (
             <>
-                <PageHeader pretitle="Reports" title={title} />
+                <PageHeader breadcrumbs={[{ label: "Reports", to: "/reports" }, { label: title }]} title={title} />
                 <Card className="mb-4"><CardContent className="pt-5"><FilterRadios /></CardContent></Card>
                 <p className="text-sm text-muted-foreground">No records found for SION Norm {sionNorm}</p>
             </>
@@ -302,7 +302,7 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
 
     return (
         <>
-            <PageHeader pretitle="Reports" title={title} />
+            <PageHeader breadcrumbs={[{ label: "Reports", to: "/reports" }, { label: title }]} title={title} />
 
             {/* Filters */}
             <Card className="mb-4"><CardContent className="pt-5"><FilterRadios /></CardContent></Card>

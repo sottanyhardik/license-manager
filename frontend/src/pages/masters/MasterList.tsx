@@ -1,5 +1,5 @@
 import {useContext, useEffect, useState, useCallback, useRef, useMemo} from "react";
-import {Link, useParams, useLocation, useNavigate} from "react-router-dom";
+import {Link, useMatch, useParams, useLocation, useNavigate} from "react-router-dom";
 import {AuthContext} from "../../context/AuthContext";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -10,7 +10,6 @@ import ActiveFilters, { type ActiveFilterItem } from "@/components/ActiveFilters
 import DataPagination from "../../components/DataPagination";
 import DataTable from "../../components/DataTable";
 import AccordionTable from "../../components/AccordionTable";
-import LicenseBalanceModal from "../../components/LicenseBalanceModal";
 import OwnershipDetailsModal from "../../components/OwnershipDetailsModal";
 import TransferLetterModal from "../../components/TransferLetterModal";
 import EntityCard from "../../components/primitives/EntityCard";
@@ -20,6 +19,10 @@ import {openPdfPreview} from "../../utils/pdfPreview";
 import {openLicenseCopyPdf} from "../../utils/licenseCopyPdf";
 import {normalizeAuthedFilePath, toProtectedMediaPath} from "../../utils/documentDownload";
 import LinkTradeModal from "./LinkTradeModal";
+import MasterForm from "./MasterForm";
+import TradeViewDrawer from "./TradeViewDrawer";
+import { BOE_DOCUMENT_ROLES } from "@/routes/authorizationRoles";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import BoeMergeModal from "./BoeMergeModal";
 import IncentiveLicensesTable from "./tables/IncentiveLicensesTable";
 import AllotmentsTable from "./tables/AllotmentsTable";
@@ -96,6 +99,16 @@ export function groupLinkedTrades(trades: TradeListItem[]): TradeGroup[] {
  * - Table with data
  * - Pagination
  */
+/** "Companies" -> "Company", "Allotments" -> "Allotment" (drawer titles read better in the singular). */
+function singularTitle(title: string | undefined): string {
+    if (!title) return '';
+    return title
+        .replace(/ies$/i, 'y')
+        .replace(/sses$/i, 'ss')
+        .replace(/(us)es$/i, '$1')
+        .replace(/(?<![su])s$/i, '');
+}
+
 export default function MasterList() {
     const {entity} = useParams();
     const location = useLocation();
@@ -149,10 +162,15 @@ export default function MasterList() {
     const [filtersReady, setFiltersReady] = useState(false);
 
     // License Balance Modal state
-    const [showBalanceModal, setShowBalanceModal] = useState(false);
-    const [selectedLicenseId, setSelectedLicenseId] = useState(null);
 
     // Tracks license IDs currently fetching ownership from DGFT
+    // Simple masters create/edit in a drawer; entities with their own pages or nested rows keep the full-page form.
+    const [drawerRecord, setDrawerRecord] = useState<{ id?: string | number } | null>(null);
+    // Allotments keep their /create and /:id/edit URLs; the drawer is derived from them so deep links and bookmarks still work.
+    const allotmentCreate = Boolean(useMatch('/allotments/create'));
+    const allotmentEditId = useMatch('/allotments/:id/edit')?.params.id;
+    const savedRef = useRef(false);
+    const [viewTradeId, setViewTradeId] = useState<number | null>(null);
     const [fetchingOwnershipIds, setFetchingOwnershipIds] = useState<Set<number>>(() => new Set());
 
     // Ownership details modal state
@@ -691,6 +709,13 @@ export default function MasterList() {
         }
     }, [confirmDangerousAction, invalidateList, navigate]);
 
+    const canOpenBoeTransferLetter = hasAnyRole(BOE_DOCUMENT_ROLES);
+    // BOE transfer letters are a page (not a modal) so they can be linked, bookmarked and printed from the browser.
+    const openBoeTransferLetter = (item) => {
+        saveFilterState(entityName, { filters: filterParams, pagination: { currentPage, pageSize }, search: '' });
+        navigate(`/bill-of-entries/${item.id}/generate-transfer-letter`);
+    };
+
     const handleTradeTransferLetter = useCallback((item: TradeListItem) => {
         setTransferLetterType('trade');
         setTransferLetterEntityId(item.id);
@@ -850,6 +875,15 @@ export default function MasterList() {
         }
     };
 
+    const urlDrawer = allotmentCreate ? {} : allotmentEditId ? { id: allotmentEditId } : null;
+    const drawer: { id?: string | number } | null = entityName === 'allotments' ? (canWrite ? urlDrawer : null) : drawerRecord;
+    const closeDrawer = () => {
+        if (entityName !== 'allotments') { setDrawerRecord(null); return; }
+        if (savedRef.current) { savedRef.current = false; return; } // onSuccess already moved on to the allocate page
+        navigate('/allotments');
+    };
+    const drawerEligible = !['licenses', 'allotments', 'trades', 'bill-of-entries', 'incentive-licenses'].includes(entityName)
+        && Object.keys(metadata.nested_field_defs || {}).length === 0;
     const entityTitle = entityName
         ?.split("-")
         .map(word => word.charAt(0).toUpperCase() + word.slice(1))
@@ -869,19 +903,7 @@ export default function MasterList() {
         <div className="min-h-screen bg-background">
             {/* Unified PageHeader for all master entities */}
             <PageHeader
-                pretitle={
-                    <>
-                        <a
-                            href="/"
-                            onClick={(e) => { e.preventDefault(); navigate('/'); }}
-                            className="text-inherit no-underline hover:underline"
-                        >
-                            Home
-                        </a>
-                        <span className="mx-1.5 opacity-50">/</span>
-                        <span>{entityTitle}</span>
-                    </>
-                }
+                breadcrumbs={[{ label: "Home", to: "/" }, { label: entityTitle }]}
                 title={entityTitle}
                 description={
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -941,6 +963,12 @@ export default function MasterList() {
                             </Button>
                         )}
                         {canWrite && (
+                            drawerEligible ? (
+                            <Button size="sm" aria-label="Add New" onClick={() => setDrawerRecord({})}>
+                                <Plus className="size-3.5" />
+                                <span className="hidden sm:inline">Add New</span>
+                            </Button>
+                            ) : (
                             <Button asChild size="sm">
                                 <Link
                                     aria-label="Add New"
@@ -960,6 +988,7 @@ export default function MasterList() {
                                     <span className="hidden sm:inline">Add New</span>
                                 </Link>
                             </Button>
+                            )
                         )}
                     </>
                 }
@@ -1116,8 +1145,8 @@ export default function MasterList() {
                                                         }
                                                     }
                                                 },
-                                                { icon: 'file-earmark-text', title: 'Transfer Letter', tone: 'warning',
-                                                    onClick: () => { setTransferLetterType('boe'); setTransferLetterEntityId(item.id); setShowTransferLetterModal(true); } },
+                                                canOpenBoeTransferLetter && { icon: 'file-earmark-text', title: 'Transfer Letter', tone: 'warning',
+                                                    onClick: () => openBoeTransferLetter(item) },
                                                 { icon: 'intersect', title: 'Merge BOE', tone: 'info',
                                                     onClick: () => openMergeModal(item) },
                                                 (!item.product_name || item.product_name.trim() === '') && {
@@ -1253,6 +1282,7 @@ export default function MasterList() {
                             navigate={navigate}
                             onDelete={handleDelete}
                             onOpenLink={openLinkModal}
+                            onViewTrade={setViewTradeId}
                             onCopyToCounterpart={handleCopyTradeToCounterpart}
                             onTransferLetter={handleTradeTransferLetter}
                             expandedTrades={expandedTrades}
@@ -1461,8 +1491,8 @@ export default function MasterList() {
                                     icon: 'Eye',
                                     className: 'btn btn-outline-info',
                                     onClick: (item) => {
-                                        setSelectedLicenseId(item.id);
-                                        setShowBalanceModal(true);
+                                        saveFilterState(entityName, { filters: filterParams, pagination: { currentPage, pageSize }, search: '' });
+                                        navigate(`/licenses/${item.id}/overview`);
                                     }
                                 },
                                 {
@@ -1575,11 +1605,8 @@ export default function MasterList() {
                                     label: 'Transfer Letter',
                                     icon: 'FileText',
                                     className: 'btn btn-outline-warning',
-                                    onClick: (item) => {
-                                        setTransferLetterType('boe');
-                                        setTransferLetterEntityId(item.id);
-                                        setShowTransferLetterModal(true);
-                                    }
+                                    onClick: (item) => openBoeTransferLetter(item),
+                                    showIf: () => canOpenBoeTransferLetter,
                                 },
                                 {
                                     label: 'Update Product Name',
@@ -1615,6 +1642,7 @@ export default function MasterList() {
                             pageSize={pageSize}
                             navigate={navigate}
                             onDelete={handleDelete}
+                            onEdit={drawerEligible ? (item) => setDrawerRecord({ id: item.id }) : undefined}
                         />
                     ))}
 
@@ -1633,12 +1661,40 @@ export default function MasterList() {
                 </div>
             </div>
 
-            {/* License Balance Modal */}
-            {entityName === 'licenses' && (
-                <LicenseBalanceModal
-                    show={showBalanceModal}
-                    onHide={() => setShowBalanceModal(false)}
-                    licenseId={selectedLicenseId}
+            {(drawerEligible || entityName === 'allotments') && (
+                <Sheet open={drawer !== null} onOpenChange={(open) => { if (!open) closeDrawer(); }}>
+                    <SheetContent className={cn("w-full overflow-y-auto", entityName === 'allotments' ? "sm:max-w-2xl" : "sm:max-w-xl")}>
+                        <SheetHeader>
+                            <SheetTitle>{drawer?.id ? 'Edit' : 'New'} {singularTitle(entityTitle)}</SheetTitle>
+                            <SheetDescription>{drawer?.id ? 'Update existing record' : 'Create a new record'}</SheetDescription>
+                        </SheetHeader>
+                        {drawer && (
+                            <MasterForm
+                                key={drawer.id ?? 'new'}
+                                isModal
+                                entityName={entityName}
+                                recordId={drawer.id}
+                                onClose={closeDrawer}
+                                onSuccess={(savedId) => {
+                                    invalidateList();
+                                    // Saving an allotment continues to the allocation page, as the full-page form did.
+                                    if (entityName === 'allotments') { savedRef.current = true; navigate(`/allotments/${savedId}/allocate`); }
+                                }}
+                            />
+                        )}
+                    </SheetContent>
+                </Sheet>
+            )}
+
+            {entityName === 'trades' && (
+                <TradeViewDrawer
+                    tradeId={viewTradeId}
+                    canWrite={canWrite}
+                    onClose={() => setViewTradeId(null)}
+                    onEdit={(id) => {
+                        saveFilterState(entityName, { filters: filterParams, pagination: { currentPage, pageSize }, search: '' });
+                        navigate(`/trades/${id}/edit`);
+                    }}
                 />
             )}
 

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import userEvent from "@testing-library/user-event";
 import { render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter, Routes, Route } from "react-router-dom";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -75,6 +76,21 @@ function renderAt(entity: string) {
   );
 }
 
+function renderAllotmentsAt(path: string, auth: object = authValue) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <AuthContext.Provider value={auth as never}>
+        <MemoryRouter initialEntries={[path]}>
+          <Routes>
+            <Route path="/allotments/*" element={<MasterList />} />
+          </Routes>
+        </MemoryRouter>
+      </AuthContext.Provider>
+    </QueryClientProvider>,
+  );
+}
+
 describe("MasterList smoke", () => {
   beforeEach(() => vi.clearAllMocks());
 
@@ -98,6 +114,21 @@ describe("MasterList smoke", () => {
     });
     renderAt("companies");
     expect(await screen.findByText("Acme Trading")).toBeInTheDocument();
+  });
+
+  it("opens Add New and Edit for a simple master in a drawer, not on a new route", async () => {
+    (api.get as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: { ...META, results: [{ id: 11, name: "Acme Trading" }] },
+    });
+    renderAt("companies");
+    await screen.findByText("Acme Trading");
+    await userEvent.click(screen.getByRole("button", { name: /add new/i }));
+    expect(await screen.findByRole("dialog", { name: /new/i })).toBeInTheDocument();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await userEvent.click(screen.getByTitle("Edit"));
+    expect(await screen.findByRole("dialog", { name: /edit/i })).toBeInTheDocument();
+    (api.get as unknown as ReturnType<typeof vi.fn>).mockResolvedValue({ data: META }); // don't leak rows into later tests
   });
 
   it("renders the licenses entity without crashing", async () => {
@@ -171,5 +202,23 @@ describe("MasterList smoke", () => {
     expect(screen.getByRole("button", { name: "All" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Yes" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "No" })).toBeInTheDocument();
+  });
+});
+
+describe("Allotment create/edit drawer (URL-driven)", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  it("opens the create drawer on /allotments/create and the edit drawer on /allotments/:id/edit", async () => {
+    const first = renderAllotmentsAt("/allotments/create");
+    expect(await screen.findByRole("dialog", { name: /new/i })).toBeInTheDocument();
+    first.unmount();
+    renderAllotmentsAt("/allotments/9722/edit");
+    expect(await screen.findByRole("dialog", { name: /edit/i })).toBeInTheDocument();
+  });
+
+  it("shows only the list at /allotments", async () => {
+    renderAllotmentsAt("/allotments");
+    await waitFor(() => expect(api.get).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 });

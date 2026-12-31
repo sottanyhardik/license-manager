@@ -1,6 +1,6 @@
 import { useContext, useState, useMemo } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useNavigate } from "react-router-dom";
+import { useMatch, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { Plus, Pencil, Trash2, Search, ShieldCheck, Users } from "lucide-react";
@@ -23,6 +23,8 @@ import {
 import {
     Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
+import UserForm from "./UserForm";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { useSmoothListFilters } from "@/hooks/useSmoothListFilters";
 
 interface UserRecord {
@@ -45,6 +47,14 @@ const BOOTSTRAP_TO_BADGE: Record<string, "default" | "secondary" | "destructive"
 
 export default function UserList() {
     const navigate = useNavigate();
+    // The create/edit drawer is driven by the URL so /admin/users/create and /:id/edit stay valid deep links.
+    const editId = useMatch("/admin/users/:id/edit")?.params.id;
+    const isCreate = Boolean(useMatch("/admin/users/create"));
+    const drawerOpen = isCreate || Boolean(editId);
+    const closeDrawer = () => {
+        queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+        navigate("/admin/users");
+    };
     const { user: currentUser } = useContext(AuthContext);
 
     const [confirmDelete, setConfirmDelete] = useState<UserRecord | null>(null);
@@ -287,6 +297,16 @@ export default function UserList() {
                     </DialogFooter>
                 </DialogContent>
             </Dialog>
+
+            <Sheet open={drawerOpen} onOpenChange={(open) => { if (!open) closeDrawer(); }}>
+                <SheetContent className="w-full overflow-y-auto sm:max-w-xl">
+                    <SheetHeader>
+                        <SheetTitle>{editId ? "Edit user access" : "Create user"}</SheetTitle>
+                        <SheetDescription>Manage account details, operational roles, and access flags.</SheetDescription>
+                    </SheetHeader>
+                    {drawerOpen && <UserForm key={editId ?? "new"} userId={editId} onDone={closeDrawer} />}
+                </SheetContent>
+            </Sheet>
         </>
     );
 }

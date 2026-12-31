@@ -16,7 +16,7 @@
  *     3. Item Management — Item Names + Marking in 2-col responsive grid
  *     4. Balance Calc   — visual waterfall (Opening → BOE → Allotted → Remaining)
  *
- * APIs (identical to LicenseBalanceModal):
+ * APIs (the same ones the licence overview uses):
  *   GET  licenses/{id}/item-usage/?item_id=X&type=import
  *   PATCH license-items/{id}/   { items: [...ids] }        ← item-name tags
  *   PATCH license-items/{id}/   { condition_type: "AU"|… } ← marking

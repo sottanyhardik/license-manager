@@ -19,6 +19,9 @@ interface LicenseDetailsHeaderProps {
     setEditingPurchaseStatus: (value: boolean) => void;
     updatingPurchaseStatus: boolean;
     onPurchaseStatusChange: (value: unknown) => void;
+    /** From the licence record (not in the summary payload); shown when available. */
+    exporterName?: string | null;
+    latestTransfer?: string | null;
 }
 
 /**
@@ -44,6 +47,8 @@ export default function LicenseDetailsHeader({
     setEditingPurchaseStatus,
     updatingPurchaseStatus,
     onPurchaseStatusChange,
+    exporterName,
+    latestTransfer,
 }: LicenseDetailsHeaderProps) {
     return (
         <section aria-label="Licence identity and status" className="overflow-hidden rounded-xl border border-border/70 bg-card px-4 py-3 shadow-sm sm:px-5">
@@ -118,6 +123,12 @@ export default function LicenseDetailsHeader({
                     )}
                 </div>
             </div>
+            {(exporterName || latestTransfer) && (
+                <div className="mt-3 grid grid-cols-1 gap-x-5 gap-y-3 border-t border-border/60 pt-3 sm:grid-cols-2">
+                    {exporterName && <HeaderField icon={Building2} label="Exporter" value={exporterName} />}
+                    {latestTransfer && <HeaderField icon={Tag} label="Latest Transfer" value={latestTransfer} />}
+                </div>
+            )}
         </section>
     );
 }

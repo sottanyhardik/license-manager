@@ -5,6 +5,7 @@ import {
     AlertTriangle, CheckCircle2, Copy, FileText, FileX, IndianRupee, Loader2, ReceiptText, RefreshCw,
 } from "lucide-react";
 
+import { Link } from "react-router-dom";
 import api from "@/api/axios";
 import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/StatCard";
@@ -130,12 +131,15 @@ export default function ReconciliationPanel() {
                 title="BOE / Invoice Reconciliation"
                 description="Find and manually fix mismatches between Bills of Entry and trade invoices."
                 actions={
+                    <div className="flex items-center gap-3">
+                    <Link className="text-sm font-medium text-primary underline" to="/reconciliation-issues">Read-only issues view</Link>
                     <Button onClick={handleRecalculate} disabled={recalculating}>
                         {recalculating
                             ? <Loader2 className="size-4 animate-spin" aria-hidden="true" />
                             : <RefreshCw className="size-4" aria-hidden="true" />}
                         {recalculating ? "Recalculating…" : "Recalculate Licence Balance"}
                     </Button>
+                    </div>
                 }
             />
 

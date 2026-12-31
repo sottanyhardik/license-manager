@@ -14,7 +14,7 @@ import { useNavigate } from "react-router-dom";
 import { Command } from "cmdk";
 import { AuthContext } from "../context/AuthContext";
 import { masterEntities, reportEntities } from "../routes/config";
-import { REPORT_ROLES } from "../routes/authorizationRoles";
+import { ALLOTMENT_ROLES, BOE_ROLES, LEDGER_ROLES, LICENSE_ROLES, RECONCILIATION_READ_ROLES, RECONCILIATION_WRITE_ROLES, REPORT_ROLES, TRADE_ROLES } from "../routes/authorizationRoles";
 import { Search } from "lucide-react";
 import Icon from "@/components/Icon";
 
@@ -31,11 +31,13 @@ interface CommandDef {
 
 const BASE_COMMANDS: CommandDef[] = [
     { id: "dashboard",      label: "Dashboard",          icon: "speedometer2",          path: "/dashboard",              group: "Navigation" },
-    { id: "licenses",       label: "Licenses",           icon: "file-earmark-text",     path: "/licenses",               group: "Navigation", roles: ["LICENSE_MANAGER", "LICENSE_VIEWER"] },
-    { id: "allotments",     label: "Allotments",         icon: "box-seam",              path: "/allotments",             group: "Navigation", roles: ["ALLOTMENT_MANAGER", "ALLOTMENT_VIEWER"] },
-    { id: "boe",            label: "Bill of Entries",    icon: "receipt",               path: "/bill-of-entries",        group: "Navigation", roles: ["BOE_MANAGER", "BOE_VIEWER", "TL_GENERATE", "ACCOUNT_ACCESS"] },
-    { id: "trades",         label: "Trade In & Out",     icon: "arrow-left-right",      path: "/trades",                 group: "Navigation", roles: ["TRADE_MANAGER", "TRADE_VIEWER"] },
-    { id: "ledger",         label: "License Ledger",     icon: "journal-text",          path: "/license-ledger",         group: "Navigation", roles: ["LICENSE_MANAGER", "TRADE_MANAGER", "TRADE_VIEWER", "LEDGER_MANAGER"] },
+    { id: "licenses",       label: "Licenses",           icon: "file-earmark-text",     path: "/licenses",               group: "Navigation", roles: LICENSE_ROLES },
+    { id: "allotments",     label: "Allotments",         icon: "box-seam",              path: "/allotments",             group: "Navigation", roles: ALLOTMENT_ROLES },
+    { id: "boe",            label: "Bill of Entries",    icon: "receipt",               path: "/bill-of-entries",        group: "Navigation", roles: BOE_ROLES },
+    { id: "trades",         label: "Trade In & Out",     icon: "arrow-left-right",      path: "/trades",                 group: "Navigation", roles: TRADE_ROLES },
+    { id: "reconciliation",        label: "Reconciliation",        icon: "check2-square",        path: "/reconciliation",        group: "Navigation", roles: RECONCILIATION_WRITE_ROLES },
+    { id: "reconciliation-issues", label: "Reconciliation Issues", icon: "exclamation-triangle", path: "/reconciliation-issues", group: "Navigation", roles: RECONCILIATION_READ_ROLES },
+    { id: "ledger",         label: "License Ledger",     icon: "journal-text",          path: "/license-ledger",         group: "Navigation", roles: LEDGER_ROLES },
     { id: "new-boe",        label: "New Bill of Entry",  icon: "plus-circle",           path: "/bill-of-entries/create", group: "Quick Create", roles: ["BOE_MANAGER"] },
     { id: "new-allotment",  label: "New Allotment",      icon: "plus-circle",           path: "/allotments/create",      group: "Quick Create", roles: ["ALLOTMENT_MANAGER"] },
     { id: "new-license",    label: "New License",        icon: "plus-circle",           path: "/licenses/create",        group: "Quick Create", roles: ["LICENSE_MANAGER"] },
@@ -44,8 +46,9 @@ const BASE_COMMANDS: CommandDef[] = [
 
 function buildAllCommands(): CommandDef[] {
     const cmds: CommandDef[] = [...BASE_COMMANDS];
+    cmds.push({ id: "reports-hub", label: "All Reports", icon: "bar-chart", path: "/reports", group: "Reports", roles: REPORT_ROLES });
     reportEntities.forEach(r => {
-        cmds.push({ id: "report-" + r.path, label: r.label, icon: r.icon || "bar-chart", path: r.path, group: "Reports", roles: REPORT_ROLES });
+        cmds.push({ id: "report-" + r.path, label: r.label, icon: r.icon || "bar-chart", path: r.path, group: "Reports", roles: r.roles ?? REPORT_ROLES });
     });
     masterEntities.forEach(m => {
         cmds.push({ id: "master-" + m.path, label: m.label, icon: m.icon || "database", path: m.path, group: "Masters" });
@@ -72,11 +75,12 @@ export default function CommandPalette({ open, onClose }: CommandPaletteProps) {
             if (isSuperAdmin && isSuperAdmin()) return true;
             return !cmd.roles || hasAnyRole(cmd.roles);
         });
-        if (isSuperAdmin && isSuperAdmin()) {
-            base.push({ id: "users",    label: "Users & Roles",   icon: "shield-lock",  path: "/settings",           group: "Admin" });
-            base.push({ id: "activity", label: "Activity Log",    icon: "journal-text", path: "/admin/activity-log", group: "Admin" });
-        } else if (canManageUsers && canManageUsers()) {
-            base.push({ id: "users-list", label: "User Management", icon: "people", path: "/admin/users", group: "Admin" });
+        const isSuper = Boolean(isSuperAdmin && isSuperAdmin());
+        if (isSuper || (canManageUsers && canManageUsers())) {
+            base.push({ id: "users", label: "Users & Roles", icon: "shield-lock", path: "/admin/users", group: "Admin" });
+        }
+        if (isSuper) {
+            base.push({ id: "activity", label: "Activity Log", icon: "journal-text", path: "/admin/activity-log", group: "Admin" });
         }
         return base;
     })();

@@ -37,7 +37,7 @@ export default function PlannedReport() {
     return (
         <div className="min-h-screen bg-background">
             <PageHeader
-                pretitle="Reports"
+                breadcrumbs={[{ label: "Reports", to: "/reports" }, { label: "Planned Report" }]}
                 title="Planned Report"
                 description={
                     reportData ? (

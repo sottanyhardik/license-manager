@@ -50,6 +50,8 @@ type Props = {
     navigate: (path: string) => void;
     onDelete: (item: TradeListItem) => void;
     onOpenLink: (item: TradeListItem) => void;
+    /** Opens the read-only trade drawer (used for the linked counterpart). */
+    onViewTrade: (id: number) => void;
     onCopyToCounterpart: (item: TradeListItem) => void | Promise<void>;
     onTransferLetter: (item: TradeListItem) => void;
     expandedTrades: Set<number>;
@@ -58,33 +60,7 @@ type Props = {
     onTogglePair: (id: string) => void;
 };
 
-const dash = "—";
-
-function hasValue(value: unknown) {
-    return value !== null && value !== undefined && value !== "";
-}
-
-/** Keeps explicit zero values visible while preserving API decimal values. */
-function formatInr(value: unknown) {
-    if (!hasValue(value)) return dash;
-    const parsed = Number(value);
-    if (!Number.isFinite(parsed)) return String(value);
-    return `₹${parsed.toLocaleString("en-IN", { maximumFractionDigits: 0 })}`;
-}
-
-function formatDecimal(value: unknown, digits = 3) {
-    if (!hasValue(value)) return dash;
-    const parsed = Number(value);
-    if (!Number.isFinite(parsed)) return String(value);
-    return parsed.toLocaleString("en-IN", { maximumFractionDigits: digits });
-}
-
-function formatForeignCurrency(value: unknown) {
-    if (!hasValue(value)) return dash;
-    const parsed = Number(value);
-    if (!Number.isFinite(parsed)) return String(value);
-    return `$${parsed.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-}
+import { dash, formatInr, tradeLineColumns } from "./tradeDisplay";
 
 async function downloadSaleInvoice(item: TradeListItem, includeSignature: boolean) {
     try {
@@ -124,6 +100,7 @@ export default function TradesListView({
     navigate,
     onDelete,
     onOpenLink,
+    onViewTrade,
     onCopyToCounterpart,
     onTransferLetter,
     expandedTrades,
@@ -194,7 +171,7 @@ export default function TradesListView({
                         title: `View Linked ${counterpart?.type === "purchase" ? "Purchase" : "Sale"}`,
                         tone: "success",
                         label: `Linked ${counterpart?.type === "purchase" ? "Purchase" : "Sale"}`,
-                        onClick: () => counterpart?.id && navigate(`/trades/${counterpart.id}/edit`),
+                        onClick: () => counterpart?.id && onViewTrade(counterpart.id),
                     },
                     canWrite && !isLinked && { icon: "link-45deg", title: "Link to existing trade", tone: "primary", onClick: () => onOpenLink(item) },
                     canWrite && {
@@ -213,15 +190,7 @@ export default function TradesListView({
                 detailLabel={detailRows.length ? `${detailRows.length} Line${detailRows.length === 1 ? "" : "s"}` : "Details"}
                 detail={() => (
                     <DetailTable
-                        columns={[
-                            { key: "sr_number_label", label: "Sr#", nowrap: true, render: (value: unknown, row: any) => value || (row.sr_number != null ? String(row.sr_number) : dash) },
-                            { key: "description", label: "Description", muted: true, render: (value: unknown) => hasValue(value) ? value : dash },
-                            { key: "hsn_code", label: "HSN", nowrap: true, render: (value: unknown) => hasValue(value) ? <code>{String(value)}</code> : dash },
-                            { key: "qty_kg", label: "Qty (KG)", align: "right", nowrap: true, render: (value: unknown) => formatDecimal(value) },
-                            { key: "cif_fc", label: "CIF FC $", align: "right", nowrap: true, render: (value: unknown) => formatForeignCurrency(value) },
-                            { key: "cif_inr", label: "CIF INR", align: "right", nowrap: true, render: (value: unknown) => formatInr(value) },
-                            { key: "amount_inr", label: "Amount INR", align: "right", nowrap: true, bold: true, render: (value: unknown) => formatInr(value) },
-                        ]}
+                        columns={tradeLineColumns}
                         rows={detailRows}
                         emptyMessage="No trade lines."
                     />

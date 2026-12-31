@@ -35,10 +35,6 @@ vi.mock("sonner", () => ({
   },
 }));
 
-vi.mock("../../components/LicenseBalanceModal", () => ({
-  default: () => null,
-}));
-
 vi.mock("./LicenseParsePanel", () => ({
   default: () => null,
 }));

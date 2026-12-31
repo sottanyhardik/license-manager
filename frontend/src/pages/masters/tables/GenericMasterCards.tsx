@@ -13,6 +13,8 @@ interface GenericMasterCardsProps {
     pageSize: number;
     navigate: (path: string) => void;
     onDelete: (item: any) => void;
+    /** When set, Edit calls this instead of navigating to the edit route. */
+    onEdit?: (item: any) => void;
 }
 
 export default function GenericMasterCards({
@@ -26,6 +28,7 @@ export default function GenericMasterCards({
     pageSize,
     navigate,
     onDelete,
+    onEdit,
 }: GenericMasterCardsProps) {
     if (loading) {
         return (
@@ -86,6 +89,7 @@ export default function GenericMasterCards({
                         <button
                             type="button"
                             onClick={() => {
+                                if (onEdit) { onEdit(item); return; }
                                 saveFilterState(entityName, {
                                     filters: filterParams,
                                     pagination: { currentPage, pageSize },

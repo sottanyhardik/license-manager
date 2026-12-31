@@ -17,6 +17,11 @@ vi.mock("sonner", () => ({
 vi.mock("../../api/users", () => ({
     deleteUser: vi.fn(),
     listUsers: vi.fn(),
+    createUser: vi.fn(),
+    getUser: vi.fn(),
+    updateUser: vi.fn(),
+    resetPassword: vi.fn(),
+    getAvailableRoles: vi.fn(() => Promise.resolve({ data: ["USER_MANAGER"] })),
 }));
 
 const authValue = {
@@ -42,10 +47,10 @@ const authValue = {
     canManageUsers: vi.fn(() => true),
 };
 
-function renderList() {
+function renderList(path = "/") {
     render(
         <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-            <MemoryRouter>
+            <MemoryRouter initialEntries={[path]}>
                 <AuthContext.Provider value={authValue}>
                     <UserList />
                 </AuthContext.Provider>
@@ -112,5 +117,16 @@ describe("UserList", () => {
         await act(async () => { await vi.advanceTimersByTimeAsync(400); });
         expect(listUsers).toHaveBeenCalledWith({ search: "manager" }, expect.anything());
         vi.useRealTimers();
+    });
+
+    it("opens the create drawer from Add User", async () => {
+        renderList();
+        fireEvent.click(await screen.findByRole("button", { name: /add user/i }));
+        expect(await screen.findByRole("dialog", { name: /create user/i })).toBeInTheDocument();
+    });
+
+    it("opens the create drawer straight from the deep link", async () => {
+        renderList("/admin/users/create");
+        expect(await screen.findByRole("dialog", { name: /create user/i })).toBeInTheDocument();
     });
 });

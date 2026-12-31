@@ -1,0 +1,82 @@
+{
+  "reports-hub-horizontal-overflow-px": 0,
+  "reports-hub": {
+    "errors": [],
+    "unmocked": []
+  },
+  "header-operations-menu-horizontal-overflow-px": 0,
+  "header-operations-menu": {
+    "errors": [],
+    "unmocked": []
+  },
+  "header-reports-menu-horizontal-overflow-px": 0,
+  "header-reports-menu": {
+    "errors": [],
+    "unmocked": []
+  },
+  "masters-companies-list-horizontal-overflow-px": 0,
+  "masters-companies-list": {
+    "errors": [],
+    "unmocked": []
+  },
+  "masters-companies-add-drawer-horizontal-overflow-px": 0,
+  "masters-companies-add-drawer": {
+    "errors": [],
+    "unmocked": []
+  },
+  "users-list-horizontal-overflow-px": 0,
+  "users-list": {
+    "errors": [],
+    "unmocked": []
+  },
+  "users-create-drawer-horizontal-overflow-px": 0,
+  "users-create-drawer": {
+    "errors": [],
+    "unmocked": []
+  },
+  "users-edit-drawer-horizontal-overflow-px": 0,
+  "users-edit-drawer": {
+    "errors": [],
+    "unmocked": []
+  },
+  "allotments-create-drawer-horizontal-overflow-px": 0,
+  "allotments-create-drawer": {
+    "errors": [],
+    "unmocked": []
+  },
+  "trades-list-horizontal-overflow-px": 0,
+  "trades-list": {
+    "errors": [],
+    "unmocked": []
+  },
+  "trades-linked-view-drawer-horizontal-overflow-px": 0,
+  "trades-linked-view-drawer": {
+    "errors": [],
+    "unmocked": []
+  },
+  "licence-overview-items-horizontal-overflow-px": 0,
+  "licence-overview-items": {
+    "errors": [],
+    "unmocked": []
+  },
+  "licence-overview-items-usage-horizontal-overflow-px": 0,
+  "licence-overview-items-usage": {
+    "errors": [],
+    "unmocked": []
+  },
+  "licence-overview-top-horizontal-overflow-px": 0,
+  "licence-overview-top": {
+    "errors": [],
+    "unmocked": []
+  },
+  "ledger-list-horizontal-overflow-px": 0,
+  "ledger-list": {
+    "errors": [],
+    "unmocked": []
+  },
+  "reconciliation-horizontal-overflow-px": 0,
+  "reconciliation": {
+    "errors": [],
+    "unmocked": []
+  }
+}

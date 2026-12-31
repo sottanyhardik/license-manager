@@ -10,7 +10,6 @@ import HybridSelect from "../../components/HybridSelect";
 import DatePicker from "react-datepicker";
 import "react-datepicker/dist/react-datepicker.css";
 import { formatDateForInput, parseDate as parseDateUtil } from "../../utils/dateFormatter";
-import LicenseBalanceModal from "../../components/LicenseBalanceModal";
 import { navigateToList } from "../../utils/navigationUtils";
 import { useBackButton } from "../../hooks/useBackButton";
 import { ENTITY_SECTIONS } from "./entitySections";
@@ -105,8 +104,6 @@ export default function MasterForm({
     const [licenseParseSummary, setLicenseParseSummary] = useState<any>(null);
 
     // Modal state
-    const [showBalanceModal, setShowBalanceModal] = useState(false);
-    const [savedLicenseId, setSavedLicenseId] = useState<any>(null);
 
     // UI loading indicator for allotment fetch (owned here because it drives Alert JSX)
     const [fetchingAllotment, setFetchingAllotment] = useState(false);
@@ -489,10 +486,6 @@ export default function MasterForm({
         }
     };
 
-    const handleModalClose = () => {
-        setShowBalanceModal(false);
-    };
-
     const ENTITY_ICON_MAP: Record<string, any> = {
         licenses: FileText,
         allotments: PackagePlus,
@@ -707,7 +700,9 @@ export default function MasterForm({
     }
 
     return (
-        <div className={cn("min-h-screen bg-background", isLicenseForm && "license-form-workspace")}>
+        <div className={cn(!isModal && "min-h-screen", "bg-background", isLicenseForm && "license-form-workspace")}>
+            {/* In a drawer the Sheet supplies the title and close button */}
+            {!isModal && (
             <PageHeader
                 className="mb-6"
                 pretitle={entityTitle}
@@ -751,6 +746,7 @@ export default function MasterForm({
                 </Button>
                 }
             />
+            )}
 
             <div className={cn("overflow-hidden rounded-lg border border-border bg-card shadow-0", isLicenseForm && "border-border/70 shadow-0")}>
                 <div className={cn("border-b border-border/70 px-6 py-4", isLicenseForm && "px-4 py-3 sm:px-6")}>
@@ -1085,7 +1081,7 @@ export default function MasterForm({
                                     type="button"
                                     variant="outline"
                                     size="lg"
-                                    onClick={() => { setSavedLicenseId(id); setShowBalanceModal(true); }}
+                                    onClick={() => navigate(`/licenses/${id}/overview`)}
                                     disabled={saving}
                                 >
                                     <Eye className="size-4" aria-hidden="true" />
@@ -1123,15 +1119,6 @@ export default function MasterForm({
                     </form>
                 </div>
             </div>
-
-            {/* License Balance Modal */}
-            {entityName === 'licenses' && (
-                <LicenseBalanceModal
-                    show={showBalanceModal}
-                    onHide={handleModalClose}
-                    licenseId={savedLicenseId}
-                />
-            )}
         </div>
     );
 }

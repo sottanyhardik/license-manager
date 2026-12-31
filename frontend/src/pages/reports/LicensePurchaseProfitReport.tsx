@@ -1,6 +1,5 @@
 import PageHeader from "@/components/PageHeader";
 import { useId, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -157,7 +156,6 @@ function FilterLabel({ htmlFor, icon: Icon, children }: { htmlFor: string; icon:
 }
 
 export default function LicensePurchaseProfitReport() {
-    const navigate = useNavigate();
 
     const {
         fromDate, setFromDate, toDate, setToDate,
@@ -244,10 +242,7 @@ export default function LicensePurchaseProfitReport() {
     return (
         <div className="min-h-screen bg-background">
             <PageHeader
-                pretitle={<>
-                    <a href="/" onClick={(e) => { e.preventDefault(); navigate('/'); }} className="text-inherit">Home</a>
-                    <span className="mx-1.5 opacity-50">/</span>Reports<span className="mx-1.5 opacity-50">/</span>Purchase &amp; Profit Report
-                </>}
+                breadcrumbs={[{ label: "Home", to: "/" }, { label: "Reports", to: "/reports" }, { label: "Purchase & Profit Report" }]}
                 title="License Purchase &amp; Profit Report"
             />
 

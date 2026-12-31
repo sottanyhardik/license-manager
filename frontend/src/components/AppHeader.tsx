@@ -3,9 +3,11 @@ import { Link, useLocation } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
 import { reportEntities, masterEntities } from "../routes/config";
-import { REPORT_ROLES } from "../routes/authorizationRoles";
+import { ALLOTMENT_ROLES, BOE_ROLES, INCENTIVE_LICENSE_ROLES, LEDGER_ROLES, LEDGER_UPLOAD_ROLES, LICENSE_ROLES, RECONCILIATION_READ_ROLES, RECONCILIATION_WRITE_ROLES, REPORT_ROLES, TRADE_ROLES } from "../routes/authorizationRoles";
 import { ChevronDown, Gauge, Menu, Search, ShieldCheck, X } from "lucide-react";
 import Icon from "@/components/Icon";
+import { cn } from "@/lib/utils";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 
 // cmdk and its dialog primitives are only useful after the user opens global
 // search.  Keeping them out of the navigation chunk materially reduces the
@@ -17,107 +19,63 @@ const NAV_GROUPS = [
         label: "Licenses",
         icon: "file-earmark-text",
         items: [
-            { path: "/licenses",           label: "Licenses",           icon: "file-earmark-text", roles: ["LICENSE_MANAGER", "LICENSE_VIEWER"] },
+            { path: "/licenses",           label: "Licenses",           icon: "file-earmark-text", roles: LICENSE_ROLES },
             { path: "/planning",           label: "Auto Plan",          icon: "diagram-3",          roles: ["LICENSE_MANAGER"] },
-            { path: "/incentive-licenses", label: "Incentive Licenses", icon: "award",              roles: ["INCENTIVE_LICENSE_MANAGER", "INCENTIVE_LICENSE_VIEWER"] },
-            { path: "/license-ledger",     label: "License Ledger",     icon: "journal-text",       roles: ["LICENSE_MANAGER", "TRADE_MANAGER", "TRADE_VIEWER", "LEDGER_MANAGER"] },
-            { path: "/ledger-upload",      label: "Ledger Upload",      icon: "cloud-upload",       roles: ["LICENSE_MANAGER", "LEDGER_MANAGER"] },
+            { path: "/incentive-licenses", label: "Incentive Licenses", icon: "award",              roles: INCENTIVE_LICENSE_ROLES },
+            { path: "/license-ledger",     label: "License Ledger",     icon: "journal-text",       roles: LEDGER_ROLES },
+            { path: "/ledger-upload",      label: "Ledger Upload",      icon: "cloud-upload",       roles: LEDGER_UPLOAD_ROLES },
         ],
     },
     {
         label: "Operations",
         icon: "arrow-left-right",
         items: [
-            { path: "/allotments",      label: "Allotments",     icon: "box-seam",         roles: ["ALLOTMENT_MANAGER", "ALLOTMENT_VIEWER"] },
-            { path: "/bill-of-entries", label: "Bill of Entry",  icon: "receipt",          roles: ["BOE_MANAGER", "BOE_VIEWER", "TL_GENERATE", "ACCOUNT_ACCESS"] },
-            { path: "/trades",          label: "Trade In & Out", icon: "arrow-left-right", roles: ["TRADE_MANAGER", "TRADE_VIEWER"] },
-            { path: "/reconciliation",  label: "Reconciliation", icon: "check2-square",    roles: ["BOE_MANAGER", "TRADE_MANAGER", "ACCOUNT_ACCESS"] },
+            { path: "/allotments",      label: "Allotments",     icon: "box-seam",         roles: ALLOTMENT_ROLES },
+            { path: "/bill-of-entries", label: "Bill of Entry",  icon: "receipt",          roles: BOE_ROLES },
+            { path: "/trades",          label: "Trade In & Out", icon: "arrow-left-right", roles: TRADE_ROLES },
+            { path: "/reconciliation",  label: "Reconciliation", icon: "check2-square",    roles: RECONCILIATION_WRITE_ROLES },
+            { path: "/reconciliation-issues", label: "Reconciliation Issues", icon: "exclamation-triangle", roles: RECONCILIATION_READ_ROLES },
         ],
     },
 ];
 
 
-function NavMenu({ icon, label, items, isActive, end = false }) {
-    const [open, setOpen] = useState(false);
-    const wrapperRef = useRef(null);
-    const closeTimerRef = useRef(null);
-
-    useEffect(() => {
-        if (!open) return;
-        const onDown = (e) => { if (!wrapperRef.current?.contains(e.target)) setOpen(false); };
-        const onKey = (e) => { if (e.key === "Escape") setOpen(false); };
-        document.addEventListener("mousedown", onDown);
-        document.addEventListener("keydown", onKey);
-        return () => {
-            document.removeEventListener("mousedown", onDown);
-            document.removeEventListener("keydown", onKey);
-        };
-    }, [open]);
-
-    const scheduleClose = () => {
-        clearTimeout(closeTimerRef.current);
-        closeTimerRef.current = setTimeout(() => setOpen(false), 150);
-    };
-    const cancelClose = () => clearTimeout(closeTimerRef.current);
-
+function NavMenu({ icon, label, items, isActive, end = false }: { icon: string; label: React.ReactNode; items: React.ReactNode; isActive?: boolean; end?: boolean }) {
     return (
-        <div
-            ref={wrapperRef}
-            style={{ position: "relative" }}
-            onMouseEnter={() => { cancelClose(); setOpen(true); }}
-            onMouseLeave={scheduleClose}
-        >
-            <button
-                type="button"
-                className={`tb-nav-trigger${isActive ? " is-active" : ""}`}
-                onClick={() => setOpen(v => !v)}
-                aria-expanded={open}
-                aria-haspopup="menu"
-            >
-                <Icon name={icon} className="size-4" />
-                {label}
-                <ChevronDown
-                    className="size-3.5 transition-transform duration-200"
-                    style={{ transform: open ? "rotate(180deg)" : "rotate(0deg)", opacity: 0.6 }}
-                    aria-hidden="true"
-                />
-            </button>
-
-            {open && (
-                <ul role="menu" className={`tb-nav-menu${end ? " is-end" : ""}`}>
-                    {/* Invisible bridge prevents gap between trigger and menu closing on mouse movement */}
-                    <li aria-hidden="true" style={{ position: "absolute", top: -8, left: 0, right: 0, height: 8 }} />
-                    {items}
-                </ul>
-            )}
-        </div>
+        <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+                <button type="button" className={`tb-nav-trigger${isActive ? " is-active" : ""}`}>
+                    <Icon name={icon} className="size-4" />
+                    {label}
+                    <ChevronDown
+                        className="size-3.5 opacity-60 transition-transform duration-200 [[data-state=open]>&]:rotate-180"
+                        aria-hidden="true"
+                    />
+                </button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align={end ? "end" : "start"} className="min-w-52">
+                {items}
+            </DropdownMenuContent>
+        </DropdownMenu>
     );
 }
 
 
 function MenuItem({ to, icon, label, active, onClick, danger = false }: { to?: string; icon?: string; label?: React.ReactNode; active?: boolean; onClick?: ((...args: unknown[]) => unknown); danger?: boolean }) {
-    const classes = [
-        "tb-nav-menu-item",
-        active ? "is-active" : "",
-        danger ? "is-danger" : "",
-    ].filter(Boolean).join(" ");
+    const className = cn("text-sm", active && "bg-accent/60 font-medium", danger && "text-destructive focus:text-destructive");
     const inner = (
         <>
             {icon && <Icon name={icon} className="size-4" />}
-            <span style={{ flex: 1 }}>{label}</span>
+            <span className="flex-1">{label}</span>
         </>
     );
     if (onClick) {
-        return (
-            <li role="none">
-                <button type="button" role="menuitem" className={classes} onClick={onClick}>{inner}</button>
-            </li>
-        );
+        return <DropdownMenuItem className={className} onSelect={onClick}>{inner}</DropdownMenuItem>;
     }
     return (
-        <li role="none">
-            <Link role="menuitem" to={to} className={classes}>{inner}</Link>
-        </li>
+        <DropdownMenuItem asChild className={className}>
+            <Link to={to} aria-current={active ? "page" : undefined}>{inner}</Link>
+        </DropdownMenuItem>
     );
 }
 
@@ -225,7 +183,7 @@ export default function AppHeader() {
                             icon="bar-chart-line"
                             label="Reports"
                             isActive={isGroupActive(reportEntities)}
-                            items={reportEntities.map(r => (
+                            items={[<MenuItem key="all-reports" to="/reports" icon="bar-chart-line" label="All reports" active={location.pathname === "/reports"} />, ...reportEntities.filter(r => !r.roles || hasAnyRole(r.roles)).map(r => (
                                 <MenuItem
                                     key={r.path}
                                     to={r.path}
@@ -233,7 +191,7 @@ export default function AppHeader() {
                                     label={r.label}
                                     active={isPathActive(r.path)}
                                 />
-                            ))}
+                            ))]}
                         />
                     )}
 
@@ -291,19 +249,19 @@ export default function AppHeader() {
                             isActive={false}
                             end
                             items={[
-                                <li key="header" role="none" className="tb-nav-menu-header">
-                                    <div className="pretitle">Signed in as</div>
-                                    <div className="username">{user.username}</div>
-                                </li>,
-                                <li key="div1" role="separator" className="tb-nav-menu-divider" />,
+                                <DropdownMenuLabel key="header" className="font-normal">
+                                    <div className="text-xs text-muted-foreground">Signed in as</div>
+                                    <div className="text-sm font-medium text-foreground">{user.username}</div>
+                                </DropdownMenuLabel>,
+                                <DropdownMenuSeparator key="div1" />,
                                 <MenuItem key="profile" to="/profile" icon="person" label="Profile" active={isPathActive("/profile")} />,
                                 ((isSuperAdmin && isSuperAdmin()) || (hasAnyRole && hasAnyRole(["USER_MANAGER"])))
                                     ? <MenuItem key="activity" to="/admin/activity-log" icon="journal-text" label="Activity Log" active={isPathActive("/admin/activity-log")} />
                                     : null,
-                                (isSuperAdmin && isSuperAdmin())
-                                    ? <MenuItem key="settings" to="/settings" icon="shield-lock" label="Users & Roles" active={isPathActive("/settings")} />
+                                ((isSuperAdmin && isSuperAdmin()) || (hasAnyRole && hasAnyRole(["USER_MANAGER"])))
+                                    ? <MenuItem key="users" to="/admin/users" icon="shield-lock" label="Users & Roles" active={isPathActive("/admin/users")} />
                                     : null,
-                                <li key="div2" role="separator" className="tb-nav-menu-divider" />,
+                                <DropdownMenuSeparator key="div2" />,
                                 <MenuItem key="logout" icon="box-arrow-right" label="Sign out" danger onClick={logout} />,
                             ].filter(Boolean)}
                         />

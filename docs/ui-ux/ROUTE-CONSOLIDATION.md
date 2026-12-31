@@ -1,0 +1,36 @@
+# Route Consolidation Plan (proposal, nothing implemented)
+
+Rules: every existing URL keeps working (redirect or same route); permissions unchanged; filters/sort/page in URL query so back/forward work; server pagination unchanged; unrelated modules not merged. Base data: ROUTE-INVENTORY.md (57 declared routes, 78 concrete URLs).
+
+| # | Today | Proposal | URLs kept | Risk | Needs |
+|---|---|---|---|---|---|
+| C1 | ~~`/reconciliation` and `/reconciliation-issues` are the same page~~ **Corrected 2026-12-31: they are not** (see C1 findings below) | do **not** merge as-is. Make Issues discoverable and decide separately whether a role-aware single workspace is wanted | both | Med (permission semantics) | **Done (option 1, 2026-12-31):** both pages kept; Operations menu, palette and cross-links added |
+| C2 | `/admin/users` + create + edit pages, and a user dialog inside `/settings` | one Users workspace: list + right drawer for create/edit; old paths open the drawer | `/admin/users`, `/create`, `/:id/edit` | Med | UserForm/Settings dedupe; USER_MANAGER only | **Done 2026-12-31:** list + create/edit drawer driven by the URL (old paths still work); `/settings` now redirects to `/admin/users`, `Settings.tsx` deleted; header and palette entries merged into one "Users & Roles" |
+| C3 | `/licenses/:id/overview` (tabs) + `LicenseBalanceModal` (1059 lines) duplicating it | keep overview as the single detail; modal becomes a link/drawer into overview tabs | `/licenses/:id/overview`, `/balance` redirect | High (daily workflow) | balance PATCH flows must survive | **Overview now covers the modal (2026-12-31):** edits (tags, marking, condition sheet, notes), item usage drill-down, export items, exporter and latest transfer. "View Balance" opens `/licenses/:id/overview`. `LicenseBalanceModal.tsx` has no importers and can be deleted; another session has uncommitted edits to it, so it is left in place. Dropped on purpose: the modal's "Copy" link (overview lists documents) and its Balance Quantity formula line |
+| C4 | `/allotments` list + `/create` + `/:id/edit` + `/:id/allocate` | list with side drawer for view/edit; allocate stays its own page (1854-line workflow, multi-step) | all 4 | Med | `AllotmentAction` split first (**done 2026-12-31**: 1,854 -> 976 lines, parts in `pages/allotmentAction/`; behaviour pinned by 25 tests) | **Create/edit drawer done 2026-12-31:** `/allotments/create` and `/:id/edit` now render the list with a drawer over it (same URLs, one route element); saving still continues to `/allocate`; viewers are sent to `/403` (checked in `routes/AllotmentsRoute.tsx`, before the list mounts). A read-only "view" drawer and the allocate page are unchanged |
+| C5 | `/bill-of-entries` list/create/edit + `/generate-transfer-letter` + TransferLetterModal (full-screen modal over a form that is also a page) | drawer for create/edit; transfer letter remains a page, modal removed | all | Med | role TL_GENERATE | **Partly done 2026-12-31:** BOE list opens the transfer letter page instead of the modal (button now limited to BOE_DOCUMENT_ROLES). BOE create/edit drawer NOT done: the form carries a PDF parser and nested item tables, which the plan itself says stay full-width. `TransferLetterModal` stays for trades and allotments (C4) |
+| C6 | `/trades` list/create/edit | drawer for view; create/edit stay full form (1644-line TradeForm, financial) | all | High | no calc changes | **Done 2026-12-31 (view drawer only):** "View Linked Sale/Purchase" opens a read-only trade drawer instead of the counterpart's edit form. That fixes a defect: a TRADE_VIEWER clicking it used to land on `/403`. Create/edit stay on `TradeForm`; no calculation touched; 5 characterization tests written first |
+| C7 | Reports: 11 declared routes, 8 unreachable from nav | one Reports hub page listing every report with role filtering; each report keeps its URL | all 11 | Low | **Done (verified 2026-12-31):** `/reports` hub (`ReportsHub.tsx` + test), header and palette entries; role-filtered |
+| C8 | `/license-ledger`, `/:licenseId`, `/:licenseId/:itemId`, download-requests(+detail), package-readiness | ledger list + detail panel; requests and readiness stay separate | all | Med | **Done 2026-12-31:** `/license-ledger/:licenseId[/:itemId]` open the statement in a wide drawer over the list (same URLs, list stays mounted so filters survive). Download requests and package readiness stay separate pages |
+| C9 | masters `/masters/:entity` + create + edit | list + drawer for create/edit (22 entities, same `MasterForm`) | all | Med | nested-item forms (NestedFieldArray 840 lines) stay full-width | **Done 2026-12-31 (simple masters only):** Add/Edit open in a Sheet; `/masters/:entity/create` and `/:id/edit` routes kept for deep links; nested-row masters and licences/allotments/trades/BOE unchanged |
+
+## C1 findings (compared by reading both files)
+| | `/reconciliation` (ReconciliationPanel, 201 lines) | `/reconciliation-issues` (ReconciliationIssues, 281 lines) |
+|---|---|---|
+| Purpose | Full workspace: find **and fix** | Read-only portfolio discovery; hands off to licences |
+| Roles | RECONCILIATION_WRITE_ROLES: BOE_MANAGER, TRADE_MANAGER, ACCOUNT_ACCESS | RECONCILIATION_READ_ROLES: adds TRADE_VIEWER, BOE_VIEWER, TL_GENERATE (mirrors backend `ReconciliationPermission.read_roles`) |
+| Tabs | 8: Missing BOE, Missing Invoice, Duplicate Debits, Duplicate BOEs (Merge), CIF, Quantity, Multiple BOEs, Multiple Invoices | 6: the first six only |
+| Actions | link/merge/ignore/note, recalculate with task polling (`useConfirmDialog`) | none; licence numbers link to `/licenses/:id/balance` or `/licenses?search=` |
+| Shared | `useReconTabQuery`, `reconKeys`, `reconciliationHelpers` (same query keys, so one cache) | same |
+| Inbound links | header Operations > Reconciliation (write roles only) | **none**; read-only roles cannot see the header entry either, so they can only reach it by typing the URL |
+
+Conclusion: the pages serve different audiences under different permissions, so merging them would either widen write-page access or drop the read-only audience. Options for the owner:
+1. **Keep both, fix discovery (recommended, low risk):** add "Reconciliation Issues" to the Operations menu and command palette for `RECONCILIATION_READ_ROLES`; cross-link the two pages.
+2. **One role-aware workspace:** `/reconciliation` opens for read roles too, showing action tabs only to write roles; `/reconciliation-issues` redirects. Needs approval: it changes which roles can open `/reconciliation`, and the Panel's 8th/7th tabs plus recalculate must stay write-only.
+
+## Stays separate (justification)
+`/login`, `/forgot-password`, error pages (no shell); `/planning` (own workbench, long-lived state); `/pdf-viewer` (full viewport document); `/ledger-upload` (blocking upload job); `/dashboard`; `/profile`; `/incentive-licenses` (distinct module, follow C4 pattern later); allocate and generate-transfer-letter (multi-step, per prompt rule: no complex workflows in small modals).
+
+## Sequence
+C7 and C1 (low risk) first, then C9, C2, C5, C4, C8; C3 and C6 last, with characterization tests before touching them.
+Deep links: add a redirect test per old URL. Drawer state encoded as `?drawer=edit&id=` so refresh and back work.

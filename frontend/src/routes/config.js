@@ -1,3 +1,4 @@
+import { LEDGER_ROLES } from "./authorizationRoles";
 export const routes = [
     {
         path: "/dashboard",
@@ -47,14 +48,6 @@ export const routes = [
         component: "LicenseLedger",
         protected: false,
         icon: "journal-text",
-    },
-    {
-        path: "/settings",
-        label: "Users & Roles",
-        component: "Settings",
-        protected: false,
-        icon: "shield-lock",
-        superuserOnly: true,
     },
 ];
 
@@ -115,6 +108,7 @@ export const reportEntities = [
         path: "/license-ledger/download-requests",
         label: "License Downloads",
         icon: "file-earmark-excel",
+        roles: LEDGER_ROLES,
     },
     {
         path: "/reports/item-pivot",

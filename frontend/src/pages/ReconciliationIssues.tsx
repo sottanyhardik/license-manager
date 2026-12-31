@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useContext, useState, type ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -6,6 +6,8 @@ import {
 } from "lucide-react";
 
 import api from "@/api/axios";
+import { AuthContext } from "@/context/AuthContext";
+import { RECONCILIATION_WRITE_ROLES } from "@/routes/authorizationRoles";
 import PageHeader from "@/components/PageHeader";
 import StatCard from "@/components/StatCard";
 import DataTable from "@/components/DataTable";
@@ -127,6 +129,8 @@ const DIFF_ROW_STYLE = (row: ReconRow) =>
         : undefined;
 
 export default function ReconciliationIssues() {
+    const { hasAnyRole } = useContext(AuthContext);
+    const canFix = hasAnyRole(RECONCILIATION_WRITE_ROLES);
     const [activeTab, setActiveTab] = useState<IssueTabValue>("missing-boe");
 
     const { data: summary, isLoading: summaryLoading } = useQuery({
@@ -145,6 +149,7 @@ export default function ReconciliationIssues() {
                 pretitle="Operations"
                 title="Reconciliation Issues"
                 description="Portfolio-wide view of licenses with reconciliation problems. Read-only — open a license's Balance workspace to fix any issue."
+                actions={canFix && <Link className="text-sm font-medium text-primary underline" to="/reconciliation">Open the reconciliation workspace</Link>}
             />
 
             <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">

@@ -1,5 +1,7 @@
 import { useNavigate } from "react-router-dom";
-import { useState } from "react";
+import { useContext, useState } from "react";
+import { AuthContext } from "../context/AuthContext";
+import { REPORT_ROLES } from "../routes/authorizationRoles";
 import { usePageTitle } from "../hooks/usePageTitle";
 import AppHeader from "../components/AppHeader";
 import TaskFAB from "../components/TaskFAB";
@@ -7,14 +9,16 @@ import ParsingStatusDisplay from "../components/ParsingStatusDisplay";
 import Icon from "@/components/Icon";
 
 const QUICK_ACTIONS = [
-    { to: "/licenses/create",        label: "New License",   icon: "plus-circle-fill",   primary: true },
-    { to: "/allotments/create",      label: "New Allotment", icon: "box-seam" },
-    { to: "/bill-of-entries/create", label: "New BOE",       icon: "receipt" },
-    { to: "/reports/item-pivot",     label: "Reports",       icon: "graph-up-arrow" },
+    { to: "/licenses/create",        label: "New License",   icon: "plus-circle-fill",   primary: true, roles: ["LICENSE_MANAGER"] },
+    { to: "/allotments/create",      label: "New Allotment", icon: "box-seam",           roles: ["ALLOTMENT_MANAGER"] },
+    { to: "/bill-of-entries/create", label: "New BOE",       icon: "receipt",            roles: ["BOE_MANAGER"] },
+    { to: "/reports/item-pivot",     label: "Reports",       icon: "graph-up-arrow",     roles: REPORT_ROLES },
 ];
 
 export default function AdminLayout({ children }) {
     const navigate = useNavigate();
+    const { hasAnyRole } = useContext(AuthContext);
+    const quickActions = QUICK_ACTIONS.filter(a => hasAnyRole(a.roles));
     const [isInIframe] = useState(() => {
         if (typeof window === "undefined") return false;
         try { return window.self !== window.top; } catch { return true; }
@@ -58,7 +62,7 @@ export default function AdminLayout({ children }) {
                         <div className="flex h-full items-center justify-between">
                             {/* Quick-create actions */}
                             <div className="flex items-center gap-1.5">
-                                {QUICK_ACTIONS.map(a => (
+                                {quickActions.map(a => (
                                     <button
                                         key={a.to}
                                         type="button"

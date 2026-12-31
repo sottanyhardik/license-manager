@@ -20,6 +20,8 @@ import FinancialLedgerTable from "./FinancialLedgerTable";
 import FinancialSummarySection from "./FinancialSummarySection";
 import FinalReconciliationSection from "./FinalReconciliationSection";
 import NoTradeActivityBanner from "./NoTradeActivityBanner";
+import LicenseNotesSection from "./LicenseNotesSection";
+import { useLicenseDetail } from "./useLicenseDetail";
 
 interface OverviewTabProps {
     licenseId: string | number | undefined;
@@ -46,6 +48,7 @@ export default function OverviewTab({ licenseId, isActive, showHiddenBoe, onShow
     const [editingPurchaseStatus, setEditingPurchaseStatus] = useState(false);
 
     const summaryQuery = useLicenseOverviewSummary(licenseId, isActive);
+    const licenseDetail = useLicenseDetail(licenseId, isActive);
     const ledgerQuery = useLicenseBalanceLedger(isActive ? licenseId : undefined, showHiddenBoe);
 
     const canRecalculate = hasRole("LICENSE_MANAGER");
@@ -130,10 +133,16 @@ export default function OverviewTab({ licenseId, isActive, showHiddenBoe, onShow
                         setEditingPurchaseStatus={setEditingPurchaseStatus}
                         updatingPurchaseStatus={updatingPurchaseStatus}
                         onPurchaseStatusChange={handlePurchaseStatusChange}
+                        exporterName={licenseDetail.data?.exporter_name as string | undefined}
+                        latestTransfer={licenseDetail.data?.latest_transfer as string | undefined}
                     />
 
                     <div className="mt-3">
                         <SionNormCard licenseId={licenseId} isActive={isActive} />
+                    </div>
+
+                    <div className="mt-3">
+                        <LicenseNotesSection licenseId={licenseId} isActive={isActive} />
                     </div>
 
                     <div className="mt-3">

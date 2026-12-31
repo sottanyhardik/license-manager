@@ -969,7 +969,7 @@ export default function PlanningEditor({
                         onClick={handleAutoPlan}
                         disabled={isPlanning}
                         size="sm"
-                        className="gap-2 bg-amber-50 text-amber-600 border border-amber-200 hover:bg-amber-100"
+                        className="gap-2 bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100"
                     >
                         {isPlanning ? (
                             <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />

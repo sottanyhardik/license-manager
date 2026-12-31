@@ -168,6 +168,7 @@ export default function ItemPivotFilters({
                                 labelField="name"
                                 valueField="id"
                                 value={selectedCompanies}
+                                ariaLabel="Include companies"
                                 onChange={handleCompanyChange}
                                 isMulti={true}
                                 placeholder="All companies..."
@@ -187,6 +188,7 @@ export default function ItemPivotFilters({
                                 labelField="name"
                                 valueField="id"
                                 value={excludeCompanies}
+                                ariaLabel="Exclude companies"
                                 onChange={handleExcludeCompanyChange}
                                 isMulti={true}
                                 placeholder="None excluded..."

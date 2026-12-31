@@ -130,7 +130,7 @@ export default function UserList() {
                         />
                     </div>
                     <Select value={filters.role || ALL} onValueChange={(v) => setImmediateFilter("role", v === ALL ? "" : v)}>
-                        <SelectTrigger className="h-8 w-full sm:w-[200px]"><SelectValue placeholder="All Roles" /></SelectTrigger>
+                        <SelectTrigger aria-label="Filter by role" className="h-8 w-full sm:w-[200px]"><SelectValue placeholder="All Roles" /></SelectTrigger>
                         <SelectContent>
                             <SelectItem value={ALL}>All Roles</SelectItem>
                             {Object.keys(ROLE_LABELS).map((code) => (
@@ -139,7 +139,7 @@ export default function UserList() {
                         </SelectContent>
                     </Select>
                     <Select value={filters.is_active || ALL} onValueChange={(v) => setImmediateFilter("is_active", v === ALL ? "" : v)}>
-                        <SelectTrigger className="h-8 w-full sm:w-[140px]"><SelectValue placeholder="All Status" /></SelectTrigger>
+                        <SelectTrigger aria-label="Filter by status" className="h-8 w-full sm:w-[140px]"><SelectValue placeholder="All Status" /></SelectTrigger>
                         <SelectContent>
                             <SelectItem value={ALL}>All Status</SelectItem>
                             <SelectItem value="true">Active</SelectItem>

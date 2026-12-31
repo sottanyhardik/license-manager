@@ -1,4 +1,5 @@
 import { CheckCircle2, AlertTriangle } from "lucide-react";
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import type { ReconciliationSummary } from "@/pages/license-balance/types";
 import { fmtNum } from "@/pages/license-balance/licenseBalanceHelpers";
@@ -22,18 +23,17 @@ export default function FinalReconciliationSection({ reconciliation }: FinalReco
     ];
 
     return (
-        <div className="rounded-lg border border-border">
-            <table className="w-full text-sm">
-                <tbody>
+        <Table label="Final reconciliation">
+                <TableBody>
                     {rows.map(([label, value]) => (
-                        <tr key={label} className="border-t border-border/60 first:border-t-0">
-                            <td className="px-3 py-2 text-muted-foreground">{label}</td>
-                            <td className="px-3 py-2 text-right font-medium tabular-nums">{value}</td>
-                        </tr>
+                        <TableRow key={label}>
+                            <TableCell className="text-muted-foreground">{label}</TableCell>
+                            <TableCell numeric className="font-medium">{value}</TableCell>
+                        </TableRow>
                     ))}
-                    <tr className="border-t border-border/60">
-                        <td className="px-3 py-2 text-muted-foreground">Status</td>
-                        <td className="px-3 py-2 text-right">
+                    <TableRow>
+                        <TableCell className="text-muted-foreground">Status</TableCell>
+                        <TableCell numeric>
                             <Badge variant={reconciliation.matched ? "success" : "destructive"} className="gap-1">
                                 {reconciliation.matched ? (
                                     <>
@@ -45,10 +45,9 @@ export default function FinalReconciliationSection({ reconciliation }: FinalReco
                                     </>
                                 )}
                             </Badge>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+        </Table>
     );
 }

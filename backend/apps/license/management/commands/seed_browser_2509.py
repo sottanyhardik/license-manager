@@ -51,9 +51,17 @@ MAX_CIF = Decimal("2064.12")
 QUEUE_ITEM_NAME = "E2E QUEUE MATERIAL 2509"
 QUEUE_INVOICE = "E2E-QUEUE-2509"
 QUEUE_LICENSE_START = 2510
-QUEUE_LICENSE_COUNT = 12
+QUEUE_LICENSE_COUNT = 26  # one more than the 25-row candidate page, so the refill is observable
 QUEUE_POSITION_QUANTITY = Decimal("100.000")
 QUEUE_POSITION_CIF = Decimal("1000.00")
+# Balance-bearing licence for report screens (item pivot / item report): it carries the
+# E2 purchase status the report filters default to and has no plan, so it never joins
+# the allocation queue above.
+REPORT_LICENSE_ID = 2600  # clear of the queue ids (2510..2535)
+REPORT_LICENSE_NUMBER = "3411009990"
+REPORT_ITEM_NAME = "E2E REPORT MATERIAL 2509"
+REPORT_CIF = Decimal("1000.00")
+REPORT_QUANTITY = Decimal("500.000")
 BOE_NUMBER = "E2E-BOE-2509"
 PURCHASE_INVOICE = "E2E-PURCHASE-2509"
 SALE_INVOICE = "E2E-SALE-2509"
@@ -166,7 +174,7 @@ class Command(BaseCommand):
         port = _get_or_report_conflict(
             PortModel, {"code": "E2E"}, {"name": "E2E Browser Port"}, "port",
         )
-        _get_or_report_conflict(
+        purchase_status = _get_or_report_conflict(
             PurchaseStatus,
             {"code": "E2"},
             {"label": "E2E Browser Purchase Status", "is_active": True, "display_order": 1},
@@ -196,6 +204,11 @@ class Command(BaseCommand):
                 "license_date", "license_expiry_date", "exporter", "scheme_code",
                 "notification_number", "port",
             ])
+        # The allocation screen preselects the (only) active purchase status, so every
+        # candidate licence must carry it or it never appears.
+        if license_obj.purchase_status_id != purchase_status.pk:
+            license_obj.purchase_status = purchase_status
+            license_obj.save(update_fields=["purchase_status"])
 
         profile, _ = SionPlanningProfile.objects.get_or_create(
             stable_key="E2E2509:PROFILE",
@@ -392,6 +405,12 @@ class Command(BaseCommand):
         if not created and purchase_line.amount_inr == 0:
             purchase_line.amount_inr = Decimal("89283.10")
             purchase_line.save(update_fields=["amount_inr"])
+        # A licence with a purchase trade is a purchased licence: its opening balance is 0 and
+        # the Financial balance is the purchase line's CIF credit.  Without cif_fc the balance
+        # engine reports 0 and the licence drops out of every allocation candidate list.
+        if purchase_line.cif_fc != AVAILABLE_CIF:
+            LicenseTradeLine.objects.filter(pk=purchase_line.pk).update(cif_fc=AVAILABLE_CIF)
+        license_obj.save()  # re-run the balance signal now that the purchase credit exists
         self.stdout.write(f"  → Purchase trade {purchase_trade.id} (type={purchase_trade.license_type}) with line {purchase_line.id}, amount={purchase_line.amount_inr}")
 
         # Verify trade was created correctly
@@ -426,8 +445,8 @@ class Command(BaseCommand):
             sale_line.save(update_fields=["amount_inr"])
         self.stdout.write(f"  → Sale trade {sale_trade.id} with line {sale_line.id}, amount={sale_line.amount_inr}")
 
-        # Twelve independently eligible positions make the browser test prove
-        # the real server-backed 10-item queue and its 11th-item refill.
+        # Twenty-six independently eligible positions make the browser test prove
+        # the real server-backed 25-row queue and its 26th-item refill.
         for offset in range(QUEUE_LICENSE_COUNT):
             queue_license_id = QUEUE_LICENSE_START + offset
             queue_license_number = f"3411009{offset + 1:03d}"
@@ -451,9 +470,10 @@ class Command(BaseCommand):
             queue_license.scheme_code = scheme
             queue_license.notification_number = notification
             queue_license.port = port
+            queue_license.purchase_status = purchase_status
             queue_license.save(update_fields=[
                 "license_date", "license_expiry_date", "exporter", "scheme_code",
-                "notification_number", "port",
+                "notification_number", "port", "purchase_status",
             ])
             LicenseExportItemModel.objects.update_or_create(
                 license=queue_license,
@@ -495,6 +515,49 @@ class Command(BaseCommand):
                 remaining_cif_fc=QUEUE_POSITION_CIF,
                 allocation_provenance={"source": "managed_browser_seed"},
             )
+        report_item_name = _get_or_report_conflict(
+            ItemNameModel,
+            {"name": REPORT_ITEM_NAME},
+            {"sion_norm_class": sion, "display_order": 3},
+            "report item",
+        )
+        report_item_name.norms.add(sion)
+        report_license, _ = LicenseDetailsModel.objects.get_or_create(
+            pk=REPORT_LICENSE_ID,
+            defaults={"license_number": REPORT_LICENSE_NUMBER, "exporter": company, "port": port,
+                      "license_date": date.today() - timedelta(days=30),
+                      "license_expiry_date": date.today() + timedelta(days=365)},
+        )
+        if report_license.license_number != REPORT_LICENSE_NUMBER:
+            raise CommandError(f"Report licence id {REPORT_LICENSE_ID} is occupied by another licence.")
+        report_license.license_date = date.today() - timedelta(days=30)
+        report_license.license_expiry_date = date.today() + timedelta(days=365)
+        report_license.exporter = company
+        report_license.scheme_code = scheme
+        report_license.notification_number = notification
+        report_license.port = port
+        report_license.purchase_status = purchase_status
+        report_license.save(update_fields=[
+            "license_date", "license_expiry_date", "exporter", "scheme_code",
+            "notification_number", "port", "purchase_status",
+        ])
+        LicenseExportItemModel.objects.update_or_create(
+            license=report_license,
+            description="E2E report credit",
+            defaults={"item": report_item_name, "norm_class": sion, "net_quantity": REPORT_QUANTITY, "cif_fc": REPORT_CIF},
+        )
+        report_import, _ = LicenseImportItemsModel.objects.update_or_create(
+            license=report_license,
+            serial_number=1,
+            defaults={
+                "description": REPORT_ITEM_NAME,
+                "quantity": REPORT_QUANTITY,
+                "available_quantity": REPORT_QUANTITY,
+                "cif_fc": REPORT_CIF,
+            },
+        )
+        report_import.items.set([report_item_name])
+        LicenseBalance.objects.update_or_create(license=report_license, defaults={"balance_cif": REPORT_CIF})
         # Source writes can register post-commit callbacks.  Drain durable
         # work only after those callbacks have completed, using the real worker
         # so source/applied generations and the completed audit agree.

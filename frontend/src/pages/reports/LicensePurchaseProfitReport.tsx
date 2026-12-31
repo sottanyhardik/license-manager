@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import PageHeader from "@/components/PageHeader";
 import { useId, useMemo, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -110,7 +111,7 @@ function sortValue(row: LicenseSummaryRow, key: SortKey): string | number {
 
 /** Right-aligned money cell. */
 function MoneyCell({ value }: { value: unknown }) {
-    return <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(value)}</td>;
+    return <TableCell className="whitespace-nowrap px-3 py-2 text-right tabular-nums">{money(value)}</TableCell>;
 }
 
 function SortableHeader({ column, sortKey, sortDir, onSort }: {
@@ -122,7 +123,7 @@ function SortableHeader({ column, sortKey, sortDir, onSort }: {
     const active = sortKey === column.key;
     const Icon = active ? (sortDir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
     return (
-        <th
+        <TableHead
             scope="col"
             className={cn(
                 "sticky top-0 z-10 bg-muted px-3 py-2 text-xs font-semibold text-muted-foreground",
@@ -141,7 +142,7 @@ function SortableHeader({ column, sortKey, sortDir, onSort }: {
                 {column.label}
                 <Icon className={cn("size-3.5", active ? "text-foreground" : "text-muted-foreground/50")} aria-hidden="true" />
             </button>
-        </th>
+        </TableHead>
     );
 }
 
@@ -366,11 +367,11 @@ export default function LicensePurchaseProfitReport() {
                     </div>
                     <CardContent className="p-0">
                         <div className="w-full overflow-auto">
-                            <table className="w-full border-collapse text-sm" aria-busy="true" aria-label="Loading License Summary">
-                                <thead>
-                                    <tr>
+                            <Table aria-busy="true" label="Loading License Summary">
+                                <TableHeader>
+                                    <TableRow>
                                         {COLUMNS.map((column) => (
-                                            <th
+                                            <TableHead
                                                 key={column.key}
                                                 scope="col"
                                                 className={cn(
@@ -379,22 +380,22 @@ export default function LicensePurchaseProfitReport() {
                                                 )}
                                             >
                                                 {column.label}
-                                            </th>
+                                            </TableHead>
                                         ))}
-                                    </tr>
-                                </thead>
-                                <tbody>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
                                     {Array.from({ length: 6 }).map((_, rowIdx) => (
-                                        <tr key={rowIdx} className="border-b border-border/60">
+                                        <TableRow key={rowIdx} className="border-b border-border/60">
                                             {COLUMNS.map((column) => (
-                                                <td key={column.key} className="px-3 py-2">
+                                                <TableCell key={column.key} className="px-3 py-2">
                                                     <Skeleton className="h-4 w-full" />
-                                                </td>
+                                                </TableCell>
                                             ))}
-                                        </tr>
+                                        </TableRow>
                                     ))}
-                                </tbody>
-                            </table>
+                                </TableBody>
+                            </Table>
                         </div>
                     </CardContent>
                 </Card>
@@ -513,56 +514,56 @@ export default function LicensePurchaseProfitReport() {
                         </div>
                         <CardContent className="p-0">
                             <div className="max-h-[70vh] w-full overflow-auto">
-                                <table className="w-full border-collapse text-sm">
-                                    <thead>
-                                        <tr>
+                                <Table label="Purchase and profit data">
+                                    <TableHeader>
+                                        <TableRow>
                                             {COLUMNS.map((column) => (
                                                 <SortableHeader key={column.key} column={column} sortKey={sortKey} sortDir={sortDir} onSort={toggleSort} />
                                             ))}
-                                        </tr>
-                                    </thead>
-                                    <tbody>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
                                         {visibleRows.map((lic, idx) => (
-                                            <tr
+                                            <TableRow
                                                 key={lic.license_number}
                                                 className={cn(
                                                     "border-b border-border/60 hover:bg-muted/60",
                                                     idx % 2 === 1 && "bg-muted/25",
                                                 )}
                                             >
-                                                <td className="sticky left-0 z-10 bg-inherit px-3 py-2 font-semibold">{lic.license_number}</td>
-                                                <td className="whitespace-nowrap px-3 py-2">{formatDate(lic.license_date)}</td>
-                                                <td className="whitespace-nowrap px-3 py-2">{formatDate(lic.expiry_date)}</td>
-                                                <td className="max-w-[220px] truncate px-3 py-2" title={lic.exporter}>{lic.exporter}</td>
-                                                <td className="px-3 py-2">
+                                                <TableCell className="sticky left-0 z-10 bg-inherit px-3 py-2 font-semibold">{lic.license_number}</TableCell>
+                                                <TableCell className="whitespace-nowrap px-3 py-2">{formatDate(lic.license_date)}</TableCell>
+                                                <TableCell className="whitespace-nowrap px-3 py-2">{formatDate(lic.expiry_date)}</TableCell>
+                                                <TableCell className="max-w-[220px] truncate px-3 py-2" title={lic.exporter}>{lic.exporter}</TableCell>
+                                                <TableCell className="px-3 py-2">
                                                     <div className="flex flex-wrap gap-1">
                                                         {lic.norms.map((n) => (
                                                             <Badge key={n} variant="secondary">{n}</Badge>
                                                         ))}
                                                     </div>
-                                                </td>
-                                                <td className="max-w-[220px] truncate px-3 py-2" title={lic.purchase_from}>{lic.purchase_from}</td>
+                                                </TableCell>
+                                                <TableCell className="max-w-[220px] truncate px-3 py-2" title={lic.purchase_from}>{lic.purchase_from}</TableCell>
                                                 <MoneyCell value={lic.purchase_amount} />
                                                 <MoneyCell value={lic.purchase_usd} />
                                                 <MoneyCell value={lic.sale_amount} />
                                                 <MoneyCell value={lic.sale_usd} />
                                                 <MoneyCell value={lic.profit_loss} />
                                                 <MoneyCell value={lic.trade_balance_usd} />
-                                            </tr>
+                                            </TableRow>
                                         ))}
-                                    </tbody>
+                                    </TableBody>
                                     <tfoot className="sticky bottom-0 z-20">
-                                        <tr className="border-t-2 border-border bg-muted font-bold">
-                                            <td colSpan={6} className="sticky left-0 z-10 bg-muted px-3 py-2 text-right">Grand Total</td>
+                                        <TableRow className="border-t-2 border-border bg-muted font-bold">
+                                            <TableCell colSpan={6} className="sticky left-0 z-10 bg-muted px-3 py-2 text-right">Grand Total</TableCell>
                                             <MoneyCell value={totals.purchaseAmount} />
                                             <MoneyCell value={totals.purchaseUsd} />
                                             <MoneyCell value={totals.totalSaleAmount} />
                                             <MoneyCell value={totals.totalSaleUsd} />
                                             <MoneyCell value={totals.totalProfitLoss} />
                                             <MoneyCell value={totals.tradeBalanceUsd} />
-                                        </tr>
+                                        </TableRow>
                                     </tfoot>
-                                </table>
+                                </Table>
                             </div>
                         </CardContent>
                     </Card>

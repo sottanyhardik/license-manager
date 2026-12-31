@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useState, useEffect, useMemo } from "react";
 import { Loader2 } from "lucide-react";
 import api from "../../api/axios";
@@ -83,63 +84,63 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
 
     // Tailwind/token-styled header (replaces Bootstrap table-primary)
     const renderTableHeaders = () => (
-        <thead className="sticky top-0 z-10 bg-primary/10 text-xs text-foreground [&_th]:border [&_th]:border-border [&_th]:px-1.5 [&_th]:py-1 [&_th]:font-semibold">
-            <tr>
-                <th scope="col" rowSpan={2} className="min-w-[40px] align-middle">Sr</th>
-                <th scope="col" rowSpan={2} className="min-w-[120px] align-middle">DFIA No</th>
-                <th scope="col" rowSpan={2} className="min-w-[90px] align-middle">DFIA Dt</th>
-                <th scope="col" rowSpan={2} className="min-w-[90px] align-middle">Expiry Dt</th>
-                <th scope="col" rowSpan={2} className="min-w-[200px] align-middle">Exporter</th>
-                <th scope="col" rowSpan={2} className="min-w-[100px] align-middle">Total CIF</th>
-                <th scope="col" rowSpan={2} className="min-w-[100px] align-middle">Balance CIF</th>
-                <th scope="colgroup" colSpan={9} className="text-center">Vegetable Oil</th>
-                <th scope="col" rowSpan={2} className="min-w-[80px] align-middle">10% Bal</th>
-                <th scope="colgroup" colSpan={4} className="text-center">Juice</th>
-                <th scope="colgroup" colSpan={4} className="text-center">Food Flavour</th>
-                <th scope="colgroup" colSpan={2} className="text-center">Fruit</th>
-                <th scope="col" rowSpan={2} className="min-w-[60px] align-middle">Lvng Agt</th>
-                <th scope="colgroup" colSpan={2} className="text-center">Starch 1108</th>
-                <th scope="col" rowSpan={2} className="min-w-[60px] align-middle">Strch 3505</th>
-                <th scope="colgroup" colSpan={8} className="text-center">Milk &amp; Milk</th>
-                <th scope="colgroup" colSpan={3} className="text-center">PP</th>
-                <th scope="col" rowSpan={2} className="min-w-[60px] align-middle">Al Foil</th>
-                <th scope="col" rowSpan={2} className="min-w-[80px] align-middle">Wastage</th>
-            </tr>
-            <tr>
-                <th scope="col" className="min-w-[80px]">HSN</th>
-                <th scope="col" className="min-w-[120px]">PD</th>
-                <th scope="col" className="min-w-[70px]">Tot Qty</th>
-                <th scope="col" className="min-w-[70px]">RBD Qty</th>
-                <th scope="col" className="min-w-[80px]">RBD CIF</th>
-                <th scope="col" className="min-w-[70px]">PKO Qty</th>
-                <th scope="col" className="min-w-[80px]">PKO CIF</th>
-                <th scope="col" className="min-w-[70px]">Olv Qty</th>
-                <th scope="col" className="min-w-[80px]">Olv CIF</th>
-                <th scope="col" className="min-w-[80px]">HSN</th>
-                <th scope="col" className="min-w-[100px]">PD</th>
-                <th scope="col" className="min-w-[70px]">Qty</th>
-                <th scope="col" className="min-w-[80px]">CIF</th>
-                <th scope="col" className="min-w-[80px]">HSN</th>
-                <th scope="col" className="min-w-[100px]">PD</th>
-                <th scope="col" className="min-w-[60px]">FF Qty</th>
-                <th scope="col" className="min-w-[60px]">DF Qty</th>
-                <th scope="col" className="min-w-[60px]">Qty</th>
-                <th scope="col" className="min-w-[80px]">CIF</th>
-                <th scope="col" className="min-w-[60px]">Qty</th>
-                <th scope="col" className="min-w-[80px]">CIF</th>
-                <th scope="col" className="min-w-[120px]">PD</th>
-                <th scope="col" className="min-w-[70px]">Tot Qty</th>
-                <th scope="col" className="min-w-[60px]">Chz Qty</th>
-                <th scope="col" className="min-w-[80px]">Chz CIF</th>
-                <th scope="col" className="min-w-[60px]">SWP Qty</th>
-                <th scope="col" className="min-w-[80px]">SWP CIF</th>
-                <th scope="col" className="min-w-[60px]">WPC Qty</th>
-                <th scope="col" className="min-w-[80px]">WPC CIF</th>
-                <th scope="col" className="min-w-[80px]">HSN</th>
-                <th scope="col" className="min-w-[100px]">PD</th>
-                <th scope="col" className="min-w-[60px]">Qty</th>
-            </tr>
-        </thead>
+        <TableHeader className="sticky top-0 z-10 bg-primary/10 text-xs text-foreground [&_th]:border [&_th]:border-border [&_th]:px-1.5 [&_th]:py-1 [&_th]:font-semibold">
+            <TableRow>
+                <TableHead scope="col" rowSpan={2} className="min-w-[40px] align-middle">Sr</TableHead>
+                <TableHead scope="col" rowSpan={2} className="min-w-[120px] align-middle">DFIA No</TableHead>
+                <TableHead scope="col" rowSpan={2} className="min-w-[90px] align-middle">DFIA Dt</TableHead>
+                <TableHead scope="col" rowSpan={2} className="min-w-[90px] align-middle">Expiry Dt</TableHead>
+                <TableHead scope="col" rowSpan={2} className="min-w-[200px] align-middle">Exporter</TableHead>
+                <TableHead scope="col" rowSpan={2} className="min-w-[100px] align-middle">Total CIF</TableHead>
+                <TableHead scope="col" rowSpan={2} className="min-w-[100px] align-middle">Balance CIF</TableHead>
+                <TableHead scope="colgroup" colSpan={9} className="text-center">Vegetable Oil</TableHead>
+                <TableHead scope="col" rowSpan={2} className="min-w-[80px] align-middle">10% Bal</TableHead>
+                <TableHead scope="colgroup" colSpan={4} className="text-center">Juice</TableHead>
+                <TableHead scope="colgroup" colSpan={4} className="text-center">Food Flavour</TableHead>
+                <TableHead scope="colgroup" colSpan={2} className="text-center">Fruit</TableHead>
+                <TableHead scope="col" rowSpan={2} className="min-w-[60px] align-middle">Lvng Agt</TableHead>
+                <TableHead scope="colgroup" colSpan={2} className="text-center">Starch 1108</TableHead>
+                <TableHead scope="col" rowSpan={2} className="min-w-[60px] align-middle">Strch 3505</TableHead>
+                <TableHead scope="colgroup" colSpan={8} className="text-center">Milk &amp; Milk</TableHead>
+                <TableHead scope="colgroup" colSpan={3} className="text-center">PP</TableHead>
+                <TableHead scope="col" rowSpan={2} className="min-w-[60px] align-middle">Al Foil</TableHead>
+                <TableHead scope="col" rowSpan={2} className="min-w-[80px] align-middle">Wastage</TableHead>
+            </TableRow>
+            <TableRow>
+                <TableHead scope="col" className="min-w-[80px]">HSN</TableHead>
+                <TableHead scope="col" className="min-w-[120px]">PD</TableHead>
+                <TableHead scope="col" className="min-w-[70px]">Tot Qty</TableHead>
+                <TableHead scope="col" className="min-w-[70px]">RBD Qty</TableHead>
+                <TableHead scope="col" className="min-w-[80px]">RBD CIF</TableHead>
+                <TableHead scope="col" className="min-w-[70px]">PKO Qty</TableHead>
+                <TableHead scope="col" className="min-w-[80px]">PKO CIF</TableHead>
+                <TableHead scope="col" className="min-w-[70px]">Olv Qty</TableHead>
+                <TableHead scope="col" className="min-w-[80px]">Olv CIF</TableHead>
+                <TableHead scope="col" className="min-w-[80px]">HSN</TableHead>
+                <TableHead scope="col" className="min-w-[100px]">PD</TableHead>
+                <TableHead scope="col" className="min-w-[70px]">Qty</TableHead>
+                <TableHead scope="col" className="min-w-[80px]">CIF</TableHead>
+                <TableHead scope="col" className="min-w-[80px]">HSN</TableHead>
+                <TableHead scope="col" className="min-w-[100px]">PD</TableHead>
+                <TableHead scope="col" className="min-w-[60px]">FF Qty</TableHead>
+                <TableHead scope="col" className="min-w-[60px]">DF Qty</TableHead>
+                <TableHead scope="col" className="min-w-[60px]">Qty</TableHead>
+                <TableHead scope="col" className="min-w-[80px]">CIF</TableHead>
+                <TableHead scope="col" className="min-w-[60px]">Qty</TableHead>
+                <TableHead scope="col" className="min-w-[80px]">CIF</TableHead>
+                <TableHead scope="col" className="min-w-[120px]">PD</TableHead>
+                <TableHead scope="col" className="min-w-[70px]">Tot Qty</TableHead>
+                <TableHead scope="col" className="min-w-[60px]">Chz Qty</TableHead>
+                <TableHead scope="col" className="min-w-[80px]">Chz CIF</TableHead>
+                <TableHead scope="col" className="min-w-[60px]">SWP Qty</TableHead>
+                <TableHead scope="col" className="min-w-[80px]">SWP CIF</TableHead>
+                <TableHead scope="col" className="min-w-[60px]">WPC Qty</TableHead>
+                <TableHead scope="col" className="min-w-[80px]">WPC CIF</TableHead>
+                <TableHead scope="col" className="min-w-[80px]">HSN</TableHead>
+                <TableHead scope="col" className="min-w-[100px]">PD</TableHead>
+                <TableHead scope="col" className="min-w-[60px]">Qty</TableHead>
+            </TableRow>
+        </TableHeader>
     );
 
     const renderLicenseRow = (license, index) => {
@@ -147,101 +148,101 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
         const licenseNumber = license?.license_number || "—";
 
         return (
-        <tr key={licenseId ?? `license-${index}`} className="border-b border-border/60 [&_td]:border [&_td]:border-border/50 [&_td]:px-1.5 [&_td]:py-1" style={{fontSize: '12px'}}>
-            <td>{index + 1}</td>
-            <td>
+        <TableRow key={licenseId ?? `license-${index}`} className="border-b border-border/60 [&_td]:border [&_td]:border-border/50 [&_td]:px-1.5 [&_td]:py-1" style={{fontSize: '12px'}}>
+            <TableCell>{index + 1}</TableCell>
+            <TableCell>
                 {licenseId ? (
                     <a href={`/licenses/${encodeURIComponent(String(licenseId))}`} target="_blank" rel="noopener noreferrer"
                        className="text-primary no-underline" style={{fontSize: '12px'}}>
                         {licenseNumber}
                     </a>
                 ) : licenseNumber}
-            </td>
-            <td>{formatDate(license.license_date)}</td>
-            <td>{formatDate(license.license_expiry_date)}</td>
-            <td style={{fontSize: '12px'}}>{license.exporter_name || "—"}</td>
-            <td className="text-end">{formatNumber(license.total_cif)}</td>
-            <td className="text-end">{formatNumber(license.balance_cif)}</td>
-            <td>{license.vegetable_oil?.hsn_code}</td>
-            <td style={{fontSize: '12px'}}>{license.vegetable_oil?.description}</td>
-            <td className="text-end">{formatNumber(license.vegetable_oil?.total_qty, 2)}</td>
-            <td className="text-end">{formatNumber(license.vegetable_oil?.rbd_qty, 2)}</td>
-            <td className="text-end">{formatNumber(license.vegetable_oil?.rbd_cif)}</td>
-            <td className="text-end">{formatNumber(license.vegetable_oil?.pko_qty, 2)}</td>
-            <td className="text-end">{formatNumber(license.vegetable_oil?.pko_cif)}</td>
-            <td className="text-end">{formatNumber(license.vegetable_oil?.olive_qty, 2)}</td>
-            <td className="text-end">{formatNumber(license.vegetable_oil?.olive_cif)}</td>
-            <td className="text-end">{formatNumber(license.ten_percent_balance)}</td>
-            <td>{license.juice?.hsn_code}</td>
-            <td style={{fontSize: '12px'}}>{license.juice?.description}</td>
-            <td className="text-end">{formatNumber(license.juice?.qty, 2)}</td>
-            <td className="text-end">{formatNumber(license.juice?.cif)}</td>
-            <td>{license.food_flavour?.hsn_code}</td>
-            <td style={{fontSize: '12px'}}>{license.food_flavour?.description}</td>
-            <td className="text-end">{formatNumber(license.food_flavour?.ff_qty, 2)}</td>
-            <td className="text-end">{formatNumber(license.food_flavour?.df_qty, 2)}</td>
-            <td className="text-end">{formatNumber(license.fruit_cocoa?.qty, 2)}</td>
-            <td className="text-end">{formatNumber(license.fruit_cocoa?.cif)}</td>
-            <td className="text-end">{formatNumber(license.leavening_agent?.qty, 2)}</td>
-            <td className="text-end">{formatNumber(license.starch_1108?.qty, 2)}</td>
-            <td className="text-end">{formatNumber(license.starch_1108?.cif)}</td>
-            <td className="text-end">{formatNumber(license.starch_3505?.qty, 2)}</td>
-            <td style={{fontSize: '12px'}}>{license.milk_and_milk?.description}</td>
-            <td className="text-end">{formatNumber(license.milk_and_milk?.total_qty, 2)}</td>
-            <td className="text-end">{formatNumber(license.milk_and_milk?.cheese_qty, 2)}</td>
-            <td className="text-end">{formatNumber(license.milk_and_milk?.cheese_cif)}</td>
-            <td className="text-end">{formatNumber(license.milk_and_milk?.swp_qty, 2)}</td>
-            <td className="text-end">{formatNumber(license.milk_and_milk?.swp_cif)}</td>
-            <td className="text-end">{formatNumber(license.milk_and_milk?.wpc_qty, 2)}</td>
-            <td className="text-end">{formatNumber(license.milk_and_milk?.wpc_cif)}</td>
-            <td>{license.pp?.hsn_code}</td>
-            <td style={{fontSize: '12px'}}>{license.pp?.description}</td>
-            <td className="text-end">{formatNumber(license.pp?.qty, 2)}</td>
-            <td className="text-end">{formatNumber(license.aluminium_foil?.qty, 2)}</td>
-            <td className="text-end">{formatNumber(license.wastage_cif)}</td>
-        </tr>
+            </TableCell>
+            <TableCell>{formatDate(license.license_date)}</TableCell>
+            <TableCell>{formatDate(license.license_expiry_date)}</TableCell>
+            <TableCell style={{fontSize: '12px'}}>{license.exporter_name || "—"}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.total_cif)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.balance_cif)}</TableCell>
+            <TableCell>{license.vegetable_oil?.hsn_code}</TableCell>
+            <TableCell style={{fontSize: '12px'}}>{license.vegetable_oil?.description}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.vegetable_oil?.total_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.vegetable_oil?.rbd_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.vegetable_oil?.rbd_cif)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.vegetable_oil?.pko_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.vegetable_oil?.pko_cif)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.vegetable_oil?.olive_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.vegetable_oil?.olive_cif)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.ten_percent_balance)}</TableCell>
+            <TableCell>{license.juice?.hsn_code}</TableCell>
+            <TableCell style={{fontSize: '12px'}}>{license.juice?.description}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.juice?.qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.juice?.cif)}</TableCell>
+            <TableCell>{license.food_flavour?.hsn_code}</TableCell>
+            <TableCell style={{fontSize: '12px'}}>{license.food_flavour?.description}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.food_flavour?.ff_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.food_flavour?.df_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.fruit_cocoa?.qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.fruit_cocoa?.cif)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.leavening_agent?.qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.starch_1108?.qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.starch_1108?.cif)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.starch_3505?.qty, 2)}</TableCell>
+            <TableCell style={{fontSize: '12px'}}>{license.milk_and_milk?.description}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.milk_and_milk?.total_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.milk_and_milk?.cheese_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.milk_and_milk?.cheese_cif)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.milk_and_milk?.swp_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.milk_and_milk?.swp_cif)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.milk_and_milk?.wpc_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.milk_and_milk?.wpc_cif)}</TableCell>
+            <TableCell>{license.pp?.hsn_code}</TableCell>
+            <TableCell style={{fontSize: '12px'}}>{license.pp?.description}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.pp?.qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.aluminium_foil?.qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(license.wastage_cif)}</TableCell>
+        </TableRow>
         );
     };
 
     const renderTotalsRow = (totals: ReportValueMap = {}, label: string) => (
-        <tr className="bg-warning/15 font-bold text-warning [&_td]:border [&_td]:border-border/50 [&_td]:px-1.5 [&_td]:py-1" style={{fontSize: '12px'}}>
-            <td colSpan={5} className="text-end">{label}:</td>
-            <td className="text-end">{formatNumber(totals.total_cif)}</td>
-            <td className="text-end">{formatNumber(totals.balance_cif)}</td>
-            <td colSpan={2}></td>
-            <td className="text-end">{formatNumber(totals.veg_oil_total_qty, 2)}</td>
-            <td className="text-end">{formatNumber(totals.rbd_qty, 2)}</td>
-            <td className="text-end">{formatNumber(totals.rbd_cif)}</td>
-            <td className="text-end">{formatNumber(totals.pko_qty, 2)}</td>
-            <td className="text-end">{formatNumber(totals.pko_cif)}</td>
-            <td className="text-end">{formatNumber(totals.olive_qty, 2)}</td>
-            <td className="text-end">{formatNumber(totals.olive_cif)}</td>
-            <td className="text-end">{formatNumber(totals.ten_percent_balance)}</td>
-            <td colSpan={2}></td>
-            <td className="text-end">{formatNumber(totals.juice_qty, 2)}</td>
-            <td className="text-end">{formatNumber(totals.juice_cif)}</td>
-            <td colSpan={2}></td>
-            <td className="text-end">{formatNumber(totals.ff_qty, 2)}</td>
-            <td className="text-end">{formatNumber(totals.df_qty, 2)}</td>
-            <td className="text-end">{formatNumber(totals.fruit_cocoa_qty, 2)}</td>
-            <td className="text-end">{formatNumber(totals.fruit_cocoa_cif)}</td>
-            <td className="text-end">{formatNumber(totals.leavening_agent_qty, 2)}</td>
-            <td className="text-end">{formatNumber(totals.starch_1108_qty, 2)}</td>
-            <td className="text-end">{formatNumber(totals.starch_1108_cif)}</td>
-            <td className="text-end">{formatNumber(totals.starch_3505_qty, 2)}</td>
-            <td></td>
-            <td className="text-end">{formatNumber(totals.milk_total_qty, 2)}</td>
-            <td className="text-end">{formatNumber(totals.cheese_qty, 2)}</td>
-            <td className="text-end">{formatNumber(totals.cheese_cif)}</td>
-            <td className="text-end">{formatNumber(totals.swp_qty, 2)}</td>
-            <td className="text-end">{formatNumber(totals.swp_cif)}</td>
-            <td className="text-end">{formatNumber(totals.wpc_qty, 2)}</td>
-            <td className="text-end">{formatNumber(totals.wpc_cif)}</td>
-            <td colSpan={2}></td>
-            <td className="text-end">{formatNumber(totals.pp_qty, 2)}</td>
-            <td className="text-end">{formatNumber(totals.aluminium_foil_qty, 2)}</td>
-            <td className="text-end">{formatNumber(totals.wastage_cif)}</td>
-        </tr>
+        <TableRow className="bg-warning/15 font-bold text-warning [&_td]:border [&_td]:border-border/50 [&_td]:px-1.5 [&_td]:py-1" style={{fontSize: '12px'}}>
+            <TableCell colSpan={5} className="text-end">{label}:</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.total_cif)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.balance_cif)}</TableCell>
+            <TableCell colSpan={2}></TableCell>
+            <TableCell className="text-end">{formatNumber(totals.veg_oil_total_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.rbd_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.rbd_cif)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.pko_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.pko_cif)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.olive_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.olive_cif)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.ten_percent_balance)}</TableCell>
+            <TableCell colSpan={2}></TableCell>
+            <TableCell className="text-end">{formatNumber(totals.juice_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.juice_cif)}</TableCell>
+            <TableCell colSpan={2}></TableCell>
+            <TableCell className="text-end">{formatNumber(totals.ff_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.df_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.fruit_cocoa_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.fruit_cocoa_cif)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.leavening_agent_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.starch_1108_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.starch_1108_cif)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.starch_3505_qty, 2)}</TableCell>
+            <TableCell></TableCell>
+            <TableCell className="text-end">{formatNumber(totals.milk_total_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.cheese_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.cheese_cif)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.swp_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.swp_cif)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.wpc_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.wpc_cif)}</TableCell>
+            <TableCell colSpan={2}></TableCell>
+            <TableCell className="text-end">{formatNumber(totals.pp_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.aluminium_foil_qty, 2)}</TableCell>
+            <TableCell className="text-end">{formatNumber(totals.wastage_cif)}</TableCell>
+        </TableRow>
     );
 
     // Radio filter group
@@ -355,16 +356,16 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
                     <Card>
                         <CardContent className="p-0">
                             <div className="overflow-auto" style={{maxHeight: '600px'}}>
-                                <table className="w-full border-collapse">
+                                <Table label="SION norm data">
                                     {renderTableHeaders()}
-                                    <tbody>
+                                    <TableBody>
                                         {licenses.map((license) => {
                                             globalSrNo++;
                                             return renderLicenseRow(license, globalSrNo - 1);
                                         })}
                                         {renderTotalsRow(notifGroup.totals, `Total - ${notificationNumber}`)}
-                                    </tbody>
-                                </table>
+                                    </TableBody>
+                                </Table>
                             </div>
                         </CardContent>
                     </Card>
@@ -379,10 +380,10 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
                 </div>
                 <CardContent className="p-0">
                     <div className="overflow-auto">
-                        <table className="w-full border-collapse">
+                        <Table label="SION norm data">
                             {renderTableHeaders()}
-                            <tbody>{renderTotalsRow(totals, "Grand Total")}</tbody>
-                        </table>
+                            <TableBody>{renderTotalsRow(totals, "Grand Total")}</TableBody>
+                        </Table>
                     </div>
                 </CardContent>
             </Card>

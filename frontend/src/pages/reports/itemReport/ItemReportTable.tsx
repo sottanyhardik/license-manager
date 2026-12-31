@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import Select from "react-select";
 import { Card, CardContent } from "@/components/ui/card";
 import ConditionBadge from "@/components/ConditionBadge";
@@ -73,49 +74,48 @@ export default function ItemReportTable({
         <Card>
             <CardContent className="p-0">
                 <div className="overflow-x-auto">
-                    <table className="table table-hover table-sm mb-0"
-                           style={{tableLayout: 'auto', minWidth: '1600px'}}>
-                        <thead style={{position: 'sticky', top: 0, zIndex: 10}}>
-                        <tr className="table-light">
-                            <th scope="col" className="text-center" style={{
+                    <Table style={{tableLayout: 'auto', minWidth: '1600px'}} label="Item report">
+                        <TableHeader style={{position: 'sticky', top: 0, zIndex: 10}}>
+                        <TableRow className="table-light">
+                            <TableHead scope="col" className="text-center" style={{
                                 position: 'sticky',
                                 left: 0,
                                 zIndex: 11,
                                 backgroundColor: 'var(--tb-sunken)',
                                 minWidth: '60px'
                             }}>Sr No
-                            </th>
-                            <th scope="col" style={{
+                            </TableHead>
+                            <TableHead scope="col" style={{
                                 position: 'sticky',
                                 left: '60px',
                                 zIndex: 11,
                                 backgroundColor: 'var(--tb-sunken)',
                                 minWidth: '150px'
                             }}>License No
-                            </th>
-                            <th scope="col" style={{minWidth: '120px'}}>License Date
-                            </th>
-                            <th scope="col" style={{
+                            </TableHead>
+                            <TableHead scope="col" style={{minWidth: '120px'}}>License Date
+                            </TableHead>
+                            <TableHead scope="col" style={{
                                 position: 'sticky',
                                 left: '210px',
                                 zIndex: 11,
                                 backgroundColor: 'var(--tb-sunken)',
                                 minWidth: '140px'
                             }}>License Expiry Date
-                            </th>
-                            <th scope="col" style={{minWidth: '120px'}}>Ledger Date</th>
-                            <th scope="col" style={{minWidth: '200px'}}>Exporter Name</th>
-                            <th scope="col" style={{minWidth: '100px'}}>Serial Number</th>
-                            <th scope="col" className="text-center" style={{minWidth: '90px'}}>Condition</th>
-                            <th scope="col" style={{minWidth: '100px'}}>HSN Code</th>
-                            <th scope="col" style={{minWidth: '250px'}}>Product Description</th>
-                            <th scope="col" style={{minWidth: '200px'}}>Item Name</th>
-                            <th scope="col" className="text-right" style={{minWidth: '140px'}}>Available Quantity</th>
-                            <th scope="col" className="text-right" style={{minWidth: '110px'}}>Unit Price</th>
-                            <th scope="col" className="text-right" style={{minWidth: '140px'}}>Available Balance</th>
-                            <th scope="col" className="text-right" style={{minWidth: '120px'}}>Plan Qty</th>
-                            <th scope="col" className="text-right" style={{minWidth: '120px'}}>Plan CIF</th>
-                            <th scope="col" className="text-right" style={{
+                            </TableHead>
+                            <TableHead scope="col" style={{minWidth: '120px'}}>Ledger Date</TableHead>
+                            <TableHead scope="col" style={{minWidth: '200px'}}>Exporter Name</TableHead>
+                            <TableHead scope="col" style={{minWidth: '100px'}}>Serial Number</TableHead>
+                            <TableHead scope="col" className="text-center" style={{minWidth: '90px'}}>Condition</TableHead>
+                            <TableHead scope="col" style={{minWidth: '100px'}}>HSN Code</TableHead>
+                            <TableHead scope="col" style={{minWidth: '250px'}}>Product Description</TableHead>
+                            <TableHead scope="col" style={{minWidth: '200px'}}>Item Name</TableHead>
+                            <TableHead scope="col" className="text-right" style={{minWidth: '140px'}}>Available Quantity</TableHead>
+                            <TableHead scope="col" className="text-right" style={{minWidth: '110px'}}>Unit Price</TableHead>
+                            <TableHead scope="col" className="text-right" style={{minWidth: '140px'}}>Available Balance</TableHead>
+                            <TableHead scope="col" className="text-right" style={{minWidth: '120px'}}>Plan Qty</TableHead>
+                            <TableHead scope="col" className="text-right" style={{minWidth: '120px'}}>Plan CIF</TableHead>
+                            <TableHead scope="col" className="text-right" style={{
                                 position: 'sticky',
                                 left: '350px',
                                 zIndex: 11,
@@ -123,14 +123,14 @@ export default function ItemReportTable({
                                 minWidth: '140px',
                                 boxShadow: '3px 0 8px rgba(0,0,0,0.15)',
                                 borderRight: '2px solid var(--tb-border)'
-                            }}>Balance CIF</th>
-                            <th scope="col" className="text-center" style={{minWidth: '120px'}}>Is Restricted</th>
-                            <th scope="col" style={{minWidth: '200px'}}>Notes</th>
-                            <th scope="col" style={{minWidth: '200px'}}>Condition Sheet</th>
-                            <th scope="col" style={{minWidth: '250px'}}>Transfer Status</th>
-                        </tr>
-                        </thead>
-                        <tbody>
+                            }}>Balance CIF</TableHead>
+                            <TableHead scope="col" className="text-center" style={{minWidth: '120px'}}>Is Restricted</TableHead>
+                            <TableHead scope="col" style={{minWidth: '200px'}}>Notes</TableHead>
+                            <TableHead scope="col" style={{minWidth: '200px'}}>Condition Sheet</TableHead>
+                            <TableHead scope="col" style={{minWidth: '250px'}}>Transfer Status</TableHead>
+                        </TableRow>
+                        </TableHeader>
+                        <TableBody>
                         {Object.values(groupedByLicense).map((licenseItems: any[]) => {
                             const firstItem = licenseItems[0];
                             const rowSpan = licenseItems.length;
@@ -140,13 +140,13 @@ export default function ItemReportTable({
                                 const isFirstRow = itemIdx === 0;
 
                                 return (
-                                    <tr key={item.id} style={{
+                                    <TableRow key={item.id} style={{
                                         borderBottom: itemIdx === licenseItems.length - 1 ? '2px solid var(--tb-border)' : '',
                                         verticalAlign: 'middle'
                                     }}>
                                         {isFirstRow && (
                                             <>
-                                                <td className="text-center" rowSpan={rowSpan}
+                                                <TableCell className="text-center" rowSpan={rowSpan}
                                                     style={{
                                                         position: 'sticky',
                                                         left: 0,
@@ -154,8 +154,8 @@ export default function ItemReportTable({
                                                         verticalAlign: 'middle',
                                                         backgroundColor: 'var(--tb-sunken)',
                                                         fontWeight: '500'
-                                                    }}>{srNo - itemIdx}</td>
-                                                <td rowSpan={rowSpan} style={{
+                                                    }}>{srNo - itemIdx}</TableCell>
+                                                <TableCell rowSpan={rowSpan} style={{
                                                     position: 'sticky',
                                                     left: '60px',
                                                     zIndex: 9,
@@ -180,35 +180,35 @@ export default function ItemReportTable({
                                                             Docs
                                                         </button>
                                                     </div>
-                                                </td>
-                                                <td rowSpan={rowSpan} style={{
+                                                </TableCell>
+                                                <TableCell rowSpan={rowSpan} style={{
                                                     verticalAlign: 'middle',
                                                     backgroundColor: 'var(--tb-sunken)'
-                                                }}>{formatDate(firstItem.license_date)}</td>
-                                                <td rowSpan={rowSpan} style={{
+                                                }}>{formatDate(firstItem.license_date)}</TableCell>
+                                                <TableCell rowSpan={rowSpan} style={{
                                                     position: 'sticky',
                                                     left: '210px',
                                                     zIndex: 9,
                                                     verticalAlign: 'middle',
                                                     backgroundColor: 'var(--tb-sunken)'
-                                                }}>{formatDate(firstItem.license_expiry_date)}</td>
-                                                <td rowSpan={rowSpan} style={{
+                                                }}>{formatDate(firstItem.license_expiry_date)}</TableCell>
+                                                <TableCell rowSpan={rowSpan} style={{
                                                     verticalAlign: 'middle',
                                                     backgroundColor: 'var(--tb-sunken)'
-                                                }}>{formatDate(firstItem.ledger_date)}</td>
-                                                <td rowSpan={rowSpan} style={{
+                                                }}>{formatDate(firstItem.ledger_date)}</TableCell>
+                                                <TableCell rowSpan={rowSpan} style={{
                                                     verticalAlign: 'middle',
                                                     backgroundColor: 'var(--tb-sunken)'
-                                                }}>{firstItem.exporter_name || '-'}</td>
+                                                }}>{firstItem.exporter_name || '-'}</TableCell>
                                             </>
                                         )}
-                                        <td style={{verticalAlign: 'middle'}}>{item.serial_number}</td>
-                                        <td className="text-center" style={{verticalAlign: 'middle'}}>
+                                        <TableCell style={{verticalAlign: 'middle'}}>{item.serial_number}</TableCell>
+                                        <TableCell className="text-center" style={{verticalAlign: 'middle'}}>
                                             <ConditionBadge type={item.condition_type} size="xs" />
-                                        </td>
-                                        <td style={{verticalAlign: 'middle'}}>{item.hs_code || '-'}</td>
-                                        <td style={{verticalAlign: 'middle'}}>{item.product_description || '-'}</td>
-                                        <td>
+                                        </TableCell>
+                                        <TableCell style={{verticalAlign: 'middle'}}>{item.hs_code || '-'}</TableCell>
+                                        <TableCell style={{verticalAlign: 'middle'}}>{item.product_description || '-'}</TableCell>
+                                        <TableCell>
                                             {itemNameMode === 'editable' ? (
                                                 <Select
                                                     isMulti
@@ -233,25 +233,25 @@ export default function ItemReportTable({
                                             ) : (
                                                 <span>{item.planned_item_name || '-'}</span>
                                             )}
-                                        </td>
-                                        <td className="text-right">{formatQty(item.available_quantity)}</td>
-                                        <td className="text-right">{formatCif(item.unit_price)}</td>
+                                        </TableCell>
+                                        <TableCell className="text-right">{formatQty(item.available_quantity)}</TableCell>
+                                        <TableCell className="text-right">{formatCif(item.unit_price)}</TableCell>
                                         {isFirstRow && (
-                                            <td className="text-right text-success font-semibold"
+                                            <TableCell className="text-right text-success font-semibold"
                                                 rowSpan={rowSpan} style={{
                                                 verticalAlign: 'middle',
                                                 backgroundColor: 'var(--tb-sunken)'
-                                            }}>{formatCif(firstItem.license_running_balance ?? firstItem.available_balance)}</td>
+                                            }}>{formatCif(firstItem.license_running_balance ?? firstItem.available_balance)}</TableCell>
                                         )}
-                                        <td className="text-right" title={(item.planned_splits || []).map((s: any) => `${s.item_name || '—'}: ${Number(s.planned_quantity).toFixed(3)} @ ${Number(s.unit_price).toFixed(2)} = ${Number(s.planned_cif_fc).toFixed(2)}`).join('\n')}>
+                                        <TableCell className="text-right" title={(item.planned_splits || []).map((s: any) => `${s.item_name || '—'}: ${Number(s.planned_quantity).toFixed(3)} @ ${Number(s.unit_price).toFixed(2)} = ${Number(s.planned_cif_fc).toFixed(2)}`).join('\n')}>
                                             {Number(item.planned_quantity || 0) > 0 ? formatQty(item.planned_quantity) : '-'}
-                                        </td>
-                                        <td className="text-right">
+                                        </TableCell>
+                                        <TableCell className="text-right">
                                             {Number(item.planned_cif || 0) > 0 ? formatCif(item.planned_cif) : '-'}
-                                        </td>
+                                        </TableCell>
                                         {isFirstRow && (
                                             <>
-                                                <td className="text-right text-primary font-semibold"
+                                                <TableCell className="text-right text-primary font-semibold"
                                                     rowSpan={rowSpan} style={{
                                                     position: 'sticky',
                                                     left: '350px',
@@ -260,8 +260,8 @@ export default function ItemReportTable({
                                                     backgroundColor: 'var(--tb-sunken)',
                                                     boxShadow: '3px 0 8px rgba(0,0,0,0.15)',
                                                     borderRight: '2px solid var(--tb-border)'
-                                                }}>{formatCif(firstItem.balance_cif)}</td>
-                                                <td className="text-center" rowSpan={rowSpan}
+                                                }}>{formatCif(firstItem.balance_cif)}</TableCell>
+                                                <TableCell className="text-center" rowSpan={rowSpan}
                                                     style={{
                                                         verticalAlign: 'middle',
                                                         backgroundColor: 'var(--tb-sunken)'
@@ -273,8 +273,8 @@ export default function ItemReportTable({
                                                         : <span className="badge bg-success">
                                                               <ShieldCheck className="size-4" aria-hidden="true" />Open
                                                           </span>}
-                                                </td>
-                                                <td rowSpan={rowSpan} style={{
+                                                </TableCell>
+                                                <TableCell rowSpan={rowSpan} style={{
                                                     verticalAlign: 'middle',
                                                     backgroundColor: 'var(--tb-sunken)'
                                                 }}>
@@ -310,8 +310,8 @@ export default function ItemReportTable({
                                                             <Pencil className="size-4" aria-hidden="true" />
                                                         </div>
                                                     )}
-                                                </td>
-                                                <td rowSpan={rowSpan} style={{
+                                                </TableCell>
+                                                <TableCell rowSpan={rowSpan} style={{
                                                     verticalAlign: 'middle',
                                                     backgroundColor: 'var(--tb-sunken)'
                                                 }}>
@@ -347,8 +347,8 @@ export default function ItemReportTable({
                                                             <Pencil className="size-4" aria-hidden="true" />
                                                         </div>
                                                     )}
-                                                </td>
-                                                <td rowSpan={rowSpan} style={{
+                                                </TableCell>
+                                                <TableCell rowSpan={rowSpan} style={{
                                                     verticalAlign: 'middle',
                                                     backgroundColor: 'var(--tb-sunken)',
                                                     fontSize: 14,
@@ -359,17 +359,17 @@ export default function ItemReportTable({
                                                     ) : (
                                                         <span className="text-muted-foreground">-</span>
                                                     )}
-                                                </td>
+                                                </TableCell>
                                             </>
                                         )}
-                                    </tr>
+                                    </TableRow>
                                 );
                             });
                         })}
-                        </tbody>
+                        </TableBody>
                         <tfoot style={{position: 'sticky', bottom: 0, zIndex: 10}}>
-                        <tr className="table-secondary font-bold">
-                            <td colSpan={11} className="text-right" style={{
+                        <TableRow className="table-secondary font-bold">
+                            <TableCell colSpan={11} className="text-right" style={{
                                 position: 'sticky',
                                 left: 0,
                                 zIndex: 11,
@@ -377,12 +377,12 @@ export default function ItemReportTable({
                                 fontWeight: '600'
                             }}>
                                 Total:
-                            </td>
-                            <td className="text-right" style={{fontWeight: '600'}}>
+                            </TableCell>
+                            <TableCell className="text-right" style={{fontWeight: '600'}}>
                                 {formatQty(totalsSource.reduce((sum, item) => sum + (item.available_quantity || 0), 0))}
-                            </td>
-                            <td></td>
-                            <td className="text-right text-success" style={{fontWeight: '600'}}>
+                            </TableCell>
+                            <TableCell></TableCell>
+                            <TableCell className="text-right text-success" style={{fontWeight: '600'}}>
                                 {(() => {
                                     // License Balance is license-level (repeated per item) —
                                     // sum once per license, not once per raw row.
@@ -395,17 +395,17 @@ export default function ItemReportTable({
                                     });
                                     return formatCif(Object.values(uniqueLicenses).reduce((sum: number, val: number) => sum + val, 0));
                                 })()}
-                            </td>
-                            <td className="text-right" style={{fontWeight: '600'}}>
+                            </TableCell>
+                            <TableCell className="text-right" style={{fontWeight: '600'}}>
                                 {formatQty(totalsSource.reduce((sum, item) => sum + (item.planned_quantity || 0), 0))}
-                            </td>
-                            <td className="text-right" style={{fontWeight: '600'}}>
+                            </TableCell>
+                            <TableCell className="text-right" style={{fontWeight: '600'}}>
                                 {formatCif(totalsSource.reduce((sum, item) => sum + (item.planned_cif || 0), 0))}
-                            </td>
-                            <td colSpan={5}></td>
-                        </tr>
+                            </TableCell>
+                            <TableCell colSpan={5}></TableCell>
+                        </TableRow>
                         </tfoot>
-                    </table>
+                    </Table>
                 </div>
             </CardContent>
         </Card>

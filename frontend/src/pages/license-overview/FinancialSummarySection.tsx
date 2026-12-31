@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import type { FinancialLedgerSummary } from "@/pages/license-balance/types";
 import { fmtNum } from "@/pages/license-balance/licenseBalanceHelpers";
@@ -25,25 +26,23 @@ export default function FinancialSummarySection({ summary }: FinancialSummarySec
     ];
 
     return (
-        <div className="rounded-lg border border-border">
-            <table className="w-full text-sm">
-                <tbody>
+        <Table label="Financial summary">
+                <TableBody>
                     {rows.map(([label, value]) => (
-                        <tr key={label} className="border-t border-border/60 first:border-t-0">
-                            <td className="px-3 py-2 text-muted-foreground">{label}</td>
-                            <td className="px-3 py-2 text-right font-medium tabular-nums">{value}</td>
-                        </tr>
+                        <TableRow key={label}>
+                            <TableCell className="text-muted-foreground">{label}</TableCell>
+                            <TableCell numeric className="font-medium">{value}</TableCell>
+                        </TableRow>
                     ))}
-                    <tr className="border-t border-border/60">
-                        <td className="px-3 py-2 text-muted-foreground">Status</td>
-                        <td className="px-3 py-2 text-right">
+                    <TableRow>
+                        <TableCell className="text-muted-foreground">Status</TableCell>
+                        <TableCell numeric>
                             <Badge variant={summary.mismatched ? "destructive" : "success"}>
                                 {summary.mismatched ? "FAILED" : "MATCHED"}
                             </Badge>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
+                        </TableCell>
+                    </TableRow>
+                </TableBody>
+        </Table>
     );
 }

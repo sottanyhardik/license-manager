@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import PageHeader from "@/components/PageHeader";
 import { useConfirmDialog } from "@/hooks/useConfirmDialog";
 import { useState, useEffect, useCallback, useRef } from "react";
@@ -1097,7 +1098,7 @@ export default function TradeForm() {
                         />
                     </div>
                     <div>
-                        <label className="mb-1.5 block text-sm font-medium">Invoice Date</label>
+                        <label id="trade-invoice-date-label" className="mb-1.5 block text-sm font-medium">Invoice Date</label>
                     <DatePicker
                             selected={formData.invoice_date instanceof Date ? formData.invoice_date : parseDate(formData.invoice_date)}
                             onChange={(date: Date | null) => setFormData(prev => ({ ...prev, invoice_date: date }))}
@@ -1282,41 +1283,41 @@ export default function TradeForm() {
                                 </button>
                             </div>
                             <div className="p-0 overflow-x-auto">
-                    <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
-                        <thead className="bg-muted/40 border-b-2 border-border">
-                            <tr>
-                                <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "3%" }}>#</th>
-                                <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "22%" }}>License (SR)</th>
-                                <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "9%" }}>HSN</th>
-                                <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "9%" }}>CIF $</th>
+                    <Table style={{ borderCollapse: 'collapse' }} label="Trade line items">
+                        <TableHeader className="bg-muted/40 border-b-2 border-border">
+                            <TableRow>
+                                <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "3%" }}>#</TableHead>
+                                <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "22%" }}>License (SR)</TableHead>
+                                <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "9%" }}>HSN</TableHead>
+                                <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "9%" }}>CIF $</TableHead>
                                 {billingMode === "CIF_INR" && (
                                     <>
-                                        <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "8%" }}>Exch Rate</th>
-                                        <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "10%" }}>CIF INR</th>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "8%" }}>Exch Rate</TableHead>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "10%" }}>CIF INR</TableHead>
                                     </>
                                 )}
                                 {billingMode === "FOB_INR" && (
-                                    <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "10%" }}>FOB INR</th>
+                                    <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "10%" }}>FOB INR</TableHead>
                                 )}
                                 {billingMode === "QTY" && (
                                     <>
-                                        <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "10%" }}>Qty (KG)</th>
-                                        <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "10%" }}>Rate (INR/KG)</th>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "10%" }}>Qty (KG)</TableHead>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "10%" }}>Rate (INR/KG)</TableHead>
                                     </>
                                 )}
-                                {billingMode !== "QTY" && <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "8%" }}>Billing %</th>}
-                                <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "12%" }}>Amount</th>
-                                <th scope="col" style={{ width: "3%" }}></th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                                {billingMode !== "QTY" && <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "8%" }}>Billing %</TableHead>}
+                                <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "12%" }}>Amount</TableHead>
+                                <TableHead scope="col" style={{ width: "3%" }}></TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
                             {formData.lines.map((line, index) => (
-                                <tr key={index}>
-                                    <td className="text-center">
+                                <TableRow key={index}>
+                                    <TableCell className="text-center">
                                         {index + 1}
                                         <ConditionBadge type={line.condition_type} size="xs" />
-                                    </td>
-                                    <td>
+                                    </TableCell>
+                                    <TableCell>
                                         <HybridSelect
                                             fieldMeta={{
                                                 endpoint: "/license-items/",
@@ -1335,16 +1336,16 @@ export default function TradeForm() {
                                                 </>
                                             ) as unknown as string}
                                         />
-                                    </td>
-                                    <td>
+                                    </TableCell>
+                                    <TableCell>
                                         <input
                                             type="text"
                                             className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring "
                                             value="49070000"
                                             readOnly
                                         />
-                                    </td>
-                                    <td>
+                                    </TableCell>
+                                    <TableCell>
                                         <input
                                             type="number"
                                             className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
@@ -1352,10 +1353,10 @@ export default function TradeForm() {
                                             onChange={(e) => handleLineChange(index, 'cif_fc', parseFloat(e.target.value) || 0)}
                                             step="0.01"
                                         />
-                                    </td>
+                                    </TableCell>
                                     {billingMode === "CIF_INR" && (
                                         <>
-                                            <td>
+                                            <TableCell>
                                                 <input
                                                     type="number"
                                                     className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
@@ -1363,8 +1364,8 @@ export default function TradeForm() {
                                                     onChange={(e) => handleLineChange(index, 'exc_rate', parseFloat(e.target.value) || 0)}
                                                     step="0.01"
                                                 />
-                                            </td>
-                                            <td>
+                                            </TableCell>
+                                            <TableCell>
                                                 <input
                                                     type="number"
                                                     className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
@@ -1372,11 +1373,11 @@ export default function TradeForm() {
                                                     onChange={(e) => handleLineChange(index, 'cif_inr', parseFloat(e.target.value) || 0)}
                                                     step="0.01"
                                                 />
-                                            </td>
+                                            </TableCell>
                                         </>
                                     )}
                                     {billingMode === "FOB_INR" && (
-                                        <td>
+                                        <TableCell>
                                             <input
                                                 type="number"
                                                 className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
@@ -1384,11 +1385,11 @@ export default function TradeForm() {
                                                 onChange={(e) => handleLineChange(index, 'fob_inr', parseFloat(e.target.value) || 0)}
                                                 step="0.01"
                                             />
-                                        </td>
+                                        </TableCell>
                                     )}
                                     {billingMode === "QTY" && (
                                         <>
-                                            <td>
+                                            <TableCell>
                                                 <input
                                                     type="number"
                                                     className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
@@ -1396,8 +1397,8 @@ export default function TradeForm() {
                                                     onChange={(e) => handleLineChange(index, 'qty_kg', parseFloat(e.target.value) || 0)}
                                                     step="0.0001"
                                                 />
-                                            </td>
-                                            <td>
+                                            </TableCell>
+                                            <TableCell>
                                                 <input
                                                     type="number"
                                                     className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
@@ -1405,11 +1406,11 @@ export default function TradeForm() {
                                                     onChange={(e) => handleLineChange(index, 'rate_inr_per_kg', parseFloat(e.target.value) || 0)}
                                                     step="0.001"
                                                 />
-                                            </td>
+                                            </TableCell>
                                         </>
                                     )}
                                     {billingMode !== "QTY" && (
-                                        <td>
+                                        <TableCell>
                                             <input
                                                 type="number"
                                                 className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
@@ -1418,9 +1419,9 @@ export default function TradeForm() {
                                                 step="0.001"
                                                 placeholder="0.000"
                                             />
-                                        </td>
+                                        </TableCell>
                                     )}
-                                    <td>
+                                    <TableCell>
                                         <input
                                             type="number"
                                             step="0.01"
@@ -1429,24 +1430,24 @@ export default function TradeForm() {
                                             onChange={(e) => handleLineChange(index, 'amount_inr', e.target.value)}
                                             placeholder="0.00"
                                         />
-                                    </td>
-                                    <td className="text-center px-2">
+                                    </TableCell>
+                                    <TableCell className="text-center px-2">
                                         <button type="button" className="inline-flex items-center justify-center rounded border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive cursor-pointer hover:bg-destructive/20"
                                             onClick={() => handleRemoveLine(index)}>
                                             <Trash2 className="size-4" aria-hidden="true" />
                                         </button>
-                                    </td>
-                                </tr>
+                                    </TableCell>
+                                </TableRow>
                             ))}
                             {formData.lines.length > 0 && (
-                                <tr className="bg-success/10 border-t-2 border-success/30">
-                                    <td colSpan={billingMode === "QTY" ? 6 : (billingMode === "CIF_INR" ? 6 : 5)} className="text-right font-semibold px-3 py-2 text-success">Total Amount</td>
-                                    <td className="text-right font-bold px-3 py-2 text-success">₹{calculateTotal().toFixed(2)}</td>
-                                    <td></td>
-                                </tr>
+                                <TableRow className="bg-success/10 border-t-2 border-success/30">
+                                    <TableCell colSpan={billingMode === "QTY" ? 6 : (billingMode === "CIF_INR" ? 6 : 5)} className="text-right font-semibold px-3 py-2 text-success">Total Amount</TableCell>
+                                    <TableCell className="text-right font-bold px-3 py-2 text-success">₹{calculateTotal().toFixed(2)}</TableCell>
+                                    <TableCell></TableCell>
+                                </TableRow>
                             )}
-                        </tbody>
-                    </table>
+                        </TableBody>
+                    </Table>
                 </div>
                 </div>
                 {fieldErrors.lines && formData.lines.length === 0 && (
@@ -1479,22 +1480,22 @@ export default function TradeForm() {
                             </div>
                             <div className="p-0 overflow-x-auto">
                         <div>
-                            <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
-                                <thead className="bg-muted/40 border-b-2 border-border">
-                                    <tr>
-                                        <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "5%" }}>#</th>
-                                        <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "40%" }}>Incentive License</th>
-                                        <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "20%" }}>License Value (INR)</th>
-                                        <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "15%" }}>Rate (%)</th>
-                                        <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "15%" }}>Amount</th>
-                                        <th scope="col" style={{ width: "5%" }}></th>
-                                    </tr>
-                                </thead>
-                                <tbody>
+                            <Table style={{ borderCollapse: 'collapse' }} label="Trade line items">
+                                <TableHeader className="bg-muted/40 border-b-2 border-border">
+                                    <TableRow>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "5%" }}>#</TableHead>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "40%" }}>Incentive License</TableHead>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "20%" }}>License Value (INR)</TableHead>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "15%" }}>Rate (%)</TableHead>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "15%" }}>Amount</TableHead>
+                                        <TableHead scope="col" style={{ width: "5%" }}></TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
                                     {formData.incentive_lines.map((line, index) => (
-                                        <tr key={index}>
-                                            <td className="text-center">{index + 1}</td>
-                                            <td>
+                                        <TableRow key={index}>
+                                            <TableCell className="text-center">{index + 1}</TableCell>
+                                            <TableCell>
                                                 <HybridSelect
                                                     fieldMeta={{
                                                         endpoint: "/incentive-licenses/",
@@ -1508,8 +1509,8 @@ export default function TradeForm() {
                                                         `${option.license_type} - ${option.license_number} (${option.exporter_name || 'N/A'})`
                                                     }
                                                 />
-                                            </td>
-                                            <td>
+                                            </TableCell>
+                                            <TableCell>
                                                 <input
                                                     type="number"
                                                     className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
@@ -1518,8 +1519,8 @@ export default function TradeForm() {
                                                     step="0.01"
                                                     placeholder="0.00"
                                                 />
-                                            </td>
-                                            <td>
+                                            </TableCell>
+                                            <TableCell>
                                                 <input
                                                     type="number"
                                                     className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
@@ -1528,8 +1529,8 @@ export default function TradeForm() {
                                                     step="0.001"
                                                     placeholder="0.000"
                                                 />
-                                            </td>
-                                            <td>
+                                            </TableCell>
+                                            <TableCell>
                                                 <input
                                                     type="number"
                                                     step="0.01"
@@ -1538,8 +1539,8 @@ export default function TradeForm() {
                                                     onChange={(e) => handleIncentiveLineChange(index, 'amount_inr', e.target.value)}
                                                     placeholder="0.00"
                                                 />
-                                            </td>
-                                            <td className="text-center">
+                                            </TableCell>
+                                            <TableCell className="text-center">
                                                 <button
                                                     type="button"
                                                     className="flex items-center gap-1.5 rounded bg-destructive px-2.5 py-1.5 text-xs font-medium text-destructive-foreground cursor-pointer hover:bg-destructive/90"
@@ -1547,18 +1548,18 @@ export default function TradeForm() {
                                                 >
                                                     <Trash2 className="size-4" aria-hidden="true" />
                                                 </button>
-                                            </td>
-                                        </tr>
+                                            </TableCell>
+                                        </TableRow>
                                     ))}
                                     {formData.incentive_lines.length > 0 && (
-                                        <tr className="bg-success/10 border-t-2 border-success/30">
-                                            <td colSpan={4} className="text-right font-semibold px-3 py-2 text-success">Total Amount</td>
-                                            <td className="text-right font-bold px-3 py-2 text-success">₹{calculateTotal().toFixed(2)}</td>
-                                            <td></td>
-                                        </tr>
+                                        <TableRow className="bg-success/10 border-t-2 border-success/30">
+                                            <TableCell colSpan={4} className="text-right font-semibold px-3 py-2 text-success">Total Amount</TableCell>
+                                            <TableCell className="text-right font-bold px-3 py-2 text-success">₹{calculateTotal().toFixed(2)}</TableCell>
+                                            <TableCell></TableCell>
+                                        </TableRow>
                                     )}
-                                </tbody>
-                            </table>
+                                </TableBody>
+                            </Table>
                         </div>
                         </div>
                         </div>

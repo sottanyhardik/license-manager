@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useState, useEffect } from 'react';
 import api from '../api/axios';
 import AsyncSelect from 'react-select/async';
@@ -426,19 +427,19 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                     className="mb-6 rounded-xl bg-card p-6 shadow-[0_2px_8px_rgba(0,0,0,0.08)]"
                                 >
                                     <div className="table-responsive">
-                                        <table className="table table-sm mb-0 border-none">
-                                            <thead className="bg-primary text-white">
-                                                <tr>
-                                                    <th scope="col" className="p-3 text-sm border-none">License Number</th>
-                                                    <th scope="col" className="p-3 text-sm border-none">License Date</th>
-                                                    <th scope="col" className="p-3 text-sm border-none">License Expiry Date</th>
-                                                    <th scope="col" className="p-3 text-sm border-none">Exporter Name</th>
-                                                    <th scope="col" className="p-3 text-sm border-none">Port Name</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <tr className="bg-muted/40">
-                                                    <td className="p-3 text-sm border-b border-border/50 font-medium">
+                                        <Table label="Licence balance details">
+                                            <TableHeader className="bg-primary text-white">
+                                                <TableRow>
+                                                    <TableHead scope="col" className="p-3 text-sm border-none">License Number</TableHead>
+                                                    <TableHead scope="col" className="p-3 text-sm border-none">License Date</TableHead>
+                                                    <TableHead scope="col" className="p-3 text-sm border-none">License Expiry Date</TableHead>
+                                                    <TableHead scope="col" className="p-3 text-sm border-none">Exporter Name</TableHead>
+                                                    <TableHead scope="col" className="p-3 text-sm border-none">Port Name</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                <TableRow className="bg-muted/40">
+                                                    <TableCell className="p-3 text-sm border-b border-border/50 font-medium">
                                                         <div className="flex items-center gap-2 flex-nowrap">
                                                             <span className="font-semibold text-foreground">
                                                                 {licenseData.license_number || '-'}
@@ -477,48 +478,48 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                                                 </a>
                                                             )}
                                                         </div>
-                                                    </td>
-                                                    <td className="p-3 text-sm border-b border-border/50">
+                                                    </TableCell>
+                                                    <TableCell className="p-3 text-sm border-b border-border/50">
                                                         {licenseData.license_date ? formatDate(licenseData.license_date) : '-'}
-                                                    </td>
-                                                    <td className="p-3 text-sm border-b border-border/50">
+                                                    </TableCell>
+                                                    <TableCell className="p-3 text-sm border-b border-border/50">
                                                         {licenseData.license_expiry_date ? formatDate(licenseData.license_expiry_date) : '-'}
-                                                    </td>
-                                                    <td className="p-3 text-sm border-b border-border/50">
+                                                    </TableCell>
+                                                    <TableCell className="p-3 text-sm border-b border-border/50">
                                                         {licenseData.exporter_name || '-'}
-                                                    </td>
-                                                    <td className="p-3 text-sm border-b border-border/50">
+                                                    </TableCell>
+                                                    <TableCell className="p-3 text-sm border-b border-border/50">
                                                         {licenseData.port_name || '-'}
-                                                    </td>
-                                                </tr>
-                                            </tbody>
-                                        </table>
-                                        <table className="table table-sm mb-0 border-none mt-2">
-                                            <thead className="bg-primary text-white">
-                                                <tr>
-                                                    <th scope="col" className="p-3 text-sm border-none">Purchase Status</th>
-                                                    <th scope="col" className="p-3 text-sm border-none">Balance CIF</th>
-                                                    <th scope="col" className="p-3 text-sm border-none">Get Norm Class</th>
-                                                    <th scope="col" className="p-3 text-sm border-none min-w-[300px]">Latest Transfer</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
-                                                <tr className="bg-muted/40">
-                                                    <td className="p-3 text-sm border-b border-border/50">
+                                                    </TableCell>
+                                                </TableRow>
+                                            </TableBody>
+                                        </Table>
+                                        <Table label="Licence balance details">
+                                            <TableHeader className="bg-primary text-white">
+                                                <TableRow>
+                                                    <TableHead scope="col" className="p-3 text-sm border-none">Purchase Status</TableHead>
+                                                    <TableHead scope="col" className="p-3 text-sm border-none">Balance CIF</TableHead>
+                                                    <TableHead scope="col" className="p-3 text-sm border-none">Get Norm Class</TableHead>
+                                                    <TableHead scope="col" className="p-3 text-sm border-none min-w-[300px]">Latest Transfer</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
+                                                <TableRow className="bg-muted/40">
+                                                    <TableCell className="p-3 text-sm border-b border-border/50">
                                                         {licenseData.purchase_status || '-'}
-                                                    </td>
-                                                    <td className="p-3 text-sm border-b border-border/50">
+                                                    </TableCell>
+                                                    <TableCell className="p-3 text-sm border-b border-border/50">
                                                         {formatFiniteDecimal(licenseData.balance_cif)}
-                                                    </td>
-                                                    <td className="p-3 text-sm border-b border-border/50">
+                                                    </TableCell>
+                                                    <TableCell className="p-3 text-sm border-b border-border/50">
                                                         {licenseData.get_norm_class || '-'}
-                                                    </td>
-                                                    <td className="p-3 text-sm border-b border-border/50">
+                                                    </TableCell>
+                                                    <TableCell className="p-3 text-sm border-b border-border/50">
                                                         {licenseData.latest_transfer || '-'}
-                                                    </td>
-                                                </tr>
-                                            </tbody>
-                                        </table>
+                                                    </TableCell>
+                                                </TableRow>
+                                            </TableBody>
+                                        </Table>
                                     </div>
                                 </div>
 
@@ -579,18 +580,18 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                             <Package className="size-4 mr-2" />
                                             Export Items
                                         </h5>
-                                        <table className="table mb-0 border-none">
-                                            <thead className="bg-primary text-white">
-                                                <tr>
-                                                    <th scope="col" className="p-3 border-none">Item</th>
-                                                    <th scope="col" className="p-3 border-none">Total CIF</th>
-                                                    <th scope="col" className="p-3 border-none">Balance CIF</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
+                                        <Table label="Licence balance details">
+                                            <TableHeader className="bg-primary text-white">
+                                                <TableRow>
+                                                    <TableHead scope="col" className="p-3 border-none">Item</TableHead>
+                                                    <TableHead scope="col" className="p-3 border-none">Total CIF</TableHead>
+                                                    <TableHead scope="col" className="p-3 border-none">Balance CIF</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
                                                 {licenseData.export_license.map((item, index) => (
                                                     <>
-                                                        <tr
+                                                        <TableRow
                                                             key={item.id}
                                                             onClick={() => handleRowClick(item, 'export')}
                                                             style={{
@@ -609,19 +610,19 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                                                 }
                                                             }}
                                                         >
-                                                            <td className="p-3 border-b border-border/50">
+                                                            <TableCell className="p-3 border-b border-border/50">
                                                                 {item.description || item.norm_class_label || 'None'}
-                                                            </td>
-                                                            <td className="p-3 border-b border-border/50">
+                                                            </TableCell>
+                                                            <TableCell className="p-3 border-b border-border/50">
                                                                 {formatFiniteDecimal(item.cif_fc ?? item.fob_fc)}
-                                                            </td>
-                                                            <td className="p-3 border-b border-border/50">
+                                                            </TableCell>
+                                                            <TableCell className="p-3 border-b border-border/50">
                                                                 {formatFiniteDecimal(licenseData.balance_cif)}
-                                                            </td>
-                                                        </tr>
+                                                            </TableCell>
+                                                        </TableRow>
                                                         {expandedItem?.id === item.id && usageData && (
-                                                            <tr>
-                                                                <td colSpan={3}>
+                                                            <TableRow>
+                                                                <TableCell colSpan={3}>
                                                                     <div className="p-3 bg-light">
                                                                         <h6>Usage Details:</h6>
 
@@ -629,32 +630,32 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                                                         {usageData.boes && usageData.boes.length > 0 ? (
                                                                             <div className="mb-3">
                                                                                 <strong>BOEs:</strong>
-                                                                                <table className="table table-sm">
-                                                                                    <thead>
-                                                                                        <tr>
-                                                                                            <th scope="col">BOE Number</th>
-                                                                                            <th scope="col">Date</th>
-                                                                                            <th scope="col">Port</th>
-                                                                                            <th scope="col">Company</th>
-                                                                                            <th scope="col">Qty</th>
-                                                                                            <th scope="col">CIF $</th>
-                                                                                            <th scope="col">CIF INR</th>
-                                                                                        </tr>
-                                                                                    </thead>
-                                                                                    <tbody>
+                                                                                <Table label="Licence balance details">
+                                                                                    <TableHeader>
+                                                                                        <TableRow>
+                                                                                            <TableHead scope="col">BOE Number</TableHead>
+                                                                                            <TableHead scope="col">Date</TableHead>
+                                                                                            <TableHead scope="col">Port</TableHead>
+                                                                                            <TableHead scope="col">Company</TableHead>
+                                                                                            <TableHead scope="col">Qty</TableHead>
+                                                                                            <TableHead scope="col">CIF $</TableHead>
+                                                                                            <TableHead scope="col">CIF INR</TableHead>
+                                                                                        </TableRow>
+                                                                                    </TableHeader>
+                                                                                    <TableBody>
                                                                                         {usageData.boes.map((boe) => (
-                                                                                            <tr key={boe.id}>
-                                                                                                <td>{boe.bill_of_entry_number}</td>
-                                                                                                <td>{boe.date ? formatDate(boe.date) : '-'}</td>
-                                                                                                <td>{boe.port || '-'}</td>
-                                                                                                <td>{boe.company || '-'}</td>
-                                                                                                <td>{formatFiniteDecimal(boe.quantity)}</td>
-                                                                                                <td>{formatFiniteDecimal(boe.cif_fc)}</td>
-                                                                                                <td>{formatFiniteDecimal(boe.cif_inr)}</td>
-                                                                                            </tr>
+                                                                                            <TableRow key={boe.id}>
+                                                                                                <TableCell>{boe.bill_of_entry_number}</TableCell>
+                                                                                                <TableCell>{boe.date ? formatDate(boe.date) : '-'}</TableCell>
+                                                                                                <TableCell>{boe.port || '-'}</TableCell>
+                                                                                                <TableCell>{boe.company || '-'}</TableCell>
+                                                                                                <TableCell>{formatFiniteDecimal(boe.quantity)}</TableCell>
+                                                                                                <TableCell>{formatFiniteDecimal(boe.cif_fc)}</TableCell>
+                                                                                                <TableCell>{formatFiniteDecimal(boe.cif_inr)}</TableCell>
+                                                                                            </TableRow>
                                                                                         ))}
-                                                                                    </tbody>
-                                                                                </table>
+                                                                                    </TableBody>
+                                                                                </Table>
                                                                             </div>
                                                                         ) : (
                                                                             <p className="text-muted">No BOE usage found</p>
@@ -664,36 +665,36 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                                                         {usageData.allotments && usageData.allotments.length > 0 && (
                                                                             <div>
                                                                                 <strong>Allotments:</strong>
-                                                                                <table className="table table-sm">
-                                                                                    <thead>
-                                                                                        <tr>
-                                                                                            <th scope="col">Company</th>
-                                                                                            <th scope="col">Qty</th>
-                                                                                            <th scope="col">CIF $</th>
-                                                                                            <th scope="col">CIF INR</th>
-                                                                                        </tr>
-                                                                                    </thead>
-                                                                                    <tbody>
+                                                                                <Table label="Licence balance details">
+                                                                                    <TableHeader>
+                                                                                        <TableRow>
+                                                                                            <TableHead scope="col">Company</TableHead>
+                                                                                            <TableHead scope="col">Qty</TableHead>
+                                                                                            <TableHead scope="col">CIF $</TableHead>
+                                                                                            <TableHead scope="col">CIF INR</TableHead>
+                                                                                        </TableRow>
+                                                                                    </TableHeader>
+                                                                                    <TableBody>
                                                                                         {usageData.allotments.map((allotment) => (
-                                                                                            <tr key={allotment.id}>
-                                                                                                <td>{allotment.company || '-'}</td>
-                                                                                                <td>{formatFiniteDecimal(allotment.quantity)}</td>
-                                                                                                <td>{formatFiniteDecimal(allotment.cif_fc)}</td>
-                                                                                                <td>{formatFiniteDecimal(allotment.cif_inr)}</td>
-                                                                                            </tr>
+                                                                                            <TableRow key={allotment.id}>
+                                                                                                <TableCell>{allotment.company || '-'}</TableCell>
+                                                                                                <TableCell>{formatFiniteDecimal(allotment.quantity)}</TableCell>
+                                                                                                <TableCell>{formatFiniteDecimal(allotment.cif_fc)}</TableCell>
+                                                                                                <TableCell>{formatFiniteDecimal(allotment.cif_inr)}</TableCell>
+                                                                                            </TableRow>
                                                                                         ))}
-                                                                                    </tbody>
-                                                                                </table>
+                                                                                    </TableBody>
+                                                                                </Table>
                                                                             </div>
                                                                         )}
                                                                     </div>
-                                                                </td>
-                                                            </tr>
+                                                                </TableCell>
+                                                            </TableRow>
                                                         )}
                                                     </>
                                                 ))}
-                                            </tbody>
-                                        </table>
+                                            </TableBody>
+                                        </Table>
                                     </div>
                                 )}
 
@@ -709,26 +710,26 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                             Import Items
                                         </h5>
                                         <div className="table-responsive">
-                                            <table className="table table-sm mb-0 border-none">
-                                                <thead className="bg-primary/90 text-white">
-                                                    <tr>
-                                                        <th scope="col" className="min-w-[50px] p-3 text-sm border-none">Sr No</th>
-                                                        <th scope="col" className="min-w-[100px] p-3 text-sm border-none">HS Code</th>
-                                                        <th scope="col" className="min-w-[200px] p-3 text-sm border-none">Description</th>
-                                                        <th scope="col" className="min-w-[250px] p-3 text-sm border-none">Item</th>
-                                                        <th scope="col" className="min-w-[100px] p-3 text-sm border-none">Total Quantity</th>
-                                                        <th scope="col" className="min-w-[100px] p-3 text-sm border-none">Allotted Qty</th>
-                                                        <th scope="col" className="min-w-[100px] p-3 text-sm border-none">Debited Qty</th>
-                                                        <th scope="col" className="min-w-[100px] p-3 text-sm border-none">Available Qty</th>
-                                                        <th scope="col" className="min-w-[120px] p-3 text-sm border-none">License Marking</th>
-                                                        <th scope="col" className="min-w-[100px] p-3 text-sm border-none">CIF FC</th>
-                                                        <th scope="col" className="min-w-[100px] p-3 text-sm border-none">Balance CIF FC</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody>
+                                            <Table label="Licence balance details">
+                                                <TableHeader className="bg-primary/90 text-white">
+                                                    <TableRow>
+                                                        <TableHead scope="col" className="min-w-[50px] p-3 text-sm border-none">Sr No</TableHead>
+                                                        <TableHead scope="col" className="min-w-[100px] p-3 text-sm border-none">HS Code</TableHead>
+                                                        <TableHead scope="col" className="min-w-[200px] p-3 text-sm border-none">Description</TableHead>
+                                                        <TableHead scope="col" className="min-w-[250px] p-3 text-sm border-none">Item</TableHead>
+                                                        <TableHead scope="col" className="min-w-[100px] p-3 text-sm border-none">Total Quantity</TableHead>
+                                                        <TableHead scope="col" className="min-w-[100px] p-3 text-sm border-none">Allotted Qty</TableHead>
+                                                        <TableHead scope="col" className="min-w-[100px] p-3 text-sm border-none">Debited Qty</TableHead>
+                                                        <TableHead scope="col" className="min-w-[100px] p-3 text-sm border-none">Available Qty</TableHead>
+                                                        <TableHead scope="col" className="min-w-[120px] p-3 text-sm border-none">License Marking</TableHead>
+                                                        <TableHead scope="col" className="min-w-[100px] p-3 text-sm border-none">CIF FC</TableHead>
+                                                        <TableHead scope="col" className="min-w-[100px] p-3 text-sm border-none">Balance CIF FC</TableHead>
+                                                    </TableRow>
+                                                </TableHeader>
+                                                <TableBody>
                                                     {licenseData.import_license.map((item, index) => (
                                                         <>
-                                                            <tr
+                                                            <TableRow
                                                                 key={item.id}
                                                                 onClick={() => handleRowClick(item, 'import')}
                                                                 style={{
@@ -747,17 +748,17 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                                                     }
                                                                 }}
                                                             >
-                                                                <td className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
+                                                                <TableCell className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
                                                                     {item.serial_number || index + 1}
                                                                     <ConditionBadge type={item.condition_type} size="xs" />
-                                                                </td>
-                                                                <td className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
+                                                                </TableCell>
+                                                                <TableCell className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
                                                                     {item.hs_code_label || item.hs_code || '-'}
-                                                                </td>
-                                                                <td className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
+                                                                </TableCell>
+                                                                <TableCell className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
                                                                     {item.description || '-'}
-                                                                </td>
-                                                                <td onClick={(e) => e.stopPropagation()} className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
+                                                                </TableCell>
+                                                                <TableCell onClick={(e) => e.stopPropagation()} className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
                                                                     {editingItemId === item.id ? (
                                                                         <div className="flex items-center gap-1">
                                                                             <AsyncSelect
@@ -884,20 +885,20 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                                                             {tagSaving[item.id] && <Loader2 className="size-3.5 animate-spin text-muted-foreground" />}
                                                                         </div>
                                                                     )}
-                                                                </td>
-                                                                <td className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
+                                                                </TableCell>
+                                                                <TableCell className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
                                                                     {formatFiniteDecimal(item.quantity)}
-                                                                </td>
-                                                                <td className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
+                                                                </TableCell>
+                                                                <TableCell className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
                                                                     {formatFiniteDecimal(item.allotted_quantity)}
-                                                                </td>
-                                                                <td className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
+                                                                </TableCell>
+                                                                <TableCell className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
                                                                     {formatFiniteDecimal(item.debited_quantity)}
-                                                                </td>
-                                                                <td className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
+                                                                </TableCell>
+                                                                <TableCell className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
                                                                     {formatFiniteDecimal(item.available_quantity)}
-                                                                </td>
-                                                                <td
+                                                                </TableCell>
+                                                                <TableCell
                                                                     onClick={(e) => e.stopPropagation()}
                                                                     className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50 text-center"
                                                                 >
@@ -934,17 +935,17 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                                                             }),
                                                                         }}
                                                                     />
-                                                                </td>
-                                                                <td className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
+                                                                </TableCell>
+                                                                <TableCell className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
                                                                     {formatFiniteDecimal(item.cif_fc)}
-                                                                </td>
-                                                                <td className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
+                                                                </TableCell>
+                                                                <TableCell className="px-[0.6rem] py-[0.6rem] text-sm border-b border-border/50">
                                                                     {formatFiniteDecimal(item.balance_cif_fc)}
-                                                                </td>
-                                                            </tr>
+                                                                </TableCell>
+                                                            </TableRow>
                                                             {expandedItem?.id === item.id && usageData && (
-                                                                <tr>
-                                                                    <td colSpan={11}>
+                                                                <TableRow>
+                                                                    <TableCell colSpan={11}>
                                                                         <div className="p-3 bg-light">
                                                                             <h6>Usage Details:</h6>
 
@@ -952,32 +953,32 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                                                             {usageData.boes && usageData.boes.length > 0 ? (
                                                                                 <div className="mb-3">
                                                                                     <strong>BOEs:</strong>
-                                                                                    <table className="table table-sm">
-                                                                                        <thead>
-                                                                                            <tr>
-                                                                                                <th scope="col">BOE Number</th>
-                                                                                                <th scope="col">Date</th>
-                                                                                                <th scope="col">Port</th>
-                                                                                                <th scope="col">Company</th>
-                                                                                                <th scope="col">Qty</th>
-                                                                                                <th scope="col">CIF $</th>
-                                                                                                <th scope="col">CIF INR</th>
-                                                                                            </tr>
-                                                                                        </thead>
-                                                                                        <tbody>
+                                                                                    <Table label="Licence balance details">
+                                                                                        <TableHeader>
+                                                                                            <TableRow>
+                                                                                                <TableHead scope="col">BOE Number</TableHead>
+                                                                                                <TableHead scope="col">Date</TableHead>
+                                                                                                <TableHead scope="col">Port</TableHead>
+                                                                                                <TableHead scope="col">Company</TableHead>
+                                                                                                <TableHead scope="col">Qty</TableHead>
+                                                                                                <TableHead scope="col">CIF $</TableHead>
+                                                                                                <TableHead scope="col">CIF INR</TableHead>
+                                                                                            </TableRow>
+                                                                                        </TableHeader>
+                                                                                        <TableBody>
                                                                                             {usageData.boes.map((boe) => (
-                                                                                                <tr key={boe.id}>
-                                                                                                    <td>{boe.bill_of_entry_number}</td>
-                                                                                                    <td>{boe.date ? formatDate(boe.date) : '-'}</td>
-                                                                                                    <td>{boe.port || '-'}</td>
-                                                                                                    <td>{boe.company || '-'}</td>
-                                                                                                    <td>{formatFiniteDecimal(boe.quantity)}</td>
-                                                                                                    <td>{formatFiniteDecimal(boe.cif_fc)}</td>
-                                                                                                    <td>{formatFiniteDecimal(boe.cif_inr)}</td>
-                                                                                                </tr>
+                                                                                                <TableRow key={boe.id}>
+                                                                                                    <TableCell>{boe.bill_of_entry_number}</TableCell>
+                                                                                                    <TableCell>{boe.date ? formatDate(boe.date) : '-'}</TableCell>
+                                                                                                    <TableCell>{boe.port || '-'}</TableCell>
+                                                                                                    <TableCell>{boe.company || '-'}</TableCell>
+                                                                                                    <TableCell>{formatFiniteDecimal(boe.quantity)}</TableCell>
+                                                                                                    <TableCell>{formatFiniteDecimal(boe.cif_fc)}</TableCell>
+                                                                                                    <TableCell>{formatFiniteDecimal(boe.cif_inr)}</TableCell>
+                                                                                                </TableRow>
                                                                                             ))}
-                                                                                        </tbody>
-                                                                                    </table>
+                                                                                        </TableBody>
+                                                                                    </Table>
                                                                                 </div>
                                                                             ) : (
                                                                                 <p className="text-muted mb-2">No BOE usage found</p>
@@ -987,26 +988,26 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                                                             {usageData.allotments && usageData.allotments.length > 0 ? (
                                                                                 <div>
                                                                                     <strong>Allotments:</strong>
-                                                                                    <table className="table table-sm">
-                                                                                        <thead>
-                                                                                            <tr>
-                                                                                                <th scope="col">Company</th>
-                                                                                                <th scope="col">Qty</th>
-                                                                                                <th scope="col">CIF $</th>
-                                                                                                <th scope="col">CIF INR</th>
-                                                                                            </tr>
-                                                                                        </thead>
-                                                                                        <tbody>
+                                                                                    <Table label="Licence balance details">
+                                                                                        <TableHeader>
+                                                                                            <TableRow>
+                                                                                                <TableHead scope="col">Company</TableHead>
+                                                                                                <TableHead scope="col">Qty</TableHead>
+                                                                                                <TableHead scope="col">CIF $</TableHead>
+                                                                                                <TableHead scope="col">CIF INR</TableHead>
+                                                                                            </TableRow>
+                                                                                        </TableHeader>
+                                                                                        <TableBody>
                                                                                             {usageData.allotments.map((allotment) => (
-                                                                                                <tr key={allotment.id}>
-                                                                                                    <td>{allotment.company || '-'}</td>
-                                                                                                    <td>{formatFiniteDecimal(allotment.quantity)}</td>
-                                                                                                    <td>{formatFiniteDecimal(allotment.cif_fc)}</td>
-                                                                                                    <td>{formatFiniteDecimal(allotment.cif_inr)}</td>
-                                                                                                </tr>
+                                                                                                <TableRow key={allotment.id}>
+                                                                                                    <TableCell>{allotment.company || '-'}</TableCell>
+                                                                                                    <TableCell>{formatFiniteDecimal(allotment.quantity)}</TableCell>
+                                                                                                    <TableCell>{formatFiniteDecimal(allotment.cif_fc)}</TableCell>
+                                                                                                    <TableCell>{formatFiniteDecimal(allotment.cif_inr)}</TableCell>
+                                                                                                </TableRow>
                                                                                             ))}
-                                                                                        </tbody>
-                                                                                    </table>
+                                                                                        </TableBody>
+                                                                                    </Table>
                                                                                 </div>
                                                                             ) : (
                                                                                 <p className="text-muted mb-2">No Allotment usage found</p>
@@ -1035,13 +1036,13 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                                                                 </div>
                                                                             </div>
                                                                         </div>
-                                                                    </td>
-                                                                </tr>
+                                                                    </TableCell>
+                                                                </TableRow>
                                                             )}
                                                         </>
                                                     ))}
-                                                </tbody>
-                                            </table>
+                                                </TableBody>
+                                            </Table>
                                         </div>
                                     </div>
                                 )}

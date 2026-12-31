@@ -14,7 +14,6 @@ List / Item Report / Item Pivot Report views.
 """
 from datetime import date, timedelta
 from decimal import Decimal
-from unittest.mock import PropertyMock, patch
 
 from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
@@ -29,7 +28,7 @@ import pytest
 
 from apps.bill_of_entry.models import BillOfEntryModel, RowDetails
 from apps.core.constants import DEBIT
-from apps.core.models import CompanyModel
+from apps.core.models import CompanyModel, HeadSIONNormsModel, SionNormClassModel
 from apps.license.models import LicenseDetailsModel, LicenseExportItemModel, LicenseImportItemsModel
 from apps.license.services.balance_calculator import LicenseBalanceCalculator
 from apps.reconciliation.services import allocation_service
@@ -39,61 +38,6 @@ from apps.trade.models import LicenseTrade, LicenseTradeLine
 User = get_user_model()
 
 ACTIVE_DFIA_URL_NAME = "license:licenses-active-dfia-report"
-
-
-def _stub_get_item_data(self, item_name):
-    return {"available_quantity_sum": Decimal("0"), "quantity_sum": Decimal("0")}
-
-
-_STUB_BISCUITS_CALC = {
-    "cif_juice": Decimal("0"), "restricted_value": Decimal("0"),
-    "qty_swp": Decimal("0"), "cif_swp": Decimal("0"),
-    "qty_cheese": Decimal("0"), "cif_cheese": Decimal("0"),
-    "qty_wpc": Decimal("0"), "cif_wpc": Decimal("0"),
-    "veg_oil": {"rbd_oil": Decimal("0"), "cif_rbd_oil": Decimal("0"), "pko_oil": Decimal("0"),
-                "cif_pko_oil": Decimal("0"), "olive_oil": Decimal("0"), "cif_olive_oil": Decimal("0"),
-                "pomace_oil": Decimal("0"), "cif_pomace_oil": Decimal("0")},
-    "available_value": Decimal("0"),
-}
-
-
-@pytest.fixture(autouse=True)
-def _workaround_broken_get_item_data():
-    """
-    PRE-EXISTING, UNRELATED bugs (not part of BL-LEDGER-02, discovered
-    while writing this suite) in `apps/license/models/core.py` that make
-    `active_dfia_report` completely non-functional -- for ANY license,
-    independent of the BL-LEDGER-02 fix:
-
-    1. `LicenseDetailsModel.get_item_data()`'s restricted-item branch does
-       `(self.get_per_cif or {}).get(...)` -- but `get_per_cif` is a plain
-       method (its own docstring: "Removed @cached_property to ensure
-       fresh calculation after updates"), not a property, so the
-       un-called bound method (always truthy) is passed to `.get(...)`
-       and raises `AttributeError`. Same bug at `core.py:650`
-       (`cif_value_balance_biscuits`).
-    2. `import_license_grouped` (backing `get_item_data()`'s non-restricted
-       branch) does `.values(..., "items__unit_price")`, but
-       `ItemNameModel` no longer has a `unit_price` field -- raises
-       `FieldError`.
-
-    `active_dfia_report` calls `get_item_by_name`/`get_item_by_head`
-    (-> `get_item_data`) unconditionally for every license, so either bug
-    alone 500s every request. Fixing this shared, high-blast-radius
-    core-model method is out of scope for this batch (see CLAUDE.md's
-    guidance on `core/models.py` changes -- `get_per_cif` alone has other
-    call sites, e.g. `item_report.py:64`, with the same latent bug), so
-    this fixture stubs `get_item_data` and `cif_value_balance_biscuits`
-    -- ONLY in these tests -- to their own already-existing "nothing to
-    report" defaults, so the BL-LEDGER-02 read-side fix can actually be
-    exercised end-to-end. Reported separately as a follow-up finding.
-    """
-    with patch.object(LicenseDetailsModel, "get_item_data", new=_stub_get_item_data), \
-         patch.object(
-             LicenseDetailsModel, "cif_value_balance_biscuits",
-             new_callable=PropertyMock, return_value=_STUB_BISCUITS_CALC,
-         ):
-        yield
 
 
 @pytest.fixture
@@ -143,7 +87,7 @@ def dfia_masters(db):
     }
 
 
-def _make_dfia_license(number, exporter, *, export_cif=Decimal("151.00"), balance=Decimal("0")):
+def _make_dfia_license(number, exporter, *, export_cif=Decimal("151.00"), balance=Decimal("0"), norm_class=None):
     license_obj = LicenseDetailsModel.objects.create(
         license_number=number,
         license_date=date.today() - timedelta(days=30),
@@ -153,6 +97,7 @@ def _make_dfia_license(number, exporter, *, export_cif=Decimal("151.00"), balanc
     LicenseExportItemModel.objects.create(
         license=license_obj,
         description="Export item",
+        norm_class=norm_class,
         cif_fc=export_cif,
         cif_inr=export_cif * Decimal("84.5"),
     )
@@ -345,57 +290,33 @@ def test_active_dfia_report_uses_report_permission_and_filtered_response_scope(d
 
 @pytest.mark.django_db
 def test_active_dfia_report_query_count_stays_flat(license_viewer_client, dfia_masters):
-    """Batched live-balance calc must not reintroduce an N+1: query count
-    should stay flat as the number of licenses grows.
-
-    This isolates JUST the BL-LEDGER-02 batched-calc fix by also patching
-    `get_per_cif()` (used for the unrelated `ten_percent_balance` figure)
-    to return `None` -- what it already returns for these norm-class-less
-    fixtures once actually invoked. `get_per_cif()` itself is a SEPARATE,
-    pre-existing, non-batched, per-license-expensive method (it calls
-    `self.get_balance_cif`, another live per-object calculation, for
-    EVERY license) that was never actually reached before this task's
-    incidental `get_per_cif` / `get_per_cif()` call-site fix -- because the
-    missing `()` bug short-circuited it. It is a real N+1 in its own
-    right, but a distinct one from what BL-LEDGER-02 is about; reported
-    separately as a follow-up finding rather than silently masked here.
+    """DEF-002 / BL-LEDGER-02: the report must not run a per-licence balance
+    or per-cif calculation. Uses an E5 norm class so the real `get_per_cif`
+    restriction branch (`_sum_for_group`) executes, not its early `None` return.
     """
+    head = HeadSIONNormsModel.objects.create(name="QCOUNT head")
+    e5 = SionNormClassModel.objects.create(head_norm=head, norm_class="E5", is_active=True)
+    params = {"exporter": dfia_masters["parle"].id, "is_null": "all"}
+
+    def count_queries():
+        with CaptureQueriesContext(connection) as ctx:
+            response = license_viewer_client.get(reverse(ACTIVE_DFIA_URL_NAME), params)
+        assert response.status_code == status.HTTP_200_OK
+        return len(ctx.captured_queries)
+
     for i in range(5):
-        _make_dfia_license(f"DFIA-QCOUNT-{i:03d}", dfia_masters["parle"])
+        _make_dfia_license(f"DFIA-QCOUNT-{i:03d}", dfia_masters["parle"], norm_class=e5)
+    small_query_count = count_queries()
+    for i in range(5, 15):
+        _make_dfia_license(f"DFIA-QCOUNT-{i:03d}", dfia_masters["parle"], norm_class=e5)
+    larger_query_count = count_queries()
 
-    with patch.object(LicenseDetailsModel, "get_per_cif", return_value=None):
-        with CaptureQueriesContext(connection) as ctx:
-            response = license_viewer_client.get(
-                reverse(ACTIVE_DFIA_URL_NAME), {"exporter": dfia_masters["parle"].id, "is_null": "all"},
-            )
-        assert response.status_code == status.HTTP_200_OK
-        small_query_count = len(ctx.captured_queries)
-
-        for i in range(5, 15):
-            _make_dfia_license(f"DFIA-QCOUNT-{i:03d}", dfia_masters["parle"])
-
-        with CaptureQueriesContext(connection) as ctx:
-            response = license_viewer_client.get(
-                reverse(ACTIVE_DFIA_URL_NAME), {"exporter": dfia_masters["parle"].id, "is_null": "all"},
-            )
-        assert response.status_code == status.HTTP_200_OK
-        larger_query_count = len(ctx.captured_queries)
-
-    # Two OTHER pre-existing, unrelated per-license queries remain in this
-    # view regardless of the BL-LEDGER-02 fix -- `license_obj.export_license
-    # .aggregate(...)` for `total_cif` bypasses the `export_license` prefetch
-    # cache, and `get_item_by_head()` -> `import_license_group_grouped`
-    # (a separate cached_property) queries once per license too. Both are
-    # small, real, out-of-scope N+1s (~2 queries/license observed), flagged
-    # as a follow-up finding. The threshold below is deliberately generous
-    # enough to tolerate that already-present ~2/license cost while still
-    # failing hard if the BL-LEDGER-02 batched calc itself regresses into a
-    # per-license loop (which would add several MORE queries per license on
-    # top, per the audit's ~11.8 queries/license naive-loop measurement).
-    per_license_budget = 3
+    # Measured remainder, 4/licence (E5): item-group aggregate, import-by-name
+    # aggregate, calculate_credit and _sum_for_group. Batching those is a follow-up;
+    # the budget is pinned so any NEW per-licence query fails here.
+    per_license_budget = 4
     extra_licenses = 10
-    assert larger_query_count <= small_query_count + (extra_licenses * per_license_budget), (
+    assert larger_query_count <= small_query_count + extra_licenses * per_license_budget, (
         f"query count grew from {small_query_count} (5 licenses) to "
-        f"{larger_query_count} (15 licenses) -- looks like an N+1 well beyond "
-        f"the known, separate ~2/license cost this test already tolerates"
+        f"{larger_query_count} (15 licenses): N+1 regression"
     )

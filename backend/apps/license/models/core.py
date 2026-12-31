@@ -345,6 +345,13 @@ class LicenseDetailsModel(AuditModel):
         engines still intentionally diverge for licences with hidden BOEs,
         that comparison just no longer flows through this property.
         """
+        # Batch callers (active-dfia-report) preload the same figure via
+        # calculate_financial_balance_for_licenses to avoid ~9 queries/licence.
+        # The preload is request-scoped and read-only: never set it on an instance
+        # you then mutate (balances, allotments, debits), it is not cleared.
+        preloaded = getattr(self, "_preloaded_balance_cif", None)
+        if preloaded is not None:
+            return preloaded
         from apps.license.services.balance_calculator import LicenseBalanceCalculator
         return LicenseBalanceCalculator.calculate_financial_balance(self)
 
@@ -367,7 +374,7 @@ class LicenseDetailsModel(AuditModel):
         """
         return (
             self.import_license.select_related("hs_code")
-            .values("hs_code__hs_code", "items__name", "description", "items__unit_price")
+            .values("hs_code__hs_code", "items__name", "description")
             .annotate(
                 available_quantity_sum=Coalesce(Sum("available_quantity"), Value(DEC_000), output_field=DecimalField()),
                 quantity_sum=Coalesce(Sum("quantity"), Value(DEC_000), output_field=DecimalField()),
@@ -418,7 +425,7 @@ class LicenseDetailsModel(AuditModel):
         normalized = (item_name or "").strip().upper()
 
         if normalized in restricted_items:
-            if (self.get_per_cif or {}).get("tenRestriction", 0) <= 200:
+            if (self.get_per_cif() or {}).get("tenRestriction", 0) <= 200:
                 return {"available_quantity_sum": DEC_000, "quantity_sum": DEC_000}
 
         key = normalized.lower()
@@ -660,7 +667,7 @@ class LicenseDetailsModel(AuditModel):
                 "available_value": DEC_0,
             }
 
-        restricted_value = _to_decimal((self.get_per_cif or {}).get("tenRestriction", DEC_0), DEC_0)
+        restricted_value = _to_decimal((self.get_per_cif() or {}).get("tenRestriction", DEC_0), DEC_0)
 
         # Juice
         biscuit_juice = self.get_biscuit_juice
@@ -781,6 +788,15 @@ class LicenseDetailsModel(AuditModel):
         return self.get_item_data("EMULSIFIER")
 
     def get_per_cif(self) -> Optional[Dict[str, Decimal]]:
+        # Request-scoped batch callers (preloaded balance) get one computation per
+        # instance; everyone else still recalculates fresh, as documented below.
+        if getattr(self, "_preloaded_balance_cif", None) is not None:
+            if not hasattr(self, "_per_cif_memo"):
+                self._per_cif_memo = self._compute_per_cif()
+            return self._per_cif_memo
+        return self._compute_per_cif()
+
+    def _compute_per_cif(self) -> Optional[Dict[str, Decimal]]:
         """
         Compute restriction budgets based on export norm class.
         Returns decimals in the dict values.
@@ -790,7 +806,10 @@ class LicenseDetailsModel(AuditModel):
         # Use total export CIF as credit for restriction calculations
         credit = _to_decimal(self._calculate_license_credit() or DEC_0, DEC_0)
 
-        first_norm = self.export_license.all().values_list("norm_class__norm_class", flat=True).first()
+        # Iterate .all() (not values_list) so a prefetched export_license is reused.
+        # Lowest pk, matching the old unordered .first().
+        first_export = min(self.export_license.all(), key=lambda e: e.pk, default=None)
+        first_norm = first_export.norm_class.norm_class if first_export and first_export.norm_class else None
         if not first_norm:
             return None
 

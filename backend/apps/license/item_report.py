@@ -61,7 +61,7 @@ def all_queryset(query_dict, and_filter=None, or_filters=None, exclude_or_filter
         'license__license_expiry_date')
     for object in query_set:
         if item_name and item_name == 'DF':
-            object.available_value = object.license.get_per_cif.get('tenRestriction') or 0
+            object.available_value = (object.license.get_per_cif() or {}).get('tenRestriction') or 0
         else:
             object.available_value = object.license.opening_balance
         if object.cif_fc == 0.01:

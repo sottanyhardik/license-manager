@@ -130,6 +130,7 @@ def add_active_dfia_report_action(viewset_class):
 
         for license_obj in license_list:
             live_balance = live_balance_by_license.get(license_obj.id, Decimal('0'))
+            license_obj._preloaded_balance_cif = live_balance
             # Get SION norm class (CSV of all norm classes)
             norm_class = license_obj.get_norm_class or 'Unknown'
             # For grouping, use the first norm class if multiple
@@ -149,9 +150,10 @@ def add_active_dfia_report_action(viewset_class):
             }
 
             # Calculate total CIF from export license items
-            total_cif = license_obj.export_license.aggregate(
-                total=Sum('cif_fc')
-            )['total'] or Decimal('0')
+            # Python sum over the prefetched rows (no per-licence query).
+            total_cif = sum(
+                (e.cif_fc or Decimal('0') for e in license_obj.export_license.all()), Decimal('0')
+            )
             license_data['total_cif'] = float(total_cif)
             license_data['balance_cif'] = float(live_balance)
 

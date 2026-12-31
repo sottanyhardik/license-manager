@@ -176,7 +176,8 @@ describe("AllotmentAction canonical paired Max", () => {
 
         fireEvent.click(screen.getByRole("button", { name: "Switch planning target" }));
         await waitFor(() => expect(screen.getByTestId("planning-target")).toHaveTextContent("217"));
-        await waitFor(() => expect(screen.getByText("CHEESE")).toBeInTheDocument());
+        // CHEESE now shows in both the planning-target chip and the candidate row.
+        await waitFor(() => expect(screen.getAllByText("CHEESE")).toHaveLength(2));
 
         expect(screen.getByPlaceholderText("Qty")).toHaveValue(null);
         expect(screen.getByPlaceholderText("Value")).toHaveValue(null);

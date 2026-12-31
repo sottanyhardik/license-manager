@@ -1,5 +1,6 @@
 # bill_of_entry/serializers.py
 from decimal import Decimal, ROUND_HALF_UP
+from django.db import transaction
 from rest_framework import serializers
 
 from apps.bill_of_entry.models import BillOfEntryModel, RowDetails
@@ -264,6 +265,7 @@ class BillOfEntrySerializer(serializers.ModelSerializer):
 
         return super().to_internal_value(data)
 
+    @transaction.atomic
     def create(self, validated_data):
         """Create BOE with nested item details"""
         item_details_data = validated_data.pop('item_details', [])
@@ -296,8 +298,11 @@ class BillOfEntrySerializer(serializers.ModelSerializer):
 
         return boe
 
+    @transaction.atomic
     def update(self, instance, validated_data):
         """Update BOE with nested item details"""
+        # Serialise concurrent edits of the same BOE for the whole save.
+        BillOfEntryModel.objects.select_for_update().filter(pk=instance.pk).first()
         planning_target_item = validated_data.pop("planning_target_item", serializers.empty)
         item_details_data = validated_data.pop('item_details', None)
         allotment_data = validated_data.pop('allotment', None)

@@ -108,6 +108,12 @@ class PasswordResetConfirmView(APIView):
         user.set_password(new_password)
         user.save()
 
+        # A reset means the old credential may be compromised: kill every
+        # outstanding refresh token so stolen sessions can't outlive it.
+        from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
+        for ot in OutstandingToken.objects.filter(user=user):
+            BlacklistedToken.objects.get_or_create(token=ot)
+
         return Response({"detail": "Password reset successful."}, status=status.HTTP_200_OK)
 
 

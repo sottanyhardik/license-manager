@@ -296,7 +296,7 @@
     --tb-success-text:   #3FB950;
     --tb-success-border: rgba(63, 185, 80, 0.2);
 
-    --tb-danger:         #F85149;
+    --tb-danger:         #FF7B72;
     --tb-danger-soft:    rgba(248, 81, 73, 0.12);
     --tb-danger-text:    #FF8A84;
     --tb-danger-border:  rgba(248, 81, 73, 0.2);
@@ -306,7 +306,7 @@
     --tb-warning-text:   #E3B341;
     --tb-warning-border: rgba(210, 153, 34, 0.2);
 
-    --tb-info:           #388BFD;
+    --tb-info:           #58A6FF;
     --tb-info-soft:      rgba(56, 139, 253, 0.12);
     --tb-info-text:      #79C0FF;
     --tb-info-border:    rgba(56, 139, 253, 0.2);

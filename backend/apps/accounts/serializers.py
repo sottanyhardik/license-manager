@@ -83,7 +83,10 @@ class UserManagementSerializer(serializers.ModelSerializer):
     def to_representation(self, instance):
         data = super().to_representation(instance)
         # Replace the ListField write representation with the actual group names
-        data['roles'] = instance.get_role_codes()
+        # Only the assignable role codes: a legacy group outside ROLE_CODES would otherwise round-trip through the
+        # edit form and be rejected by validate_roles (DEF-011), with no checkbox to untick it.
+        from .views.user_management import ROLE_CODES  # lazy: views imports this module
+        data['roles'] = [c for c in instance.get_role_codes() if c in ROLE_CODES]
         return data
 
     def validate_password(self, value):
@@ -91,9 +94,17 @@ class UserManagementSerializer(serializers.ModelSerializer):
             validate_user_password(value, self.instance)
         return value
 
+    def validate_roles(self, value):
+        from .views.user_management import ROLE_CODES  # lazy: views imports this module
+        bad = sorted({c for c in value if c not in ROLE_CODES})
+        if bad:
+            raise serializers.ValidationError(f"Unknown role code(s): {', '.join(bad)}")
+        return value
+
     def _sync_roles(self, user, role_codes):
-        """Sync user's groups to exactly the given role codes."""
-        groups = Group.objects.filter(name__in=role_codes)
+        """Sync user's groups to exactly the given role codes (codes validated in validate_roles)."""
+        # Groups are not created by migrations, so create missing ones or the grant is silently lost.
+        groups = [Group.objects.get_or_create(name=c)[0] for c in set(role_codes)]
         user.groups.set(groups)
 
     @staticmethod

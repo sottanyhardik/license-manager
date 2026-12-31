@@ -120,16 +120,16 @@ export default function AllotmentsTab({ licenseId, isActive }: AllotmentsTabProp
                                 <div className="flex items-center gap-2 text-xs text-muted-foreground/70">{fmtDate(a.date)}</div>
                                 <div className="mt-2 grid grid-cols-2 gap-2 border-t border-border/40 pt-2">
                                     <div>
-                                        <div className="text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">Qty</div>
+                                        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Qty</div>
                                         <div className="tabular-nums text-xs font-semibold text-foreground">{fmtNum(a.quantity)}</div>
                                     </div>
                                     <div>
-                                        <div className="text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">Rate</div>
+                                        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Rate</div>
                                         <div className="tabular-nums text-xs font-semibold text-foreground">{rate > 0 ? fmtNum(rate) : "—"}</div>
                                     </div>
                                 </div>
                                 <div className="mt-2 flex items-center justify-between rounded-lg bg-violet-50/60 px-2 py-1 dark:bg-violet-500/10">
-                                    <span className="text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">CIF</span>
+                                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">CIF</span>
                                     <span className="tabular-nums text-xs font-bold text-violet-700 dark:text-violet-400">{fmtNum(a.cif_fc)}</span>
                                 </div>
                             </div>

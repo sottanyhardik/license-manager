@@ -101,7 +101,7 @@ export default function Login() {
                         <span className="size-1.5 rounded-full bg-emerald-400" />
                         Trade Operations Platform
                     </div>
-                    <h2 className="mt-4 text-[2rem] font-bold leading-[1.18] tracking-tight text-white">
+                    <h2 className="mt-4 text-lg font-bold leading-[1.18] tracking-tight text-white">
                         Your operational<br />
                         <span className="text-primary-foreground/70">control centre.</span>
                     </h2>
@@ -143,7 +143,7 @@ export default function Login() {
                             <div className="mb-4 flex size-10 items-center justify-center rounded-lg border border-primary/15 bg-primary/10 text-primary">
                                 <ShieldCheck className="size-5" />
                             </div>
-                            <h1 className="text-[1.5rem] font-bold leading-tight tracking-tight text-foreground">
+                            <h1 className="text-lg font-bold leading-tight tracking-tight text-foreground">
                                 Welcome back
                             </h1>
                             <p className="mt-1.5 text-sm text-muted-foreground">

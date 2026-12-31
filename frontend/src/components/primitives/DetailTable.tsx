@@ -30,7 +30,7 @@ export default function DetailTable({
             <div
                 className="surface-panel"
                 style={{
-                    fontSize: "0.85rem",
+                    fontSize: "14px",
                     color: "var(--text-tertiary)",
                     padding: "12px 14px",
                     textAlign: "center",

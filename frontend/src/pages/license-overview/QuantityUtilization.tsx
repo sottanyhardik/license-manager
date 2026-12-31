@@ -66,20 +66,20 @@ export default function QuantityUtilization({ values, unit, className, label = "
 
                     return (
                         <div key={metric.key} className="min-w-0" title={metric.description}>
-                            <dt className="truncate text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">
+                            <dt className="truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground">
                                 {metric.label}
                             </dt>
                             <dd
                                 className={cn(
-                                    "mt-0.5 flex items-baseline gap-1 text-[13px] font-semibold tabular-nums",
+                                    "mt-0.5 flex items-baseline gap-1 text-sm font-semibold tabular-nums",
                                     isNegative && "text-destructive",
                                     state === "Exhausted" && "text-warning"
                                 )}
                             >
                                 <span>{fmtNum(value, 3)}</span>
-                                {unit ? <span className="truncate text-[10px] font-medium text-muted-foreground">{unit}</span> : null}
+                                {unit ? <span className="truncate text-xs font-medium text-muted-foreground">{unit}</span> : null}
                             </dd>
-                            {state ? <p className="mt-0.5 text-[10px] font-medium text-muted-foreground">{state}</p> : null}
+                            {state ? <p className="mt-0.5 text-xs font-medium text-muted-foreground">{state}</p> : null}
                         </div>
                     );
                 })}

@@ -29,7 +29,7 @@ export default function BoeMergeModal({ mergeBoeTarget, closeMergeModal, mergeCa
                         </div>
 
                         {/* Target BOE info */}
-                        <div className="rounded-xl border border-[#86efac] bg-emerald-50 px-3.5 py-2.5 mb-4 text-[13.5px]">
+                        <div className="rounded-xl border border-[#86efac] bg-emerald-50 px-3.5 py-2.5 mb-4 text-sm">
                             <div className="font-semibold text-emerald-700 mb-1">Target BOE (will be kept &amp; updated)</div>
                             <div className="flex items-center gap-1"><MapPin className="size-4" aria-hidden="true" />{mergeBoeTarget.port_name}</div>
                             <div className="text-muted-foreground text-xs">
@@ -83,7 +83,7 @@ export default function BoeMergeModal({ mergeBoeTarget, closeMergeModal, mergeCa
                                             </div>
                                         )}
                                         {isSelected && (
-                                            <span className="text-[11px] text-violet-600 font-bold">✓ Selected</span>
+                                            <span className="text-xs text-violet-600 font-bold">✓ Selected</span>
                                         )}
                                     </div>
                                 </button>
@@ -91,7 +91,7 @@ export default function BoeMergeModal({ mergeBoeTarget, closeMergeModal, mergeCa
                         })}
 
                         {mergeBoeSource && (
-                            <div className="rounded-xl border border-violet-300 bg-muted/60 px-3.5 py-2.5 my-3 text-[0.82rem] text-violet-600">
+                            <div className="rounded-xl border border-violet-300 bg-muted/60 px-3.5 py-2.5 my-3 text-sm text-violet-600">
                                 <strong>What will happen:</strong>
                                 <ul className="mt-1.5 mb-0 pl-5">
                                     <li>Target port will change to <strong>{mergeBoeSource.port_name}</strong></li>

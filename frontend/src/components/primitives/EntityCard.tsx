@@ -79,7 +79,7 @@ function HeaderChip({ icon, label, tone = "neutral", style, title }: { icon?: st
                 display: "inline-flex",
                 alignItems: "center",
                 gap: 4,
-                fontSize: "11px",
+                fontSize: "12px",
                 color: c.fg,
                 background: c.bg,
                 padding: "2px 7px",

@@ -1,3 +1,4 @@
+import PageHeader from "@/components/PageHeader";
 import { useContext, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -143,24 +144,15 @@ export default function UserForm() {
     };
 
     return (
-        <div className="mx-auto max-w-4xl pb-20">
-            <div className="mb-5 border-b border-border pb-4">
-                <Button variant="ghost" size="sm" className="mb-3 -ml-2" onClick={() => navigate("/admin/users")}>
-                    <ArrowLeft className="size-4" />
-                    Back to users
-                </Button>
-                <div className="flex items-start gap-3">
-                    <div className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-primary/15 bg-primary/10 text-primary">
-                        <UserRound className="size-5" aria-hidden="true" />
-                    </div>
-                    <div>
-                        <h1 className="text-xl font-semibold tracking-tight text-foreground">{isEdit ? "Edit user access" : "Create user"}</h1>
-                        <p className="mt-0.5 text-sm text-muted-foreground">Manage account details, operational roles, and access flags.</p>
-                    </div>
-                </div>
-            </div>
+        <div className="pb-20">
+            <PageHeader
+                pretitle="Admin"
+                title={isEdit ? "Edit user access" : "Create user"}
+                description="Manage account details, operational roles, and access flags."
+                actions={<Button variant="outline" size="sm" onClick={() => navigate("/admin/users")}><ArrowLeft className="size-4" />Back to users</Button>}
+            />
 
-            <form onSubmit={handleSubmit} className="flex flex-col gap-3">
+            <form onSubmit={handleSubmit} className="flex max-w-4xl flex-col gap-3">
                 {/* Account details */}
                 <Card>
                     <CardHeader className="flex-row items-center gap-2 border-b py-3"><UserRound className="size-4 text-muted-foreground" aria-hidden="true" /><CardTitle className="text-sm">Account details</CardTitle></CardHeader>

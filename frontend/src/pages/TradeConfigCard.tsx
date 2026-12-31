@@ -41,7 +41,7 @@ export default function TradeConfigCard({ formData, setFormData, id, autoCreateP
                                                     color: active ? m.color : 'var(--tb-text-secondary)',
                                                     borderRadius: 'var(--tb-r-md)', padding: '8px 14px',
                                                     fontWeight: active ? '600' : '500',
-                                                    fontSize: '0.83rem', cursor: 'pointer', transition: 'all 0.15s',
+                                                    fontSize: '14px', cursor: 'pointer', transition: 'all 0.15s',
                                                 }}>
                                                 <Icon className="size-3.5" aria-hidden="true" />{m.label}
                                             </button>
@@ -69,7 +69,7 @@ export default function TradeConfigCard({ formData, setFormData, id, autoCreateP
                                                     color: active ? m.color : 'var(--tb-text-secondary)',
                                                     borderRadius: 'var(--tb-r-md)', padding: '8px 16px',
                                                     fontWeight: active ? '600' : '500',
-                                                    fontSize: '0.83rem', cursor: 'pointer', transition: 'all 0.15s',
+                                                    fontSize: '14px', cursor: 'pointer', transition: 'all 0.15s',
                                                 }}>
                                                 <Icon className="size-3.5" aria-hidden="true" />{m.label}
                                             </button>

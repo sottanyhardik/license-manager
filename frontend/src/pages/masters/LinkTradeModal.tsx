@@ -69,7 +69,7 @@ export default function LinkTradeModal({ linkModalTrade, closeLinkModal, linkSea
                         className="mb-2 flex cursor-pointer items-center justify-between rounded-lg border border-border px-3 py-2.5 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     >
                         <div>
-                            <div className="text-[14.5px] font-semibold text-foreground">{t.invoice_number || 'No Invoice'}</div>
+                            <div className="text-sm font-semibold text-foreground">{t.invoice_number || 'No Invoice'}</div>
                             <div className="text-xs text-muted-foreground">{t.from_company_label} → {t.to_company_label}</div>
                         </div>
                         <div className="text-right">

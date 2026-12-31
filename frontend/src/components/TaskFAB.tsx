@@ -36,7 +36,7 @@ export default function TaskFAB({ bottomOffset = 110 }) {
                         ? "var(--elevation-3)"
                         : "var(--elevation-2)",
                     zIndex: 1040,
-                    fontSize: "0.9rem",
+                    fontSize: "14px",
                     fontWeight: 500,
                     cursor: "pointer",
                     display: "inline-flex",

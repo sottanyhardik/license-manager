@@ -7,8 +7,8 @@ export default function ConditionBadge({ type, size = "sm" }) {
         bg: "#E5E7EB", color: "#374151", label: type,
     };
     const sizeClasses = size === "xs"
-        ? "px-1.5 py-0.5 text-[0.6rem]"
-        : "px-2 py-1 text-[0.65rem]";
+        ? "px-1.5 py-0.5 text-xs"
+        : "px-2 py-1 text-xs";
     return (
         <span
             className={cn(

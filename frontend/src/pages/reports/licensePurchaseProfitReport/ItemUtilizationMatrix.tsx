@@ -67,7 +67,7 @@ export default function ItemUtilizationMatrix({ headers, rows, totals, staticTot
         return (
             <Card>
                 <div className="border-b border-border px-4 py-3">
-                    <h5 className="mb-0 text-[14px] font-semibold">Item Utilization Matrix</h5>
+                    <h5 className="mb-0 text-sm font-semibold">Item Utilization Matrix</h5>
                 </div>
                 <CardContent className="py-10 text-center text-muted-foreground">
                     No import items to display
@@ -79,7 +79,7 @@ export default function ItemUtilizationMatrix({ headers, rows, totals, staticTot
     return (
         <Card className="mt-6">
             <div className="border-b border-border px-4 py-3">
-                <h5 className="mb-0 text-[14px] font-semibold">Item Utilization Matrix</h5>
+                <h5 className="mb-0 text-sm font-semibold">Item Utilization Matrix</h5>
             </div>
             <CardContent className="p-0">
                 <div className="max-h-[70vh] w-full overflow-auto">
@@ -112,9 +112,9 @@ export default function ItemUtilizationMatrix({ headers, rows, totals, staticTot
                             <tr>
                                 {headers.map((header) => (
                                     <Fragment key={header}>
-                                        <th scope="col" className="border-l-2 border-border bg-muted px-3 py-1.5 text-right text-[11px] font-semibold text-muted-foreground">Qty</th>
-                                        <th scope="col" className="bg-muted px-3 py-1.5 text-right text-[11px] font-semibold text-muted-foreground">CIF $</th>
-                                        <th scope="col" className="bg-muted px-3 py-1.5 text-right text-[11px] font-semibold text-muted-foreground">Bill ₹</th>
+                                        <th scope="col" className="border-l-2 border-border bg-muted px-3 py-1.5 text-right text-xs font-semibold text-muted-foreground">Qty</th>
+                                        <th scope="col" className="bg-muted px-3 py-1.5 text-right text-xs font-semibold text-muted-foreground">CIF $</th>
+                                        <th scope="col" className="bg-muted px-3 py-1.5 text-right text-xs font-semibold text-muted-foreground">Bill ₹</th>
                                     </Fragment>
                                 ))}
                             </tr>

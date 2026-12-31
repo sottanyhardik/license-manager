@@ -351,7 +351,7 @@ export default function ItemReportTable({
                                                 <td rowSpan={rowSpan} style={{
                                                     verticalAlign: 'middle',
                                                     backgroundColor: 'var(--tb-sunken)',
-                                                    fontSize: 13.5,
+                                                    fontSize: 14,
                                                     lineHeight: '1.4'
                                                 }}>
                                                     {firstItem.latest_transfer ? (

@@ -109,7 +109,7 @@ const ACTION_PILL_BASE = {
     justifyContent: 'flex-start',
     gap: 5,
     width: '100%',
-    fontSize: 11,
+    fontSize: 12,
     fontWeight: 600,
     lineHeight: 1.3,
     padding: '3px 8px',
@@ -189,7 +189,7 @@ function PurchaseStatusBadge({ code, label }) {
                 backgroundColor: s.bg,
                 color: s.color,
                 fontWeight: 600,
-                fontSize: 11,
+                fontSize: 12,
                 padding: '1px 6px',
                 borderRadius: 'var(--tb-r-sm)',
                 lineHeight: 1.4,
@@ -256,7 +256,7 @@ function FioriSummary({ summary, groups, grandTotal, showCards = true, showGrand
         ['Final Balance CIF', summary?.final_balance_cif, 2, 'text-green-700'], ['Coverage %', summary?.planning_coverage_percent, 2, 'text-green-700'],
     ];
     const Section = ({ title, group, strong = false }: { title: string; group: any; strong?: boolean }) => <Card className={cn("mt-4 rounded-md shadow-none", strong && "border-2 border-primary")}><CardHeader className={cn("border-b py-3", strong ? "bg-primary text-primary-foreground" : "bg-muted/40")}><div><h2 className="text-base font-semibold">{title}</h2><p className="text-xs opacity-80">{group?.license_count ?? 0} Licences · canonical item and SION reconciliation</p></div></CardHeader>{group?.c969_entitlement ? <C969GroupSummary group={group} /> : <ItemSummaryTable group={group} />}</Card>;
-    return <>{showCards && <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">{cards.map(([label, value, digits, color]) => <Card key={String(label)} className="rounded-md shadow-none"><CardContent className="p-3"><div className="text-[11px] font-medium text-muted-foreground">{label}</div><div className={cn('mt-1 text-sm font-bold tabular-nums', color as string)}>{pivotNumber(value, digits as number)}</div></CardContent></Card>)}</div>}{groups.map(group => <Section key={`${group.notification_number}:${group.purchase_status?.name}`} title={`Item Summary — Notification ${group.notification_number} · ${group.purchase_status?.name || 'UNASSIGNED'}`} group={group} />)}{showGrandTotal && grandTotal && <Section title={TOTAL_SUMMARY_TITLE} group={grandTotal} strong />}</>;
+    return <>{showCards && <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8">{cards.map(([label, value, digits, color]) => <Card key={String(label)} className="rounded-md shadow-none"><CardContent className="p-3"><div className="text-xs font-medium text-muted-foreground">{label}</div><div className={cn('mt-1 text-sm font-bold tabular-nums', color as string)}>{pivotNumber(value, digits as number)}</div></CardContent></Card>)}</div>}{groups.map(group => <Section key={`${group.notification_number}:${group.purchase_status?.name}`} title={`Item Summary — Notification ${group.notification_number} · ${group.purchase_status?.name || 'UNASSIGNED'}`} group={group} />)}{showGrandTotal && grandTotal && <Section title={TOTAL_SUMMARY_TITLE} group={grandTotal} strong />}</>;
 }
 
 function NotificationLicenseSummary({ group }: { group: any }) {
@@ -266,7 +266,7 @@ function NotificationLicenseSummary({ group }: { group: any }) {
         ['Planned CIF', group?.totals?.planned_cif, 2], ['Balance CIF', group?.totals?.balance_cif, 2],
         ['Licences with issues', group?.issue_license_count, 0],
     ];
-    return <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-7">{cards.map(([label, value, digits]) => <Card key={String(label)} className="rounded-md shadow-none"><CardContent className="p-3"><div className="text-[11px] font-medium text-muted-foreground">{label}</div><div className="mt-1 text-sm font-bold tabular-nums">{pivotNumber(value, digits as number)}</div></CardContent></Card>)}</div>;
+    return <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-7">{cards.map(([label, value, digits]) => <Card key={String(label)} className="rounded-md shadow-none"><CardContent className="p-3"><div className="text-xs font-medium text-muted-foreground">{label}</div><div className="mt-1 text-sm font-bold tabular-nums">{pivotNumber(value, digits as number)}</div></CardContent></Card>)}</div>;
 }
 
 /** Backend-owned canonical pivot DTO.  This component formats only. */
@@ -318,7 +318,7 @@ function CanonicalPivot({ groups, onCondition, onTransfer, onReplan, onIssue, se
                             return <td key={`${item.key}-${key}`} className={cn('border p-2', ['total_qty','allotted_qty','allotted_cif','debited_qty','boe_used_cif','billed_qty','billed_cif','balance_qty','unit_price','restriction_value','plan_qty','planned_cif'].includes(key) && 'text-right', (key === 'debited_qty' || key === 'boe_used_cif') && 'text-orange-700', key === 'allotted_cif' && 'text-blue-700', (key === 'billed_qty' || key === 'billed_cif') && 'text-purple-700', key === 'balance_qty' && 'text-green-700')} style={bg}>{display}</td>;
                         });
                     });
-                    return <tr key={license.license_id} className={cn('align-middle hover:bg-muted/40', license.issue_count && 'border-l-4 border-l-red-600')}><td className="sticky left-0 z-10 border bg-background p-2 text-right">{index + 1}</td><td className="dfia-sticky-cell sticky z-20 border bg-background p-2" style={{left: 58, pointerEvents: 'auto'}}><Link to={`/licenses/${license.license_id}/overview`} className="font-semibold text-primary underline hover:text-primary/80 focus-visible:outline focus-visible:outline-2">{license.license_number}</Link>{license.highest_issue && <Badge variant="destructive" className="ml-1 text-[10px]">{license.highest_issue.replace('_', ' ')}</Badge>}<div className="mt-1 flex flex-col gap-1 text-[11px]">{license.condition_available ? <button type="button" onClick={(event) => { event.stopPropagation(); onCondition(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-warning-text)', backgroundColor: 'var(--tb-warning-soft)', border: '1px solid var(--tb-warning-border, #FAC9A8)'}}><FileText className="size-3.5" aria-hidden="true" />Condition</button> : <button type="button" disabled title="No condition sheet is available" style={{...ACTION_PILL_BASE, opacity: .5}}>Condition</button>}{license.transfer_available ? <button type="button" onClick={(event) => { event.stopPropagation(); onTransfer(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-info-text)', backgroundColor: 'var(--tb-info-soft)', border: '1px solid var(--tb-info-border, #BBD4ED)'}}><ArrowLeftRight className="size-3.5" aria-hidden="true" />Transfer</button> : <button type="button" disabled title="No transfer status is available" style={{...ACTION_PILL_BASE, opacity: .5}}>Transfer</button>}<button type="button" onClick={(event) => { event.stopPropagation(); onReplan(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-brand-active)', backgroundColor: 'var(--tb-brand-50)', border: '1px solid var(--tb-brand-100)'}}><Target className="size-3.5" aria-hidden="true" />Re Plan me</button></div></td><td className="border p-2 whitespace-nowrap">{license.expiry_date || '—'}</td><td className="border p-2 min-w-48 whitespace-normal">{license.exporter || '—'}</td>{['total_cif','debited_cif','allotted_cif','planned_cif','balance_cif'].map(key => <td key={key} className={cn('border p-2 text-right whitespace-nowrap', key === 'debited_cif' && 'text-orange-700', key === 'allotted_cif' && 'text-blue-700', key === 'balance_cif' && 'text-green-700')}>{pivotNumber(license[key], 2)}</td>)}<td className="border p-2 text-center">{license.issue_count ? <button type="button" onClick={() => onIssue(license)}><Badge variant="destructive">{license.issue_count} Issues</Badge></button> : <Badge variant="secondary" className="text-green-700">OK</Badge>}</td>{pivotCells}</tr>;
+                    return <tr key={license.license_id} className={cn('align-middle hover:bg-muted/40', license.issue_count && 'border-l-4 border-l-red-600')}><td className="sticky left-0 z-10 border bg-background p-2 text-right">{index + 1}</td><td className="dfia-sticky-cell sticky z-20 border bg-background p-2" style={{left: 58, pointerEvents: 'auto'}}><Link to={`/licenses/${license.license_id}/overview`} className="font-semibold text-primary underline hover:text-primary/80 focus-visible:outline focus-visible:outline-2">{license.license_number}</Link>{license.highest_issue && <Badge variant="destructive" className="ml-1 text-xs">{license.highest_issue.replace('_', ' ')}</Badge>}<div className="mt-1 flex flex-col gap-1 text-xs">{license.condition_available ? <button type="button" onClick={(event) => { event.stopPropagation(); onCondition(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-warning-text)', backgroundColor: 'var(--tb-warning-soft)', border: '1px solid var(--tb-warning-border, #FAC9A8)'}}><FileText className="size-3.5" aria-hidden="true" />Condition</button> : <button type="button" disabled title="No condition sheet is available" style={{...ACTION_PILL_BASE, opacity: .5}}>Condition</button>}{license.transfer_available ? <button type="button" onClick={(event) => { event.stopPropagation(); onTransfer(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-info-text)', backgroundColor: 'var(--tb-info-soft)', border: '1px solid var(--tb-info-border, #BBD4ED)'}}><ArrowLeftRight className="size-3.5" aria-hidden="true" />Transfer</button> : <button type="button" disabled title="No transfer status is available" style={{...ACTION_PILL_BASE, opacity: .5}}>Transfer</button>}<button type="button" onClick={(event) => { event.stopPropagation(); onReplan(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-brand-active)', backgroundColor: 'var(--tb-brand-50)', border: '1px solid var(--tb-brand-100)'}}><Target className="size-3.5" aria-hidden="true" />Re Plan me</button></div></td><td className="border p-2 whitespace-nowrap">{license.expiry_date || '—'}</td><td className="border p-2 min-w-48 whitespace-normal">{license.exporter || '—'}</td>{['total_cif','debited_cif','allotted_cif','planned_cif','balance_cif'].map(key => <td key={key} className={cn('border p-2 text-right whitespace-nowrap', key === 'debited_cif' && 'text-orange-700', key === 'allotted_cif' && 'text-blue-700', key === 'balance_cif' && 'text-green-700')}>{pivotNumber(license[key], 2)}</td>)}<td className="border p-2 text-center">{license.issue_count ? <button type="button" onClick={() => onIssue(license)}><Badge variant="destructive">{license.issue_count} Issues</Badge></button> : <Badge variant="secondary" className="text-green-700">OK</Badge>}</td>{pivotCells}</tr>;
                 })}<tr className="border-t-4 border-double border-slate-400 bg-slate-200 font-bold"><td className="sticky left-0 z-10 border bg-slate-200 p-2 text-right" colSpan={2}>TOTAL — {group.license_count} LICENCES</td><td className="border bg-slate-200 p-2">—</td><td className="border bg-slate-200 p-2">—</td>{['total_cif','debited_cif','allotted_cif','planned_cif','balance_cif'].map(key => <td key={key} className="border bg-slate-200 p-2 text-right whitespace-nowrap">{pivotNumber(group.totals?.[key], 2)}</td>)}<td className="border bg-slate-200 p-2">{group.issue_license_count || 'OK'}</td><PivotTotalCells group={group} /></tr></tbody></table></div></CardContent>
         </Card> : null})}
     </div>;
@@ -807,7 +807,7 @@ export default function ItemPivotReport() {
                             </div>
                             <div>
                                 <p className="text-sm font-bold text-foreground sm:text-base">Select a Norm to View Report</p>
-                                <p className="mt-0.5 text-xs text-muted-foreground sm:mt-1 sm:text-[12.5px]">Click any norm card above to load license data for that SION norm class</p>
+                                <p className="mt-0.5 text-xs text-muted-foreground sm:mt-1 sm:text-xs">Click any norm card above to load license data for that SION norm class</p>
                             </div>
                             {availableNorms.length > 0 && (
                                 <div className="flex flex-wrap justify-center gap-1.5 mt-1">
@@ -819,7 +819,7 @@ export default function ItemPivotReport() {
                                             {n.norm_class || n}
                                         </button>
                                     ))}
-                                    {availableNorms.length > 5 && <span className="self-center text-[10px] text-muted-foreground sm:text-[11px]">+{availableNorms.length - 5} more</span>}
+                                    {availableNorms.length > 5 && <span className="self-center text-xs text-muted-foreground sm:text-xs">+{availableNorms.length - 5} more</span>}
                                 </div>
                             )}
                         </div>
@@ -833,7 +833,7 @@ export default function ItemPivotReport() {
                             </div>
                             <div>
                                 <p className="text-sm font-semibold text-foreground sm:text-base">Loading {activeNormTab} Report…</p>
-                                <p className="mt-0.5 text-xs text-muted-foreground sm:text-[12.5px]">Fetching license data for this norm</p>
+                                <p className="mt-0.5 text-xs text-muted-foreground sm:text-xs">Fetching license data for this norm</p>
                             </div>
                         </div>
                     )}
@@ -844,7 +844,7 @@ export default function ItemPivotReport() {
                             <Inbox className="size-8 opacity-20 sm:size-9 md:size-10" aria-hidden="true" />
                             <div>
                                 <p className="text-sm font-semibold text-foreground sm:text-base">No licenses found for <span className="text-primary">{activeNormTab}</span></p>
-                                <p className="mt-0.5 text-xs text-muted-foreground sm:text-[12.5px]">Try adjusting your filters — e.g. increase minimum balance or change purchase status.</p>
+                                <p className="mt-0.5 text-xs text-muted-foreground sm:text-xs">Try adjusting your filters — e.g. increase minimum balance or change purchase status.</p>
                             </div>
                             {hasActiveFilters && (
                                 <Button variant="outline" size="sm" onClick={handleClearFilters}>
@@ -1043,55 +1043,55 @@ export default function ItemPivotReport() {
                                                         {/* DFIA Dt / Notif No spacers temporarily hidden */}
                                                         {groupItems.map(item => (
                                                             <React.Fragment key={`${item.id}-headers`}>
-                                                                <th scope="col" style={{minWidth: '90px', fontSize: 13.5}}>HSN
+                                                                <th scope="col" style={{minWidth: '90px', fontSize: 14}}>HSN
                                                                     Code
                                                                 </th>
                                                                 <th scope="col" style={{
                                                                     minWidth: '150px',
-                                                                    fontSize: 13.5
+                                                                    fontSize: 14
                                                                 }}>Description
                                                                 </th>
                                                                 <th scope="col" className="text-right" style={{
                                                                     minWidth: '90px',
-                                                                    fontSize: 13.5
+                                                                    fontSize: 14
                                                                 }}>Total QTY
                                                                 </th>
                                                                 <th scope="col" className="text-right" style={{
                                                                     minWidth: '100px',
-                                                                    fontSize: 13.5
+                                                                    fontSize: 14
                                                                 }}>Allotted QTY
                                                                 </th>
                                                                 <th scope="col" className="text-right" style={{
                                                                     minWidth: '100px',
-                                                                    fontSize: 13.5
+                                                                    fontSize: 14
                                                                 }}>Debited QTY
                                                                 </th>
                                                                 <th scope="col" className="text-right" style={{
                                                                     minWidth: '110px',
-                                                                    fontSize: 13.5
+                                                                    fontSize: 14
                                                                 }}>Balance QTY
                                                                 </th>
                                                                 {item.has_restriction && (
                                                                     <>
                                                                         <th scope="col" className="text-center" style={{
                                                                             minWidth: '90px',
-                                                                            fontSize: 13.5
+                                                                            fontSize: 14
                                                                         }}>Restriction %
                                                                         </th>
                                                                         <th scope="col" className="text-right" style={{
                                                                             minWidth: '120px',
-                                                                            fontSize: 13.5
+                                                                            fontSize: 14
                                                                         }}>Restriction Val
                                                                         </th>
                                                                     </>
                                                                 )}
                                                                 {/* Manual plan when present, else norm unit price / planned CIF */}
-                                                                <th scope="col" className="text-right" style={{ minWidth: '110px', fontSize: 13.5 }}>Plan Qty</th>
-                                                                <th scope="col" className="text-right" style={{ minWidth: '110px', fontSize: 13.5 }}>Remaining CIF</th>
+                                                                <th scope="col" className="text-right" style={{ minWidth: '110px', fontSize: 14 }}>Plan Qty</th>
+                                                                <th scope="col" className="text-right" style={{ minWidth: '110px', fontSize: 14 }}>Remaining CIF</th>
                                                                 {item.name === 'RUTILE - A3627' && (
                                                                     <th scope="col" className="text-right" style={{
                                                                         minWidth: '100px',
-                                                                        fontSize: 13.5
+                                                                        fontSize: 14
                                                                     }}>Unit Price (RUTILE)
                                                                     </th>
                                                                 )}
@@ -1775,7 +1775,7 @@ export default function ItemPivotReport() {
                             </DialogTitle>
                         </DialogHeader>
                         <div className="max-h-[65vh] overflow-y-auto">
-                            <pre className="m-0 whitespace-pre-wrap break-words font-[inherit] text-[14.5px] text-foreground">
+                            <pre className="m-0 whitespace-pre-wrap break-words font-[inherit] text-sm text-foreground">
                                 {conditionModal.content}
                             </pre>
                         </div>
@@ -1796,7 +1796,7 @@ export default function ItemPivotReport() {
                             </DialogTitle>
                         </DialogHeader>
                         <div className="max-h-[65vh] overflow-y-auto">
-                            <pre className="m-0 whitespace-pre-wrap break-words font-[inherit] text-[14.5px] text-foreground">
+                            <pre className="m-0 whitespace-pre-wrap break-words font-[inherit] text-sm text-foreground">
                                 {transferModal.content}
                             </pre>
                         </div>
@@ -1826,7 +1826,7 @@ export default function ItemPivotReport() {
                             </DialogTitle>
                         </DialogHeader>
                         <div className="max-h-[65vh] overflow-y-auto">
-                            <pre className="m-0 whitespace-pre-wrap break-words font-[inherit] text-[14.5px] text-foreground">
+                            <pre className="m-0 whitespace-pre-wrap break-words font-[inherit] text-sm text-foreground">
                                 {noteModal.content}
                             </pre>
                         </div>

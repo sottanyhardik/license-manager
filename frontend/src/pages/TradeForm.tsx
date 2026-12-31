@@ -1,3 +1,4 @@
+import PageHeader from "@/components/PageHeader";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -838,15 +839,11 @@ export default function TradeForm() {
     };
 
     return (
-        <main className="trade-form-page min-h-screen bg-background" aria-labelledby="trade-form-title">
-            {/* Compact Header */}
-            <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/70 bg-card/70 px-4 py-3 shadow-sm backdrop-blur-sm">
-                <div>
-                    <h1 id="trade-form-title" className="mb-0 flex items-center gap-1.5 text-base font-bold text-foreground">
-                        <ArrowLeftRight className="size-4" aria-hidden="true" />
-                        {isEdit ? 'Edit Trade' : 'New Trade'}
-                    </h1>
-                    <small className="text-muted-foreground flex items-center gap-1.5">
+        <main className="trade-form-page min-h-screen bg-background" >
+            <PageHeader
+                pretitle="Trades"
+                title={<span className="flex items-center gap-2"><ArrowLeftRight className="size-5" aria-hidden="true" />{isEdit ? 'Edit Trade' : 'New Trade'}</span>}
+                description={<span className="flex items-center gap-1.5">
                         {isEdit ? 'Update trade details' : 'Create a new trade transaction'}
                         {formData.direction && (() => {
                             const m = directionMeta[formData.direction];
@@ -858,9 +855,8 @@ export default function TradeForm() {
                                 </span>
                             );
                         })()}
-                    </small>
-                </div>
-                <div className="flex gap-2">
+                    </span>}
+                actions={<>
                     {isEdit && (
                         <button type="button" className="flex items-center gap-1.5 rounded border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground cursor-pointer hover:bg-muted"
                             onClick={() => setShowTransferLetterModal(true)}>
@@ -871,8 +867,8 @@ export default function TradeForm() {
                         onClick={() => navigateToList(navigate, 'trades', { preserveFilters: true })}>
                         <ArrowLeft className="size-4" aria-hidden="true" />Back to Trades
                     </button>
-                </div>
-            </div>
+                </>}
+            />
 
             {error && (
                 <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 mb-3">
@@ -1255,7 +1251,7 @@ export default function TradeForm() {
                                                     color: active ? 'var(--tb-brand)' : 'var(--tb-text-secondary)',
                                                     borderRadius: 'var(--tb-r-md)', padding: '8px 18px',
                                                     fontWeight: active ? '600' : '500',
-                                                    fontSize: '0.83rem', cursor: 'pointer', transition: 'all 0.15s',
+                                                    fontSize: '14px', cursor: 'pointer', transition: 'all 0.15s',
                                                 }}>
                                                 <Icon className="size-3.5" aria-hidden="true" />{m.label}
                                             </button>
@@ -1283,7 +1279,7 @@ export default function TradeForm() {
                                 </button>
                             </div>
                             <div className="p-0 overflow-x-auto">
-                    <table className="w-full text-[0.83rem]" style={{ borderCollapse: 'collapse' }}>
+                    <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
                         <thead className="bg-muted/40 border-b-2 border-border">
                             <tr>
                                 <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "3%" }}>#</th>
@@ -1480,7 +1476,7 @@ export default function TradeForm() {
                             </div>
                             <div className="p-0 overflow-x-auto">
                         <div>
-                            <table className="w-full text-[0.83rem]" style={{ borderCollapse: 'collapse' }}>
+                            <table className="w-full text-sm" style={{ borderCollapse: 'collapse' }}>
                                 <thead className="bg-muted/40 border-b-2 border-border">
                                     <tr>
                                         <th scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "5%" }}>#</th>

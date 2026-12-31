@@ -28,12 +28,12 @@ export default function NormCardGrid({ availableNorms, activeNormTab, setActiveN
                         <Tag className="size-4 text-primary" aria-hidden="true" />
                         <span className="text-sm font-bold tracking-tight text-foreground">Available Norms</span>
                         {normCards.length > 0 && (
-                            <span className="rounded-full bg-primary/5 px-2 py-0.5 text-[10px] font-bold text-primary">
+                            <span className="rounded-full bg-primary/5 px-2 py-0.5 text-xs font-bold text-primary">
                                 {normCards.length}
                             </span>
                         )}
                     </div>
-                    <span className="flex items-center gap-1 text-[10px] text-muted-foreground sm:text-[11px]">
+                    <span className="flex items-center gap-1 text-xs text-muted-foreground sm:text-xs">
                         <RefreshCw className="size-3" aria-hidden="true" />E1, E5, E126, E132 are conversion norms
                     </span>
                 </div>
@@ -77,7 +77,7 @@ export default function NormCardGrid({ availableNorms, activeNormTab, setActiveN
                                     >
                                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%' }}>
                                             <span style={{
-                                                fontSize: 18, fontWeight: '800', letterSpacing: 0, lineHeight: 1,
+                                                fontSize: 20, fontWeight: '800', letterSpacing: 0, lineHeight: 1,
                                                 color: isActive ? '#fff' : softText,
                                             }}>{normClass}</span>
                                             {loading && isActive && (
@@ -89,7 +89,7 @@ export default function NormCardGrid({ availableNorms, activeNormTab, setActiveN
                                         </div>
                                         {description && (
                                             <span style={{
-                                                fontSize: 10.5, lineHeight: '1.3', marginTop: 3,
+                                                fontSize: 12, lineHeight: '1.3', marginTop: 3,
                                                 color: isActive ? 'rgba(255,255,255,0.85)' : 'var(--tb-text-secondary)',
                                                 overflow: 'hidden', display: '-webkit-box',
                                                 WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',

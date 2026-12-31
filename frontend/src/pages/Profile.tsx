@@ -75,7 +75,7 @@ export default function Profile() {
         : user.username;
 
     const ReadField = ({ value }: { value: string | null | undefined }) => (
-        <div className={`flex h-9 items-center rounded-md border border-input bg-muted px-3 text-sm ${value ? "text-foreground" : "text-muted-foreground/60"}`}>
+        <div className={`flex h-9 items-center rounded-md border border-input bg-muted px-3 text-sm ${value ? "text-foreground" : "text-muted-foreground"}`}>
             {value || "Not set"}
         </div>
     );
@@ -129,7 +129,7 @@ export default function Profile() {
                 <Card>
                     <CardContent className="flex flex-col items-center p-5 text-center">
                         <div
-                            className="mb-3.5 flex size-16 items-center justify-center rounded-full border border-primary/20 bg-primary text-xl font-bold tracking-tight text-primary-foreground shadow-sm"
+                            className="mb-3.5 flex size-16 items-center justify-center rounded-full border border-primary/20 bg-primary text-lg font-bold tracking-tight text-primary-foreground shadow-sm"
                             aria-hidden="true"
                         >
                             {initials}

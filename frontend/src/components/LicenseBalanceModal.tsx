@@ -376,7 +376,7 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                     className="flex shrink-0 items-center justify-between px-6 py-4 text-white"
                     style={{ background: 'linear-gradient(135deg, var(--tb-brand), var(--tb-brand-hover))' }}
                 >
-                    <h5 className="flex items-center gap-2 text-[1.15rem] font-semibold tracking-tight text-white">
+                    <h5 className="flex items-center gap-2 text-lg font-semibold tracking-tight text-white">
                         <FileText className="size-5" />
                         License Balance Report{licenseData ? ` — ${licenseData.license_number}` : ''}
                     </h5>
@@ -913,7 +913,7 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                                                             control: (base) => ({
                                                                                 ...base,
                                                                                 minHeight: '32px',
-                                                                                fontSize: 12.5,
+                                                                                fontSize: 12,
                                                                                 minWidth: '110px',
                                                                             }),
                                                                             valueContainer: (base) => ({
@@ -930,7 +930,7 @@ export default function LicenseBalanceModal({ show, onHide, licenseId }) {
                                                                             }),
                                                                             menu: (base) => ({
                                                                                 ...base,
-                                                                                fontSize: 12.5,
+                                                                                fontSize: 12,
                                                                             }),
                                                                         }}
                                                                     />

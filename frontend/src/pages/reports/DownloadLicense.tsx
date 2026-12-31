@@ -139,7 +139,7 @@ export default function DownloadLicense() {
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="flex flex-col pt-5">
-                        <p className="mb-3 text-[13px] text-muted-foreground">
+                        <p className="mb-3 text-sm text-muted-foreground">
                             Enter DFIA license numbers separated by commas or new lines. Each license gets its own sheet.
                         </p>
                         <div className="mb-3 flex-1">
@@ -156,7 +156,7 @@ export default function DownloadLicense() {
                                 aria-describedby={bulkHelpId}
                                 onChange={(e) => setBulkInput(e.target.value)}
                             />
-                            <p id={bulkHelpId} className="mt-1.5 text-[11.5px] text-muted-foreground">
+                            <p id={bulkHelpId} className="mt-1.5 text-xs text-muted-foreground">
                                 Comma- or newline-separated. Each license = one sheet named after the license number.
                             </p>
                         </div>
@@ -176,12 +176,12 @@ export default function DownloadLicense() {
                         </CardTitle>
                     </CardHeader>
                     <CardContent className="flex flex-col pt-5">
-                        <p className="mb-3 text-[13px] text-muted-foreground">
+                        <p className="mb-3 text-sm text-muted-foreground">
                             Export all active or expiring licenses filtered by date range.
                         </p>
 
                         <div className="mb-3">
-                            <div className="mb-1.5 text-[13px] font-medium">License Status</div>
+                            <div className="mb-1.5 text-sm font-medium">License Status</div>
                             <div className="flex flex-wrap gap-2" role="group" aria-label="License status">
                                 {STATUS_OPTIONS.map(({ value, label, Icon, tone }) => {
                                     const active = licenseStatus === value;
@@ -191,7 +191,7 @@ export default function DownloadLicense() {
                                             type="button"
                                             aria-pressed={active}
                                             onClick={() => setLicenseStatus(value)}
-                                            className={`flex flex-1 min-w-[140px] items-center gap-2 rounded-md border px-3 py-2 text-[13px] font-medium transition-colors cursor-pointer ${
+                                            className={`flex flex-1 min-w-[140px] items-center gap-2 rounded-md border px-3 py-2 text-sm font-medium transition-colors cursor-pointer ${
                                                 active
                                                     ? tone === "success"
                                                         ? "border-success/40 bg-success/10 text-success"
@@ -220,7 +220,7 @@ export default function DownloadLicense() {
                                 aria-describedby={daysHelpId}
                                 onChange={(e) => setDays(normalizeDownloadDays(e.target.value))}
                             />
-                            <p id={daysHelpId} className="mt-1.5 text-[11.5px] text-muted-foreground">
+                            <p id={daysHelpId} className="mt-1.5 text-xs text-muted-foreground">
                                 {licenseStatus === "expiring"
                                     ? `Licenses expiring within the next ${days} days`
                                     : `Active licenses expiring from ${days} days ago onward`}
@@ -257,7 +257,7 @@ export default function DownloadLicense() {
                         </div>
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
                             {EXCEL_INCLUDES.map((f, i) => (
-                                <div key={i} className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
+                                <div key={i} className="flex items-center gap-1.5 text-sm text-muted-foreground">
                                     <CheckCircle2 className="size-4 shrink-0 text-success" />
                                     {f}
                                 </div>

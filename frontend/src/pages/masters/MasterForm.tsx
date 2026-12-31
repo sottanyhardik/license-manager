@@ -1,3 +1,4 @@
+import PageHeader from "@/components/PageHeader";
 import { useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
@@ -707,11 +708,10 @@ export default function MasterForm({
 
     return (
         <div className={cn("min-h-screen bg-background", isLicenseForm && "license-form-workspace")}>
-            {/* Compact Header */}
-            <div className={cn("mb-6 flex items-center justify-between gap-4", isLicenseForm && "sticky top-0 z-20 -mx-1 border-b border-border/70 bg-background/95 px-1 py-3 backdrop-blur supports-[backdrop-filter]:bg-background/90")}>
-                <div className="flex-1">
-                    <h2 className="mb-1 flex items-center gap-2 font-semibold text-base text-foreground leading-snug">
-                        <EntityIcon className="size-5 shrink-0" style={{ color: entityColor }} aria-hidden="true" />
+            <PageHeader
+                className="mb-6"
+                pretitle={entityTitle}
+                title={<span className="flex items-center gap-2"><EntityIcon className="size-5 shrink-0" style={{ color: entityColor }} aria-hidden="true" />
                         <span>{isEdit ? 'Edit' : 'New'} {entityTitle}</span>
                         {/* Clickable BOE number → opens saved BOE copy PDF */}
                         {entityName === 'bill-of-entries' && isEdit && formData.bill_of_entry_number && (() => {
@@ -733,11 +733,10 @@ export default function MasterForm({
                                     {formData.bill_of_entry_number}
                                 </span>
                             );
-                        })()}
-                    </h2>
-                    <p className="text-xs text-muted-foreground">{isEdit ? 'Update existing record' : 'Create a new record'}</p>
-                </div>
-                <Button
+                        })()}</span>}
+                description={isEdit ? 'Update existing record' : 'Create a new record'}
+                actions={
+                    <Button
                     type="button"
                     variant="outline"
                     size="sm"
@@ -750,7 +749,8 @@ export default function MasterForm({
                     <ArrowLeft className="size-4" aria-hidden="true" />
                     <span>Back</span>
                 </Button>
-            </div>
+                }
+            />
 
             <div className={cn("overflow-hidden rounded-lg border border-border bg-card shadow-0", isLicenseForm && "border-border/70 shadow-0")}>
                 <div className={cn("border-b border-border/70 px-6 py-4", isLicenseForm && "px-4 py-3 sm:px-6")}>
@@ -805,13 +805,13 @@ export default function MasterForm({
                                             {pdfUrl ? (
                                                 <a
                                                     onClick={() => openDocument(pdfUrl)}
-                                                    className="inline-flex cursor-pointer items-center gap-1 text-[12.5px] text-primary hover:underline"
+                                                    className="inline-flex cursor-pointer items-center gap-1 text-xs text-primary hover:underline"
                                                 >
                                                     <ExternalLink className="size-4" aria-hidden="true" />
                                                     View saved BOE PDF
                                                 </a>
                                             ) : (
-                                                <span className="text-[12.5px] text-muted-foreground/60">No PDF saved yet</span>
+                                                <span className="text-xs text-muted-foreground/60">No PDF saved yet</span>
                                             )}
                                         </div>
                                     </div>
@@ -1006,7 +1006,7 @@ export default function MasterForm({
                                                                 aria-selected={isActive}
                                                                 type="button"
                                                                 className={cn(
-                                                                    "flex cursor-pointer items-center gap-2 rounded-t-md border border-b-0 px-4 py-2 text-[0.83rem] font-medium transition-colors",
+                                                                    "flex cursor-pointer items-center gap-2 rounded-t-md border border-b-0 px-4 py-2 text-sm font-medium transition-colors",
                                                                     isActive
                                                                         ? 'border-border bg-card'
                                                                         : 'border-transparent text-muted-foreground hover:text-foreground'
@@ -1018,7 +1018,7 @@ export default function MasterForm({
                                                                 {label}
                                                                 {count > 0 && (
                                                                     <span
-                                                                        className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium", isActive ? 'text-white' : 'bg-muted text-muted-foreground')}
+                                                                        className={cn("inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium", isActive ? 'text-white' : 'bg-muted text-muted-foreground')}
                                                                         style={isActive ? { backgroundColor: entityColor } : undefined}
                                                                     >
                                                                         {count}

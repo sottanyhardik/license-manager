@@ -15,8 +15,8 @@ function InvoiceTable({ title, rows }: { title: string; rows: InvoiceLedgerRow[]
         <div>
             <h3 className="mb-2 text-sm font-semibold text-foreground">{title}</h3>
             <div className="max-h-[calc(100vh-18rem)] overflow-auto rounded-lg border border-border/70 bg-card">
-                <table className="w-full min-w-[760px] text-[13px]">
-                    <thead className="sticky top-0 z-[1] bg-muted/95 text-[10.5px] uppercase tracking-wide text-muted-foreground backdrop-blur">
+                <table className="w-full min-w-[760px] text-sm">
+                    <thead className="sticky top-0 z-[1] bg-muted/95 text-xs uppercase tracking-wide text-muted-foreground backdrop-blur">
                         <tr>
                             <th scope="col" className="px-3 py-2 text-left font-semibold">Invoice Number</th>
                             <th scope="col" className="px-3 py-2 text-left font-semibold">Invoice Date</th>

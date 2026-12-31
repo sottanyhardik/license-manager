@@ -36,17 +36,17 @@ export default function PageHeader({
             {/* Left: Breadcrumb + title + description */}
             <div className="min-w-0 flex-1">
                 {pretitle && (
-                    <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    <div className="mb-1 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                         {pretitle}
                     </div>
                 )}
                 {title && (
-                    <h1 className="text-2xl font-bold leading-tight tracking-tight text-foreground sm:text-[1.625rem] lg:text-3xl">
+                    <h1 className="text-lg font-semibold text-foreground">
                         {title}
                     </h1>
                 )}
                 {description && (
-                    <div className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                    <div className="mt-1 text-sm text-muted-foreground">
                         {description}
                     </div>
                 )}

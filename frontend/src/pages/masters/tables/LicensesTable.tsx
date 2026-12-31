@@ -1147,7 +1147,7 @@ const LicenseRow = memo(function LicenseRow({
                         onKeyDown={(e) => e.key === "Enter" && handleOpenMergedPdf(e as unknown as React.MouseEvent)}
                         aria-label={`View documents for license ${item.license_number}`}
                         className={cn(
-                            "font-mono text-[17px] font-bold tracking-tight",
+                            "font-mono text-base font-bold tracking-tight",
                             "underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:rounded",
                             (item.has_tl || item.has_copy)
                                 ? "cursor-pointer text-primary hover:underline focus-visible:underline"
@@ -1224,7 +1224,7 @@ const LicenseRow = memo(function LicenseRow({
                             <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                 Balance CIF
                             </div>
-                            <div className="mt-0.5 text-[22px] font-bold tabular-nums leading-none text-foreground">
+                            <div className="mt-0.5 text-lg font-bold tabular-nums leading-none text-foreground">
                                 ${Number(item.get_balance_cif || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </div>
                             <IndividualItemCifSwitch

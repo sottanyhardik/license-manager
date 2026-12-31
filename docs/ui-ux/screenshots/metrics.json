@@ -1,0 +1,1347 @@
+{
+ "_planning-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 16,
+   "12px": 9,
+   "20px": 1,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_admin_users-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 12,
+   "12px": 13,
+   "20px": 3,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_admin_users_create-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 21,
+   "12px": 9,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_admin_activity_log-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 10,
+   "12px": 22,
+   "20px": 1,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_settings-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 10,
+   "12px": 24,
+   "20px": 4,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_ledger_upload-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 14,
+   "12px": 26,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_license_ledger-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 15,
+   "12px": 64,
+   "20px": 1,
+   "16px": 2
+  },
+  "overflowX": false
+ },
+ "_reconciliation-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 19,
+   "12px": 19,
+   "20px": 8
+  },
+  "overflowX": false
+ },
+ "_reconciliation_issues-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 15,
+   "12px": 16,
+   "20px": 8
+  },
+  "overflowX": false
+ },
+ "_trades_create-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 36,
+   "12px": 30,
+   "20px": 1,
+   "16px": 3
+  },
+  "overflowX": false
+ },
+ "_bill_of_entries_create-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 18,
+   "12px": 31,
+   "20px": 1,
+   "16px": 2
+  },
+  "overflowX": false
+ },
+ "_allotments_create-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 10,
+   "12px": 9,
+   "20px": 1,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_incentive_licenses-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 11,
+   "12px": 14,
+   "20px": 1,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_masters_hs_codes-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 11,
+   "12px": 13,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_reports_active_licenses-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 19,
+   "12px": 9,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_reports_item_pivot-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 15,
+   "12px": 26,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_reports_item_report-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 16,
+   "12px": 25,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_reports_parle_sion_e1-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 12,
+   "12px": 10,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_reports_planned_report-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 16,
+   "12px": 25,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_reports_license_purchase_profit-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 12,
+   "12px": 18,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_reports_download_license-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 26,
+   "12px": 10,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_login-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 10,
+   "12px": 25,
+   "20px": 8,
+   "16px": 9
+  },
+  "overflowX": false
+ },
+ "_dashboard-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 10,
+   "12px": 25,
+   "20px": 8,
+   "16px": 9
+  },
+  "overflowX": false
+ },
+ "_licenses-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 11,
+   "12px": 13,
+   "20px": 1,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_licenses_create-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 12,
+   "12px": 10,
+   "20px": 1,
+   "16px": 2
+  },
+  "overflowX": false
+ },
+ "_allotments-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 11,
+   "12px": 14,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_bill_of_entries-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 12,
+   "12px": 19,
+   "20px": 1,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_trades-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 12,
+   "12px": 16,
+   "20px": 1,
+   "16px": 2
+  },
+  "overflowX": false
+ },
+ "_reports_expiring_licenses-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 18,
+   "12px": 9,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_profile-light-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 23,
+   "12px": 20,
+   "20px": 2,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_nope-light-1440": {
+  "navH": null,
+  "h1": {
+   "x": 524,
+   "y": 429,
+   "fs": "20px"
+  },
+  "sizes": {
+   "20px": 2,
+   "14px": 2
+  },
+  "overflowX": false
+ },
+ "_planning-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 2,
+   "20px": 2,
+   "14px": 9
+  },
+  "overflowX": false
+ },
+ "_admin_users-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 6,
+   "20px": 3,
+   "14px": 5,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_admin_users_create-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 2,
+   "20px": 1,
+   "14px": 14
+  },
+  "overflowX": false
+ },
+ "_admin_activity_log-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 15,
+   "20px": 1,
+   "14px": 3,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_settings-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 17,
+   "20px": 4,
+   "14px": 3,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_ledger_upload-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 19,
+   "20px": 1,
+   "14px": 7
+  },
+  "overflowX": false
+ },
+ "_license_ledger-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 57,
+   "20px": 1,
+   "14px": 8,
+   "16px": 2
+  },
+  "overflowX": false
+ },
+ "_reconciliation-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 12,
+   "20px": 8,
+   "14px": 12
+  },
+  "overflowX": false
+ },
+ "_reconciliation_issues-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 9,
+   "20px": 8,
+   "14px": 8
+  },
+  "overflowX": false
+ },
+ "_trades_create-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 23,
+   "20px": 4,
+   "14px": 29
+  },
+  "overflowX": false
+ },
+ "_bill_of_entries_create-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 24,
+   "20px": 2,
+   "14px": 11,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_allotments_create-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 2,
+   "20px": 1,
+   "14px": 3,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_incentive_licenses-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 4,
+   "20px": 1,
+   "14px": 4,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_masters_hs_codes-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 3,
+   "20px": 1,
+   "14px": 4
+  },
+  "overflowX": false
+ },
+ "_reports_active_licenses-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 2,
+   "20px": 1,
+   "14px": 12
+  },
+  "overflowX": false
+ },
+ "_reports_item_pivot-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 18,
+   "20px": 1,
+   "14px": 8
+  },
+  "overflowX": false
+ },
+ "_reports_item_report-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 18,
+   "20px": 1,
+   "14px": 9
+  },
+  "overflowX": false
+ },
+ "_reports_parle_sion_e1-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 3,
+   "20px": 1,
+   "14px": 5
+  },
+  "overflowX": false
+ },
+ "_reports_planned_report-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 18,
+   "20px": 1,
+   "14px": 9
+  },
+  "overflowX": false
+ },
+ "_reports_license_purchase_profit-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 11,
+   "20px": 1,
+   "14px": 5
+  },
+  "overflowX": false
+ },
+ "_reports_download_license-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 3,
+   "20px": 1,
+   "14px": 19
+  },
+  "overflowX": false
+ },
+ "_login-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 18,
+   "20px": 10,
+   "14px": 3,
+   "16px": 7
+  },
+  "overflowX": false
+ },
+ "_dashboard-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 18,
+   "20px": 10,
+   "14px": 3,
+   "16px": 7
+  },
+  "overflowX": false
+ },
+ "_licenses-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 3,
+   "20px": 1,
+   "14px": 4,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_licenses_create-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 3,
+   "20px": 2,
+   "14px": 5,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_allotments-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 4,
+   "20px": 1,
+   "14px": 4
+  },
+  "overflowX": false
+ },
+ "_bill_of_entries-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 7,
+   "20px": 1,
+   "14px": 5,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_trades-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 6,
+   "20px": 2,
+   "14px": 5,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_reports_expiring_licenses-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 2,
+   "20px": 1,
+   "14px": 11
+  },
+  "overflowX": false
+ },
+ "_profile-light-390": {
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
+  "sizes": {
+   "12px": 13,
+   "20px": 2,
+   "14px": 16,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_nope-light-390": {
+  "navH": null,
+  "h1": {
+   "x": 21,
+   "y": 401,
+   "fs": "20px"
+  },
+  "sizes": {
+   "20px": 2,
+   "14px": 2
+  },
+  "overflowX": false
+ },
+ "_planning-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 16,
+   "12px": 9,
+   "20px": 1,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_admin_users-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 12,
+   "12px": 13,
+   "20px": 3,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_admin_users_create-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 21,
+   "12px": 9,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_admin_activity_log-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 10,
+   "12px": 22,
+   "20px": 1,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_settings-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 10,
+   "12px": 24,
+   "20px": 4,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_ledger_upload-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 14,
+   "12px": 26,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_license_ledger-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 15,
+   "12px": 64,
+   "20px": 1,
+   "16px": 2
+  },
+  "overflowX": false
+ },
+ "_reconciliation-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 19,
+   "12px": 19,
+   "20px": 8
+  },
+  "overflowX": false
+ },
+ "_reconciliation_issues-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 15,
+   "12px": 16,
+   "20px": 8
+  },
+  "overflowX": false
+ },
+ "_trades_create-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 36,
+   "12px": 30,
+   "20px": 1,
+   "16px": 3
+  },
+  "overflowX": false
+ },
+ "_bill_of_entries_create-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 18,
+   "12px": 31,
+   "20px": 1,
+   "16px": 2
+  },
+  "overflowX": false
+ },
+ "_allotments_create-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 10,
+   "12px": 9,
+   "20px": 1,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_incentive_licenses-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 11,
+   "12px": 14,
+   "20px": 1,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_masters_hs_codes-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 11,
+   "12px": 13,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_reports_active_licenses-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 19,
+   "12px": 9,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_reports_item_pivot-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 15,
+   "12px": 26,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_reports_item_report-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 16,
+   "12px": 25,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_reports_parle_sion_e1-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 12,
+   "12px": 10,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_reports_planned_report-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 16,
+   "12px": 25,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_reports_license_purchase_profit-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 12,
+   "12px": 18,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_reports_download_license-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 26,
+   "12px": 10,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_login-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 10,
+   "12px": 25,
+   "20px": 8,
+   "16px": 9
+  },
+  "overflowX": false
+ },
+ "_dashboard-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 10,
+   "12px": 25,
+   "20px": 8,
+   "16px": 9
+  },
+  "overflowX": false
+ },
+ "_licenses-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 11,
+   "12px": 13,
+   "20px": 1,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_licenses_create-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 12,
+   "12px": 10,
+   "20px": 1,
+   "16px": 2
+  },
+  "overflowX": false
+ },
+ "_allotments-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 11,
+   "12px": 14,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_bill_of_entries-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 12,
+   "12px": 19,
+   "20px": 1,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_trades-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 12,
+   "12px": 16,
+   "20px": 1,
+   "16px": 2
+  },
+  "overflowX": false
+ },
+ "_reports_expiring_licenses-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 18,
+   "12px": 9,
+   "20px": 1
+  },
+  "overflowX": false
+ },
+ "_profile-dark-1440": {
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
+  "sizes": {
+   "14px": 23,
+   "12px": 20,
+   "20px": 2,
+   "16px": 1
+  },
+  "overflowX": false
+ },
+ "_nope-dark-1440": {
+  "navH": null,
+  "h1": {
+   "x": 524,
+   "y": 429,
+   "fs": "20px"
+  },
+  "sizes": {
+   "20px": 2,
+   "14px": 2
+  },
+  "overflowX": false
+ }
+}

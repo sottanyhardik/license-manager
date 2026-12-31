@@ -253,7 +253,7 @@ function UnitValueStrategySection({
               <option value="5">5%</option>
               <option value="10">10%</option>
             </select>
-            <p className="mt-1 text-[10px] text-muted-foreground">Skip planning if debited + allotted CIF exceeds this % of item total CIF</p>
+            <p className="mt-1 text-xs text-muted-foreground">Skip planning if debited + allotted CIF exceeds this % of item total CIF</p>
           </div>
           <button
             type="button"
@@ -368,7 +368,7 @@ function PercentageStrategySection({
               </select>
             </div>
           </div>
-          <p className="text-[10px] text-muted-foreground">Skip planning if debited + allotted CIF exceeds selected % of item total CIF</p>
+          <p className="text-xs text-muted-foreground">Skip planning if debited + allotted CIF exceeds selected % of item total CIF</p>
           <button
             type="button"
             onClick={() => removeRow(idx)}

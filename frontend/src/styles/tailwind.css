@@ -2,17 +2,10 @@
  * ============================================================
  *  Tailwind v4 + shadcn/ui entry  ·  License Manager
  *
- *  COEXISTENCE STRATEGY (migration phase):
- *  - Preflight (Tailwind's CSS reset) is intentionally NOT
- *    imported. It would reset Bootstrap's base styles and
- *    break every not-yet-migrated page. We only pull in the
- *    `theme` (token → utility generation) and `utilities`
- *    layers. Preflight gets re-enabled in Phase 4 once
- *    Bootstrap is removed.
- *  - shadcn semantic variables (--background, --primary, …)
- *    are bridged onto the existing --tb-* design tokens so
- *    both styling systems render pixel-identical, and dark
- *    mode (driven by [data-theme="dark"]) flips both at once.
+ *
+ *  Tokens: --tb-* in theme/tabler.css hold the values (Ledger
+ *  palette); shadcn semantic vars below alias them. Dark mode
+ *  is driven by [data-theme="dark"].
  * ============================================================
  */
 
@@ -40,7 +33,7 @@
     --popover:               var(--tb-card-bg);
     --popover-foreground:    var(--tb-text);
     --primary:               var(--tb-brand);
-    --primary-foreground:    #ffffff;
+    --primary-foreground:    #ffffff; /* dark theme overrides below */
     --secondary:             var(--tb-sunken);
     --secondary-foreground:  var(--tb-text);
     --muted:                 var(--tb-sunken);
@@ -53,15 +46,32 @@
     --warning:               var(--tb-warning);
     --info:                  var(--tb-info);
     --border:                var(--tb-border);
-    --input:                 var(--tb-border);
+    --input:                 var(--tb-border-strong);
     --ring:                  var(--tb-brand);
 
-    --radius:                10px;
+    --radius:                8px;
+
+    --brass:                 var(--tb-brass);
+    --brass-foreground:      var(--tb-brass-fg);
+    --brass-soft:            var(--tb-brass-soft);
+    --brass-text:            var(--tb-brass-text);
 }
 
 
+[data-theme="dark"] { --primary-foreground: #0B1217; --destructive-foreground: #0B1217; }
+
 /* ── Map bridged vars into Tailwind's theme so utilities like
       bg-background / text-foreground / border-border exist ──── */
+/* Typography guardrail: ONLY these four text-* sizes exist. text-xl/2xl/... generate nothing. */
+@theme {
+    --text-*: initial;
+    --text-xs: 12px;   --text-xs--line-height: 16px;
+    --text-sm: 14px;   --text-sm--line-height: 20px;
+    --text-base: 16px; --text-base--line-height: 24px;
+    --text-md: 16px;   --text-md--line-height: 24px;
+    --text-lg: 20px;   --text-lg--line-height: 28px;
+}
+
 @theme inline {
     --color-background:            var(--background);
     --color-foreground:            var(--foreground);
@@ -85,6 +95,10 @@
     --color-border:                var(--border);
     --color-input:                 var(--input);
     --color-ring:                  var(--ring);
+    --color-brass:                 var(--brass);
+    --color-brass-foreground:      var(--brass-foreground);
+    --color-brass-soft:            var(--brass-soft);
+    --color-brass-text:            var(--brass-text);
 
     --radius-sm: calc(var(--radius) - 4px);
     --radius-md: calc(var(--radius) - 2px);
@@ -116,7 +130,7 @@
   }
   .page-pretitle {
     margin-bottom: 2px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -158,7 +172,7 @@
   .table,
   .ui-table {
     width: 100%;
-    font-size: 13px;
+    font-size: 14px;
     border-collapse: collapse;
   }
   .table thead tr,
@@ -170,7 +184,7 @@
   .table thead th,
   .ui-table thead th {
     padding: 8px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.06em;
@@ -194,7 +208,7 @@
   .table-sm thead th,
   .table-sm tbody td {
     padding: 6px 8px;
-    font-size: 12.5px;
+    font-size: 12px;
   }
   .table tfoot tr,
   .table-secondary,
@@ -208,7 +222,7 @@
   .ui-table tfoot td {
     padding: 8px;
     font-weight: 700;
-    font-size: 13px;
+    font-size: 14px;
   }
   .table-bordered td,
   .table-bordered th {
@@ -222,7 +236,7 @@
     gap: 3px;
     border-radius: 999px;
     padding: 1px 8px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     line-height: 1.6;
     white-space: nowrap;
@@ -248,7 +262,7 @@
     cursor: pointer;
     border-radius: var(--tb-r-md);
     padding: 6px 14px;
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 600;
     line-height: 1.4;
     transition: all 200ms ease-out;
@@ -258,7 +272,7 @@
   }
   .btn:disabled { opacity: 0.5; cursor: not-allowed; pointer-events: none; }
   .btn-sm { padding: 4px 10px; font-size: 12px; border-radius: var(--tb-r-sm); }
-  .btn-lg { padding: 9px 20px; font-size: 14.5px; }
+  .btn-lg { padding: 9px 20px; font-size: 14px; }
 
   .btn-primary     { background: var(--tb-brand);         color: #fff;    border-color: var(--tb-brand); }
   .btn-primary:hover { background: var(--tb-brand-hover); border-color: var(--tb-brand-hover); }
@@ -293,7 +307,7 @@
     gap: 3px;
     border-radius: 999px;
     padding: 2px 8px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 600;
     line-height: 1.5;
   }
@@ -310,7 +324,7 @@
     align-items: center;
     gap: 6px;
     margin-bottom: 14px;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.08em;
@@ -324,7 +338,7 @@
     gap: 10px;
     border-radius: var(--tb-r-md);
     padding: 12px 16px;
-    font-size: 13px;
+    font-size: 14px;
     margin-bottom: 12px;
   }
   .alert-success { background: var(--tb-success-soft); color: var(--tb-success-text); border: 1px solid var(--tb-success-border); }
@@ -356,7 +370,7 @@
     display: inline-flex;
     align-items: center;
     padding: 0 10px;
-    font-size: 13px;
+    font-size: 14px;
     color: var(--tb-text-secondary);
     background: var(--tb-sunken);
     border: 1px solid var(--tb-border);
@@ -373,18 +387,6 @@
   @keyframes placeholder-glow {
     50% { opacity: 0.3; }
   }
-}
-
-/* ── Fix: tabler.css sets `a { color: var(--tb-brand) }` which overrides
-      shadcn Button text color when <Button asChild><Link> renders as <a>.
-      Only reset <a> elements — NOT <button> elements, whose text-* classes
-      (e.g. text-primary-foreground = white) must NOT be inherited.  ────── */
-a[class*="text-"],
-[class*="bg-primary"] > a,
-[class*="bg-primary"] a[class*="text-"],
-[class*="bg-secondary"] a[class*="text-"],
-[class*="bg-destructive"] a[class*="text-"] {
-    color: inherit;
 }
 
 /* ── Enterprise operating-density defaults ────────────────────────────────
@@ -407,8 +409,8 @@ a[class*="text-"],
     box-shadow: var(--tb-shadow-1);
     backdrop-filter: blur(12px);
   }
-  .page-header h1, .app-page-header h1 { font-size: 24px; line-height: 1.15; }
-  .page-header p, .app-page-header p { margin-bottom: 0; font-size: 13px; }
+  .page-header h1, .app-page-header h1 { font-size: 20px; line-height: 1.15; }
+  .page-header p, .app-page-header p { margin-bottom: 0; font-size: 14px; }
 
   .card, .surface-card, .ui-card { border-radius: var(--tb-r-lg); }
   .card-header, .ui-card-header { min-height: 42px; padding: 9px 12px; }
@@ -419,10 +421,10 @@ a[class*="text-"],
     min-height: var(--tb-control-md);
     border-color: var(--tb-border);
     border-radius: var(--tb-r-md);
-    font-size: 13px;
+    font-size: 14px;
   }
   .form-control:focus, .form-select:focus { box-shadow: var(--tb-ring); border-color: var(--tb-brand); }
-  .form-text, .invalid-feedback, .valid-feedback { font-size: 11px; }
+  .form-text, .invalid-feedback, .valid-feedback { font-size: 12px; }
 
   .table-responsive, .overflow-x-auto { -webkit-overflow-scrolling: touch; }
   .table thead, .ui-table thead { position: sticky; top: 0; z-index: 1; }
@@ -430,7 +432,7 @@ a[class*="text-"],
   .table tbody td, .ui-table tbody td { min-height: var(--tb-table-row); line-height: 1.3; }
   .table td.text-end, .table th.text-end { text-align: right; }
 
-  .alert { padding: 8px 12px; font-size: 12.5px; }
+  .alert { padding: 8px 12px; font-size: 12px; }
   .empty-state, .EmptyState { min-height: 96px; padding: 16px; }
 
   @media (max-width: 768px) {

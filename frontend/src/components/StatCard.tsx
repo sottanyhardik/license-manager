@@ -73,10 +73,10 @@ interface StatCardProps {
 // Thresholds are deliberately conservative: undershooting is invisible,
 // overshooting reintroduces the clipping bug.
 function valueTextSize(value: React.ReactNode): string {
-    if (typeof value !== "string") return "text-2xl";
+    if (typeof value !== "string") return "text-lg";
     const len = value.length;
-    if (len <= 6) return "text-2xl";
-    if (len <= 10) return "text-xl";
+    if (len <= 6) return "text-lg";
+    if (len <= 10) return "text-lg";
     if (len <= 14) return "text-lg";
     return "text-base";
 }
@@ -123,7 +123,7 @@ export default function StatCard({
 
             {/* Text */}
             <div className="relative z-10 min-w-0 flex-1">
-                <div className="text-[10.5px] font-semibold uppercase tracking-widest text-muted-foreground">
+                <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                     {label}
                 </div>
                 <div
@@ -139,7 +139,7 @@ export default function StatCard({
                         // skeleton placeholder below has its own fixed
                         // h-7/w-14 sizing, independent of the value's
                         // eventual length.
-                        compact && !loading ? valueTextSize(value) : compact ? "text-2xl" : "text-[1.6rem]",
+                        compact && !loading ? valueTextSize(value) : compact ? "text-lg" : "text-lg",
                     )}
                 >
                     {loading

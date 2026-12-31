@@ -86,7 +86,7 @@ export default function SionNormCard({ licenseId, isActive }: SionNormCardProps)
                         <Layers3 className="size-4" aria-hidden="true" />
                     </span>
                     <div className="min-w-0">
-                        <div className="text-[10.5px] font-semibold uppercase tracking-widest text-muted-foreground">
+                        <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                             SION Norm
                         </div>
                         <div className="mt-0.5 text-base font-semibold text-foreground">
@@ -112,7 +112,7 @@ export default function SionNormCard({ licenseId, isActive }: SionNormCardProps)
 
                 {currentNorm && (
                     <div className="min-w-0 text-right">
-                        <div className="text-[10.5px] font-semibold uppercase tracking-widest text-muted-foreground">
+                        <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
                             Description
                         </div>
                         <div className="mt-0.5 truncate text-sm font-medium text-foreground">

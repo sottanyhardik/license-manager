@@ -682,7 +682,7 @@ export default function NestedFieldArray({
                     <Table className="size-4" aria-hidden="true" />
                     {sectionLabel}
                     {value.length > 0 && (
-                        <span className="rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">{value.length}</span>
+                        <span className="rounded-md bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">{value.length}</span>
                     )}
                 </h6>
                 {allowAdd && (
@@ -708,7 +708,7 @@ export default function NestedFieldArray({
                                     <Hash className="size-4" aria-hidden="true" />
                                     <span className="shrink-0">Item {index + 1}</span>
                                     {isFrozen && (
-                                        <span className="rounded bg-primary/10 px-1.5 py-0.5 text-[10.5px] font-semibold text-primary">
+                                        <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary">
                                             <Lock className="size-4" aria-hidden="true" />Ledger
                                         </span>
                                     )}
@@ -749,13 +749,13 @@ export default function NestedFieldArray({
                             </div>
                             <div className="p-3">
                                 {isFrozen && (
-                                    <div className="mb-3 flex items-center gap-2 rounded-md border border-primary/20 bg-primary/10 px-3 py-2 text-[12.5px] text-primary">
+                                    <div className="mb-3 flex items-center gap-2 rounded-md border border-primary/20 bg-primary/10 px-3 py-2 text-xs text-primary">
                                         <Lock className="size-4" aria-hidden="true" />
                                         This row was imported from the ledger and is read-only.
                                     </div>
                                 )}
                                 {errors[index]?.non_field_errors && (
-                                    <div className="mb-3 flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-[12.5px] text-destructive">
+                                    <div className="mb-3 flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/10 px-3 py-2 text-xs text-destructive">
                                         <AlertCircle className="size-4" aria-hidden="true" />
                                         <div>{errors[index].non_field_errors.map((e, i) => <div key={i}>{e}</div>)}</div>
                                     </div>
@@ -779,13 +779,13 @@ export default function NestedFieldArray({
                                                 || field.name.startsWith("has_");
                                             return (
                                                 <div key={field.name} className={cn(colClass, isFrozen ? "pointer-events-none opacity-70" : "")}>
-                                                    <label htmlFor={isReadOnlyDisplay || hasOwnLabel ? undefined : fieldId} className="mb-1 block text-[12px] font-semibold text-muted-foreground">
+                                                    <label htmlFor={isReadOnlyDisplay || hasOwnLabel ? undefined : fieldId} className="mb-1 block text-xs font-semibold text-muted-foreground">
                                                         {field.label || field.name.replace(/_/g, ' ')}
                                                         {field.required && <span className="ml-0.5 text-destructive">*</span>}
                                                     </label>
                                                     {renderNestedField(field, item, index, isFrozen)}
                                                     {errors[index]?.[field.name] && (
-                                                        <p className="mt-0.5 text-[11.5px] text-destructive">
+                                                        <p className="mt-0.5 text-xs text-destructive">
                                                             <AlertCircle className="size-4" aria-hidden="true" />
                                                             {Array.isArray(errors[index][field.name])
                                                                 ? errors[index][field.name].join(', ')
@@ -809,7 +809,7 @@ export default function NestedFieldArray({
                 const totCif = value.reduce((s, i) => s + (parseFloat(i.cif_inr) || 0), 0);
                 const totAmt = value.reduce((s, i) => s + (parseFloat(i.amount_inr) || 0), 0);
                 return (
-                    <div className="mt-2 flex items-center justify-end gap-4 rounded-md border-t-2 border-border bg-muted/40 px-2 py-2 text-[13px]">
+                    <div className="mt-2 flex items-center justify-end gap-4 rounded-md border-t-2 border-border bg-muted/40 px-2 py-2 text-sm">
                         <span className="text-muted-foreground">Totals:</span>
                         <span><span className="text-muted-foreground mr-1">Qty</span><strong>{totQty.toFixed(3)} kg</strong></span>
                         <span><span className="text-muted-foreground mr-1">CIF INR</span><strong>{formatInr(totCif)}</strong></span>
@@ -820,7 +820,7 @@ export default function NestedFieldArray({
             {value.length > 0 && fieldKey === 'incentive_lines' && (() => {
                 const totAmt = value.reduce((s, i) => s + (parseFloat(i.amount_inr) || 0), 0);
                 return (
-                    <div className="mt-2 flex items-center justify-end gap-4 rounded-md border-t-2 border-border bg-muted/40 px-2 py-2 text-[13px]">
+                    <div className="mt-2 flex items-center justify-end gap-4 rounded-md border-t-2 border-border bg-muted/40 px-2 py-2 text-sm">
                         <span className="text-muted-foreground">Total:</span>
                         <span className="text-success"><span className="text-muted-foreground mr-1">Amount</span><strong>{formatInr(totAmt)}</strong></span>
                     </div>
@@ -829,7 +829,7 @@ export default function NestedFieldArray({
             {value.length > 0 && fieldKey === 'payments' && (() => {
                 const totPaid = value.reduce((s, i) => s + (parseFloat(i.amount) || 0), 0);
                 return (
-                    <div className="mt-2 flex items-center justify-end gap-4 rounded-md border-t-2 border-success/40 bg-success/10 px-2 py-2 text-[13px]">
+                    <div className="mt-2 flex items-center justify-end gap-4 rounded-md border-t-2 border-success/40 bg-success/10 px-2 py-2 text-sm">
                         <span className="text-muted-foreground">Total Paid:</span>
                         <strong className="text-success">{formatInr(totPaid)}</strong>
                     </div>

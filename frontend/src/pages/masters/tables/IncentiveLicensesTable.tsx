@@ -114,7 +114,7 @@ export default function IncentiveLicensesTable({
                         <div className="border-b border-border/50 bg-muted/20 px-5 py-4">
                             <div className="mb-3 flex flex-wrap items-center gap-2 gap-y-2">
                                 {/* License Number */}
-                                <span className="font-mono text-[17px] font-bold tracking-tight text-foreground">
+                                <span className="font-mono text-base font-bold tracking-tight text-foreground">
                                     {item.license_number || "—"}
                                 </span>
 
@@ -126,12 +126,12 @@ export default function IncentiveLicensesTable({
                                 )}
 
                                 {/* Status Badge */}
-                                <span className={cn("rounded-full px-2.5 py-0.5 text-[11.5px] font-semibold", statusConfig.badge)}>
+                                <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", statusConfig.badge)}>
                                     {statusConfig.label}
                                 </span>
 
                                 {!item.is_active && (
-                                    <span className="rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
+                                    <span className="rounded-md bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground">
                                         Inactive
                                     </span>
                                 )}
@@ -182,7 +182,7 @@ export default function IncentiveLicensesTable({
                             {/* Stats grid */}
                             <div className="grid grid-cols-3 gap-4 sm:gap-6">
                                 <div className="min-w-0">
-                                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                    <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                         License Value
                                     </div>
                                     <div className="mt-1 text-sm font-bold text-foreground tabular-nums">
@@ -190,7 +190,7 @@ export default function IncentiveLicensesTable({
                                     </div>
                                 </div>
                                 <div className="min-w-0">
-                                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                    <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                         Sold Value
                                     </div>
                                     <div className="mt-1 text-sm font-semibold text-destructive tabular-nums">
@@ -198,7 +198,7 @@ export default function IncentiveLicensesTable({
                                     </div>
                                 </div>
                                 <div className="min-w-0">
-                                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                    <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                         Balance
                                     </div>
                                     <div className={cn(

@@ -75,7 +75,7 @@ export default function LicenseExportPanel({
                                 aria-describedby={daysHelpId}
                                 onChange={(e) => setDays(normalizeExportDays(e.target.value, defaultDays))}
                             />
-                            <p id={daysHelpId} className="mt-1.5 text-[11.5px] text-muted-foreground">{helpText(days)}</p>
+                            <p id={daysHelpId} className="mt-1.5 text-xs text-muted-foreground">{helpText(days)}</p>
                         </div>
 
                         {/* Active Filters Display */}
@@ -99,7 +99,7 @@ export default function LicenseExportPanel({
                         <CardContent className="pt-5">
                             <ul className="flex flex-col gap-2.5">
                                 {features.map((f, i) => (
-                                    <li key={`${f}-${i}`} className="flex items-start gap-2 text-[13px] text-foreground">
+                                    <li key={`${f}-${i}`} className="flex items-start gap-2 text-sm text-foreground">
                                         <CheckCircle2 className="mt-0.5 size-4 shrink-0 text-success" />
                                         {f}
                                     </li>

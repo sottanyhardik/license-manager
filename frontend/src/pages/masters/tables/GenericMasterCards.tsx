@@ -68,7 +68,7 @@ export default function GenericMasterCards({
                             const value = getValue(item, column);
                             return (
                                 <div key={column} className="min-w-0 flex-1">
-                                    <div className="mb-0.5 truncate text-[10px] font-semibold uppercase tracking-[0.5px] text-muted-foreground/70">
+                                    <div className="mb-0.5 truncate text-xs font-semibold uppercase tracking-[0.5px] text-muted-foreground/70">
                                         {formatLabel(column)}
                                     </div>
                                     <div className={cn(

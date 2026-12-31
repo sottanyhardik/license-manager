@@ -46,8 +46,8 @@ export default function PasswordReset() {
                             </div>
                             <span className="text-sm font-semibold">License Manager</span>
                         </div>
-                        <h1 className="text-xl font-bold tracking-tight text-primary-foreground">Reset your password</h1>
-                        <p className="mt-1.5 text-[13px] text-primary-foreground/75">We will send reset instructions to your registered email.</p>
+                        <h1 className="text-lg font-bold tracking-tight text-primary-foreground">Reset your password</h1>
+                        <p className="mt-1.5 text-sm text-primary-foreground/75">We will send reset instructions to your registered email.</p>
                     </div>
 
                     <div className="p-6 sm:p-8">
@@ -57,7 +57,7 @@ export default function PasswordReset() {
                                     <CheckCircle2 className="size-8 text-success" />
                                 </div>
                                 <h2 className="mb-1.5 font-semibold text-foreground">Check your email</h2>
-                                <p className="mb-6 text-[13px] text-muted-foreground">
+                                <p className="mb-6 text-sm text-muted-foreground">
                                     Reset instructions have been sent to <strong className="text-foreground">{email}</strong>.
                                 </p>
                                 <Button variant="outline" className="w-full" onClick={() => navigate("/login")}>
@@ -94,7 +94,7 @@ export default function PasswordReset() {
                     </div>
 
                     <div className="border-t border-border/70 bg-muted/40 px-8 py-3.5 text-center">
-                        <span className="text-[11.5px] text-muted-foreground">Secure account recovery</span>
+                        <span className="text-xs text-muted-foreground">Secure account recovery</span>
                     </div>
                 </div>
             </motion.div>

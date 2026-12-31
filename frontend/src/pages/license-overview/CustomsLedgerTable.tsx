@@ -60,7 +60,7 @@ function FlowStep({
                     emphasize ? "border-primary/40 bg-primary/5" : "border-border/70 bg-card"
                 )}
             >
-                <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
+                <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</span>
                 <span className={cn("text-sm font-bold tabular-nums", emphasize ? "text-primary" : "text-foreground")}>
                     {value}
                 </span>
@@ -333,7 +333,7 @@ export default function CustomsLedgerTable({ rows, summary, licenseId, showHidde
                     variant={summary.mismatched ? "danger" : "success"}
                 />
                 <div className="rounded-lg border border-border/70 bg-card px-3 py-2.5">
-                    <div className="text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">Status</div>
+                    <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Status</div>
                     <div className="mt-1">
                         <Badge variant={summary.mismatched ? "destructive" : "success"}>
                             {summary.mismatched ? "Reconciliation Failed" : "Reconciled"}

@@ -225,7 +225,7 @@ function InvoiceDocumentCell({ transaction }: { transaction: CanonicalTransactio
                 >
                     {invoiceNumber}
                 </a>
-                <span className="ml-1 whitespace-nowrap text-[9px] font-semibold text-muted-foreground">
+                <span className="ml-1 whitespace-nowrap text-xs font-semibold text-muted-foreground">
                     {document.signed ? 'SGN' : 'UNS'}
                 </span>
             </td>
@@ -236,7 +236,7 @@ function InvoiceDocumentCell({ transaction }: { transaction: CanonicalTransactio
         <td className="px-2.5 py-1 text-xs text-foreground">
             <span>{invoiceNumber}</span>
             {document?.status === 'COPY_UNAVAILABLE' && (
-                <span className="ml-1 text-[9px] text-muted-foreground">unavailable</span>
+                <span className="ml-1 text-xs text-muted-foreground">unavailable</span>
             )}
         </td>
     );
@@ -449,7 +449,7 @@ export default function LicenseLedgerDetail() {
                             {String(ledger.license_number)}
                             <Badge
                                 variant={isDFIA ? "default" : "info"}
-                                className="px-1.5 py-0 text-[9px]"
+                                className="px-1.5 py-0 text-xs"
                             >
                                 {String(ledger.license_type)}
                             </Badge>

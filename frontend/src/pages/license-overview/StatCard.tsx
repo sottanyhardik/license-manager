@@ -101,17 +101,17 @@ export default function StatCard({ icon: Icon, title, value, helper, accent, hig
                 <span className={cn("flex size-7 shrink-0 items-center justify-center rounded-md", styles.iconChip, styles.icon)}>
                     <Icon className="size-3.5" aria-hidden="true" />
                 </span>
-                <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">{title}</span>
+                <span className="truncate text-xs font-semibold uppercase tracking-wide text-muted-foreground">{title}</span>
             </div>
             <div
                 className={cn(
                     "tabular-nums font-bold text-foreground",
-                    highlighted ? "text-2xl leading-none" : "text-xl leading-none"
+                    highlighted ? "text-lg leading-none" : "text-lg leading-none"
                 )}
             >
                 {value}
             </div>
-            {helper && <div className="truncate text-[11px] text-muted-foreground" title={helper}>{helper}</div>}
+            {helper && <div className="truncate text-xs text-muted-foreground" title={helper}>{helper}</div>}
             {footer}
         </div>
     );

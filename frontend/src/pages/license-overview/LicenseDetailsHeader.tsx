@@ -124,7 +124,7 @@ export default function LicenseDetailsHeader({
 
 function FieldLabel({ icon: Icon, label }: { icon: LucideIcon; label: string }) {
     return (
-        <div className="flex items-center gap-1 text-[10.5px] font-semibold uppercase tracking-widest text-muted-foreground">
+        <div className="flex items-center gap-1 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
             <Icon className="size-3" aria-hidden="true" />
             {label}
         </div>
@@ -135,7 +135,7 @@ function HeaderField({ icon, label, value, title }: { icon: LucideIcon; label: s
     return (
         <div className="min-w-0">
             <FieldLabel icon={icon} label={label} />
-            <div className="mt-0.5 truncate text-[13px] font-semibold text-foreground" title={title}>
+            <div className="mt-0.5 truncate text-sm font-semibold text-foreground" title={title}>
                 {value}
             </div>
         </div>

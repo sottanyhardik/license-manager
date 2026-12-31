@@ -1166,10 +1166,10 @@ export default function PlanningEditor({
                                                         <span className="text-muted-foreground/50" aria-hidden="true">└</span>
                                                         <span className="text-muted-foreground">Planning Item:</span>
                                                         <span className="font-medium text-foreground">{splitLabel(sp, g, si)}</span>
-                                                        <span className="rounded-full bg-muted px-1.5 py-0.5 text-[9.5px] font-semibold text-muted-foreground">
+                                                        <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                                                             {(sp.reconciliation_status ?? "NOT_USED").replace(/_/g, " ")}
                                                         </span>
-                                                        {sp.needs_rebuild && <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[9.5px] font-semibold text-amber-800">Needs Rebuild</span>}
+                                                        {sp.needs_rebuild && <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800">Needs Rebuild</span>}
                                                     </div>
                                                     <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-5">
                                                         {(() => {

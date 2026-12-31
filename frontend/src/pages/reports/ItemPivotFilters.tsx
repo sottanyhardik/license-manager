@@ -65,7 +65,7 @@ export default function ItemPivotFilters({
     return (
         <div className="mb-4 max-w-[1400px] overflow-hidden rounded-xl border border-border bg-card shadow-sm">
             <div className="flex flex-col items-start justify-between gap-2 border-b border-border px-3 py-3 sm:flex-row sm:items-center sm:gap-0 sm:px-4">
-                <h5 className="mb-0 flex items-center gap-2 text-sm font-semibold sm:text-[15px]">
+                <h5 className="mb-0 flex items-center gap-2 text-sm font-semibold sm:text-base">
                     <SlidersHorizontal className="size-4" aria-hidden="true" />
                     Filters
                 </h5>

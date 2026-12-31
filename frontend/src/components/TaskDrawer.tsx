@@ -616,16 +616,16 @@ export default function TaskDrawer({ show, onClose }) {
                                             <span className={`font-medium ${task.status === TASK_STATUS.COMPLETED ? "line-through" : ""}`}>
                                                 {task.title}
                                             </span>
-                                            <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${STATUS_BADGE[task.status] || "bg-muted text-muted-foreground border border-border"}`}>
+                                            <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-semibold ${STATUS_BADGE[task.status] || "bg-muted text-muted-foreground border border-border"}`}>
                                                 {STATUS_LABEL[task.status] || task.status}
                                             </span>
                                             {bouncedBack && (
-                                                <span className="inline-flex items-center rounded-full border border-warning/25 bg-warning/15 px-1.5 py-0.5 text-[10px] font-semibold text-warning">
+                                                <span className="inline-flex items-center rounded-full border border-warning/25 bg-warning/15 px-1.5 py-0.5 text-xs font-semibold text-warning">
                                                     Bounced back
                                                 </span>
                                             )}
                                             {task.priority === TASK_PRIORITY.HIGH && (
-                                                <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${PRIORITY_BADGE[task.priority]}`}>
+                                                <span className={`inline-flex items-center rounded-full px-1.5 py-0.5 text-xs font-semibold ${PRIORITY_BADGE[task.priority]}`}>
                                                     High
                                                 </span>
                                             )}

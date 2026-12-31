@@ -194,7 +194,7 @@ function SummaryMetric({
     return (
         <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
-            <div className={cn("mt-0.5 tabular-nums font-bold", cls, size === "lg" ? "text-2xl" : "text-sm")}>{value}</div>
+            <div className={cn("mt-0.5 tabular-nums font-bold", cls, size === "lg" ? "text-lg" : "text-sm")}>{value}</div>
             {sub && <div className="text-xs text-muted-foreground">{sub}</div>}
         </div>
     );
@@ -285,21 +285,21 @@ function BoeSection({ boes, openingCif }: { boes: BoeEntry[]; openingCif: number
                                 {/* Metrics */}
                                 <div className="grid grid-cols-3 gap-2 border-t border-border/40 pt-2">
                                     <div>
-                                        <div className="text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">Qty</div>
+                                        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Qty</div>
                                         <div className="tabular-nums text-xs font-semibold text-foreground">{fmtQty(b.quantity)}</div>
                                     </div>
                                     <div>
-                                        <div className="text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">Rate</div>
+                                        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Rate</div>
                                         <div className="tabular-nums text-xs font-semibold text-foreground">{rate > 0 ? fmtUsd(rate) : "—"}</div>
                                     </div>
                                     <div>
-                                        <div className="text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">CIF</div>
+                                        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">CIF</div>
                                         <div className="tabular-nums text-xs font-semibold text-amber-700">{fmtUsd(b.cif_fc)}</div>
                                     </div>
                                 </div>
                                 {/* Running balance */}
                                 <div className="mt-2 flex items-center justify-between rounded-lg bg-muted/40 px-2 py-1">
-                                    <span className="text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">Balance after</span>
+                                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Balance after</span>
                                     <span className="tabular-nums text-xs font-bold text-emerald-700">{fmtUsd(b.running_balance)}</span>
                                 </div>
                             </div>
@@ -402,15 +402,15 @@ function AllotmentSection({ allotments }: { allotments: AllotmentEntry[] }) {
                                 <div className="mb-2 truncate text-xs text-muted-foreground">{a.company || "—"}</div>
                                 <div className="grid grid-cols-3 gap-2 border-t border-border/40 pt-2">
                                     <div>
-                                        <div className="text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">Qty</div>
+                                        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Qty</div>
                                         <div className="tabular-nums text-xs font-semibold text-foreground">{fmtQty(a.quantity)}</div>
                                     </div>
                                     <div>
-                                        <div className="text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">Rate</div>
+                                        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Rate</div>
                                         <div className="tabular-nums text-xs font-semibold text-foreground">{rate > 0 ? fmtUsd(rate) : "—"}</div>
                                     </div>
                                     <div>
-                                        <div className="text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">CIF</div>
+                                        <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">CIF</div>
                                         <div className="tabular-nums text-xs font-semibold text-violet-700">{fmtUsd(a.cif_fc)}</div>
                                     </div>
                                 </div>
@@ -817,7 +817,7 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                                                             sub={r.allotted_quantity != null ? `${fmtQty(r.allotted_quantity)} ${r.unit}` : undefined} />
                                                                         <div>
                                                                             <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Remaining Balance</div>
-                                                                            <div className={cn("mt-0.5 text-xl font-bold tabular-nums",
+                                                                            <div className={cn("mt-0.5 text-lg font-bold tabular-nums",
                                                                                 balCif > 0 ? "text-emerald-700" : "text-muted-foreground")}>
                                                                                 {fmtUsd(balCif)}
                                                                             </div>
@@ -892,7 +892,7 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                                                                     menuPortalTarget={document.body}
                                                                                     menuPosition="fixed"
                                                                                     styles={{
-                                                                                        control: (b) => ({ ...b, minHeight: 36, fontSize: 13, borderRadius: 8 }),
+                                                                                        control: (b) => ({ ...b, minHeight: 36, fontSize: 14, borderRadius: 8 }),
                                                                                         menuPortal: (b) => ({ ...b, zIndex: 9999 }),
                                                                                         menu: (b) => ({ ...b, minWidth: 240 }),
                                                                                     }}
@@ -939,7 +939,7 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                                                                                 menuPortalTarget={document.body}
                                                                                                 menuPosition="fixed"
                                                                                                 styles={{
-                                                                                                    control: (b) => ({ ...b, minHeight: 34, fontSize: 13, borderRadius: 8 }),
+                                                                                                    control: (b) => ({ ...b, minHeight: 34, fontSize: 14, borderRadius: 8 }),
                                                                                                     menuPortal: (b) => ({ ...b, zIndex: 9999 }),
                                                                                                     menu: (b) => ({ ...b, minWidth: 240 }),
                                                                                                 }}
@@ -990,7 +990,7 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                                                                     menuPortalTarget={document.body}
                                                                                     menuPosition="fixed"
                                                                                     styles={{
-                                                                                        control: (b) => ({ ...b, minHeight: 36, fontSize: 13.5, borderRadius: 8 }),
+                                                                                        control: (b) => ({ ...b, minHeight: 36, fontSize: 14, borderRadius: 8 }),
                                                                                         menuPortal: (b) => ({ ...b, zIndex: 9999 }),
                                                                                     }}
                                                                                 />
@@ -1007,7 +1007,7 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                                                                         <div className="text-xs text-muted-foreground mb-1">Current Marking</div>
                                                                                         <div className="flex items-center gap-2">
                                                                                             <ConditionBadge type={currentMarking} size="sm" />
-                                                                                            <span className="text-xl font-bold text-foreground">{currentMarking}</span>
+                                                                                            <span className="text-lg font-bold text-foreground">{currentMarking}</span>
                                                                                         </div>
                                                                                     </div>
                                                                                 ) : (
@@ -1069,7 +1069,7 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                                                                         <div className="text-xs text-muted-foreground">{fmtInr(r.balance_cif_fc)}</div>
                                                                                     </div>
                                                                                 </div>
-                                                                                <div className={cn("text-2xl font-extrabold tabular-nums",
+                                                                                <div className={cn("text-lg font-extrabold tabular-nums",
                                                                                     balCif > 0 ? "text-emerald-700" : "text-muted-foreground")}>
                                                                                     {fmtUsd(balCif)}
                                                                                 </div>

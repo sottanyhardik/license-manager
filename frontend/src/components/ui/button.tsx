@@ -5,28 +5,28 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-    "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg text-sm font-medium transition-all disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 active:scale-95 cursor-pointer",
+    "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium transition-[color,background-color,border-color,box-shadow,transform] disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg:not([class*='size-'])]:size-4 shrink-0 [&_svg]:shrink-0 outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background active:scale-[0.98] motion-reduce:transition-none motion-reduce:active:scale-100 cursor-pointer",
     {
         variants: {
             variant: {
                 default:
-                    "bg-blue-600 text-white shadow-sm hover:bg-blue-700 hover:shadow focus-visible:ring-blue-500/40",
+                    "bg-primary text-primary-foreground hover:bg-primary/90",
                 destructive:
-                    "bg-red-600 text-white shadow-sm hover:bg-red-700 hover:shadow focus-visible:ring-red-500/40",
+                    "bg-destructive text-destructive-foreground hover:bg-destructive/90",
                 outline:
-                    "border-2 border-slate-300 bg-white text-slate-700 shadow-sm hover:bg-slate-50 hover:border-slate-400 hover:shadow",
+                    "border border-input bg-card text-foreground hover:bg-muted",
                 secondary:
-                    "bg-slate-100 text-slate-900 shadow-sm hover:bg-slate-200 hover:shadow",
+                    "bg-secondary text-secondary-foreground hover:bg-secondary/70",
                 accent:
-                    "bg-emerald-600 text-white shadow-sm hover:bg-emerald-700 hover:shadow focus-visible:ring-emerald-500/40",
-                ghost: "hover:bg-slate-100 hover:text-slate-900",
-                link: "text-blue-600 underline-offset-4 hover:underline",
+                    "bg-brass text-brass-foreground hover:bg-brass/90",
+                ghost: "hover:bg-muted hover:text-foreground",
+                link: "text-primary underline-offset-4 hover:underline",
             },
             size: {
-                default: "h-10 px-4 py-2 has-[>svg]:px-3",
-                sm: "h-9 rounded-lg gap-1.5 px-3 has-[>svg]:px-2.5 text-xs",
-                lg: "h-11 rounded-lg px-6 has-[>svg]:px-4",
-                icon: "size-10",
+                default: "h-9 px-4 py-2 has-[>svg]:px-3 [@media(pointer:coarse)]:h-11",
+                sm: "h-8 gap-1.5 px-3 has-[>svg]:px-2.5 text-xs [@media(pointer:coarse)]:h-11",
+                lg: "h-11 px-6 has-[>svg]:px-4",
+                icon: "size-9 [@media(pointer:coarse)]:size-11",
             },
         },
         defaultVariants: {

@@ -32,7 +32,7 @@ export default function LicenseParsePanel({
                                     <h2 id="licence-import-title" className="text-sm font-semibold text-foreground">
                                         Import from Licence Copy
                                     </h2>
-                                    <div className="mt-1 text-[0.8125rem] text-muted-foreground">
+                                    <div className="mt-1 text-sm text-muted-foreground">
                                         Upload the DFIA licence PDF and click <strong>Fetch</strong> to prefill the form. Digital PDFs parse instantly; scanned copies with a DGFT QR code are downloaded fresh from DGFT (~10–15s).
                                     </div>
                                     <div className="flex items-center mt-3 gap-2.5 flex-wrap">
@@ -61,7 +61,7 @@ export default function LicenseParsePanel({
                                     </div>
 
                                     {existingLicenseCopy && (
-                                        <div className="flex items-center mt-2 gap-2.5 flex-wrap rounded-md border border-border bg-muted/40 px-3 py-2 text-[0.8125rem]">
+                                        <div className="flex items-center mt-2 gap-2.5 flex-wrap rounded-md border border-border bg-muted/40 px-3 py-2 text-sm">
                                             <Paperclip className="size-4" aria-hidden="true" />
                                             <span className="text-foreground min-w-0">
                                                 Saved Licence Copy:&nbsp;
@@ -90,7 +90,7 @@ export default function LicenseParsePanel({
                                 </div>
                             </div>
                             {licenseParseSummary && (
-                                <div className="mt-3 rounded-md border bg-muted/40 px-3 py-2.5 text-[0.8125rem]" role="status" aria-live="polite">
+                                <div className="mt-3 rounded-md border bg-muted/40 px-3 py-2.5 text-sm" role="status" aria-live="polite">
                                     <div className="text-foreground">
                                         <strong>{licenseParseSummary.license_number}</strong>
                                         <span className="text-muted-foreground/70"> · </span>{licenseParseSummary.license_date} → {licenseParseSummary.license_expiry_date}

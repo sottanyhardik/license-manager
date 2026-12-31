@@ -265,7 +265,7 @@ export default function TransferLetterForm({
                                         formatCreateLabel={(v) => `Use: "${v}"`}
                                         isDisabled={disabled}
                                         classNamePrefix="react-select"
-                                        styles={{ control: (b) => ({ ...b, minHeight: 34, fontSize: 13 }), valueContainer: (b) => ({ ...b, padding: "0 8px" }) }}
+                                        styles={{ control: (b) => ({ ...b, minHeight: 34, fontSize: 14 }), valueContainer: (b) => ({ ...b, padding: "0 8px" }) }}
                                     />
                                 </div>
                                 <Input className="h-[34px] min-w-[150px] flex-[1.5] text-sm" value={party.addressLine1}
@@ -285,7 +285,7 @@ export default function TransferLetterForm({
                                         classNamePrefix="react-select"
                                         styles={{
                                             control: (b) => ({
-                                                ...b, minHeight: 34, fontSize: 13,
+                                                ...b, minHeight: 34, fontSize: 14,
                                                 borderColor: !party.template && (party.company?.label || "").trim() ? "var(--tb-warning)" : b.borderColor,
                                             }),
                                             valueContainer: (b) => ({ ...b, padding: "0 8px" }),

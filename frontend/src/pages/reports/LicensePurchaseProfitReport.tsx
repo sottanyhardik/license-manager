@@ -1,3 +1,4 @@
+import PageHeader from "@/components/PageHeader";
 import { useId, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Card, CardContent } from "@/components/ui/card";
@@ -242,29 +243,18 @@ export default function LicensePurchaseProfitReport() {
 
     return (
         <div className="min-h-screen bg-background">
-            <div className="page-header">
-                <div className="min-w-0">
-                    <div className="page-pretitle">
-                        <a
-                            href="/"
-                            onClick={(e) => { e.preventDefault(); navigate('/'); }}
-                            style={{ color: 'inherit', textDecoration: 'none' }}
-                        >
-                            Home
-                        </a>
-                        <span className="mx-1.5 opacity-50">/</span>
-                        Reports
-                        <span className="mx-1.5 opacity-50">/</span>
-                        Purchase &amp; Profit Report
-                    </div>
-                    <h1>License Purchase &amp; Profit Report</h1>
-                </div>
-            </div>
+            <PageHeader
+                pretitle={<>
+                    <a href="/" onClick={(e) => { e.preventDefault(); navigate('/'); }} className="text-inherit">Home</a>
+                    <span className="mx-1.5 opacity-50">/</span>Reports<span className="mx-1.5 opacity-50">/</span>Purchase &amp; Profit Report
+                </>}
+                title="License Purchase &amp; Profit Report"
+            />
 
             {/* Filter toolbar */}
             <Card className="mb-6">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
-                    <h5 className="mb-0 flex items-center gap-2 text-[14px] font-semibold">
+                    <h5 className="mb-0 flex items-center gap-2 text-sm font-semibold">
                         <SlidersHorizontal className="size-4" aria-hidden="true" />
                         Filters
                     </h5>
@@ -377,7 +367,7 @@ export default function LicensePurchaseProfitReport() {
             {canApply && isInitialLoading && (
                 <Card>
                     <div className="border-b border-border px-4 py-3">
-                        <h5 className="mb-0 text-[14px] font-semibold">License Summary</h5>
+                        <h5 className="mb-0 text-sm font-semibold">License Summary</h5>
                     </div>
                     <CardContent className="p-0">
                         <div className="w-full overflow-auto">
@@ -505,7 +495,7 @@ export default function LicensePurchaseProfitReport() {
                     <Card>
                         {isRefetching && <div className="h-0.5 animate-pulse bg-primary" aria-hidden="true" />}
                         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
-                            <h5 className="mb-0 text-[14px] font-semibold">License Summary</h5>
+                            <h5 className="mb-0 text-sm font-semibold">License Summary</h5>
                             <div className="flex items-center gap-2">
                                 <div className="relative">
                                     <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />

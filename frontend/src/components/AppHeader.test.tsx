@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { AuthContext } from "../context/AuthContext";
 import { ThemeContext } from "../context/ThemeContext";
-import TopNav from "./TopNav";
+import AppHeader from "./AppHeader";
 
 vi.mock("./CommandPalette", () => ({
     default: () => null,
@@ -30,13 +30,13 @@ const authValue = {
     canManageUsers: vi.fn(() => false),
 };
 
-describe("TopNav authorization visibility", () => {
+describe("AppHeader authorization visibility", () => {
     it("shows Reports when the user has a report-route role", () => {
         render(
             <MemoryRouter>
                 <ThemeContext.Provider value={{ theme: "light", toggleTheme: vi.fn() }}>
                     <AuthContext.Provider value={authValue as never}>
-                        <TopNav />
+                        <AppHeader />
                     </AuthContext.Provider>
                 </ThemeContext.Provider>
             </MemoryRouter>,
@@ -50,7 +50,7 @@ describe("TopNav authorization visibility", () => {
             <MemoryRouter>
                 <ThemeContext.Provider value={{ theme: "light", toggleTheme: vi.fn() }}>
                     <AuthContext.Provider value={authValue as never}>
-                        <TopNav />
+                        <AppHeader />
                     </AuthContext.Provider>
                 </ThemeContext.Provider>
             </MemoryRouter>,

@@ -81,7 +81,7 @@ export default function MdsStatusCard() {
             {/* ── Card header ───────────────────────────────────── */}
             <div className="flex items-center gap-2 border-b border-border px-4 py-2.5">
                 <DatabaseZap className="size-4 text-muted-foreground" aria-hidden="true" />
-                <span className="text-[13.5px] font-semibold text-foreground">Master Data Service</span>
+                <span className="text-sm font-semibold text-foreground">Master Data Service</span>
                 {badge && (
                     <Badge variant={badge.variant} className="ml-1">
                         <badge.Icon className="size-3" aria-hidden="true" />
@@ -110,14 +110,14 @@ export default function MdsStatusCard() {
 
                 {/* Loading */}
                 {loading && (
-                    <p className="px-4 py-5 text-center text-[12.5px] text-muted-foreground">
+                    <p className="px-4 py-5 text-center text-xs text-muted-foreground">
                         Loading sync status…
                     </p>
                 )}
 
                 {/* Error */}
                 {!loading && error && (
-                    <div className="flex flex-col items-center gap-2.5 px-4 py-6 text-center text-[12.5px] text-muted-foreground">
+                    <div className="flex flex-col items-center gap-2.5 px-4 py-6 text-center text-xs text-muted-foreground">
                         <AlertTriangle className="size-5 text-warning" aria-hidden="true" />
                         <span>Could not load Master-Data Service status.</span>
                         <Button
@@ -135,7 +135,7 @@ export default function MdsStatusCard() {
 
                 {/* Disabled */}
                 {!loading && !error && status && !status.enabled && (
-                    <div className="flex flex-col items-center gap-2 px-4 py-6 text-center text-[12.5px] text-muted-foreground">
+                    <div className="flex flex-col items-center gap-2 px-4 py-6 text-center text-xs text-muted-foreground">
                         <CloudOff className="size-5" aria-hidden="true" />
                         Master Data Service not enabled
                     </div>
@@ -145,9 +145,9 @@ export default function MdsStatusCard() {
                 {!loading && !error && status && status.enabled && (
                     <div className="p-4">
                         {/* Base URL row */}
-                        <div className="mb-3 flex flex-wrap items-center gap-1.5 text-[12px] text-muted-foreground">
+                        <div className="mb-3 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                             <span className="font-medium">Base URL</span>
-                            <code className="rounded-md border border-border/60 bg-muted px-1.5 py-px text-[11.5px] text-foreground break-all">
+                            <code className="rounded-md border border-border/60 bg-muted px-1.5 py-px text-xs text-foreground break-all">
                                 {status.base_url || "—"}
                             </code>
                         </div>
@@ -167,14 +167,14 @@ export default function MdsStatusCard() {
                                         const stale = isModelStale(m.last_synced_at);
                                         return (
                                             <tr key={m.model_label}>
-                                                <td className="pl-0 text-[12.5px] font-medium">
+                                                <td className="pl-0 text-xs font-medium">
                                                     {m.model_label}
                                                 </td>
-                                                <td className="text-end text-[12.5px] tabular-nums text-muted-foreground">
+                                                <td className="text-end text-xs tabular-nums text-muted-foreground">
                                                     {m.count.toLocaleString()}
                                                 </td>
                                                 <td
-                                                    className="whitespace-nowrap text-[12px]"
+                                                    className="whitespace-nowrap text-xs"
                                                     title={absoluteTime(m.last_synced_at)}
                                                 >
                                                     {stale ? (
@@ -192,7 +192,7 @@ export default function MdsStatusCard() {
                                         <tr>
                                             <td
                                                 colSpan={3}
-                                                className="py-8 text-center text-[12.5px] text-muted-foreground"
+                                                className="py-8 text-center text-xs text-muted-foreground"
                                             >
                                                 No mirrored models reported.
                                             </td>

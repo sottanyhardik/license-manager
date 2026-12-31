@@ -86,7 +86,7 @@ html, body, #root {
     font-weight: var(--tb-fw-medium);
     margin-bottom: 4px;
     color: var(--tb-text-secondary);
-    font-size: 12.5px;
+    font-size: 12px;
     display: block;
     letter-spacing: 0.01em;
 }

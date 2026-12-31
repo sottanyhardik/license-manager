@@ -13,7 +13,7 @@ export default function TransferLetterModal({ show, onHide, type, entityId }) {
             <DialogContent className="h-[95vh] w-[95vw] max-w-6xl overflow-hidden p-0">
                 {/* Header */}
                 <div className="flex items-center justify-between px-6 py-4 text-white" style={{ background: "linear-gradient(135deg, var(--tb-brand), var(--tb-brand-hover))" }}>
-                    <h5 className="flex items-center gap-2 text-[1.1rem] font-semibold tracking-tight text-white">
+                    <h5 className="flex items-center gap-2 text-base font-semibold tracking-tight text-white">
                         <FileText className="size-5" />
                         Generate Transfer Letter
                     </h5>

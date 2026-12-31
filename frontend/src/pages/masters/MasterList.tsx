@@ -964,7 +964,7 @@ export default function MasterList() {
 
             {/* Error Display */}
             {error && (
-                <div className="mb-3 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-[13px] text-destructive">
+                <div className="mb-3 flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
                     <span className="flex-1">{error}</span>
                     <button type="button" aria-label="Dismiss" onClick={() => setError("")} className="cursor-pointer opacity-70 hover:opacity-100">
                         <X className="size-4" />
@@ -1029,7 +1029,7 @@ export default function MasterList() {
                                                         onChange={e => setInvoiceDraft(e.target.value)}
                                                         onKeyDown={e => { if (e.key === 'Enter') saveInvoiceEdit(item.id); if (e.key === 'Escape') cancelInvoiceEdit(); }}
                                                         placeholder="Invoice number"
-                                                        className="w-40 rounded-md border border-success px-2 py-0.5 text-[0.82rem] outline-none"
+                                                        className="w-40 rounded-md border border-success px-2 py-0.5 text-sm outline-none"
                                                     />
                                                     <button type="button" onClick={() => saveInvoiceEdit(item.id)} disabled={invoiceSaving} className="cursor-pointer rounded-md bg-success px-2 py-0.5 text-xs text-white disabled:opacity-50">
                                                         {invoiceSaving ? '…' : 'Save'}
@@ -1042,7 +1042,7 @@ export default function MasterList() {
                                                     type="button"
                                                     onClick={() => startInvoiceEdit(item)}
                                                     title="Click to edit invoice number"
-                                                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-success bg-success/10 px-2 py-0.5 text-[0.82rem] font-medium text-success"
+                                                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-success bg-success/10 px-2 py-0.5 text-sm font-medium text-success"
                                                 >
                                                     {item.invoice_no
                                                         ? (<><Receipt className="size-4" aria-hidden="true" /> {item.invoice_no}</>)
@@ -1058,7 +1058,7 @@ export default function MasterList() {
                                             type="button"
                                             onClick={() => openBoeCopy(item)}
                                             title="Open original BOE copy in a new tab"
-                                            className="cursor-pointer font-mono text-[16px] font-bold tracking-tight text-inherit underline underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:rounded"
+                                            className="cursor-pointer font-mono text-base font-bold tracking-tight text-inherit underline underline-offset-2 hover:opacity-80 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:rounded"
                                         >
                                             {item.bill_of_entry_number}
                                         </button>
@@ -1068,7 +1068,7 @@ export default function MasterList() {
                                             onClick={() => {
                                                 saveFilterState(entityName, { filters: filterParams, pagination: { currentPage, pageSize }, search: '' });
                                             }}
-                                            className="font-mono text-[16px] font-bold tracking-tight text-inherit underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:rounded"
+                                            className="font-mono text-base font-bold tracking-tight text-inherit underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:rounded"
                                         >
                                             {item.bill_of_entry_number}
                                         </Link>
@@ -1176,15 +1176,15 @@ export default function MasterList() {
                                         >
                                             <div className="flex flex-wrap items-start gap-6">
                                                 <div className="min-w-[200px] flex-1">
-                                                    <div className="mb-0.5 text-[0.66rem] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Product</div>
-                                                    <div className="text-[14.5px] font-medium text-foreground">
+                                                    <div className="mb-0.5 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">Product</div>
+                                                    <div className="text-sm font-medium text-foreground">
                                                         {item.product_name || <span className="italic text-muted-foreground">No product name</span>}
                                                     </div>
                                                 </div>
                                                 {item.licenses && (
                                                     <div className="min-w-[140px] flex-1">
-                                                        <div className="mb-0.5 text-[0.66rem] font-semibold uppercase tracking-[0.06em] text-muted-foreground">Licenses</div>
-                                                        <div className="text-[13.5px] font-medium text-primary">{item.licenses}</div>
+                                                        <div className="mb-0.5 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground">Licenses</div>
+                                                        <div className="text-sm font-medium text-primary">{item.licenses}</div>
                                                     </div>
                                                 )}
                                                 {invoiceChip && (

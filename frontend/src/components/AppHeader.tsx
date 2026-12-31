@@ -122,7 +122,7 @@ function MenuItem({ to, icon, label, active, onClick, danger = false }: { to?: s
 }
 
 
-export default function TopNav() {
+export default function AppHeader() {
     const { user, logout, isSuperAdmin, hasAnyRole } = useContext(AuthContext);
     const { theme, toggleTheme } = useTheme();
     const location = useLocation();
@@ -186,7 +186,7 @@ export default function TopNav() {
         <>
             <nav className="tb-nav top-nav top-nav--premium" aria-label="Main navigation">
                 {/* Brand */}
-                <Link to="/" className="tb-nav-brand">
+                <Link to="/" className="tb-nav-brand" aria-label="License Manager home">
                     <span className="tb-nav-brand-mark" aria-hidden="true">
                         <ShieldCheck className="size-4" aria-hidden="true" />
                     </span>
@@ -265,7 +265,7 @@ export default function TopNav() {
                     >
                         <Search className="size-4" aria-hidden="true" />
                         <span className="hidden sm:inline text-xs">Search</span>
-                        <kbd className="hidden rounded bg-muted/40 px-1.5 py-0.5 font-mono text-[10px] tracking-normal border border-border lg:inline-block">
+                        <kbd className="hidden rounded bg-muted/40 px-1.5 py-0.5 font-mono text-xs tracking-normal border border-border lg:inline-block">
                             ⌘K
                         </kbd>
                     </button>

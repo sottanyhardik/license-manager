@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 import { useState } from "react";
 import { usePageTitle } from "../hooks/usePageTitle";
-import TopNav from "../components/TopNav";
+import AppHeader from "../components/AppHeader";
 import TaskFAB from "../components/TaskFAB";
 import ParsingStatusDisplay from "../components/ParsingStatusDisplay";
 import Icon from "@/components/Icon";
@@ -23,7 +23,7 @@ export default function AdminLayout({ children }) {
 
     return (
         <div className="app-shell app-shell--admin flex min-h-screen flex-col bg-background">
-            {!isInIframe && <TopNav />}
+            {!isInIframe && <AppHeader />}
 
             <main id="main-content" className="app-shell__main flex-1 overflow-y-auto" tabIndex={-1}>
                 <div
@@ -62,6 +62,7 @@ export default function AdminLayout({ children }) {
                                     <button
                                         key={a.to}
                                         type="button"
+                                        aria-label={a.label}
                                         onClick={() => navigate(a.to)}
                                         className={[
                                             "inline-flex h-8 items-center gap-2 rounded-lg px-3 text-xs font-semibold transition-all duration-150 shadow-sm",
@@ -76,7 +77,7 @@ export default function AdminLayout({ children }) {
                                 ))}
                             </div>
                             {/* Subtle meta text */}
-                            <span className="hidden text-[10.5px] text-muted-foreground/40 sm:block">
+                            <span className="hidden text-xs text-muted-foreground sm:block">
                                 License Manager
                             </span>
                         </div>

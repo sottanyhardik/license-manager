@@ -81,7 +81,7 @@ export default function AlertCard({
                 {loading ? (
                     <div className="inline-block h-7 w-12 animate-pulse rounded bg-muted" />
                 ) : (
-                    <div className={cn("text-2xl font-bold", styles.text)}>
+                    <div className={cn("text-lg font-bold", styles.text)}>
                         {count}
                     </div>
                 )}

@@ -124,7 +124,7 @@ export default function ChangePasswordForm({ onSuccess }: ChangePasswordFormProp
                                 type="button"
                                 onClick={() => setShowCurrent(!showCurrent)}
                                 aria-label={showCurrent ? "Hide password" : "Show password"}
-                                className="absolute inset-y-0 right-0 flex items-center justify-center pr-3 text-muted-foreground transition-colors hover:text-foreground"
+                                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
                                 disabled={loading}
                             >
                                 {showCurrent ? (
@@ -158,7 +158,7 @@ export default function ChangePasswordForm({ onSuccess }: ChangePasswordFormProp
                                 type="button"
                                 onClick={() => setShowNew(!showNew)}
                                 aria-label={showNew ? "Hide password" : "Show password"}
-                                className="absolute inset-y-0 right-0 flex items-center justify-center pr-3 text-muted-foreground transition-colors hover:text-foreground"
+                                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
                                 disabled={loading}
                             >
                                 {showNew ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
@@ -191,7 +191,7 @@ export default function ChangePasswordForm({ onSuccess }: ChangePasswordFormProp
                                 type="button"
                                 onClick={() => setShowConfirm(!showConfirm)}
                                 aria-label={showConfirm ? "Hide password" : "Show password"}
-                                className="absolute inset-y-0 right-0 flex items-center justify-center pr-3 text-muted-foreground transition-colors hover:text-foreground"
+                                className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground"
                                 disabled={loading}
                             >
                                 {showConfirm ? (

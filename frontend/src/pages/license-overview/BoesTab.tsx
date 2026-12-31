@@ -158,7 +158,7 @@ export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
                                 <div>Unit Price: <span className="tabular-nums font-medium text-foreground">{b.unit_price == null ? "—" : fmtNum(b.unit_price)}</span></div>
                             </div>
                             <div className="mt-2 flex items-center justify-between rounded-lg bg-amber-50/60 px-2 py-1 dark:bg-amber-500/10">
-                                <span className="text-[9.5px] font-semibold uppercase tracking-wider text-muted-foreground">CIF</span>
+                                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">CIF</span>
                                 <span className="tabular-nums text-xs font-bold text-amber-700 dark:text-amber-400">{fmtNum(b.cif_fc)}</span>
                             </div>
                         </div>

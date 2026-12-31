@@ -143,15 +143,15 @@ export default function AllotmentsTable({
                                             {(item.item_name || item.dfia_list) && (
                                                 <div className="flex flex-wrap items-start gap-4">
                                                     <div className="min-w-[200px] flex-1">
-                                                        <div className="mb-0.5 text-[0.66rem] font-semibold uppercase tracking-[0.06em] text-muted-foreground/70">Item</div>
-                                                        <div className="text-[14.5px] font-medium text-foreground">
+                                                        <div className="mb-0.5 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground/70">Item</div>
+                                                        <div className="text-sm font-medium text-foreground">
                                                             {item.item_name || <span className="italic text-muted-foreground/70">No item name</span>}
                                                         </div>
                                                     </div>
                                                     {item.dfia_list && (
                                                         <div className="min-w-[140px] flex-1">
-                                                            <div className="mb-0.5 text-[0.66rem] font-semibold uppercase tracking-[0.06em] text-muted-foreground/70">Licenses</div>
-                                                            <div className="text-[13.5px] font-medium text-primary">
+                                                            <div className="mb-0.5 text-xs font-semibold uppercase tracking-[0.06em] text-muted-foreground/70">Licenses</div>
+                                                            <div className="text-sm font-medium text-primary">
                                                                 {(() => {
                                                                     const licenseNumbers = item.dfia_list.split(', ').filter(Boolean);
                                                                     const licenseMap = new Map();

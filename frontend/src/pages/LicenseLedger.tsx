@@ -101,7 +101,7 @@ function TransactionLedger({ data, navigate }: { data: LicenseWiseData; navigate
                                         <td className="px-2.5 py-1 whitespace-nowrap text-xs">{transaction.invoice_date}</td>
                                         <td className="hidden px-2.5 py-1 text-xs sm:table-cell">{transaction.party_name}</td>
                                         <td className="px-2.5 py-1 font-medium text-xs">{transaction.invoice_number}</td>
-                                        <td className="px-2.5 py-1"><Badge variant={isPurchase ? 'default' : 'info'} className={cn("text-[9px]", isPurchase && "bg-success hover:bg-success")}>{transaction.transaction_type}</Badge></td>
+                                        <td className="px-2.5 py-1"><Badge variant={isPurchase ? 'default' : 'info'} className={cn("text-xs", isPurchase && "bg-success hover:bg-success")}>{transaction.transaction_type}</Badge></td>
                                         <td className="hidden px-2.5 py-1 text-xs lg:table-cell">{transaction.item_names.join(', ') || '—'}</td>
                                         <td className="px-2.5 py-1 text-right tabular-nums text-xs">{fmtFc(transaction.amount)}</td>
                                         <td className="px-2.5 py-1 text-right font-medium tabular-nums text-xs">{fmtInr(transaction.bill_amount)}</td>
@@ -175,7 +175,7 @@ function LicenseWiseLedger({
                                             <tbody>{sion.licenses.map((license) => (
                                                 <tr key={license.license_id} className={cn("border-b last:border-b-0", !license.has_purchase_bill && "bg-destructive/10 text-destructive")}>
                                                     <td className="px-2.5 py-1"><input type="checkbox" checked={selectedLicenseIds.has(String(license.license_id))} onChange={() => onToggleLicense(String(license.license_id))} aria-label={`Select licence ${license.license_number}`} /></td>
-                                                    <td className="px-2.5 py-1 font-semibold text-xs">{license.license_number}{!license.has_purchase_bill && <span className="ml-1.5 rounded bg-destructive px-1 py-0.5 text-[9px] font-bold text-destructive-foreground">NO BILL</span>}</td>
+                                                    <td className="px-2.5 py-1 font-semibold text-xs">{license.license_number}{!license.has_purchase_bill && <span className="ml-1.5 rounded bg-destructive px-1 py-0.5 text-xs font-bold text-destructive-foreground">NO BILL</span>}</td>
                                                     <td className="hidden px-2.5 py-1 text-xs lg:table-cell">{license.license_type}</td>
                                                     <td className="hidden px-2.5 py-1 text-xs sm:table-cell">{license.license_date}</td>
                                                     <td className="hidden px-2.5 py-1 text-xs lg:table-cell">{license.first_purchase_date}</td>
@@ -245,7 +245,7 @@ function LicenseWiseLedger({
                             <Calendar className="size-3.5 shrink-0" aria-hidden="true" />
                             <span className="text-xs">{lic.license_date}</span>
                         </span>
-                        <Badge variant={lic.license_type === 'DFIA' ? 'default' : 'secondary'} className="py-0 text-[9px]">
+                        <Badge variant={lic.license_type === 'DFIA' ? 'default' : 'secondary'} className="py-0 text-xs">
                             {lic.license_type}
                         </Badge>
                         {lic.companies[0]?.company_id != null && (
@@ -350,7 +350,7 @@ function LicenseWiseLedger({
                                         <td className="px-2.5 py-1 text-right text-xs text-red-300">
                                             {fmt(company.sale_total)}
                                             <span className={cn(
-                                                "ml-1 text-[9px]",
+                                                "ml-1 text-xs",
                                                 company.profit_loss >= 0 ? "text-emerald-300" : "text-red-300",
                                             )}>
                                                 {company.profit_loss >= 0 ? '+' : ''}{fmt(company.profit_loss)}
@@ -807,7 +807,7 @@ export default function LicenseLedger() {
                             <div className="flex items-center gap-2">
                                 <Globe className="size-4 text-muted-foreground" aria-hidden="true" />
                                 <span className="text-xs font-semibold">DFIA</span>
-                                <Badge variant="default" className="ml-auto py-0 text-[9px]">
+                                <Badge variant="default" className="ml-auto py-0 text-xs">
                                     {summary.dfia?.total_licenses} licenses
                                 </Badge>
                             </div>
@@ -832,7 +832,7 @@ export default function LicenseLedger() {
                             <div className="flex items-center gap-2">
                                 <Trophy className="size-4 text-muted-foreground" aria-hidden="true" />
                                 <span className="text-xs font-semibold">Incentive</span>
-                                <Badge variant="info" className="ml-auto py-0 text-[9px]">
+                                <Badge variant="info" className="ml-auto py-0 text-xs">
                                     {summary.incentive?.total_licenses} licenses
                                 </Badge>
                             </div>

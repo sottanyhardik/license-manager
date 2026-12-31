@@ -27,7 +27,7 @@ export default function BoeParsePanel({
                                     <h2 id="boe-import-title" className="text-sm font-semibold text-foreground">
                                         Import from BOE PDF
                                     </h2>
-                                    <div className="mt-1 text-[0.8125rem] text-muted-foreground">
+                                    <div className="mt-1 text-sm text-muted-foreground">
                                         Upload an ICEGATE BOE, then click <strong>Fetch</strong> to prefill the form and item rows.
                                     </div>
                                     <div className="flex items-center mt-3 gap-2.5 flex-wrap">
@@ -57,7 +57,7 @@ export default function BoeParsePanel({
                                 </div>
                             </div>
                             {boeParseSummary && (
-                                <div className="mt-3 rounded-md border bg-muted/40 px-3 py-2.5 text-[0.8125rem]" role="status" aria-live="polite">
+                                <div className="mt-3 rounded-md border bg-muted/40 px-3 py-2.5 text-sm" role="status" aria-live="polite">
                                     <div className="text-foreground">
                                         <strong>BE {boeParseSummary.be_number}</strong>
                                         <span className="text-muted-foreground/70"> · </span>{boeParseSummary.be_date}

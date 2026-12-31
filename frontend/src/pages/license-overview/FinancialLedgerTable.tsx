@@ -101,8 +101,8 @@ export default function FinancialLedgerTable({ rows }: FinancialLedgerTableProps
 
     return (
         <div className="max-h-[calc(100vh-18rem)] overflow-auto rounded-lg border border-border/70 bg-card">
-            <table className="w-full min-w-[1500px] text-[13px]">
-                <thead className="sticky top-0 z-[1] bg-muted/95 text-[10.5px] uppercase tracking-wide text-muted-foreground backdrop-blur">
+            <table className="w-full min-w-[1500px] text-sm">
+                <thead className="sticky top-0 z-[1] bg-muted/95 text-xs uppercase tracking-wide text-muted-foreground backdrop-blur">
                     <tr>
                         {HEADERS.map((h) => (
                             <th key={h} scope="col" className="whitespace-nowrap px-3 py-2 text-left font-semibold">

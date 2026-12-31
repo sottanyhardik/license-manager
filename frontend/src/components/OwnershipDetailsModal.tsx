@@ -28,7 +28,7 @@ function CompanyLabel({ iec, name }) {
 
 function SectionBanner({ children }) {
     return (
-        <div className="rounded-t-lg px-4 py-3 text-[15px] font-semibold text-white" style={{ background: "linear-gradient(135deg, var(--tb-brand-hover), var(--tb-brand-active))" }}>
+        <div className="rounded-t-lg px-4 py-3 text-base font-semibold text-white" style={{ background: "linear-gradient(135deg, var(--tb-brand-hover), var(--tb-brand-active))" }}>
             {children}
         </div>
     );
@@ -78,7 +78,7 @@ export default function OwnershipDetailsModal({ show, onHide, licenseId, license
                     )}
 
                     {!loading && error && (
-                        <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-[13px] text-destructive">
+                        <div className="flex items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
                             <TriangleAlert className="size-4 shrink-0" />{error}
                         </div>
                     )}
@@ -92,22 +92,22 @@ export default function OwnershipDetailsModal({ show, onHide, licenseId, license
                                     {owner ? (
                                         <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))" }}>
                                             <div>
-                                                <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">IEC</div>
+                                                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">IEC</div>
                                                 <div className="mt-1 font-mono">{owner.iec || "—"}</div>
                                             </div>
                                             <div>
-                                                <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Firm / Company</div>
+                                                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Firm / Company</div>
                                                 <div className="mt-1">{owner.name || "—"}</div>
                                             </div>
                                             <div className="sm:col-span-2">
-                                                <div className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Address</div>
+                                                <div className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Address</div>
                                                 <div className="mt-1">{owner.address || "—"}</div>
                                             </div>
                                         </div>
                                     ) : (
                                         <div className="text-muted-foreground">No current owner recorded.</div>
                                     )}
-                                    <div className="mt-4 flex justify-between border-t border-dashed border-border pt-3 text-[12.5px] text-muted-foreground">
+                                    <div className="mt-4 flex justify-between border-t border-dashed border-border pt-3 text-xs text-muted-foreground">
                                         <span>Last fetched: {fmtDateTime(data.last_ownership_fetch)}</span>
                                         {data.file_transfer_status && <span><strong>File transfer:</strong> {data.file_transfer_status}</span>}
                                     </div>
@@ -123,7 +123,7 @@ export default function OwnershipDetailsModal({ show, onHide, licenseId, license
                                     {transfers.length === 0 ? (
                                         <div className="p-4 text-muted-foreground">No transfers recorded.</div>
                                     ) : (
-                                        <table className="w-full text-[13.5px]">
+                                        <table className="w-full text-sm">
                                             <thead>
                                                 <tr className="bg-destructive/10 text-left">
                                                     <th scope="col" className="px-3 py-2.5 font-semibold">Initiation Date</th>

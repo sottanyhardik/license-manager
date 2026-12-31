@@ -1145,7 +1145,7 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                                         <td className="px-3 py-1.5 text-xs break-words whitespace-normal">{detail.product_description}</td>
                                         <td className="px-3 py-1.5 font-mono text-xs text-muted-foreground whitespace-nowrap">{detail.hs_code || '-'}</td>
                                         <td className="px-3 py-1.5 text-xs break-words whitespace-normal">{detail.exporter}</td>
-                                        <td className="px-3 py-1.5 text-[0.80rem] leading-[1.3] break-words whitespace-normal">
+                                        <td className="px-3 py-1.5 text-xs leading-[1.3] break-words whitespace-normal">
                                             {detail.current_owner && detail.file_transfer_status ? (
                                                 <div>
                                                     <div className="mb-1 font-semibold">
@@ -1384,7 +1384,7 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                                                                     <span className="font-bold text-foreground">{item.description}</span>
                                                                 {item.cif_mode && (
                                                                     <span
-                                                                        className={cn("ml-2 rounded px-1.5 py-0.5 text-[0.65rem] font-semibold", item.cif_mode === "INDIVIDUAL" ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-900")}
+                                                                        className={cn("ml-2 rounded px-1.5 py-0.5 text-xs font-semibold", item.cif_mode === "INDIVIDUAL" ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-900")}
                                                                         title={item.cif_mode === "INDIVIDUAL" ? "Individual-value licence: value is this item's own CIF" : "Licence-level CIF: value is the shared licence balance"}
                                                                     >{item.cif_mode === "INDIVIDUAL" ? "Individual CIF" : "Licence CIF"}</span>
                                                                 )}
@@ -1405,7 +1405,7 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                                                                 {item.condition_type
                                                                     ? <ConditionBadge type={item.condition_type} size="xs" />
                                                                     : (
-                                                                        <span className="inline-flex items-center gap-0.5 rounded border border-success/30 bg-success/10 px-1 py-px text-[9px] text-success">
+                                                                        <span className="inline-flex items-center gap-0.5 rounded border border-success/30 bg-success/10 px-1 py-px text-xs text-success">
                                                                             <Unlock className="size-2.5" aria-hidden="true" />Open
                                                                         </span>
                                                                     )}
@@ -1437,7 +1437,7 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                                                                 <label className="text-muted-foreground font-semibold whitespace-nowrap">Qty:</label>
                                                                 <input
                                                                     type="number"
-                                                                    className="flex h-11 flex-1 rounded border border-input bg-card px-2 py-1 text-base outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring sm:h-7 sm:px-1.5 sm:py-0.5 sm:text-[0.78rem]"
+                                                                    className="flex h-11 flex-1 rounded border border-input bg-card px-2 py-1 text-base outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring sm:h-7 sm:px-1.5 sm:py-0.5 sm:text-xs"
                                                                     value={currentAllocation?.qty || ""}
                                                                     onChange={(e) => handleQuantityChange(item.id, e.target.value)}
                                                                     placeholder="Qty"
@@ -1458,7 +1458,7 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                                                                 <label className="text-muted-foreground font-semibold whitespace-nowrap">Value:</label>
                                                                 <input
                                                                     type="number"
-                                                                    className="flex h-11 flex-1 rounded border border-input bg-card px-2 py-1 text-base outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring sm:h-7 sm:px-1.5 sm:py-0.5 sm:text-[0.78rem]"
+                                                                    className="flex h-11 flex-1 rounded border border-input bg-card px-2 py-1 text-base outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring sm:h-7 sm:px-1.5 sm:py-0.5 sm:text-xs"
                                                                     value={currentAllocation?.cif_fc || ""}
                                                                     onChange={(e) => handleValueChange(item.id, e.target.value)}
                                                                     placeholder="Value"

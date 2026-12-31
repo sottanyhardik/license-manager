@@ -83,7 +83,7 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
 
     // Tailwind/token-styled header (replaces Bootstrap table-primary)
     const renderTableHeaders = () => (
-        <thead className="sticky top-0 z-10 bg-primary/10 text-[10px] text-foreground [&_th]:border [&_th]:border-border [&_th]:px-1.5 [&_th]:py-1 [&_th]:font-semibold">
+        <thead className="sticky top-0 z-10 bg-primary/10 text-xs text-foreground [&_th]:border [&_th]:border-border [&_th]:px-1.5 [&_th]:py-1 [&_th]:font-semibold">
             <tr>
                 <th scope="col" rowSpan={2} className="min-w-[40px] align-middle">Sr</th>
                 <th scope="col" rowSpan={2} className="min-w-[120px] align-middle">DFIA No</th>
@@ -147,23 +147,23 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
         const licenseNumber = license?.license_number || "—";
 
         return (
-        <tr key={licenseId ?? `license-${index}`} className="border-b border-border/60 [&_td]:border [&_td]:border-border/50 [&_td]:px-1.5 [&_td]:py-1" style={{fontSize: '9px'}}>
+        <tr key={licenseId ?? `license-${index}`} className="border-b border-border/60 [&_td]:border [&_td]:border-border/50 [&_td]:px-1.5 [&_td]:py-1" style={{fontSize: '12px'}}>
             <td>{index + 1}</td>
             <td>
                 {licenseId ? (
                     <a href={`/licenses/${encodeURIComponent(String(licenseId))}`} target="_blank" rel="noopener noreferrer"
-                       className="text-primary no-underline" style={{fontSize: '9px'}}>
+                       className="text-primary no-underline" style={{fontSize: '12px'}}>
                         {licenseNumber}
                     </a>
                 ) : licenseNumber}
             </td>
             <td>{formatDate(license.license_date)}</td>
             <td>{formatDate(license.license_expiry_date)}</td>
-            <td style={{fontSize: '8px'}}>{license.exporter_name || "—"}</td>
+            <td style={{fontSize: '12px'}}>{license.exporter_name || "—"}</td>
             <td className="text-end">{formatNumber(license.total_cif)}</td>
             <td className="text-end">{formatNumber(license.balance_cif)}</td>
             <td>{license.vegetable_oil?.hsn_code}</td>
-            <td style={{fontSize: '7px'}}>{license.vegetable_oil?.description}</td>
+            <td style={{fontSize: '12px'}}>{license.vegetable_oil?.description}</td>
             <td className="text-end">{formatNumber(license.vegetable_oil?.total_qty, 2)}</td>
             <td className="text-end">{formatNumber(license.vegetable_oil?.rbd_qty, 2)}</td>
             <td className="text-end">{formatNumber(license.vegetable_oil?.rbd_cif)}</td>
@@ -173,11 +173,11 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
             <td className="text-end">{formatNumber(license.vegetable_oil?.olive_cif)}</td>
             <td className="text-end">{formatNumber(license.ten_percent_balance)}</td>
             <td>{license.juice?.hsn_code}</td>
-            <td style={{fontSize: '7px'}}>{license.juice?.description}</td>
+            <td style={{fontSize: '12px'}}>{license.juice?.description}</td>
             <td className="text-end">{formatNumber(license.juice?.qty, 2)}</td>
             <td className="text-end">{formatNumber(license.juice?.cif)}</td>
             <td>{license.food_flavour?.hsn_code}</td>
-            <td style={{fontSize: '7px'}}>{license.food_flavour?.description}</td>
+            <td style={{fontSize: '12px'}}>{license.food_flavour?.description}</td>
             <td className="text-end">{formatNumber(license.food_flavour?.ff_qty, 2)}</td>
             <td className="text-end">{formatNumber(license.food_flavour?.df_qty, 2)}</td>
             <td className="text-end">{formatNumber(license.fruit_cocoa?.qty, 2)}</td>
@@ -186,7 +186,7 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
             <td className="text-end">{formatNumber(license.starch_1108?.qty, 2)}</td>
             <td className="text-end">{formatNumber(license.starch_1108?.cif)}</td>
             <td className="text-end">{formatNumber(license.starch_3505?.qty, 2)}</td>
-            <td style={{fontSize: '7px'}}>{license.milk_and_milk?.description}</td>
+            <td style={{fontSize: '12px'}}>{license.milk_and_milk?.description}</td>
             <td className="text-end">{formatNumber(license.milk_and_milk?.total_qty, 2)}</td>
             <td className="text-end">{formatNumber(license.milk_and_milk?.cheese_qty, 2)}</td>
             <td className="text-end">{formatNumber(license.milk_and_milk?.cheese_cif)}</td>
@@ -195,7 +195,7 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
             <td className="text-end">{formatNumber(license.milk_and_milk?.wpc_qty, 2)}</td>
             <td className="text-end">{formatNumber(license.milk_and_milk?.wpc_cif)}</td>
             <td>{license.pp?.hsn_code}</td>
-            <td style={{fontSize: '7px'}}>{license.pp?.description}</td>
+            <td style={{fontSize: '12px'}}>{license.pp?.description}</td>
             <td className="text-end">{formatNumber(license.pp?.qty, 2)}</td>
             <td className="text-end">{formatNumber(license.aluminium_foil?.qty, 2)}</td>
             <td className="text-end">{formatNumber(license.wastage_cif)}</td>
@@ -204,7 +204,7 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
     };
 
     const renderTotalsRow = (totals: ReportValueMap = {}, label: string) => (
-        <tr className="bg-warning/15 font-bold text-warning [&_td]:border [&_td]:border-border/50 [&_td]:px-1.5 [&_td]:py-1" style={{fontSize: '9px'}}>
+        <tr className="bg-warning/15 font-bold text-warning [&_td]:border [&_td]:border-border/50 [&_td]:px-1.5 [&_td]:py-1" style={{fontSize: '12px'}}>
             <td colSpan={5} className="text-end">{label}:</td>
             <td className="text-end">{formatNumber(totals.total_cif)}</td>
             <td className="text-end">{formatNumber(totals.balance_cif)}</td>
@@ -335,7 +335,7 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
                     <Card key={label}>
                         <CardContent className="pt-5">
                             <div className="text-xs font-medium text-muted-foreground">{label}</div>
-                            <div className="mt-1 text-2xl font-semibold tracking-tight text-foreground tabular-nums">{value}</div>
+                            <div className="mt-1 text-lg font-semibold tracking-tight text-foreground tabular-nums">{value}</div>
                         </CardContent>
                     </Card>
                 ))}

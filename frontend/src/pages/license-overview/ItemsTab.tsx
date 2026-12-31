@@ -62,8 +62,8 @@ export default function ItemsTab({ licenseId, isActive }: ItemsTabProps) {
 
     return (
         <div className="max-h-[calc(100vh-15rem)] overflow-auto rounded-lg border border-border/70 bg-card">
-            <table className="w-full min-w-[1120px] text-[13px]">
-                <thead className="sticky top-0 z-[1] bg-muted/95 text-[10.5px] uppercase tracking-wide text-muted-foreground backdrop-blur">
+            <table className="w-full min-w-[1120px] text-sm">
+                <thead className="sticky top-0 z-[1] bg-muted/95 text-xs uppercase tracking-wide text-muted-foreground backdrop-blur">
                     <tr>
                         <SortableHeader label="Product Description" sortKey="description" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                         <SortableHeader label="HSN Code" sortKey="hs_code" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
@@ -103,7 +103,7 @@ export default function ItemsTab({ licenseId, isActive }: ItemsTabProps) {
                     ))}
                 </tbody>
                 {footerTotals && (
-                    <tfoot className="border-t-2 border-border bg-muted/40 text-[13px] font-semibold">
+                    <tfoot className="border-t-2 border-border bg-muted/40 text-sm font-semibold">
                         <tr>
                             <td colSpan={4} className="px-3 py-2">Total</td>
                             <td data-column-id="total-cif" className="px-3 py-2 text-right tabular-nums">{fmtNum(footerTotals.total_cif ?? 0)}</td>

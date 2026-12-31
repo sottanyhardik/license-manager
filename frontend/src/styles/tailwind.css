@@ -678,3 +678,11 @@
 [data-theme="dark"] .bg-neutral-100,
 [data-theme="dark"] .bg-stone-50,
 [data-theme="dark"] .bg-stone-100 { background-color: var(--tb-sunken); }
+
+/* Faint text: opacity-reduced muted text (text-muted-foreground/40..70) drops below AA contrast in both
+ * themes. Render it at full muted-foreground. Unlayered so it beats the layered utilities.
+ * Remove once the components use text-muted-foreground. */
+.text-muted-foreground\/40,
+.text-muted-foreground\/50,
+.text-muted-foreground\/60,
+.text-muted-foreground\/70 { color: var(--muted-foreground); }

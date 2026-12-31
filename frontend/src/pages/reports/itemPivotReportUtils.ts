@@ -96,3 +96,21 @@ export function itemSummarySubtotal(rows: any[], totalCif?: number): Record<stri
         unit_price: summaryUnitPrice(sum('planned_cif'), sum('balance_qty')),
     };
 }
+
+// All-notification total built as the sum of each notification's Item Summary rows, so the two always reconcile.
+export function sumItemSummaryGroups(groups: any[], base: any): any {
+    const merged = new Map<string, any>();
+    let totalCif = 0;
+    for (const group of groups) {
+        totalCif += (group.licenses || []).filter((l: any) => Object.keys(l.items || {}).length).reduce((t: number, l: any) => t + (Number(l.total_cif) || 0), 0);
+        for (const row of itemSummaryRowsFromMatrix(group)) {
+            const key = `${row.item_name}\u0000${row.sion}`;
+            const acc = merged.get(key);
+            if (!acc) { merged.set(key, { ...row, hsn_codes: [...row.hsn_codes] }); continue; }
+            for (const f of ['license_count', 'total_cif', 'total_qty', 'allotted_qty', 'allotted_cif', 'boe_used_qty', 'boe_used_cif', 'balance_qty', 'planned_qty', 'planned_cif']) acc[f] = (Number(acc[f]) || 0) + (Number(row[f]) || 0);
+            acc.hsn_codes = [...new Set([...acc.hsn_codes, ...row.hsn_codes])];
+        }
+    }
+    if (!merged.size) return base;
+    return { ...base, item_summary: [...merged.values()], item_summary_totals: { total_cif: totalCif } };
+}

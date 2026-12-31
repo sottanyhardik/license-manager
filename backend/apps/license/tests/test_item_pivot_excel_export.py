@@ -144,8 +144,8 @@ def _assert_excel_value_matches_json(actual, expected):
 
 
 ITEM_SUMMARY_METRIC_HEADERS = [
-    "TOTAL QTY", "ALLOTTED QTY", "ALLOTTED CIF", "DEBITED QTY", "DEBITED CIF",
-    "BALANCE QTY", "UNIT PRICE", "PLAN QTY", "PLANNED CIF",
+    "TOTAL CIF $", "TOTAL QTY", "ALLOTTED QTY", "ALLOTTED CIF", "DEBITED QTY", "DEBITED CIF",
+    "BALANCE QTY", "UNIT PRICE (PLAN $ / BAL QTY)", "PLAN $",
 ]
 
 
@@ -246,7 +246,7 @@ def test_item_pivot_excel_item_summary_header_names_its_notification(superuser_c
     while summary_header and summary_header[-1] is None:
         summary_header.pop()
     assert summary_header[0] == "Item Summary — Notification PIVN1 · GE Purchase"
-    assert summary_header[1:] == ["SION", "HSN CODES", "LICENCES", *ITEM_SUMMARY_METRIC_HEADERS]
+    assert summary_header[1:] == ["SION", "LICENCES", "HSN CODES", *ITEM_SUMMARY_METRIC_HEADERS]
 
 
 @pytest.mark.django_db
@@ -258,7 +258,7 @@ def test_item_pivot_excel_total_summary_matches_grand_total_projection(superuser
     header = [cell.value for cell in sheet[1]]
     while header and header[-1] is None:
         header.pop()
-    assert header == ["TOTAL SUMMARY — ALL NOTIFICATIONS", "SION", "HSN CODES", "LICENCES", *ITEM_SUMMARY_METRIC_HEADERS]
+    assert header == ["TOTAL SUMMARY — ALL NOTIFICATIONS", "SION", "LICENCES", "HSN CODES", *ITEM_SUMMARY_METRIC_HEADERS]
 
     # One row per grand-total item, then the SUBTOTAL row.
     body = [[cell.value for cell in row] for row in sheet.iter_rows(min_row=2) if row[0].value not in (None, "")]
@@ -266,7 +266,7 @@ def test_item_pivot_excel_total_summary_matches_grand_total_projection(superuser
     subtotal_row = body[-1]
     assert subtotal_row[0] == "SUBTOTAL"
     totals = report["grand_total"]["item_summary_totals"]
-    for index, field in ((4, "total_qty"), (5, "allotted_qty"), (6, "allotted_cif"), (7, "boe_used_qty"), (8, "boe_used_cif"), (9, "balance_qty"), (11, "planned_qty"), (12, "planned_cif")):
+    for index, field in ((5, "total_qty"), (6, "allotted_qty"), (7, "allotted_cif"), (8, "boe_used_qty"), (9, "boe_used_cif"), (10, "balance_qty"), (12, "planned_cif")):
         _assert_excel_value_matches_json(subtotal_row[index], _blank_if_zero(totals[field]))
 
 

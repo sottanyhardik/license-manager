@@ -111,10 +111,16 @@ def _fit_sheet_columns(sheet, minimum=12, maximum=40):
 TOTAL_SUMMARY_TITLE = "TOTAL SUMMARY — ALL NOTIFICATIONS"
 # Metric columns of the Item Summary table, in order (matches the on-screen table).
 ITEM_SUMMARY_EXCEL_METRICS = (
-    ("TOTAL QTY", "total_qty"), ("ALLOTTED QTY", "allotted_qty"), ("ALLOTTED CIF", "allotted_cif"),
+    ("TOTAL CIF $", "total_cif"), ("TOTAL QTY", "total_qty"), ("ALLOTTED QTY", "allotted_qty"), ("ALLOTTED CIF", "allotted_cif"),
     ("DEBITED QTY", "boe_used_qty"), ("DEBITED CIF", "boe_used_cif"), ("BALANCE QTY", "balance_qty"),
-    ("UNIT PRICE", "unit_price"), ("PLAN QTY", "planned_qty"), ("PLANNED CIF", "planned_cif"),
+    ("UNIT PRICE (PLAN $ / BAL QTY)", "unit_price"), ("PLAN $", "planned_cif"),
 )
+
+
+def _summary_unit_price(planned_cif, balance_qty):
+    """Plan $ / balance qty; None when no balance qty is left."""
+    balance = float(balance_qty or 0)
+    return float(planned_cif or 0) / balance if balance > 0 else None
 
 
 def _item_summary_name(category, item_name):
@@ -128,7 +134,8 @@ def _item_summary_rows_from_matrix(group):
     rows = []
     for item in group.get("item_groups", []):
         total = totals.get(item["key"], {})
-        cells = [lic["items"][item["key"]] for lic in group.get("licenses", []) if item["key"] in lic.get("items", {})]
+        holders = [lic for lic in group.get("licenses", []) if item["key"] in lic.get("items", {})]
+        cells = [lic["items"][item["key"]] for lic in holders]
         sion_suffix = f" - {item['sion']}"
         raw_name = item["name"][:-len(sion_suffix)] if item["name"].endswith(sion_suffix) else item["name"]
         rows.append({
@@ -136,9 +143,11 @@ def _item_summary_rows_from_matrix(group):
             "sion": item["sion"],
             "hsn_codes": list(dict.fromkeys(cell["hsn_code"] for cell in cells if cell.get("hsn_code"))),
             "license_count": len(cells),
+            # Opening balance = licence export-item CIF, once per licence holding the item.
+            "total_cif": sum(float(lic.get("total_cif") or 0) for lic in holders),
             "total_qty": total.get("total_qty"), "allotted_qty": total.get("allotted_qty"), "allotted_cif": total.get("allotted_cif"),
             "boe_used_qty": total.get("debited_qty"), "boe_used_cif": total.get("boe_used_cif"), "balance_qty": total.get("balance_qty"),
-            "unit_price": total.get("unit_price"), "planned_qty": total.get("plan_qty"), "planned_cif": total.get("planned_cif"),
+            "unit_price": _summary_unit_price(total.get("planned_cif"), total.get("balance_qty")), "planned_qty": total.get("plan_qty"), "planned_cif": total.get("planned_cif"),
         })
     return rows
 
@@ -149,19 +158,19 @@ def _item_summary_rows_from_projection(rows):
     for row in rows:
         name = _item_summary_name(row.get("product_category"), row.get("item_name"))
         priority = row.get("planning_priority")
-        named.append({**row, "item_name": f"{priority} · {name}" if priority is not None else name})
+        named.append({**row, "unit_price": _summary_unit_price(row.get("planned_cif"), row.get("balance_qty")), "item_name": f"{priority} · {name}" if priority is not None else name})
     return named
 
 
-def _item_summary_subtotal(rows):
-    """SUBTOTAL of the Item Summary rows. Unit price is weighted by balance QTY over the rows that have one."""
+def _item_summary_subtotal(rows, total_cif=None):
+    """SUBTOTAL of the Item Summary rows. Total CIF is passed in (distinct licences) so shared licences count once."""
     subtotal = {
         field: sum(float(row.get(field) or 0) for row in rows)
-        for field in ("total_qty", "allotted_qty", "allotted_cif", "boe_used_qty", "boe_used_cif", "balance_qty", "planned_qty", "planned_cif")
+        for field in ("total_cif", "total_qty", "allotted_qty", "allotted_cif", "boe_used_qty", "boe_used_cif", "balance_qty", "planned_cif")
     }
-    priced = [row for row in rows if row.get("unit_price") is not None and float(row.get("balance_qty") or 0) > 0]
-    weight = sum(float(row["balance_qty"]) for row in priced)
-    subtotal["unit_price"] = sum(float(row["unit_price"]) * float(row["balance_qty"]) for row in priced) / weight if weight > 0 else None
+    if total_cif is not None:
+        subtotal["total_cif"] = float(total_cif)
+    subtotal["unit_price"] = _summary_unit_price(subtotal["planned_cif"], subtotal["balance_qty"])
     return subtotal
 
 
@@ -169,7 +178,7 @@ def _write_item_summary_table(sheet, start_row, title, rows, subtotal, header_fo
     """Write the Item Summary table: a header row, one row per item, then SUBTOTAL. Returns the next free row."""
     from openpyxl.styles import Alignment
 
-    headers =[title, "SION", "HSN CODES", "LICENCES"] + [label for label, _field in ITEM_SUMMARY_EXCEL_METRICS]
+    headers =[title, "SION", "LICENCES", "HSN CODES"] + [label for label, _field in ITEM_SUMMARY_EXCEL_METRICS]
     for col_idx, name in enumerate(headers, 1):
         cell = sheet.cell(row=start_row, column=col_idx, value=name)
         cell.font = header_font
@@ -184,8 +193,8 @@ def _write_item_summary_table(sheet, start_row, title, rows, subtotal, header_fo
     for row in rows:
         sheet.cell(row=row_number, column=1, value=row["item_name"])
         sheet.cell(row=row_number, column=2, value=row["sion"])
-        sheet.cell(row=row_number, column=3, value=", ".join(row["hsn_codes"]) or None)
-        sheet.cell(row=row_number, column=4, value=row["license_count"])
+        sheet.cell(row=row_number, column=3, value=row["license_count"])
+        sheet.cell(row=row_number, column=4, value=", ".join(row["hsn_codes"]) or None)
         for col_idx, (_label, field) in enumerate(ITEM_SUMMARY_EXCEL_METRICS, 5):
             sheet.cell(row=row_number, column=col_idx, value=metric(row.get(field)))
         row_number += 1
@@ -1970,7 +1979,7 @@ class ItemPivotReportView(APIView):
                     # Same heading and table as the on-screen "Item Summary — Notification … · …" card.
                     summaryTitle = f"Item Summary — Notification {group['notification_number']} · {group['purchase_status']['name']}"
                     notification_rows = _item_summary_rows_from_matrix(group)
-                    _write_item_summary_table(sheet, summaryStartRow, summaryTitle, notification_rows, _item_summary_subtotal(notification_rows), headerFont, headerFill)
+                    _write_item_summary_table(sheet, summaryStartRow, summaryTitle, notification_rows, _item_summary_subtotal(notification_rows, sum(float(l.get("total_cif") or 0) for l in group.get("licenses", []) if l.get("items"))), headerFont, headerFill)
 
                 _fit_sheet_columns(sheet)
 
@@ -1979,7 +1988,7 @@ class ItemPivotReportView(APIView):
                 # discover those sheets by name.
                 summary_sheet = workbook.create_sheet(title="TOTAL_Summary")
                 summary_rows = _item_summary_rows_from_projection(report_data.get("grand_total", {}).get("item_summary", []))
-                _write_item_summary_table(summary_sheet, 1, TOTAL_SUMMARY_TITLE, summary_rows, _item_summary_subtotal(summary_rows), headerFont, headerFill)
+                _write_item_summary_table(summary_sheet, 1, TOTAL_SUMMARY_TITLE, summary_rows, _item_summary_subtotal(summary_rows, (report_data.get("grand_total", {}).get("item_summary_totals") or {}).get("total_cif")), headerFont, headerFill)
                 _fit_sheet_columns(summary_sheet)
                 workbook.save(temp_file.name)
                 def canonical_stream():

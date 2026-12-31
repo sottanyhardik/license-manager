@@ -37,6 +37,12 @@ class UserManagementViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = super().get_queryset()
+        user = self.request.user
+        if not user.is_superuser:
+            # DEF-006: a USER_MANAGER must not be able to reset the password of, deactivate or
+            # re-role a superuser/staff account (that is account takeover). Scoping the queryset
+            # covers list, detail, update, delete and reset-password at once (404, not 403).
+            qs = qs.filter(Q(is_superuser=False, is_staff=False) | Q(pk=user.pk))
         params = self.request.query_params
 
         # Search by username or email

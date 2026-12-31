@@ -943,6 +943,7 @@ export default function MasterList() {
                         {canWrite && (
                             <Button asChild size="sm">
                                 <Link
+                                    aria-label="Add New"
                                     to={entityName === 'licenses' ? '/licenses/create' :
                                         entityName === 'allotments' ? '/allotments/create' :
                                         entityName === 'trades' ? '/trades/create' :
@@ -961,7 +962,6 @@ export default function MasterList() {
                             </Button>
                         )}
                     </>
-                                    aria-label="Add New"
                 }
             />
 

@@ -7,10 +7,12 @@ deployment or a developer's shared database.
 from __future__ import annotations
 
 import os
+from io import BytesIO
 from datetime import date, timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connection, transaction
 
@@ -392,6 +394,15 @@ class Command(BaseCommand):
             },
         )
         purchase_trade.boes.set([boe])
+        # The ledger package needs the physical purchase document.  Written under MEDIA_ROOT,
+        # which the e2e harness points at a throwaway directory.
+        if not purchase_trade.purchase_invoice_copy:
+            from pypdf import PdfWriter
+            buffer = BytesIO()
+            writer = PdfWriter()
+            writer.add_blank_page(width=595, height=842)
+            writer.write(buffer)
+            purchase_trade.purchase_invoice_copy.save("e2e-browser-2509-purchase.pdf", ContentFile(buffer.getvalue()), save=True)
         purchase_line, created = LicenseTradeLine.objects.get_or_create(
             trade=purchase_trade, sr_number=import_item,
             defaults={
@@ -430,6 +441,11 @@ class Command(BaseCommand):
             },
         )
         sale_trade.boes.set([boe])
+        # An unclassified sale blocks package generation; "no qualifying final-party sale" is a
+        # valid explicit classification and needs no sale document.
+        if sale_trade.final_party_status != LicenseTrade.FINAL_PARTY_NOT_APPLICABLE:
+            sale_trade.final_party_status = LicenseTrade.FINAL_PARTY_NOT_APPLICABLE
+            sale_trade.save(update_fields=["final_party_status"])
         sale_line, created = LicenseTradeLine.objects.get_or_create(
             trade=sale_trade, sr_number=import_item,
             defaults={

@@ -24,6 +24,7 @@ PYTHON_BIN="${PYTHON_BIN:-$ROOT_DIR/.venv/bin/python}"
 }
 
 cleanup() {
+  [[ -n "${E2E_MEDIA_DIR:-}" ]] && rm -rf "$E2E_MEDIA_DIR"
   [[ -n "${WORKER_PID:-}" ]] && kill "$WORKER_PID" 2>/dev/null || true
   [[ -n "${WORKER_PID:-}" ]] && wait "$WORKER_PID" 2>/dev/null || true
   [[ -n "${BACKEND_PID:-}" ]] && kill "$BACKEND_PID" 2>/dev/null || true
@@ -49,6 +50,9 @@ CREATED_DATABASE=1
 psql -d "$DB_NAME" -c "GRANT ALL ON SCHEMA public TO \"$DB_USER\"" >/dev/null
 
 cd "$ROOT_DIR"
+# Uploads (seeded invoice PDFs, packages) go to a throwaway dir, never the shared media dir.
+E2E_MEDIA_DIR="$(mktemp -d /tmp/lm-e2e-media.XXXXXX)"
+export MEDIA_ROOT="$E2E_MEDIA_DIR"
 DB_NAME="$DB_NAME" "$PYTHON_BIN" backend/manage.py migrate --noinput
 DB_NAME="$DB_NAME" "$PYTHON_BIN" backend/manage.py seed_browser_2509
 # Background jobs (e.g. ledger package downloads) need a worker.  Use a private Redis

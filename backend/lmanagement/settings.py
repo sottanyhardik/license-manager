@@ -247,7 +247,8 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 STATICFILES_STORAGE = "whitenoise.storage.CompressedManifestStaticFilesStorage"
 
 MEDIA_URL = "/media/"
-MEDIA_ROOT = BASE_DIR / "media"
+# MEDIA_ROOT lets disposable runs (the browser e2e harness) keep uploads out of the shared media dir.
+MEDIA_ROOT = Path(os.getenv("MEDIA_ROOT") or BASE_DIR / "media")
 
 # Authenticated media downloads (see apps.core.views.media.ProtectedMediaView).
 # In production set this to nginx's internal location prefix (e.g. "/protected-media/")

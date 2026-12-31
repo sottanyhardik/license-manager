@@ -9,7 +9,7 @@ import {
     toSafeLicensePathSegment,
 } from "./licenseBalanceHelpers";
 
-describe("LicenseBalanceModal helpers", () => {
+describe("licenseBalanceHelpers", () => {
     it("builds license API paths from safe path segments", () => {
         expect(toSafeLicensePathSegment(" 42 ")).toBe("42");
         expect(buildLicenseEndpoint(42)).toBe("licenses/42/");

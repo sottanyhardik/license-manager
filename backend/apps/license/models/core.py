@@ -313,6 +313,9 @@ class LicenseDetailsModel(AuditModel):
 
     def _calculate_license_credit(self) -> Decimal:
         """Calculate total credit using centralized service"""
+        preloaded = getattr(self, "_preloaded_credit", None)  # see services/report_preload.py
+        if preloaded is not None:
+            return preloaded
         from apps.license.services.balance_calculator import LicenseBalanceCalculator
         return LicenseBalanceCalculator.calculate_credit(self)
 
@@ -814,6 +817,9 @@ class LicenseDetailsModel(AuditModel):
             return None
 
         def _sum_for_group(name: str) -> Decimal:
+            preloaded_sums = getattr(self, "_preloaded_group_sums", None)  # see services/report_preload.py
+            if preloaded_sums is not None:
+                return preloaded_sums.get(name, DEC_0 + DEC_0)
             vals = self.import_license.filter(items__group__name=name).aggregate(
                 dv=Coalesce(Sum("debited_value"), Value(DEC_0), output_field=DecimalField()),
                 av=Coalesce(Sum("allotted_value"), Value(DEC_0), output_field=DecimalField()),

@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from django.db.models import Sum, Q
 from apps.accounts.permissions import ReportPermission
+from apps.license.services.report_preload import preload_report_aggregates
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
@@ -127,6 +128,10 @@ def add_active_dfia_report_action(viewset_class):
         # Group licenses by SION norm class, then by notification
         # Structure: {sion_norm: {notification: [licenses]}}
         grouped_data = defaultdict(lambda: defaultdict(list))
+
+        # DEF-004: one query each for credit, the two grouped import summaries and the
+        # restriction-group sums, instead of ~4 per licence.
+        preload_report_aggregates(license_list)
 
         for license_obj in license_list:
             live_balance = live_balance_by_license.get(license_obj.id, Decimal('0'))

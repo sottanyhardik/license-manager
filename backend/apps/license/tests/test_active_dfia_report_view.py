@@ -311,10 +311,9 @@ def test_active_dfia_report_query_count_stays_flat(license_viewer_client, dfia_m
         _make_dfia_license(f"DFIA-QCOUNT-{i:03d}", dfia_masters["parle"], norm_class=e5)
     larger_query_count = count_queries()
 
-    # Measured remainder, 4/licence (E5): item-group aggregate, import-by-name
-    # aggregate, calculate_credit and _sum_for_group. Batching those is a follow-up;
-    # the budget is pinned so any NEW per-licence query fails here.
-    per_license_budget = 4
+    # DEF-004: credit, grouped import summaries and restriction sums are preloaded in
+    # one query each (services/report_preload.py), so nothing may scale per licence.
+    per_license_budget = 0
     extra_licenses = 10
     assert larger_query_count <= small_query_count + extra_licenses * per_license_budget, (
         f"query count grew from {small_query_count} (5 licenses) to "

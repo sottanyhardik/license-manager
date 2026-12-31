@@ -292,3 +292,13 @@ def hs_codes(db):
         result[code] = hs
 
     return result
+
+
+@pytest.fixture(autouse=True)
+def _fresh_pivot_rule_cache():
+    """The engine caches rules for a couple of seconds; a rolled-back test must not leak its edits."""
+    from apps.license.services.pivot_rule_engine import clear_cache
+
+    clear_cache()
+    yield
+    clear_cache()

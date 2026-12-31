@@ -80,7 +80,7 @@ export function itemSummaryRowsFromMatrix(group: any): any[] {
             hsn_codes: [...new Set(cells.map((cell: any) => cell.hsn_code).filter(Boolean))],
             license_count: cells.length,
             total_cif: cells.reduce((sum: number, c: any) => sum + c.licenseTotalCif, 0), total_qty: total.total_qty, allotted_qty: total.allotted_qty, allotted_cif: total.allotted_cif,
-            boe_used_qty: total.debited_qty, boe_used_cif: total.boe_used_cif, balance_qty: total.balance_qty,
+            boe_used_qty: total.debited_qty, boe_used_cif: total.boe_used_cif, balance_qty: total.balance_qty, balance_cif: total.balance_cif,
             unit_price: summaryUnitPrice(total.planned_cif, total.balance_qty), planned_qty: total.plan_qty, planned_cif: total.planned_cif,
         };
     });
@@ -91,7 +91,7 @@ export function itemSummarySubtotal(rows: any[], totalCif?: number): Record<stri
     const sum = (key: string) => rows.reduce((total, row) => total + (Number(row[key]) || 0), 0);
     return {
         total_cif: totalCif ?? sum('total_cif'), total_qty: sum('total_qty'), allotted_qty: sum('allotted_qty'), allotted_cif: sum('allotted_cif'),
-        boe_used_qty: sum('boe_used_qty'), boe_used_cif: sum('boe_used_cif'), balance_qty: sum('balance_qty'),
+        boe_used_qty: sum('boe_used_qty'), boe_used_cif: sum('boe_used_cif'), balance_qty: sum('balance_qty'), balance_cif: sum('balance_cif'),
         planned_qty: sum('planned_qty'), planned_cif: sum('planned_cif'),
         unit_price: summaryUnitPrice(sum('planned_cif'), sum('balance_qty')),
     };
@@ -107,7 +107,7 @@ export function sumItemSummaryGroups(groups: any[], base: any): any {
             const key = `${row.item_name}\u0000${row.sion}`;
             const acc = merged.get(key);
             if (!acc) { merged.set(key, { ...row, hsn_codes: [...row.hsn_codes] }); continue; }
-            for (const f of ['license_count', 'total_cif', 'total_qty', 'allotted_qty', 'allotted_cif', 'boe_used_qty', 'boe_used_cif', 'balance_qty', 'planned_qty', 'planned_cif']) acc[f] = (Number(acc[f]) || 0) + (Number(row[f]) || 0);
+            for (const f of ['license_count', 'total_cif', 'total_qty', 'allotted_qty', 'allotted_cif', 'boe_used_qty', 'boe_used_cif', 'balance_qty', 'balance_cif', 'planned_qty', 'planned_cif']) acc[f] = (Number(acc[f]) || 0) + (Number(row[f]) || 0);
             acc.hsn_codes = [...new Set([...acc.hsn_codes, ...row.hsn_codes])];
         }
     }

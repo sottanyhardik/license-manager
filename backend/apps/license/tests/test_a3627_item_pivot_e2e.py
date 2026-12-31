@@ -112,6 +112,24 @@ def test_e5_norm_never_receives_a3627_categories():
 # --- JSON API --------------------------------------------------------------------
 
 @pytest.mark.django_db
+def test_editing_a_rule_re_maps_the_pivot_even_after_it_was_cached(pivot_client, a3627_licences):
+    """Edit a rule through the rules API: the next pivot load must show the new category."""
+    from apps.license.models import PivotCategoryRule
+
+    params = {"min_balance": 0, "license_status": "all"}
+    first = pivot_client.get(PIVOT_URL, params).json()  # warms the report cache
+    index, expected = next((i, e) for i, (_, _, _, e) in enumerate(A3627_LINES) if e == "RUTILE")
+    assert list(_pivot_row(first, _licence_number(index))["items"].values())[0]["product_category"] == "RUTILE"
+
+    PivotCategoryRule.objects.filter(norm_scope="A3627", category="RUTILE").update(category="RUTILE (EDITED)")
+    PivotCategoryRule.objects.filter(norm_scope="A3627", category="RUTILE (EDITED)").first().save()  # what the API does
+
+    again = pivot_client.get(PIVOT_URL, params).json()
+    cell = list(_pivot_row(again, _licence_number(index))["items"].values())[0]
+    assert cell["product_category"] == "RUTILE (EDITED)"
+
+
+@pytest.mark.django_db
 def test_item_pivot_api_returns_the_registry_category_for_each_line(pivot_client, a3627_licences):
     payload = pivot_client.get(PIVOT_URL, {"min_balance": 0, "license_status": "all"}).json()
     for index, (serial, hsn, description, expected) in enumerate(A3627_LINES):

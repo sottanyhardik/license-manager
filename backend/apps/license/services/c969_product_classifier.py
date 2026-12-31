@@ -177,19 +177,12 @@ _NO_DESCRIPTION_TEXT = {"", "DELETED"}
 def classify_c969_category(description: str | None) -> str:
     """Pivot category for a C969 line: product name first, then generic product, then a bucket.
 
-    Never returns None. Blank or deleted lines go to NO DESCRIPTION; any other line that names no
-    product goes to UNRECOGNISED (C969), so every C969 line lands in a named category.
+    The rules live in ``PivotCategoryRule`` (scope C969). Never returns None: blank or deleted lines
+    go to NO DESCRIPTION; any other line that names no product goes to UNRECOGNISED (C969).
     """
-    name = classify_c969_product_name(description)
-    if name:
-        return name
-    normalized = normalize_c969_description(description)
-    if not normalized or normalized in _NO_DESCRIPTION_TEXT:
-        return NO_DESCRIPTION
-    for category, alternatives in _GENERIC_COMPILED:
-        if any(all(p.search(normalized) for p in alt) for alt in alternatives):
-            return category
-    return UNRECOGNISED
+    from apps.license.services.pivot_rule_engine import classify_scope
+
+    return classify_scope(C969_NORM, "", description).category or UNRECOGNISED
 
 
 C969_CATEGORY_ORDER = (

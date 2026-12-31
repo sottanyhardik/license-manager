@@ -112,7 +112,7 @@ TOTAL_SUMMARY_TITLE = "TOTAL SUMMARY — ALL NOTIFICATIONS"
 # Metric columns of the Item Summary table, in order (matches the on-screen table).
 ITEM_SUMMARY_EXCEL_METRICS = (
     ("TOTAL CIF $", "total_cif"), ("TOTAL QTY", "total_qty"), ("ALLOTTED QTY", "allotted_qty"), ("ALLOTTED CIF", "allotted_cif"),
-    ("DEBITED QTY", "boe_used_qty"), ("DEBITED CIF", "boe_used_cif"), ("BALANCE QTY", "balance_qty"),
+    ("DEBITED QTY", "boe_used_qty"), ("DEBITED CIF", "boe_used_cif"), ("BALANCE QTY", "balance_qty"), ("BALANCE CIF", "balance_cif"),
     ("UNIT PRICE (PLAN $ / BAL QTY)", "unit_price"), ("PLAN $", "planned_cif"),
 )
 
@@ -146,7 +146,7 @@ def _item_summary_rows_from_matrix(group):
             # Opening balance = licence export-item CIF, once per licence holding the item.
             "total_cif": sum(float(lic.get("total_cif") or 0) for lic in holders),
             "total_qty": total.get("total_qty"), "allotted_qty": total.get("allotted_qty"), "allotted_cif": total.get("allotted_cif"),
-            "boe_used_qty": total.get("debited_qty"), "boe_used_cif": total.get("boe_used_cif"), "balance_qty": total.get("balance_qty"),
+            "boe_used_qty": total.get("debited_qty"), "boe_used_cif": total.get("boe_used_cif"), "balance_qty": total.get("balance_qty"), "balance_cif": total.get("balance_cif"),
             "unit_price": _summary_unit_price(total.get("planned_cif"), total.get("balance_qty")), "planned_qty": total.get("plan_qty"), "planned_cif": total.get("planned_cif"),
         })
     return rows
@@ -178,14 +178,14 @@ def _item_summary_rows_summed_over_groups(groups):
     return rows, total_cif
 
 
-_SUMMED_FIELDS = ("license_count", "total_cif", "total_qty", "allotted_qty", "allotted_cif", "boe_used_qty", "boe_used_cif", "balance_qty", "planned_qty", "planned_cif")
+_SUMMED_FIELDS = ("license_count", "total_cif", "total_qty", "allotted_qty", "allotted_cif", "boe_used_qty", "boe_used_cif", "balance_qty", "balance_cif", "planned_qty", "planned_cif")
 
 
 def _item_summary_subtotal(rows, total_cif=None):
     """SUBTOTAL of the Item Summary rows. Total CIF is passed in (distinct licences) so shared licences count once."""
     subtotal = {
         field: sum(float(row.get(field) or 0) for row in rows)
-        for field in ("total_cif", "total_qty", "allotted_qty", "allotted_cif", "boe_used_qty", "boe_used_cif", "balance_qty", "planned_cif")
+        for field in ("total_cif", "total_qty", "allotted_qty", "allotted_cif", "boe_used_qty", "boe_used_cif", "balance_qty", "balance_cif", "planned_cif")
     }
     if total_cif is not None:
         subtotal["total_cif"] = float(total_cif)

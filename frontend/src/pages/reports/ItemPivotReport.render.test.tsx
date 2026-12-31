@@ -513,12 +513,12 @@ describe("ItemPivotReport — Notification/Norm Summary panel (Phase 2B.2B backe
 const ITEM_SUMMARY_RUTILE = {
     canonical_item_id: 1, item_name: "RUTILE", sion: "A3627", hsn_codes: ["32061190"], license_count: 25,
     total_qty: "1000.00", allotted_qty: "0.00", allotted_cif: "0.00", boe_used_qty: "200.00", boe_used_cif: "300.00",
-    balance_qty: "800.00", unit_price: "1.60", planned_qty: "100.00", planned_cif: "160.00",
+    balance_qty: "800.00", balance_cif: "700.00", unit_price: "1.60", planned_qty: "100.00", planned_cif: "160.00",
 };
 const ITEM_SUMMARY_OLIVE = {
     canonical_item_id: 2, item_name: "OLIVE OIL", sion: "E1", hsn_codes: [], license_count: 2,
     total_qty: "50.00", allotted_qty: "0.00", allotted_cif: "0.00", boe_used_qty: "0.00", boe_used_cif: "0.00",
-    balance_qty: "50.00", unit_price: null, planned_qty: "0.00", planned_cif: "0.00",
+    balance_qty: "50.00", balance_cif: "50.00", unit_price: null, planned_qty: "0.00", planned_cif: "0.00",
 };
 const ITEM_SUMMARY_PAYLOAD = {
     ...REPORT_DATA,
@@ -548,7 +548,7 @@ describe("ItemPivotReport — Item Summary table for non-C969 norms", () => {
 
         const headerRow = Array.from(table.querySelectorAll("thead tr th")).map((th) => th.textContent);
         expect(headerRow).toEqual([
-            "ITEM", "SION", "LICENCES", "HSN CODES", "TOTAL CIF $", "TOTAL QTY", "ALLOTTED QTY", "ALLOTTED CIF", "DEBITED QTY", "DEBITED CIF", "BALANCE QTY", "UNIT PRICE (PLAN $ / BAL QTY)", "PLAN $",
+            "ITEM", "SION", "LICENCES", "HSN CODES", "TOTAL CIF $", "TOTAL QTY", "ALLOTTED QTY", "ALLOTTED CIF", "DEBITED QTY", "DEBITED CIF", "BALANCE QTY", "BALANCE CIF", "UNIT PRICE (PLAN $ / BAL QTY)", "PLAN $",
         ]);
         expect(screen.queryByText("EXCEPTIONS")).not.toBeInTheDocument();
         expect(screen.queryByText("AVG PRICE")).not.toBeInTheDocument();
@@ -556,9 +556,9 @@ describe("ItemPivotReport — Item Summary table for non-C969 norms", () => {
         // Zero values are blank; unit price is plan $ / balance qty.
         const bodyRows = Array.from(table.querySelectorAll("tbody tr")).map((tr) => Array.from(tr.querySelectorAll("td")).map((td) => td.textContent));
         expect(bodyRows).toEqual([
-            ["RUTILE", "A3627", "25", "32061190", "", "1,000.00", "", "", "200.00", "300.00", "800.00", "0.20", "160.00"],
-            ["OLIVE OIL", "E1", "2", "—", "", "50.00", "", "", "", "", "50.00", "", ""],
-            ["SUBTOTAL", "", "1,050.00", "", "", "200.00", "300.00", "850.00", "0.19", "160.00"],
+            ["RUTILE", "A3627", "25", "32061190", "", "1,000.00", "", "", "200.00", "300.00", "800.00", "700.00", "0.20", "160.00"],
+            ["OLIVE OIL", "E1", "2", "—", "", "50.00", "", "", "", "", "50.00", "50.00", "", ""],
+            ["SUBTOTAL", "", "1,050.00", "", "", "200.00", "300.00", "850.00", "750.00", "0.19", "160.00"],
         ]);
     });
 });

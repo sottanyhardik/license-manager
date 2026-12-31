@@ -6,3 +6,4 @@ holds the standalone Invoice/InvoiceItem pair.
 """
 from .core import *  # noqa: F401,F403
 from .invoice import Invoice, InvoiceItem  # noqa: F401
+from .pivot_rules import PivotCategoryRule, PivotNormColumns  # noqa: F401

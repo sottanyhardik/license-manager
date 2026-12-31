@@ -145,7 +145,7 @@ def _assert_excel_value_matches_json(actual, expected):
 
 ITEM_SUMMARY_METRIC_HEADERS = [
     "TOTAL CIF $", "TOTAL QTY", "ALLOTTED QTY", "ALLOTTED CIF", "DEBITED QTY", "DEBITED CIF",
-    "BALANCE QTY", "UNIT PRICE (PLAN $ / BAL QTY)", "PLAN $",
+    "BALANCE QTY", "BALANCE CIF", "UNIT PRICE (PLAN $ / BAL QTY)", "PLAN $",
 ]
 
 
@@ -268,7 +268,7 @@ def test_item_pivot_excel_total_summary_matches_grand_total_projection(superuser
     # The total is the sum of each notification's Item Summary, exactly as on screen.
     from apps.license.views.item_pivot_report import _item_summary_rows_summed_over_groups
     rows, _ = _item_summary_rows_summed_over_groups(report["groups"])
-    for index, field in ((5, "total_qty"), (6, "allotted_qty"), (7, "allotted_cif"), (8, "boe_used_qty"), (9, "boe_used_cif"), (10, "balance_qty"), (12, "planned_cif")):
+    for index, field in ((5, "total_qty"), (6, "allotted_qty"), (7, "allotted_cif"), (8, "boe_used_qty"), (9, "boe_used_cif"), (10, "balance_qty"), (11, "balance_cif"), (13, "planned_cif")):
         _assert_excel_value_matches_json(subtotal_row[index], _blank_if_zero(sum(float(r[field] or 0) for r in rows)))
 
 

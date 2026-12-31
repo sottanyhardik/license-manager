@@ -1,0 +1,59 @@
+import api from "@/api/axios";
+
+export type PivotLeaf = { op: string; value?: string[] };
+export type PivotGroup = { operator: "AND" | "OR" | "NOT"; conditions: PivotNode[] };
+export type PivotNode = PivotLeaf | PivotGroup;
+
+export type PivotRule = {
+    id: number;
+    norm_scope: string;
+    stage: number;
+    priority: number;
+    category: string;
+    outcome: "CONFIRMED" | "AMBIGUOUS";
+    resolution: "FIRST" | "UNIQUE";
+    condition: PivotNode;
+    key: string;
+    reason: string;
+    multi_signals: PivotNode[];
+    sort_order: number;
+    is_active: boolean;
+};
+export type PivotRuleInput = Omit<PivotRule, "id">;
+
+export type PivotRuleMeta = {
+    condition_ops: { op: string; label: string; hint: string }[];
+    outcomes: { value: string; label: string }[];
+    resolutions: { value: string; label: string }[];
+    norm_scopes: string[];
+    fingerprint: string;
+};
+
+export type PivotRuleTestResult = {
+    category: string | null;
+    scope: string | null;
+    rule_key: string;
+    status: "CONFIRMED" | "AMBIGUOUS" | "UNMATCHED";
+    reason: string;
+    multi_product: boolean;
+};
+
+const BASE = "pivot-category-rules/";
+
+export const listPivotRules = () => api.get<PivotRule[]>(BASE).then((r) => r.data);
+export const getPivotRuleMeta = () => api.get<PivotRuleMeta>(`${BASE}meta/`).then((r) => r.data);
+export const createPivotRule = (rule: PivotRuleInput) => api.post<PivotRule>(BASE, rule).then((r) => r.data);
+export const updatePivotRule = (id: number, patch: Partial<PivotRuleInput>) =>
+    api.patch<PivotRule>(`${BASE}${id}/`, patch).then((r) => r.data);
+export const deletePivotRule = (id: number) => api.delete(`${BASE}${id}/`);
+export const testPivotRule = (line: { hs_code: string; description: string; norm: string }) =>
+    api.post<PivotRuleTestResult>(`${BASE}test/`, line).then((r) => r.data);
+
+export type PivotNormColumns = { id: number; norm_scope: string; position: number; categories: string[] };
+
+const COLUMNS = "pivot-column-orders/";
+export const listColumnOrders = () => api.get<PivotNormColumns[]>(COLUMNS).then((r) => r.data);
+export const createColumnOrder = (row: Omit<PivotNormColumns, "id">) => api.post<PivotNormColumns>(COLUMNS, row).then((r) => r.data);
+export const updateColumnOrder = (id: number, patch: Partial<Omit<PivotNormColumns, "id">>) =>
+    api.patch<PivotNormColumns>(`${COLUMNS}${id}/`, patch).then((r) => r.data);
+export const deleteColumnOrder = (id: number) => api.delete(`${COLUMNS}${id}/`);

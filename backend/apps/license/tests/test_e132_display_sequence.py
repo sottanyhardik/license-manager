@@ -17,6 +17,7 @@ from apps.core.constants import GE
 from apps.core.models import CompanyModel, HeadSIONNormsModel, HSCodeModel, PurchaseStatus, SionNormClassModel
 from apps.license.models import LicenseDetailsModel, LicenseExportItemModel, LicenseImportItemsModel
 from apps.license.services import a3627_classifier
+from apps.license.services.pivot_rule_engine import rules_fingerprint
 from apps.license.services import product_classification as pc
 from apps.license.services.product_classification import (
     E5_PRODUCT_CONDITIONS,
@@ -158,11 +159,13 @@ def test_e132_and_e1_blocks_do_not_interleave_in_mixed_groups():
 
 # --- Cache fingerprint ----------------------------------------------------------
 
+@pytest.mark.django_db
 def test_registry_version_fingerprints_the_display_configuration_file():
     services = Path(a3627_classifier.__file__).resolve().parent
     digest = hashlib.sha256()
-    for name in ("a3627_classifier.py", "product_classification.py"):
+    for name in ("a3627_classifier.py", "product_classification.py", "pivot_rule_defaults.py", "pivot_rule_engine.py"):
         digest.update((services / name).read_bytes())
+    digest.update(rules_fingerprint().encode())  # the editable rules are part of the version
     assert a3627_classifier.registry_version() == digest.hexdigest()[:16]
 
 

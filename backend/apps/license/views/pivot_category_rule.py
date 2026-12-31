@@ -1,0 +1,150 @@
+"""CRUD + test endpoint for the editable Item Pivot classification rules."""
+from django.core.exceptions import ValidationError as DjangoValidationError
+from rest_framework import serializers, viewsets
+from rest_framework.decorators import action
+from rest_framework.response import Response
+
+from apps.accounts.permissions import LicensePermission
+from apps.license.models import PivotCategoryRule, PivotNormColumns
+from apps.license.services import pivot_rule_engine as engine
+from apps.license.services.product_classification import classify_product
+
+# What the rule editor may offer. Keys are the engine's leaf ops.
+CONDITION_OPS = [
+    {"op": "hsn_prefix", "label": "HSN starts with", "hint": "e.g. 1513"},
+    {"op": "hsn_equals", "label": "HSN equals", "hint": "full code"},
+    {"op": "text_any", "label": "Description contains (any)", "hint": "numbers match only where a code starts"},
+    {"op": "text_word", "label": "Description has whole word (any)", "hint": "e.g. PP"},
+    {"op": "phrase_any", "label": "Description phrase (any)", "hint": "punctuation ignored, lower-case"},
+    {"op": "phrase_word", "label": "Description phrase whole word (any)", "hint": "punctuation ignored"},
+    {"op": "phrase_regex", "label": "Description regex (punctuation ignored)", "hint": "lower-case text"},
+    {"op": "name_regex", "label": "Product-name regex (whole words)", "hint": "UPPER-CASE text; C969 style"},
+    {"op": "name_regex_start", "label": "Product-name regex (word start)", "hint": "UPPER-CASE text"},
+    {"op": "name_equals", "label": "Description equals", "hint": "UPPER-CASE; '' = blank"},
+    {"op": "norm_equals", "label": "SION norm is", "hint": "e.g. E1"},
+    {"op": "always", "label": "Always", "hint": "catch-all"},
+]
+
+
+class PivotCategoryRuleSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PivotCategoryRule
+        fields = (
+            "id", "norm_scope", "stage", "priority", "category", "outcome", "resolution", "condition",
+            "key", "reason", "multi_signals", "sort_order", "is_active", "created_on", "modified_on",
+        )
+        read_only_fields = ("created_on", "modified_on")
+        extra_kwargs = {"category": {"allow_blank": True, "required": False}}  # ambiguous rules have none
+
+    def validate_norm_scope(self, value):
+        return (value or "").strip().upper()
+
+    def validate_category(self, value):
+        return " ".join((value or "").split()).upper()
+
+    def validate_condition(self, value):
+        try:
+            engine.validate_condition(value)
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(exc.messages)
+        return value
+
+    def validate_multi_signals(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Must be a list of conditions.")
+        for condition in value:
+            self.validate_condition(condition)
+        return value
+
+    def validate(self, attrs):
+        outcome = attrs.get("outcome", getattr(self.instance, "outcome", PivotCategoryRule.CONFIRMED))
+        category = attrs.get("category", getattr(self.instance, "category", ""))
+        if outcome == PivotCategoryRule.CONFIRMED and not category:
+            raise serializers.ValidationError({"category": "A category is required unless the rule is ambiguous."})
+        return attrs
+
+
+class PivotCategoryRuleViewSet(viewsets.ModelViewSet):
+    """Rules that decide which Item Pivot column a licence line lands in. Saving one re-maps the
+    pivot on its next load (the report cache key includes the rules' fingerprint)."""
+    permission_classes = [LicensePermission]
+    serializer_class = PivotCategoryRuleSerializer
+    pagination_class = None  # a few dozen rows; the editor needs them all
+    filterset_fields = ("norm_scope", "is_active")
+    queryset = PivotCategoryRule.objects.all()
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user, modified_by=self.request.user)
+
+    def perform_update(self, serializer):
+        serializer.save(modified_by=self.request.user)
+
+    @action(detail=False, methods=("get",))
+    def meta(self, request):
+        scopes = sorted(set(PivotCategoryRule.objects.values_list("norm_scope", flat=True)))
+        return Response({
+            "condition_ops": CONDITION_OPS,
+            "operators": ["AND", "OR", "NOT"],
+            "outcomes": [{"value": v, "label": l} for v, l in PivotCategoryRule._meta.get_field("outcome").choices],
+            "resolutions": [{"value": v, "label": l} for v, l in PivotCategoryRule._meta.get_field("resolution").choices],
+            "norm_scopes": scopes,
+            "fingerprint": engine.rules_fingerprint(),
+        })
+
+    @action(detail=False, methods=("post",))
+    def test(self, request):
+        """Dry run: which category (and which rule) a line gets under the saved rules."""
+        data = request.data
+        hs_code, description = str(data.get("hs_code") or ""), str(data.get("description") or "")
+        norm = str(data.get("norm") or "").strip().upper()
+        steps = []
+        if norm and engine.has_rules_for(norm):
+            steps.append((norm, engine.classify_scope(norm, hs_code, description)))
+        steps.append(("", engine.classify_scope("", hs_code, description, norm)))
+        decided = next(((s, m) for s, m in steps if m.status != engine.UNMATCHED), (None, engine.NO_MATCH))
+        return Response({
+            "category": classify_product(hs_code, description, norm),  # includes the norm guards
+            "scope": decided[0],
+            "rule_key": decided[1].rule_key,
+            "status": decided[1].status,
+            "reason": decided[1].reason,
+            "multi_product": decided[1].multi_product,
+        })
+
+
+class PivotNormColumnsSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = PivotNormColumns
+        fields = ("id", "norm_scope", "position", "categories", "modified_on")
+        read_only_fields = ("modified_on",)
+
+    def validate_norm_scope(self, value):
+        value = (value or "").strip().upper()
+        if not value:
+            raise serializers.ValidationError("A SION norm is required.")
+        return value
+
+    def validate_categories(self, value):
+        if not isinstance(value, list):
+            raise serializers.ValidationError("Must be a list of column names.")
+        names = [" ".join(str(v).split()).upper() for v in value]
+        if any(not n for n in names):
+            raise serializers.ValidationError("Column names cannot be blank.")
+        if len(set(names)) != len(names):
+            raise serializers.ValidationError("A column can only be listed once.")
+        return names
+
+
+class PivotNormColumnsViewSet(viewsets.ModelViewSet):
+    """Display order of the Item Pivot columns, one row per SION norm. Display only: it never changes
+    which column a line is classified into."""
+    permission_classes = [LicensePermission]
+    serializer_class = PivotNormColumnsSerializer
+    pagination_class = None
+    queryset = PivotNormColumns.objects.all()
+
+    def perform_create(self, serializer):
+        serializer.save(created_by=self.request.user, modified_by=self.request.user)
+
+    def perform_update(self, serializer):
+        serializer.save(modified_by=self.request.user)

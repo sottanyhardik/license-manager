@@ -94,7 +94,7 @@ describe("ItemPivotReport empty field columns", () => {
 describe("Item Summary rows from the notification matrix", () => {
     const group = {
         item_groups: [{ key: "RUTILE:A3627", name: "RUTILE - A3627", sion: "A3627", product_category: "RUTILE" }],
-        totals: { items: { "RUTILE:A3627": { total_qty: "1000.00", allotted_qty: "0.00", allotted_cif: "0.00", debited_qty: "200.00", boe_used_cif: "300.00", balance_qty: "800.00", unit_price: "2.61", plan_qty: "100.00", planned_cif: "261.00" } } },
+        totals: { items: { "RUTILE:A3627": { total_qty: "1000.00", allotted_qty: "0.00", allotted_cif: "0.00", debited_qty: "200.00", boe_used_cif: "300.00", balance_qty: "800.00", balance_cif: "640.50", unit_price: "2.61", plan_qty: "100.00", planned_cif: "261.00" } } },
         licenses: [
             { items: { "RUTILE:A3627": { hsn_code: "32061190" } } },
             { items: { "RUTILE:A3627": { hsn_code: "32061190" } } },
@@ -106,17 +106,18 @@ describe("Item Summary rows from the notification matrix", () => {
         const [row] = itemSummaryRowsFromMatrix(group);
         expect(row).toMatchObject({
             item_name: "RUTILE", sion: "A3627", hsn_codes: ["32061190"], license_count: 2,
-            total_qty: "1000.00", boe_used_qty: "200.00", boe_used_cif: "300.00", balance_qty: "800.00",
+            total_qty: "1000.00", boe_used_qty: "200.00", boe_used_cif: "300.00", balance_qty: "800.00", balance_cif: "640.50",
             unit_price: 261 / 800, planned_qty: "100.00", planned_cif: "261.00",
         });
     });
 
     it("sums quantities for the SUBTOTAL and derives unit price as plan $ / balance qty", () => {
         const [rutile] = itemSummaryRowsFromMatrix(group);
-        const unpriced = { unit_price: null, balance_qty: "50.00", total_qty: "5.00" };
+        const unpriced = { unit_price: null, balance_qty: "50.00", balance_cif: "9.50", total_qty: "5.00" };
         const subtotal = itemSummarySubtotal([rutile, unpriced]);
         expect(subtotal.total_qty).toBe(1005);
         expect(subtotal.balance_qty).toBe(850);
+        expect(subtotal.balance_cif).toBeCloseTo(650);
         expect(subtotal.unit_price).toBeCloseTo(261 / 850);
     });
 });

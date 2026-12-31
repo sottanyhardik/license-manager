@@ -1,8 +1,9 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import React, {useEffect, useState, useCallback, useRef, useLayoutEffect, useMemo} from "react";
+import React, {useContext, useEffect, useState, useCallback, useRef, useLayoutEffect, useMemo} from "react";
 import {Link, useNavigate, useSearchParams} from "react-router-dom";
 import ConditionBadge from "../../components/ConditionBadge";
 import api from "../../api/axios";
+import { AuthContext } from "../../context/AuthContext";
 import {formatDate} from "../../utils/dateFormatter";
 import {formatIndianNumber} from "../../utils/numberFormatter";
 import {toast} from "sonner";
@@ -11,7 +12,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
-import { ArrowLeftRight, Bell, Calculator, CalendarDays, FileSpreadsheet, FileText, Filter, Inbox, Info, Loader2, Package, RefreshCw, StickyNote, Tag, Target, TriangleAlert, XCircle } from "lucide-react";
+import { ArrowLeftRight, Bell, Calculator, CalendarDays, FileSpreadsheet, FileText, Filter, Inbox, Info, ListChecks, Loader2, Package, RefreshCw, StickyNote, Tag, Target, TriangleAlert, XCircle } from "lucide-react";
 import PageHeader from "@/components/PageHeader";
 import ActiveFilters, { type ActiveFilterItem } from "@/components/ActiveFilters";
 import LicensePlanningPanel from "../../components/planning/LicensePlanningPanel";
@@ -232,7 +233,7 @@ function PivotTotalCells({ group }: { group: any }) {
     })}</>;
 }
 
-const ITEM_SUMMARY_COLUMNS = [['total_cif', 'TOTAL CIF $'], ['total_qty', 'TOTAL QTY'], ['allotted_qty', 'ALLOTTED QTY'], ['allotted_cif', 'ALLOTTED CIF'], ['boe_used_qty', 'DEBITED QTY'], ['boe_used_cif', 'DEBITED CIF'], ['balance_qty', 'BALANCE QTY'], ['unit_price', 'UNIT PRICE (PLAN $ / BAL QTY)'], ['planned_cif', 'PLAN $']];
+const ITEM_SUMMARY_COLUMNS = [['total_cif', 'TOTAL CIF $'], ['total_qty', 'TOTAL QTY'], ['allotted_qty', 'ALLOTTED QTY'], ['allotted_cif', 'ALLOTTED CIF'], ['boe_used_qty', 'DEBITED QTY'], ['boe_used_cif', 'DEBITED CIF'], ['balance_qty', 'BALANCE QTY'], ['balance_cif', 'BALANCE CIF'], ['unit_price', 'UNIT PRICE (PLAN $ / BAL QTY)'], ['planned_cif', 'PLAN $']];
 // Zero and missing values read as blank in the item summary table.
 const itemSummaryValue = (value: unknown) => (Number(value) > 0 ? pivotNumber(value, 2) : '');
 
@@ -336,6 +337,7 @@ function CanonicalPivot({ groups, onCondition, onTransfer, onReplan, onIssue, se
 
 export default function ItemPivotReport() {
     const navigate = useNavigate();
+    const { hasAnyRole } = useContext(AuthContext);
     const [searchParams, setSearchParams] = useSearchParams();
     const [reportData, setReportData] = useState<Record<string, any> | null>(null);
     const [reportView] = useState<'summary' | 'matrix'>(searchParams.get('view') === 'license-matrix' ? 'matrix' : 'summary');
@@ -716,6 +718,11 @@ export default function ItemPivotReport() {
                     }
                     actions={
                         <>
+                            {hasAnyRole(["LICENSE_MANAGER"]) && (
+                                <Button variant="outline" size="sm" asChild title="View and edit the rules that map licence lines to pivot columns">
+                                    <Link to="/reports/item-pivot/rules"><ListChecks className="size-3.5" /><span className="hidden sm:inline">Pivot rules</span></Link>
+                                </Button>
+                            )}
                             <Button variant="ghost" size="sm" onClick={() => setFiltersCollapsed(!filtersCollapsed)} title={`${filtersCollapsed ? 'Show' : 'Hide'} filters`}>
                                 <Filter className="size-4" />
                                 <span className="hidden sm:inline">{filtersCollapsed ? 'Show' : 'Hide'} Filters</span>

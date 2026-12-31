@@ -48,6 +48,7 @@ const LicenseLedgerPackageReadiness = lazyLoadWithRetry(() => import("../pages/L
 const LicenseDownloadRequests = lazyLoadWithRetry(() => import("../pages/LicenseDownloadRequests"));
 const LicenseDownloadRequestDetail = lazyLoadWithRetry(() => import("../pages/LicenseDownloadRequestDetail"));
 const LicenseOverviewPage = lazy(() => import("../pages/license-overview/LicenseOverviewPage"));
+const PivotRulesPage = lazy(() => import("../pages/reports/pivotRules/PivotRulesPage"));
 const LicensePlanningWorkspace = lazy(() => import("../pages/planning/LicensePlanningWorkspace"));
 const PDFViewer = lazy(() => import("../pages/PDFViewer"));
 
@@ -118,6 +119,11 @@ export default function AppRoutes() {
                 <Route path="/licenses/:id/edit" element={
                     <ProtectedRoute requiredRole="LICENSE_MANAGER">
                         <AdminLayout><MasterForm /></AdminLayout>
+                    </ProtectedRoute>
+                } />
+                <Route path="/reports/item-pivot/rules" element={
+                    <ProtectedRoute requiredRole="LICENSE_MANAGER">
+                        <AdminLayout><PivotRulesPage /></AdminLayout>
                     </ProtectedRoute>
                 } />
                 <Route path="/planning" element={

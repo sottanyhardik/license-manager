@@ -8,14 +8,20 @@ matching product category.
 The conditions match the SION planning rule expressions used in the rule
 editor, but are simplified for fast evaluation in the item pivot report
 context where we only need the product name, not the full expression tree.
+
+Since migration 0058 the live rules are ``PivotCategoryRule`` rows. The tables below are the
+code defaults: they seed that table (``pivot_rule_defaults``) and serve as the fallback while it
+is empty. Editing them does not change an already-seeded database; edit the rules instead.
 """
 from __future__ import annotations
 
-import re
 from typing import Optional
 
-from apps.license.services.a3627_classifier import AMBIGUOUS, CONFIRMED, NORM as NORM_A3627, classify_a3627
+from apps.license.services.a3627_classifier import AMBIGUOUS, CONFIRMED
 from apps.license.services.c969_product_classifier import C969_CATEGORY_ORDER, C969_NORM, classify_c969_category
+from apps.license.services.pivot_rule_engine import (  # noqa: F401  (re-exported for existing callers)
+    category_sort_order, classify_scope, has_rules_for, pivot_category_sort_key,
+)
 from apps.license.services.product_norm_guard import guard_product_for_norm
 
 
@@ -302,119 +308,29 @@ E5_PRODUCT_CONDITIONS = [
 ]
 
 
-def _normalize_hsn(hs_code: str) -> str:
-    """Normalize HSN code for comparison: strip non-alphanumeric, lowercase."""
-    if not hs_code:
-        return ""
-    return re.sub(r"[^a-z0-9]", "", hs_code.strip().lower())
-
-
-def _normalize_text(text: str) -> str:
-    """Normalize description text for comparison: lowercase, collapse whitespace."""
-    if not text:
-        return ""
-    return " ".join(text.strip().lower().split())
-
-
-def _keyword_in(keyword: str, desc_norm: str) -> bool:
-    """Whether a keyword appears in a normalized description.
-
-    A purely numeric keyword is an HSN prefix, so it matches only where a
-    number starts: "1513" matches "15132110", but "1510" is not a prefix of
-    "44151000" (wooden packing material) and must not match it.  Text keywords
-    keep plain substring matching.
-    """
-    if keyword.isdigit():
-        return re.search(rf"(?<!\d){keyword}", desc_norm) is not None
-    return keyword.lower() in desc_norm
-
-
-def _word_in(word: str, desc_norm: str) -> bool:
-    """Whether a keyword appears in a normalized description as a whole word.
-
-    Used for short tokens such as "PP" that would otherwise match inside
-    "supply" or "approx".
-    """
-    return re.search(rf"(?<![a-z0-9]){re.escape(word.lower())}(?![a-z0-9])", desc_norm) is not None
-
-
 def classify_product(hs_code: str, description: str, norm: str = "") -> Optional[str]:
     """Classify an import item into a product category based on HSN, description, and norm.
 
-    Returns the product category name (e.g., "PKO", "DIETARY FIBRE") or None
-    if no condition matches.
-
-    The conditions are evaluated in order; the first match wins.
-    Some conditions are norm-specific (e.g., OTHER CONFECTIONERY INGREDIENTS for E1 only).
+    Returns the product category name (e.g., "PKO", "DIETARY FIBRE") or None if no rule matches.
+    The rules are ``PivotCategoryRule`` rows (seeded from ``pivot_rule_defaults``); the first match wins.
+    A norm's own rules run first (A3627, C969); a line they do not cover falls through to the generic rules.
     """
-    hsn_norm = _normalize_hsn(hs_code)
-    desc_norm = _normalize_text(description)
     norm_upper = norm.strip().upper() if norm else ""
 
-    if norm_upper == NORM_A3627:
-        # The A3627 registry owns every A3627 product. Ambiguous lines stay unclassified for
-        # review; only lines the registry does not cover fall through to the generic rules.
-        result = classify_a3627(None, hs_code, description)
+    if norm_upper == C969_NORM:
+        # The C969 rules own every C969 line; HSN and the generic rules never apply to C969.
+        return classify_c969_category(description)
+
+    if norm_upper and has_rules_for(norm_upper):
+        result = classify_scope(norm_upper, hs_code, description)
         if result.status == CONFIRMED:
             return guard_product_for_norm(norm, result.category, context="classify_product")
         if result.status == AMBIGUOUS:
-            return None
+            return None  # stays unclassified for review
 
-    if norm_upper == C969_NORM:
-        # The C969 rules own every C969 line: the product name first, then the generic C969 products,
-        # then a named bucket. HSN and the generic E5 conditions never apply to C969.
-        return classify_c969_category(description)
-
-    for condition in E5_PRODUCT_CONDITIONS:
-        # Check exclusion conditions first
-        if condition.get("exclude_hsn_prefixes"):
-            if any(hsn_norm.startswith(prefix) for prefix in condition["exclude_hsn_prefixes"]):
-                continue
-        if condition.get("exclude_desc_contains"):
-            if any(_keyword_in(keyword, desc_norm) for keyword in condition["exclude_desc_contains"]):
-                continue
-
-        # Check HSN prefix match (OR logic within the list)
-        hsn_match = False
-        if condition.get("hsn_prefixes"):
-            hsn_match = any(hsn_norm.startswith(prefix) for prefix in condition["hsn_prefixes"])
-
-        # Check description contains any (OR logic within the list)
-        desc_any_match = False
-        if condition.get("desc_contains_any"):
-            desc_any_match = any(_keyword_in(keyword, desc_norm) for keyword in condition["desc_contains_any"])
-        if condition.get("desc_word_any"):
-            desc_any_match = desc_any_match or any(_word_in(word, desc_norm) for word in condition["desc_word_any"])
-
-        # Check description contains all (AND logic — all must be present)
-        desc_all_match = True
-        if condition.get("desc_contains_all"):
-            desc_all_match = all(_keyword_in(keyword, desc_norm) for keyword in condition["desc_contains_all"])
-
-        # Check description contains at least one required keyword (AND logic with the rest)
-        desc_required_match = True
-        if condition.get("desc_required_any"):
-            desc_required_match = any(_keyword_in(keyword, desc_norm) for keyword in condition["desc_required_any"])
-
-        # Check norm filter if specified
-        if condition.get("norm"):
-            if norm_upper != condition["norm"].upper():
-                continue
-
-        # Match logic: (HSN match OR desc any match) AND desc all match AND desc required match
-        # For conditions with no hsn_prefixes and no desc_contains_any,
-        # we only check desc_contains_all (e.g., SUGAR)
-        if not condition.get("hsn_prefixes") and not condition.get("desc_contains_any"):
-            # Only desc_contains_all matters (e.g., SUGAR)
-            if condition.get("desc_contains_all"):
-                if desc_all_match:
-                    return guard_product_for_norm(norm, condition["name"], context="classify_product")
-            continue
-        else:
-            # (HSN OR desc any) AND desc all AND desc required
-            if (hsn_match or desc_any_match) and desc_all_match and desc_required_match:
-                return guard_product_for_norm(norm, condition["name"], context="classify_product")
-
+    result = classify_scope("", hs_code, description, norm_upper)
+    if result.status == CONFIRMED:
+        return guard_product_for_norm(norm, result.category, context="classify_product")
     return None
 
 
@@ -431,20 +347,14 @@ def get_e5_product_categories() -> list:
     return [cond["name"] for cond in E5_PRODUCT_CONDITIONS]
 
 
-# Global fallback order for categories that have no norm sequence (display only).
-# Classification priority is the position in E5_PRODUCT_CONDITIONS and never reads this.
-_PRODUCT_SORT_ORDER = {cond["name"]: cond.get("sort_order", 99) for cond in E5_PRODUCT_CONDITIONS}
-
-
 def get_product_category_sort_order(category_name: Optional[str]) -> int:
     """Fallback display order of a category: its sort_order, 99 if unknown, 999 for UNCLASSIFIED."""
-    if not category_name:
-        return 999
-    return _PRODUCT_SORT_ORDER.get(category_name, 99)
+    return category_sort_order(category_name)
 
 
-# Per-norm display sequences. Each configured norm is one contiguous block of columns, in the
-# block order given by this dict's insertion order. Inside a block the listed categories come
+# Code defaults of the per-norm display sequences. They seed PivotNormColumns (migration 0060) and are the
+# fallback while that table is empty; the live order is the table (see pivot_rule_engine).
+# Each configured norm is one contiguous block of columns, in the block order given by this dict's insertion order. Inside a block the listed categories come
 # first, in exactly this order; other categories of that norm follow by get_product_category_sort_order.
 # Display only: classification (E5_PRODUCT_CONDITIONS) never reads this table.
 NORM_DISPLAY_SEQUENCES = {
@@ -490,22 +400,3 @@ NORM_DISPLAY_SEQUENCES = {
     ),
     "C969": C969_CATEGORY_ORDER,
 }
-
-
-def pivot_category_sort_key(category_name: Optional[str], norm: str = "") -> tuple:
-    """Column sort key for an item pivot category under a SION norm: (block, position).
-
-    A configured norm's categories sort inside that norm's block, first by its sequence, then by
-    the global fallback order. Blocks never interleave. Norms without a sequence come after every
-    configured block, one block per SION, each in the global fallback order.
-    """
-    norm_upper = norm.strip().upper() if norm else ""
-    blocks = list(NORM_DISPLAY_SEQUENCES)
-    if norm_upper not in NORM_DISPLAY_SEQUENCES:
-        # Unconfigured norms form one tail, one block per SION (never interleaved).
-        return (len(blocks), norm_upper, get_product_category_sort_order(category_name))
-    sequence = NORM_DISPLAY_SEQUENCES[norm_upper]
-    block = blocks.index(norm_upper)
-    if category_name in sequence:
-        return (block, sequence.index(category_name))
-    return (block, len(sequence) + get_product_category_sort_order(category_name))

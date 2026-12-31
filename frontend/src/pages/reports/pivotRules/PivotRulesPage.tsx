@@ -12,12 +12,13 @@ import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-    deletePivotRule, getPivotRuleMeta, listPivotRules, reorderPivotRules, testPivotRule, updatePivotRule,
-    type PivotRule, type PivotRuleMeta, type PivotRuleTestResult,
+    deletePivotRule, getPivotRuleMeta, listPivotRules, previewPivotChange, reorderPivotRules, testPivotRule, updatePivotRule,
+    type PivotImpact, type PivotRule, type PivotRuleMeta, type PivotRuleTestResult,
 } from "@/services/api/pivotRuleApi";
 import ColumnOrderPanel from "./ColumnOrderPanel";
 import RuleSheet from "./RuleSheet";
 import { moveTo } from "./columnOrder";
+import { describeImpact } from "./impact";
 import { describeCondition, newDraft } from "./pivotRuleCondition";
 
 const scopeLabel = (scope: string) => scope || "Generic (all norms)";
@@ -61,6 +62,7 @@ export default function PivotRulesPage() {
     const [editing, setEditing] = useState<PivotRule | null>(null);
     const [sheetOpen, setSheetOpen] = useState(false);
     const [toDelete, setToDelete] = useState<PivotRule | null>(null);
+    const [deleteImpact, setDeleteImpact] = useState<PivotImpact | null | "failed">(null);
     const [dragId, setDragId] = useState<number | null>(null);
     const [overId, setOverId] = useState<number | null>(null);
     const [reordering, setReordering] = useState(false);
@@ -110,6 +112,14 @@ export default function PivotRulesPage() {
         const neighbour = group[group.indexOf(rule) + delta];
         if (neighbour) void moveRule(rule.id, neighbour.id);
     };
+    // Tell the user what a delete would do before they confirm it.
+    useEffect(() => {
+        setDeleteImpact(null);
+        if (!toDelete) return;
+        let live = true;
+        previewPivotChange({ delete_id: toDelete.id }).then((r) => live && setDeleteImpact(r), () => live && setDeleteImpact("failed"));
+        return () => { live = false; };
+    }, [toDelete]);
     const open = (rule: PivotRule | null) => { setEditing(rule); setSheetOpen(true); };
 
     return <div className="mx-auto w-full max-w-7xl space-y-4 p-4">
@@ -170,7 +180,7 @@ export default function PivotRulesPage() {
         </>}
         {meta && <RuleSheet open={sheetOpen} rule={editing} draft={draft} meta={meta} onClose={() => setSheetOpen(false)} onSaved={() => { setSheetOpen(false); void load(); }} />}
         <ConfirmDialog show={!!toDelete} title="Delete this rule?" severity="danger" confirmText="Delete"
-            message={`Lines that only this rule matched (“${toDelete?.category || toDelete?.key}”) will stop being classified. Consider turning it off instead.`}
+            message={`Lines that only this rule matched (“${toDelete?.category || toDelete?.key}”) will stop being classified. ${deleteImpact === null ? "Checking which DFIAs this affects…" : deleteImpact === "failed" ? "Could not check which DFIAs this affects." : describeImpact(deleteImpact)} Consider turning it off instead.`}
             onConfirm={remove} onCancel={() => setToDelete(null)} />
     </div>;
 }

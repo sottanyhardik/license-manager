@@ -308,27 +308,28 @@ E5_PRODUCT_CONDITIONS = [
 ]
 
 
-def classify_product(hs_code: str, description: str, norm: str = "") -> Optional[str]:
+def classify_product(hs_code: str, description: str, norm: str = "", rules=None) -> Optional[str]:
     """Classify an import item into a product category based on HSN, description, and norm.
 
     Returns the product category name (e.g., "PKO", "DIETARY FIBRE") or None if no rule matches.
     The rules are ``PivotCategoryRule`` rows (seeded from ``pivot_rule_defaults``); the first match wins.
     A norm's own rules run first (A3627, C969); a line they do not cover falls through to the generic rules.
+    ``rules`` classifies under a what-if rule set (the change preview) instead of the live one.
     """
     norm_upper = norm.strip().upper() if norm else ""
 
     if norm_upper == C969_NORM:
         # The C969 rules own every C969 line; HSN and the generic rules never apply to C969.
-        return classify_c969_category(description)
+        return classify_c969_category(description, rules)
 
-    if norm_upper and has_rules_for(norm_upper):
-        result = classify_scope(norm_upper, hs_code, description)
+    if norm_upper and has_rules_for(norm_upper, rules):
+        result = classify_scope(norm_upper, hs_code, description, rules=rules)
         if result.status == CONFIRMED:
             return guard_product_for_norm(norm, result.category, context="classify_product")
         if result.status == AMBIGUOUS:
             return None  # stays unclassified for review
 
-    result = classify_scope("", hs_code, description, norm_upper)
+    result = classify_scope("", hs_code, description, norm_upper, rules)
     if result.status == CONFIRMED:
         return guard_product_for_norm(norm, result.category, context="classify_product")
     return None

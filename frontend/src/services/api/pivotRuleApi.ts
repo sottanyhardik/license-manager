@@ -61,3 +61,17 @@ export const deleteColumnOrder = (id: number) => api.delete(`${COLUMNS}${id}/`);
 /** Renumbers one scope+stage in the given order. 409 means the list changed under you. */
 export const reorderPivotRules = (body: { norm_scope: string; stage: number; ids: number[] }) =>
     api.post<PivotRule[]>(`${BASE}reorder/`, body).then((r) => r.data);
+
+export type PivotImpactMove = {
+    from: string | null; to: string | null; lines: number; licences: number; licence_numbers: string[];
+    examples: { hsn: string; description: string; norm: string; lines: number; licence_numbers: string[] }[];
+};
+export type PivotImpact = {
+    scanned_lines: number; scanned_licences: number; moved_lines: number; moved_licences: number;
+    truncated: boolean; moves: PivotImpactMove[];
+};
+export type PivotPreviewRequest = { id?: number; rule: Partial<PivotRuleInput> } | { delete_id: number };
+
+/** Which DFIAs would change pivot column if this change were saved. Writes nothing. */
+export const previewPivotChange = (body: PivotPreviewRequest) =>
+    api.post<PivotImpact>(`${BASE}preview/`, body).then((r) => r.data);

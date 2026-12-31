@@ -12,18 +12,13 @@ import {
     type PivotRule, type PivotRuleInput, type PivotRuleMeta,
 } from "@/services/api/pivotRuleApi";
 import ConditionEditor from "./ConditionEditor";
+import ImpactPreview from "./ImpactPreview";
+import { apiErrorText } from "./impact";
 import { asGroup, cleanCondition, type Draft } from "./pivotRuleCondition";
 
 const SELECT = "h-9 w-full rounded-md border bg-background px-2 text-sm";
 
 const toDraft = (rule: PivotRule): Draft => ({ ...rule, condition: asGroup(rule.condition) });
-
-/** Server validation errors arrive as {field: [messages]}; show them all. */
-function errorText(error: any): string {
-    const data = error?.response?.data;
-    if (data && typeof data === "object") return Object.entries(data).map(([k, v]) => `${k}: ${Array.isArray(v) ? v.join(" ") : v}`).join(" · ");
-    return error?.message || "Could not save the rule.";
-}
 
 type Props = { open: boolean; rule: PivotRule | null; draft: Draft; meta: PivotRuleMeta; onClose: () => void; onSaved: () => void };
 
@@ -41,7 +36,7 @@ export default function RuleSheet({ open, rule, draft: initial, meta, onClose, o
             if (rule) await updatePivotRule(rule.id, payload); else await createPivotRule(payload);
             toast.success("Rule saved. The Item Pivot re-maps on its next load.");
             onSaved();
-        } catch (e) { setError(errorText(e)); } finally { setSaving(false); }
+        } catch (e) { setError(apiErrorText(e, "Could not save the rule.")); } finally { setSaving(false); }
     };
 
     const ambiguous = draft.outcome === "AMBIGUOUS";
@@ -77,6 +72,7 @@ export default function RuleSheet({ open, rule, draft: initial, meta, onClose, o
                     <Label>Match when</Label>
                     <ConditionEditor group={draft.condition} ops={meta.condition_ops} onChange={(g) => set("condition", g)} />
                 </div>
+                <ImpactPreview request={{ ...(rule ? { id: rule.id } : {}), rule: { ...draft, condition: cleanCondition(draft.condition) } as PivotRuleInput }} />
                 <label className="flex items-center gap-2 text-sm"><Switch checked={draft.is_active} onCheckedChange={(v) => set("is_active", v)} aria-label="Rule active" />Active</label>
                 {draft.multi_signals.length > 0 && <p className="text-xs text-muted-foreground">This rule also carries {draft.multi_signals.length} multi-product signals (kept as they are).</p>}
                 {error && <p role="alert" className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p>}

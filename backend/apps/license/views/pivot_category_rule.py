@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from apps.accounts.permissions import LicensePermission
 from apps.license.models import PivotCategoryRule, PivotNormColumns
 from apps.license.services import pivot_rule_engine as engine
+from apps.license.services.pivot_rule_preview import preview_change
 from apps.license.services.product_classification import classify_product
 
 # What the rule editor may offer. Keys are the engine's leaf ops.
@@ -80,6 +81,39 @@ class PivotCategoryRuleViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         serializer.save(modified_by=self.request.user)
+
+    @action(detail=False, methods=("post",))
+    def preview(self, request):
+        """Which DFIAs would change pivot column if this change were saved. Nothing is written.
+
+        Body is one of ``{"rule": {...fields}, "id": <existing id, optional>}`` (create, edit, or
+        switch on/off) or ``{"delete_id": <id>}``."""
+        data = request.data
+        if data.get("delete_id") is not None:
+            try:
+                delete_id = int(data["delete_id"])
+            except (TypeError, ValueError):
+                return Response({"delete_id": "Must be a rule id."}, status=400)
+            if not PivotCategoryRule.objects.filter(pk=delete_id).exists():
+                return Response({"delete_id": "Rule not found."}, status=404)
+            return Response(preview_change(delete_id=delete_id))
+        if not isinstance(data.get("rule"), dict):
+            return Response({"rule": "Send the proposed rule, or delete_id."}, status=400)
+        instance = None
+        if data.get("id") is not None:
+            instance = PivotCategoryRule.objects.filter(pk=data["id"]).first()
+            if instance is None:
+                return Response({"id": "Rule not found."}, status=404)
+        serializer = self.get_serializer(instance, data=data["rule"], partial=instance is not None)
+        serializer.is_valid(raise_exception=True)
+        proposed = PivotCategoryRule(**{**(self._fields(instance) if instance else {}), **serializer.validated_data})
+        proposed.pk = instance.pk if instance else None
+        return Response(preview_change(upsert=proposed))
+
+    @staticmethod
+    def _fields(rule):
+        return {f.name: getattr(rule, f.name) for f in PivotCategoryRule._meta.concrete_fields
+                if f.name not in {"id", "created_on", "created_by", "modified_on", "modified_by"}}
 
     @action(detail=False, methods=("post",))
     def reorder(self, request):

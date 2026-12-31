@@ -147,4 +147,54 @@ describe("PivotRulesPage", () => {
             await waitFor(() => expect(api.listPivotRules).toHaveBeenCalledTimes(2));
         });
     });
+
+    describe("impact preview", () => {
+        const IMPACT: apiModule.PivotImpact = {
+            scanned_lines: 4027, scanned_licences: 287, moved_lines: 131, moved_licences: 102, truncated: false,
+            moves: [{
+                from: "PKO", to: null, lines: 131, licences: 102, licence_numbers: ["0311050782", "0311050983"],
+                examples: [{ hsn: "15131100", description: "Vegetable Shortening", norm: "E5", lines: 4, licence_numbers: ["0311050782"] }],
+            }],
+        };
+
+        it("previews the rule exactly as it is being edited, then hides the result once it is edited again", async () => {
+            api.previewPivotChange.mockResolvedValue(IMPACT);
+            renderPage();
+            fireEvent.click(await screen.findByRole("button", { name: "Edit PKO" }));
+            const dialog = await screen.findByRole("dialog");
+            fireEvent.change(within(dialog).getByLabelText("Pivot column"), { target: { value: "COCONUT" } });
+            fireEvent.click(within(dialog).getByRole("button", { name: /preview impact/i }));
+
+            const status = await within(dialog).findByRole("status");
+            expect(status).toHaveTextContent("131 lines in 102 DFIAs would change pivot column.");
+            expect(status).toHaveTextContent("PKO → Unclassified");
+            expect(status).toHaveTextContent("0311050782, 0311050983");
+            expect(status).toHaveTextContent("e.g. 15131100 · Vegetable Shortening");
+            expect(api.previewPivotChange).toHaveBeenCalledWith({ id: 1, rule: expect.objectContaining({ category: "COCONUT" }) });
+            expect(api.updatePivotRule).not.toHaveBeenCalled(); // a preview never saves
+
+            fireEvent.change(within(dialog).getByLabelText("Pivot column"), { target: { value: "COCONUT OIL" } });
+            await waitFor(() => expect(within(dialog).queryByRole("status")).not.toBeInTheDocument());
+        });
+
+        it("previews a new rule without an id, and shows the server's message when it is invalid", async () => {
+            api.previewPivotChange.mockRejectedValue({ response: { data: { condition: ["Unknown condition 'x'."] } } });
+            renderPage();
+            await screen.findByText("PKO");
+            fireEvent.click(screen.getByRole("button", { name: /new rule/i }));
+            const dialog = await screen.findByRole("dialog");
+            fireEvent.click(within(dialog).getByRole("button", { name: /preview impact/i }));
+            expect(await within(dialog).findByText(/Unknown condition 'x'/)).toBeInTheDocument();
+            expect(api.previewPivotChange.mock.calls[0][0]).not.toHaveProperty("id");
+        });
+
+        it("tells you what a delete would move before you confirm it", async () => {
+            api.previewPivotChange.mockResolvedValue(IMPACT);
+            renderPage();
+            fireEvent.click(await screen.findByRole("button", { name: "Delete PKO" }));
+            expect(await screen.findByText(/131 lines in 102 DFIAs would change pivot column/)).toBeInTheDocument();
+            expect(api.previewPivotChange).toHaveBeenCalledWith({ delete_id: 1 });
+            expect(api.deletePivotRule).not.toHaveBeenCalled();
+        });
+    });
 });

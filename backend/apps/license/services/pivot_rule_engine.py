@@ -199,16 +199,20 @@ def _rules() -> tuple[RuleRow, ...]:
     return _cache["rules"]
 
 
-def rules_for(scope: str) -> list[RuleRow]:
+def rules_for(scope: str, rules: Optional[tuple[RuleRow, ...]] = None) -> list[RuleRow]:
+    """Active rules owned by ``scope`` in evaluation order. ``rules`` evaluates a what-if set instead of
+    the live one (used by the change preview); it never touches the shared cache."""
     scope = (scope or "").strip().upper()
-    rules = _rules()  # refreshes (and empties) the per-scope memo when the rule set changed
+    if rules is not None:
+        return sorted((r for r in rules if r.norm_scope == scope), key=lambda r: (r.stage, r.priority))
+    live = _rules()  # refreshes (and empties) the per-scope memo when the rule set changed
     if scope not in _cache["scopes"]:
-        _cache["scopes"][scope] = sorted((r for r in rules if r.norm_scope == scope), key=lambda r: (r.stage, r.priority))
+        _cache["scopes"][scope] = sorted((r for r in live if r.norm_scope == scope), key=lambda r: (r.stage, r.priority))
     return _cache["scopes"][scope]
 
 
-def has_rules_for(scope: str) -> bool:
-    return bool(rules_for(scope))
+def has_rules_for(scope: str, rules: Optional[tuple[RuleRow, ...]] = None) -> bool:
+    return bool(rules_for(scope, rules))
 
 
 # ---- classification -------------------------------------------------------------------------
@@ -219,10 +223,11 @@ def _match(rule: RuleRow, ctx: _Ctx) -> Match:
     return Match(None if status == AMBIGUOUS else rule.category, key, status, rule.reason, multi)
 
 
-def classify_scope(scope: str, hs_code, description, norm: str = "") -> Match:
-    """Run the rules owned by ``scope`` ("" = generic). ``norm`` is the line's SION norm."""
+def classify_scope(scope: str, hs_code, description, norm: str = "", rules: Optional[tuple[RuleRow, ...]] = None) -> Match:
+    """Run the rules owned by ``scope`` ("" = generic). ``norm`` is the line's SION norm.
+    ``rules`` evaluates a what-if rule set instead of the live one."""
     ctx = _Ctx(hs_code, description, norm or scope)
-    for _stage, group in groupby(rules_for(scope), key=lambda r: r.stage):
+    for _stage, group in groupby(rules_for(scope, rules), key=lambda r: r.stage):
         group = list(group)
         if group[0].resolution == UNIQUE:
             hits = [r for r in group if evaluate(r.condition, ctx)]

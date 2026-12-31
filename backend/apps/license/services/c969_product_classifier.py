@@ -174,7 +174,7 @@ _GENERIC_COMPILED = tuple(
 _NO_DESCRIPTION_TEXT = {"", "DELETED"}
 
 
-def classify_c969_category(description: str | None) -> str:
+def classify_c969_category(description: str | None, rules=None) -> str:
     """Pivot category for a C969 line: product name first, then generic product, then a bucket.
 
     The rules live in ``PivotCategoryRule`` (scope C969). Never returns None: blank or deleted lines
@@ -182,7 +182,7 @@ def classify_c969_category(description: str | None) -> str:
     """
     from apps.license.services.pivot_rule_engine import classify_scope
 
-    return classify_scope(C969_NORM, "", description).category or UNRECOGNISED
+    return classify_scope(C969_NORM, "", description, rules=rules).category or UNRECOGNISED
 
 
 C969_CATEGORY_ORDER = (

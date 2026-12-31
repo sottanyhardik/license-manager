@@ -277,7 +277,7 @@ def plan_utilization_rows(
             canonical_status = STATUS_FEASIBLE
             feasible = True
 
-        planner_cif_exhausted = effective_license_balance_cif == DEC_0
+        planner_cif_exhausted = effective_license_balance_cif <= DEC_0  # DEF-007: overdrawn is exhausted too
         planner_quantity_exhausted = effective_available == DEC_000
         if effective_license_balance_cif < DEC_0 or effective_available < DEC_000:
             operational_status = "MANUAL_PLANNING_REQUIRED"

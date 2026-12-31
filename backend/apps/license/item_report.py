@@ -454,7 +454,7 @@ def generate_dict(object, total_dict, new=False):
     }
     dicts['balance'] = balance_dict
     total_dict['balance']['cif'] = round(total_dict['balance']['cif'] + object.get_balance_cif, 2)
-    balance = round(object.get_balance_cif, 0)
+    balance = max(round(object.get_balance_cif, 0), 0)  # DEF-007: overdrawn licences offer no usable CIF
     cif_required = object.sugar().required_cif
     if balance < cif_required:
         cif_required = balance

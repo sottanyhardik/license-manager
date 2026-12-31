@@ -560,7 +560,7 @@ class LicenseDetailsModel(AuditModel):
 
     @cached_property
     def cif_value_balance_glass(self):
-        available_value = self.get_balance_cif
+        available_value = max(self.get_balance_cif, DEC_0)  # DEF-007: overdraft offers 0
         soda_ash_qty = _to_decimal(self.get_modifiers_namely.get("available_quantity_sum") or DEC_000, DEC_000)
         titanium_qty = _to_decimal(self.get_other_special_additives.get("available_quantity_sum") or DEC_000, DEC_000)
         borax_qty = _to_decimal(self.get_glass_formers.get("borax") or DEC_000, DEC_000)
@@ -654,7 +654,7 @@ class LicenseDetailsModel(AuditModel):
         """
         Allocation engine using Decimal arithmetic.
         """
-        available_value = self.get_balance_cif
+        available_value = max(self.get_balance_cif, DEC_0)  # DEF-007: overdraft offers 0
         if available_value <= _to_decimal("100"):
             return {
                 "cif_juice": DEC_0,
@@ -805,7 +805,7 @@ class LicenseDetailsModel(AuditModel):
         Returns decimals in the dict values.
         NOTE: Removed @cached_property to ensure fresh calculation after updates.
         """
-        available_value = self.get_balance_cif
+        available_value = max(self.get_balance_cif, DEC_0)  # DEF-007: overdraft offers 0
         # Use total export CIF as credit for restriction calculations
         credit = _to_decimal(self._calculate_license_credit() or DEC_0, DEC_0)
 
@@ -1108,7 +1108,7 @@ class LicenseImportItemsModel(models.Model):
 
         # Percentage condition — pool-based shared limit.
         if cond.endswith("%"):
-            license_balance = LicenseBalanceCalculator.calculate_financial_balance(self.license)
+            license_balance = max(LicenseBalanceCalculator.calculate_financial_balance(self.license), DEC_0)  # DEF-007
             from apps.license.services.condition_pool import remaining_for_condition
             remaining = remaining_for_condition(self.license, cond)
             if remaining is None:
@@ -1119,7 +1119,7 @@ class LicenseImportItemsModel(models.Model):
         # (zero) item CIF retains the authoritative live Financial Ledger
         # fallback; never use the denormalized LicenseBalance cache here.
         from apps.license.services.balance_calculator import ItemBalanceCalculator
-        license_balance = LicenseBalanceCalculator.calculate_financial_balance(self.license)
+        license_balance = max(LicenseBalanceCalculator.calculate_financial_balance(self.license), DEC_0)  # DEF-007
         if ItemBalanceCalculator.has_item_attributed_cif(self):
             # D-A (owner 2026-11-20): never exceeds the licence balance.
             return min(ItemBalanceCalculator.calculate_item_attributed_balance(self), max(license_balance, DEC_0))

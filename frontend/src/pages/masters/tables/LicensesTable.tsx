@@ -1185,7 +1185,7 @@ const LicenseRow = memo(function LicenseRow({
                         </span>
                         {!expanded && (
                             <span className="text-sm font-bold tabular-nums text-foreground">
-                                Balance CIF <span className="ml-1">${Number(item.get_balance_cif || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
+                                Balance CIF <span className="ml-1">{Number(item.get_balance_cif || 0) < 0 ? "-" : ""}${Math.abs(Number(item.get_balance_cif || 0)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</span>
                             </span>
                         )}
                         <button
@@ -1221,7 +1221,7 @@ const LicenseRow = memo(function LicenseRow({
                                 Balance CIF
                             </div>
                             <div className="mt-0.5 text-lg font-bold tabular-nums leading-none text-foreground">
-                                ${Number(item.get_balance_cif || 0).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                                {Number(item.get_balance_cif || 0) < 0 ? "-" : ""}${Math.abs(Number(item.get_balance_cif || 0)).toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                             </div>
                             <IndividualItemCifSwitch
                                 licenseId={item.id}

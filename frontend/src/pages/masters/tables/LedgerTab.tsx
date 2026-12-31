@@ -155,7 +155,7 @@ function fmtUsd(v: number | string | undefined | null, dp = 2): string {
     if (v === null || v === undefined || v === "") return "—";
     const n = Number(v);
     if (isNaN(n)) return "—";
-    return `$${n.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp })}`;
+    return `${n < 0 ? "-" : ""}$${Math.abs(n).toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp })}`;
 }
 
 function fmtInr(v: number | string | undefined | null): string {
@@ -231,7 +231,7 @@ function BoeSection({ boes, openingCif }: { boes: BoeEntry[]; openingCif: number
     let running = openingCif;
     const withBalance = sorted.map((b) => {
         running -= Number(b.cif_fc || 0);
-        return { ...b, running_balance: Math.max(0, running) };
+        return { ...b, running_balance: running };
     });
 
     const totalCif = boes.reduce((s, b) => s + (Number(b.cif_fc) || 0), 0);
@@ -1138,12 +1138,12 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                         </div>
                     </div>
                     <div className="flex items-center gap-2.5">
-                        <div className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", displayBalance > 0 ? "bg-success/10" : "bg-muted")}>
+                        <div className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", displayBalance > 0 ? "bg-success/10" : displayBalance < 0 ? "bg-destructive/10" : "bg-muted")}>
                             <TrendingUp className={cn("size-4", displayBalance > 0 ? "text-success" : "text-muted-foreground")} />
                         </div>
                         <div>
                             <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Remaining Balance</div>
-                            <div className={cn("text-lg font-bold tabular-nums", displayBalance > 0 ? "text-success" : "text-muted-foreground")}>
+                            <div className={cn("text-lg font-bold tabular-nums", displayBalance > 0 ? "text-success" : displayBalance < 0 ? "text-destructive" : "text-muted-foreground")}>
                                 {fmtUsd(displayBalance)}
                             </div>
                         </div>

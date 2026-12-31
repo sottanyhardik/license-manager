@@ -1614,7 +1614,7 @@ class SionPlanningExecutionService:
                 ), Decimal("0"))
                 reconciled_cif_ceiling = max(opening_operational_cif - actual_debited_cif, Decimal("0"))
                 new_plan_cif_ceiling = min(
-                    effective_balance_cif,
+                    max(effective_balance_cif, Decimal("0")),  # DEF-007: overdrawn licence offers 0
                     reconciled_cif_ceiling,
                 )
                 lines, remaining, planning_metadata = cls._compute_license(

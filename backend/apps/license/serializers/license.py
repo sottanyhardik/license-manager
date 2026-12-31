@@ -833,10 +833,8 @@ class LicenseDetailsSerializer(LicenseWriteMixin, serializers.ModelSerializer):
         get_serializer_context`) and passes it via `self.context
         ['live_balance_map']`; fall back to the stored column only if no
         batch map was supplied (e.g. this serializer used outside that
-        viewset's `list`/`retrieve` flow). Clamp negatives to zero so this
-        matches the live calculator's semantics exactly (it returns
-        max(balance, 0)); the stored column can hold a negative-zero that
-        would otherwise serialize as '-0.00'."""
+        viewset's `list`/`retrieve` flow). Negative (overdrawn) balances are
+        returned as-is (DEF-007); only a negative-zero is normalised to 0.00."""
         from decimal import Decimal
         live_map = self.context.get('live_balance_map')
         if live_map is not None:
@@ -845,7 +843,8 @@ class LicenseDetailsSerializer(LicenseWriteMixin, serializers.ModelSerializer):
             bal = obj.balance_cif
         if bal is None:
             return bal
-        return bal if bal > 0 else Decimal('0.00')
+        # DEF-007: an overdraft is shown negative; only a negative-zero is normalised.
+        return bal if bal != 0 else Decimal('0.00')
 
     def __init__(self, *args, **kwargs):
         """
@@ -946,9 +945,9 @@ class LicenseDetailsSerializer(LicenseWriteMixin, serializers.ModelSerializer):
         from decimal import Decimal
 
         def _clamp(value):
-            # The live calculator can yield a negative-zero that serializes
-            # as '-0.00' — clamp to a plain zero.
-            if value is not None and value <= 0:
+            # DEF-007: keep overdrafts negative; only turn a negative-zero
+            # ('-0.00') into a plain zero.
+            if value is not None and value == 0:
                 return Decimal('0.00')
             return value
 

@@ -112,7 +112,9 @@ def fetch_debited(import_item):
 
 def fetch_data(list_exclude, biscuit_list, bisc, conc_list, steel_other, namkeen_other, found_other, not_found):
     for dfia in list_exclude:
-        if dfia.get_balance_cif >= 0:
+        # DEF-007: the balance may now be negative; the old floored value made this always true,
+        # so overdrawn licences stay in the report exactly as before.
+        if dfia.get_balance_cif is not None:
             try:
                 if dfia.get_norm_class == 'E5':
                     dict_data = {

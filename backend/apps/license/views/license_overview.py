@@ -119,7 +119,7 @@ def add_license_overview_actions(viewset_class):
             "raw_balance_cif": raw_balance,
             "effective_balance_cif": effective_balance,
             "balance_cif_ignored_by_tolerance": raw_balance != effective_balance,
-            "planner_cif_exhausted": effective_balance == Decimal("0"),
+            "planner_cif_exhausted": effective_balance <= Decimal("0"),  # DEF-007: overdrawn is exhausted too
         })
         return Response(_json_safe(data))
 

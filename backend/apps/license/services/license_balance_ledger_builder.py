@@ -662,7 +662,6 @@ class LicenseBalanceLedgerBuilder:
         # never folded into THIS mismatch check).
         engine_balance = LicenseBalanceCalculator.calculate_financial_balance(license_obj)
         computed_balance = quantize_2dp(running)
-        computed_balance = computed_balance if computed_balance >= DEC_0 else DEC_0
 
         # Phase 4E-D: Use canonical final balance if provided (CanonicalLedgerService)
         if canonical_data is not None:
@@ -950,7 +949,6 @@ class LicenseBalanceLedgerBuilder:
         # this ledger's own total always includes them.
         engine_balance = LicenseBalanceCalculator.calculate_customs_balance(license_obj)
         computed_balance = quantize_2dp(running)
-        computed_balance = computed_balance if computed_balance >= DEC_0 else DEC_0
 
         difference = abs(computed_balance - engine_balance)
         mismatched = difference > TOLERANCE

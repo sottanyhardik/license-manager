@@ -262,7 +262,8 @@ def _resolve_available_value(item, balance_map: dict, pools_map: dict, attribute
     if not item.license_id:
         return DEC_0
 
-    license_balance = balance_map.get(item.license_id, DEC_0)
+    # DEF-007: balance may be negative (overdraft); availability never is.
+    license_balance = max(balance_map.get(item.license_id, DEC_0), DEC_0)
     cond = (item.condition_type or "").strip()
 
     if cond.endswith("%") and apply_pool:

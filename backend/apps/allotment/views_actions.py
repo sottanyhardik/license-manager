@@ -1493,6 +1493,8 @@ class AllotmentActionViewSet(ViewSet):
                 if live_licence_balance is None:
                     live_licence_balance = _LBC.calculate_financial_balance(_locked_licence)
                     live_balance_by_license[license_item.license_id] = live_licence_balance
+                # DEF-007: an overdrawn licence is negative but offers 0 to new allocations.
+                live_licence_balance = max(live_licence_balance, Decimal('0'))
 
                 # The licence balance the CIF projection reads is this same live
                 # financial balance; seed it instead of recomputing it per row.

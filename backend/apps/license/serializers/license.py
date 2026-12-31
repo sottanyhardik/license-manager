@@ -918,6 +918,9 @@ class LicenseDetailsSerializer(LicenseWriteMixin, serializers.ModelSerializer):
             # For list view, add empty arrays for nested items (fields were removed in __init__)
             rep['export_license'] = []
             rep['import_license'] = []
+            # ~11KB/row of text nothing in the list UI reads; detail still serves it
+            # (has_condition_sheet tells the list whether one exists).
+            rep.pop('condition_sheet', None)
             # For license_documents, emit at most one stub so the frontend can
             # display a merge link.  The queryset is prefetched by the viewset
             # for both list and retrieve actions, so reading .all() here hits the

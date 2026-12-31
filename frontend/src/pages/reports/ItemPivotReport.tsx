@@ -242,7 +242,13 @@ function ItemSummaryTable({ group }: { group: any }) {
     // The backend owns the row order. Prefixing the name with its SION-rule priority keeps that order auditable.
     const rows = group?.item_groups
         ? itemSummaryRowsFromMatrix(group)
-        : (group?.item_summary || []).map((row: any) => ({ ...row, item_name: row.planning_priority != null ? `${row.planning_priority} · ${itemSummaryName(row)}` : itemSummaryName(row) }));
+        : (group?.item_summary || []).map((row: any, _i: number, all: any[]) => {
+            // Distinct canonical items can share a category + SION; show the raw item name so they don't look duplicated.
+            const name = itemSummaryName(row);
+            const clash = all.filter((o: any) => itemSummaryName(o) === name && o.sion === row.sion).length > 1;
+            const label = clash && row.item_name && row.item_name !== name ? `${name} (${row.item_name})` : name;
+            return { ...row, item_name: row.planning_priority != null ? `${row.planning_priority} · ${label}` : label };
+        });
     const subtotal = itemSummarySubtotal(rows);
     const cellClass = 'border p-2 text-right tabular-nums';
     return <CardContent className="p-0"><div className="overflow-x-auto"><table className="min-w-[1000px] w-full border-collapse text-xs"><thead className="sticky top-0 z-10 bg-muted"><tr><th rowSpan={2} className="border p-2 text-left">ITEM</th><th rowSpan={2} className="border p-2">SION</th><th rowSpan={2} className="border p-2">HSN CODES</th><th rowSpan={2} className="border p-2">LICENCES</th><th colSpan={ITEM_SUMMARY_QUANTITY_COLUMNS.length} className="border p-2 text-center">QUANTITY POSITION</th><th colSpan={ITEM_SUMMARY_PLAN_COLUMNS.length} className="border p-2 text-center">CIF POSITION</th></tr><tr>{[...ITEM_SUMMARY_QUANTITY_COLUMNS, ...ITEM_SUMMARY_PLAN_COLUMNS].map(([key, label]) => <th key={key} className="border p-2 text-right whitespace-nowrap">{label}</th>)}</tr></thead><tbody>{rows.map((item: any, index: number) => <tr key={`${item.sion}:${item.item_name}:${index}`} className="hover:bg-muted/30"><td className="border p-2 font-semibold">{item.item_name}</td><td className="border p-2 text-center">{item.sion}</td><td className="border p-2">{item.hsn_codes?.join(', ') || '—'}</td><td className="border p-2 text-right">{item.license_count}</td>{[...ITEM_SUMMARY_QUANTITY_COLUMNS, ...ITEM_SUMMARY_PLAN_COLUMNS].map(([key]) => <td key={key} className={cellClass}>{itemSummaryValue(item[key])}</td>)}</tr>)}<tr className="bg-muted font-bold"><td colSpan={4} className="border p-2">SUBTOTAL</td>{[...ITEM_SUMMARY_QUANTITY_COLUMNS, ...ITEM_SUMMARY_PLAN_COLUMNS].map(([key]) => <td key={key} className={cellClass}>{itemSummaryValue(subtotal[key])}</td>)}</tr></tbody></table></div></CardContent>;

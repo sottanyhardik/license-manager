@@ -39,8 +39,11 @@ class TestTradeListQueryBudget:
                 trade=duplicate, amount=Decimal(f'{index + 1}.00'), note='settlement'
             )
 
+        # Resolve the URL first: the initial URLconf import runs allotment's module-level
+        # exchange-rate lookup, which is not part of the list's own query cost.
+        url = reverse('trade:trade-list')
         with CaptureQueriesContext(connection) as queries:
-            response = authenticated_client.get(reverse('trade:trade-list'), {'page_size': 25})
+            response = authenticated_client.get(url, {'page_size': 25})
 
         assert response.status_code == 200
         payload = response.data['results']

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useParams, useNavigate, useLocation } from 'react-router-dom';
 import api from '../api/axios';
 import { toast } from 'sonner';
@@ -189,23 +190,23 @@ function LedgerColumnHeader({ isDFIA, billCurrency }: { isDFIA: boolean; billCur
     const licenceSuffix = isDFIA ? '($)' : '(₹)';
     const billSuffix = billCurrency === 'USD' ? '($)' : '(₹)';
     return (
-        <thead className="sticky top-0 z-10">
-            <tr className="border-b-2 border-primary/20 bg-primary/8 text-xs">
-                <th scope="col" className="px-2.5 py-1 text-left font-bold text-foreground">Date</th>
-                <th scope="col" className="px-2.5 py-1 text-left font-bold text-foreground">Particulars</th>
-                <th scope="col" className="px-2.5 py-1 text-left font-bold text-foreground">Invoice</th>
-                <th scope="col" className="px-2.5 py-1 text-left font-bold text-foreground">Type</th>
-                {isDFIA && <th scope="col" className="px-2.5 py-1 text-left font-bold text-foreground">Items</th>}
-                <th scope="col" className="px-2.5 py-1 text-right font-bold text-destructive">Sale {licenceSuffix}</th>
-                <th scope="col" className="px-2.5 py-1 text-right font-bold text-success">Purchase {licenceSuffix}</th>
-                <th scope="col" className="whitespace-nowrap px-2.5 py-1 text-right font-medium text-destructive">
+        <TableHeader>
+            <TableRow className="border-b-2 border-primary/20 bg-primary/8 text-xs">
+                <TableHead className="px-2.5 py-1 font-bold text-foreground">Date</TableHead>
+                <TableHead className="px-2.5 py-1 font-bold text-foreground">Particulars</TableHead>
+                <TableHead className="px-2.5 py-1 font-bold text-foreground">Invoice</TableHead>
+                <TableHead className="px-2.5 py-1 font-bold text-foreground">Type</TableHead>
+                {isDFIA && <TableHead className="px-2.5 py-1 font-bold text-foreground">Items</TableHead>}
+                <TableHead numeric className="px-2.5 py-1 font-bold text-destructive">Sale {licenceSuffix}</TableHead>
+                <TableHead numeric className="px-2.5 py-1 font-bold text-success">Purchase {licenceSuffix}</TableHead>
+                <TableHead numeric className="whitespace-nowrap px-2.5 py-1 font-medium text-destructive">
                     Sale Bill {billSuffix}
-                </th>
-                <th scope="col" className="whitespace-nowrap px-2.5 py-1 text-right font-medium text-success">
+                </TableHead>
+                <TableHead numeric className="whitespace-nowrap px-2.5 py-1 font-medium text-success">
                     Purchase Bill {billSuffix}
-                </th>
-            </tr>
-        </thead>
+                </TableHead>
+            </TableRow>
+        </TableHeader>
     );
 }
 
@@ -215,7 +216,7 @@ function InvoiceDocumentCell({ transaction }: { transaction: CanonicalTransactio
 
     if (document?.document_exists && document.secure_url) {
         return (
-            <td className="px-2.5 py-1 text-xs text-foreground">
+            <TableCell className="px-2.5 py-1 text-xs text-foreground">
                 <a
                     href={document.secure_url}
                     target="_blank"
@@ -228,17 +229,17 @@ function InvoiceDocumentCell({ transaction }: { transaction: CanonicalTransactio
                 <span className="ml-1 whitespace-nowrap text-xs font-semibold text-muted-foreground">
                     {document.signed ? 'SGN' : 'UNS'}
                 </span>
-            </td>
+            </TableCell>
         );
     }
 
     return (
-        <td className="px-2.5 py-1 text-xs text-foreground">
+        <TableCell className="px-2.5 py-1 text-xs text-foreground">
             <span>{invoiceNumber}</span>
             {document?.status === 'COPY_UNAVAILABLE' && (
                 <span className="ml-1 text-xs text-muted-foreground">unavailable</span>
             )}
-        </td>
+        </TableCell>
     );
 }
 
@@ -253,12 +254,12 @@ function InvoiceDocumentCell({ transaction }: { transaction: CanonicalTransactio
 function LedgerItemsCell({ itemNames }: { itemNames: string[] | undefined }) {
     const names = (itemNames ?? []).filter(Boolean);
     if (!names.length) {
-        return <td className="px-2.5 py-1 text-xs text-muted-foreground">-</td>;
+        return <TableCell className="px-2.5 py-1 text-xs text-muted-foreground">-</TableCell>;
     }
     const [first, ...rest] = names;
     const fullList = names.join(', ');
     return (
-        <td
+        <TableCell
             className="max-w-[180px] px-2.5 py-1 text-xs text-foreground"
             title={fullList}
             aria-label={fullList}
@@ -269,7 +270,7 @@ function LedgerItemsCell({ itemNames }: { itemNames: string[] | undefined }) {
                     <span className="ml-1 text-muted-foreground" aria-hidden="true">+{rest.length}</span>
                 )}
             </span>
-        </td>
+        </TableCell>
     );
 }
 
@@ -553,30 +554,28 @@ export default function LicenseLedgerDetail() {
                                 Starting state
                             </span>
                         </div>
-                        <div className="overflow-x-auto">
-                            <table className="w-full border-collapse bg-card text-xs">
+                        <Table label="Opening balance" className="bg-card">
                                 <LedgerColumnHeader isDFIA={isDFIA} billCurrency={billCurrency} />
-                                <tbody>
-                                    <tr className="border-b border-border bg-muted/50">
-                                        <td className="whitespace-nowrap px-2.5 py-1 text-muted-foreground">
+                                <TableBody>
+                                    <TableRow className="border-b border-border bg-muted/50">
+                                        <TableCell className="whitespace-nowrap px-2.5 py-1 text-muted-foreground">
                                             {formatDate(openingRow.date)}
-                                        </td>
-                                        <td className="px-2.5 py-1 font-medium text-foreground">Opening Balance</td>
-                                        <td className="px-2.5 py-1 text-muted-foreground">-</td>
-                                        <td className="px-2.5 py-1 text-foreground">
+                                        </TableCell>
+                                        <TableCell className="px-2.5 py-1 font-medium text-foreground">Opening Balance</TableCell>
+                                        <TableCell className="px-2.5 py-1 text-muted-foreground">-</TableCell>
+                                        <TableCell className="px-2.5 py-1 text-foreground">
                                             <Badge variant="secondary" className="text-xs">{openingRow.type}</Badge>
-                                        </td>
-                                        {isDFIA && <td className="px-2.5 py-1 text-muted-foreground">-</td>}
-                                        <td className="px-2.5 py-1 text-right font-semibold text-destructive">-</td>
-                                        <td className="px-2.5 py-1 text-right font-semibold text-success">
+                                        </TableCell>
+                                        {isDFIA && <TableCell className="px-2.5 py-1 text-muted-foreground">-</TableCell>}
+                                        <TableCell numeric className="px-2.5 py-1 font-semibold text-destructive">-</TableCell>
+                                        <TableCell numeric className="px-2.5 py-1 font-semibold text-success">
                                             {formatCurrency(openingRow.purchase_amount, balanceCurrency)}
-                                        </td>
-                                        <td className="px-2.5 py-1 text-right text-muted-foreground">-</td>
-                                        <td className="px-2.5 py-1 text-right text-muted-foreground">-</td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
+                                        </TableCell>
+                                        <TableCell numeric className="px-2.5 py-1 text-muted-foreground">-</TableCell>
+                                        <TableCell numeric className="px-2.5 py-1 text-muted-foreground">-</TableCell>
+                                    </TableRow>
+                                </TableBody>
+                            </Table>
                     </div>
                 ) : null;
 
@@ -614,17 +613,16 @@ export default function LicenseLedgerDetail() {
                             </div>
 
                             {/* Company ledger table */}
-                            <div className="overflow-x-auto">
-                                <table className="w-full border-collapse bg-card text-xs">
+                            <Table label="Company ledger" className="bg-card">
                                     <LedgerColumnHeader isDFIA={isDFIA} billCurrency={billCurrency} />
-                                    <tbody>
+                                    <TableBody>
                                         {txns.map((txn, ti) => {
                                             const isSale = txn.sale_amount != null;
                                             const isPurchase = txn.purchase_amount != null;
                                             const isCommission = txn.is_commission;
 
                                             return (
-                                                <tr
+                                                <TableRow
                                                     key={ti}
                                                     className={cn(
                                                         "border-b",
@@ -633,37 +631,36 @@ export default function LicenseLedgerDetail() {
                                                             : "border-border/60 bg-card",
                                                     )}
                                                 >
-                                                    <td className="whitespace-nowrap px-2.5 py-1 text-xs text-muted-foreground">
+                                                    <TableCell className="whitespace-nowrap px-2.5 py-1 text-xs text-muted-foreground">
                                                         {formatDate(txn.date)}
-                                                    </td>
-                                                    <td className="px-2.5 py-1 text-xs text-foreground">
+                                                    </TableCell>
+                                                    <TableCell className="px-2.5 py-1 text-xs text-foreground">
                                                         {normalizeText(txn.party_name, '-')}
-                                                    </td>
+                                                    </TableCell>
                                                     <InvoiceDocumentCell transaction={txn} />
-                                                    <td className="px-2.5 py-1 text-foreground">
+                                                    <TableCell className="px-2.5 py-1 text-foreground">
                                                         <Badge variant={isCommission ? "secondary" : "outline"} className="text-xs">
                                                             {txn.type}
                                                         </Badge>
-                                                    </td>
+                                                    </TableCell>
                                                     {isDFIA && <LedgerItemsCell itemNames={txn.item_names} />}
-                                                    <td className="px-2.5 py-1 text-right text-xs font-semibold text-destructive">
+                                                    <TableCell numeric className="px-2.5 py-1 text-xs font-semibold text-destructive">
                                                         {formatCurrency(txn.sale_amount, balanceCurrency)}
-                                                    </td>
-                                                    <td className="px-2.5 py-1 text-right text-xs font-semibold text-success">
+                                                    </TableCell>
+                                                    <TableCell numeric className="px-2.5 py-1 text-xs font-semibold text-success">
                                                         {formatCurrency(txn.purchase_amount, balanceCurrency)}
-                                                    </td>
-                                                    <td className="px-2.5 py-1 text-right text-xs tabular-nums text-destructive">
+                                                    </TableCell>
+                                                    <TableCell numeric className="px-2.5 py-1 text-xs text-destructive">
                                                         {formatCurrency(txn.sale_bill_amount, billCurrency)}
-                                                    </td>
-                                                    <td className="px-2.5 py-1 text-right text-xs tabular-nums text-success">
+                                                    </TableCell>
+                                                    <TableCell numeric className="px-2.5 py-1 text-xs text-success">
                                                         {formatCurrency(txn.purchase_bill_amount, billCurrency)}
-                                                    </td>
-                                                </tr>
+                                                    </TableCell>
+                                                </TableRow>
                                             );
                                         })}
-                                    </tbody>
-                                </table>
-                            </div>
+                                    </TableBody>
+                                </Table>
                         </div>
                     );
                 });

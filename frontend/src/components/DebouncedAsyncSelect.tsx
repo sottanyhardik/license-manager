@@ -1,6 +1,7 @@
 import {useState, useEffect, useCallback, useMemo} from "react";
 import AsyncSelect from "react-select/async";
 import api from "../api/axios";
+import { _fkDetailCache, _fkInFlight } from "./fkDetailCache";
 import { useDebouncedCallback } from "../hooks/useDebounce";
 
 /**
@@ -75,8 +76,18 @@ export default function DebouncedAsyncSelect({
     const fetchOptionById = async (id) => {
         try {
             const numId = typeof id === 'string' ? parseInt(id, 10) : id;
-            const {data} = await api.get(`${baseEndpoint}${numId}/`);
-            return formatOption(data);
+            const url = `${baseEndpoint}${numId}/`;
+            // Shared with AsyncSelectField: dedupes remounts and concurrent lookups.
+            if (!_fkDetailCache.has(url)) {
+                let pending = _fkInFlight.get(url);
+                if (!pending) {
+                    pending = api.get(url).then(({data}) => { _fkDetailCache.set(url, data); return data; })
+                        .finally(() => _fkInFlight.delete(url));
+                    _fkInFlight.set(url, pending);
+                }
+                await pending;
+            }
+            return formatOption(_fkDetailCache.get(url));
         } catch (err) {
             return null;
         }

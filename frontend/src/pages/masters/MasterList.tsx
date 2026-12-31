@@ -136,6 +136,17 @@ export default function MasterList() {
     const [filterParams, setFilterParams] = useState(() => getDefaultFilters(entityName));
     const backendDefaultsApplied = useRef(false);
     const qc = useQueryClient();
+    // Licenses: the backend's default filters (incl. dynamic purchase_status) are
+    // learned from a 1-row list call so the real list loads once, already filtered,
+    // instead of loading unfiltered and re-requesting.
+    const licenseDefaultsQ = useQuery({
+        queryKey: ['license-default-filters'],
+        queryFn: async () => (await api.get('licenses/', { params: { page_size: 1 } })).data?.default_filters || {},
+        enabled: entityName === 'licenses',
+        staleTime: 5 * 60 * 1000,
+    });
+    const awaitingLicenseDefaults = entityName === 'licenses' && licenseDefaultsQ.isPending;
+    const [filtersReady, setFiltersReady] = useState(false);
 
     // License Balance Modal state
     const [showBalanceModal, setShowBalanceModal] = useState(false);
@@ -338,6 +349,7 @@ export default function MasterList() {
     // ---------------------------------------------------------------------------
     useEffect(() => {
         if (!entityName) return;
+        if (awaitingLicenseDefaults) { setFiltersReady(false); return; }
 
         // Reset flags when entity changes
         backendDefaultsApplied.current = false;
@@ -383,7 +395,7 @@ export default function MasterList() {
         } else {
             const shouldRestore = shouldRestoreFilters();
             const restored = shouldRestore ? restoreFilterState(entityName) : null;
-            const defaultFilters = getDefaultFilters(entityName);
+            const defaultFilters = { ...getDefaultFilters(entityName), ...(entityName === 'licenses' ? licenseDefaultsQ.data : {}) };
 
             if (restored) {
                 const mergedFilters = {
@@ -403,7 +415,8 @@ export default function MasterList() {
                 backendDefaultsApplied.current = true;
             }
         }
-    }, [entityName, location.search]);
+        setFiltersReady(true);
+    }, [entityName, location.search, awaitingLicenseDefaults, licenseDefaultsQ.data]);
 
     // ---------------------------------------------------------------------------
     // Main list query — re-runs whenever entity, page, size, or filters change.
@@ -481,7 +494,7 @@ export default function MasterList() {
             const { data: apiResponse } = await api.get(apiPath, { params: queryParams, signal });
             return apiResponse;
         },
-        enabled: Boolean(entityName),
+        enabled: Boolean(entityName) && filtersReady,
         placeholderData: (prev) => prev,
     });
 

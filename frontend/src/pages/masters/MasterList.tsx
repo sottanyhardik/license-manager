@@ -1193,7 +1193,6 @@ export default function MasterList() {
                                                     <div className="self-center">
                                                         {invoiceChip}
                                                     </div>
-                            showConfirm={showConfirm}
                                                 )}
                                             </div>
                                         </EntityCard>
@@ -1206,6 +1205,7 @@ export default function MasterList() {
                     {/* Allotments Card Layout */}
                     {entityName === 'allotments' && (
                         <AllotmentsTable
+                            showConfirm={showConfirm}
                             loading={loading}
                             data={data}
                             canWrite={canWrite}

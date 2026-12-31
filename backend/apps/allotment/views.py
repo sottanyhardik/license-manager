@@ -144,7 +144,7 @@ AllotmentViewSet = MasterViewSet.create_viewset(
             },
             "exchange_rate": {
                 "type": "number",
-                "default": _get_active_usd_rate()  # Default to active USD to INR rate
+                "default": None  # Filled per request by custom_create_with_defaults
             },
             "is_approved": {
                 "type": "boolean",

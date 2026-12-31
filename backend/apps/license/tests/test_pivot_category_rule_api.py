@@ -133,3 +133,50 @@ def test_a_new_norm_can_get_its_own_order_and_viewers_cannot_write(admin):
     viewer = _client("LICENSE_VIEWER")
     assert viewer.get(reverse(COLUMNS)).status_code == 200
     assert viewer.post(reverse(COLUMNS), {"norm_scope": "E9", "categories": []}, format="json").status_code == 403
+
+
+# --- reorder --------------------------------------------------------------------------------
+
+REORDER = "license:pivot-category-rules-reorder"
+
+
+def _ids(scope, stage=0):
+    return list(PivotCategoryRule.objects.filter(norm_scope=scope, stage=stage).order_by("priority", "id").values_list("id", flat=True))
+
+
+def test_reorder_renumbers_the_group_and_changes_classification_order(admin):
+    from apps.license.services.product_classification import classify_product
+
+    line = ("08021100", "dietary fibre with sugar")  # matches both rules; the earlier one wins
+    assert classify_product(*line, "E5") == "DIETARY FIBRE"
+    ids = _ids("")
+    sugar = PivotCategoryRule.objects.get(norm_scope="", category="SUGAR").id
+    reordered = [sugar] + [i for i in ids if i != sugar]
+
+    response = admin.post(reverse(REORDER), {"norm_scope": "", "stage": 0, "ids": reordered}, format="json")
+    assert response.status_code == 200, response.content
+    assert [r["priority"] for r in response.json()] == [(i + 1) * 10 for i in range(len(reordered))]
+    assert _ids("") == reordered
+    assert classify_product(*line, "E5") == "SUGAR"
+
+
+def test_reorder_changes_the_report_version(admin):
+    from apps.license.services.a3627_classifier import registry_version
+
+    before = registry_version()
+    ids = _ids("A3627")
+    assert admin.post(reverse(REORDER), {"norm_scope": "A3627", "stage": 0, "ids": list(reversed(ids))}, format="json").status_code == 200
+    assert registry_version() != before
+
+
+@pytest.mark.parametrize("mutate", [lambda ids: ids[:-1], lambda ids: ids + [ids[0]], lambda ids: ids + [10**9]])
+def test_reorder_rejects_a_stale_or_inconsistent_list(admin, mutate):
+    ids = _ids("C969", 0)
+    before = _ids("C969", 0)
+    response = admin.post(reverse(REORDER), {"norm_scope": "C969", "stage": 0, "ids": mutate(ids)}, format="json")
+    assert response.status_code == 409 and _ids("C969", 0) == before
+
+
+def test_reorder_needs_write_permission():
+    ids = _ids("A3627")
+    assert _client("LICENSE_VIEWER").post(reverse(REORDER), {"norm_scope": "A3627", "stage": 0, "ids": ids}, format="json").status_code == 403

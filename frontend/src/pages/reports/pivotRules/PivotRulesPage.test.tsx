@@ -94,4 +94,57 @@ describe("PivotRulesPage", () => {
         fireEvent.click(await screen.findByRole("switch", { name: "PKO active" }));
         await waitFor(() => expect(api.updatePivotRule).toHaveBeenCalledWith(1, { is_active: false }));
     });
+
+    describe("drag to reorder", () => {
+        const four = [
+            rule({ id: 10, category: "ALPHA", priority: 10, key: "T.A" }),
+            rule({ id: 11, category: "BETA", priority: 20, key: "T.B" }),
+            rule({ id: 12, category: "GAMMA", priority: 30, key: "T.C" }),
+            rule({ id: 13, category: "DELTA", stage: 1, priority: 10, key: "T.D" }),
+        ];
+        const names = () => screen.getAllByRole("row").slice(1).map((r) => r.textContent?.match(/ALPHA|BETA|GAMMA|DELTA/)?.[0]);
+        const row = (name: string) => screen.getByText(name).closest("tr") as HTMLElement;
+        const dataTransfer = { setData: vi.fn(), effectAllowed: "" };
+
+        beforeEach(() => {
+            api.listPivotRules.mockResolvedValue(four);
+            api.reorderPivotRules.mockResolvedValue([
+                { ...four[1], priority: 10 }, { ...four[2], priority: 20 }, { ...four[0], priority: 30 },
+            ]);
+        });
+
+        it("drops a rule onto another, shows the new order and saves the whole stage", async () => {
+            renderPage();
+            await screen.findByText("ALPHA");
+            fireEvent.dragStart(row("ALPHA"), { dataTransfer });
+            fireEvent.dragOver(row("GAMMA"), { dataTransfer });
+            fireEvent.drop(row("GAMMA"), { dataTransfer });
+            await waitFor(() => expect(api.reorderPivotRules).toHaveBeenCalledWith({ norm_scope: "", stage: 0, ids: [11, 12, 10] }));
+            expect(names()).toEqual(["BETA", "GAMMA", "ALPHA", "DELTA"]);
+        });
+
+        it("moves a rule with the arrow keys on its grip", async () => {
+            renderPage();
+            await screen.findByText("BETA");
+            fireEvent.keyDown(screen.getByRole("button", { name: /Reorder BETA/ }), { key: "ArrowUp" });
+            await waitFor(() => expect(api.reorderPivotRules).toHaveBeenCalledWith({ norm_scope: "", stage: 0, ids: [11, 10, 12] }));
+        });
+
+        it("ignores a drop into a different stage and moves nothing past the ends", async () => {
+            renderPage();
+            await screen.findByText("ALPHA");
+            fireEvent.dragStart(row("ALPHA"), { dataTransfer });
+            fireEvent.drop(row("DELTA"), { dataTransfer });
+            fireEvent.keyDown(screen.getByRole("button", { name: /Reorder ALPHA/ }), { key: "ArrowUp" });
+            expect(api.reorderPivotRules).not.toHaveBeenCalled();
+        });
+
+        it("reloads the rules when the server says the list changed", async () => {
+            api.reorderPivotRules.mockRejectedValue({ response: { status: 409 } });
+            renderPage();
+            await screen.findByText("ALPHA");
+            fireEvent.keyDown(screen.getByRole("button", { name: /Reorder ALPHA/ }), { key: "ArrowDown" });
+            await waitFor(() => expect(api.listPivotRules).toHaveBeenCalledTimes(2));
+        });
+    });
 });

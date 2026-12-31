@@ -1,5 +1,7 @@
 """CRUD + test endpoint for the editable Item Pivot classification rules."""
 from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import transaction
+from django.utils import timezone
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
@@ -78,6 +80,28 @@ class PivotCategoryRuleViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         serializer.save(modified_by=self.request.user)
+
+    @action(detail=False, methods=("post",))
+    def reorder(self, request):
+        """Renumber one scope+stage in the given order (10, 20, 30...). ``ids`` must be exactly that
+        group's rules, active or not, so a stale drag cannot silently drop or duplicate a rule."""
+        scope = str(request.data.get("norm_scope") or "").strip().upper()
+        try:
+            stage, ids = int(request.data.get("stage", 0)), [int(i) for i in request.data.get("ids") or []]
+        except (TypeError, ValueError):
+            return Response({"ids": "Rule ids and stage must be whole numbers."}, status=400)
+        with transaction.atomic():
+            rules = {r.id: r for r in PivotCategoryRule.objects.select_for_update().filter(norm_scope=scope, stage=stage)}
+            if len(ids) != len(set(ids)) or set(ids) != set(rules):
+                return Response({"ids": "The list changed. Reload the rules and try again."}, status=409)
+            now = timezone.now()
+            for position, rule_id in enumerate(ids, start=1):
+                rule = rules[rule_id]
+                rule.priority, rule.modified_by, rule.modified_on = position * 10, request.user, now
+            # bulk_update skips save()/signals; modified_on feeds the report-cache fingerprint, so set it above.
+            PivotCategoryRule.objects.bulk_update(rules.values(), ["priority", "modified_by", "modified_on"])
+        engine.clear_cache()
+        return Response(self.get_serializer(PivotCategoryRule.objects.filter(norm_scope=scope, stage=stage), many=True).data)
 
     @action(detail=False, methods=("get",))
     def meta(self, request):

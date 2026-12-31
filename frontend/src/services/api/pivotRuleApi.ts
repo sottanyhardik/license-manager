@@ -57,3 +57,7 @@ export const createColumnOrder = (row: Omit<PivotNormColumns, "id">) => api.post
 export const updateColumnOrder = (id: number, patch: Partial<Omit<PivotNormColumns, "id">>) =>
     api.patch<PivotNormColumns>(`${COLUMNS}${id}/`, patch).then((r) => r.data);
 export const deleteColumnOrder = (id: number) => api.delete(`${COLUMNS}${id}/`);
+
+/** Renumbers one scope+stage in the given order. 409 means the list changed under you. */
+export const reorderPivotRules = (body: { norm_scope: string; stage: number; ids: number[] }) =>
+    api.post<PivotRule[]>(`${BASE}reorder/`, body).then((r) => r.data);

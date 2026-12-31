@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { Loader2, Pencil, Plus, Trash2 } from "lucide-react";
+import { GripVertical, Loader2, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import ConfirmDialog from "@/components/ConfirmDialog";
@@ -9,13 +9,15 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
+import { cn } from "@/lib/utils";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
-    deletePivotRule, getPivotRuleMeta, listPivotRules, testPivotRule, updatePivotRule,
+    deletePivotRule, getPivotRuleMeta, listPivotRules, reorderPivotRules, testPivotRule, updatePivotRule,
     type PivotRule, type PivotRuleMeta, type PivotRuleTestResult,
 } from "@/services/api/pivotRuleApi";
 import ColumnOrderPanel from "./ColumnOrderPanel";
 import RuleSheet from "./RuleSheet";
+import { moveTo } from "./columnOrder";
 import { describeCondition, newDraft } from "./pivotRuleCondition";
 
 const scopeLabel = (scope: string) => scope || "Generic (all norms)";
@@ -59,6 +61,9 @@ export default function PivotRulesPage() {
     const [editing, setEditing] = useState<PivotRule | null>(null);
     const [sheetOpen, setSheetOpen] = useState(false);
     const [toDelete, setToDelete] = useState<PivotRule | null>(null);
+    const [dragId, setDragId] = useState<number | null>(null);
+    const [overId, setOverId] = useState<number | null>(null);
+    const [reordering, setReordering] = useState(false);
 
     const load = useCallback(async () => {
         try {
@@ -83,6 +88,28 @@ export default function PivotRulesPage() {
         if (!toDelete) return;
         try { await deletePivotRule(toDelete.id); toast.success("Rule deleted."); setToDelete(null); await load(); } catch { toast.error("Could not delete the rule."); }
     };
+    // Rules only reorder inside their own stage (a stage is a resolution group, e.g. "exactly one name matches").
+    const moveRule = async (sourceId: number, targetId: number) => {
+        const source = visible.find((r) => r.id === sourceId), target = visible.find((r) => r.id === targetId);
+        if (!source || !target || source.id === target.id || source.stage !== target.stage || reordering) return;
+        const group = visible.filter((r) => r.stage === source.stage).map((r) => r.id);
+        const ids = moveTo(group, group.indexOf(sourceId), group.indexOf(targetId));
+        setRules((all) => all.map((r) => ids.includes(r.id) ? { ...r, priority: (ids.indexOf(r.id) + 1) * 10 } : r)); // optimistic
+        setReordering(true);
+        try {
+            const fresh = await reorderPivotRules({ norm_scope: scope, stage: source.stage, ids });
+            setRules((all) => all.map((r) => fresh.find((f) => f.id === r.id) ?? r));
+            toast.success("Order saved. The pivot re-maps on its next load.");
+        } catch (e: any) {
+            toast.error(e?.response?.status === 409 ? "The rules changed meanwhile. Reloaded." : "Could not save the new order.");
+            await load();
+        } finally { setReordering(false); setDragId(null); setOverId(null); }
+    };
+    const stepRule = (rule: PivotRule, delta: number) => {
+        const group = visible.filter((r) => r.stage === rule.stage);
+        const neighbour = group[group.indexOf(rule) + delta];
+        if (neighbour) void moveRule(rule.id, neighbour.id);
+    };
     const open = (rule: PivotRule | null) => { setEditing(rule); setSheetOpen(true); };
 
     return <div className="mx-auto w-full max-w-7xl space-y-4 p-4">
@@ -101,16 +128,28 @@ export default function PivotRulesPage() {
             {scopes.map((s) => <Button key={s} role="tab" aria-selected={s === scope} size="sm" variant={s === scope ? "default" : "outline"} onClick={() => setScope(s)}>
                 {scopeLabel(s)}</Button>)}
         </div>
+        <p className="text-xs text-muted-foreground">Rules are checked top to bottom, and the first match wins. Drag the grip (or focus it and press ↑ / ↓) to change the order. Rules reorder within their own stage.</p>
         <Card><CardContent className="p-0">
             {loading ? <div className="flex items-center justify-center gap-2 p-8 text-sm text-muted-foreground"><Loader2 className="size-4 animate-spin" />Loading rules…</div> : (
                 <Table label="Pivot rules">
                     <TableHeader><TableRow>
-                        <TableHead className="w-20">Order</TableHead><TableHead>Pivot column</TableHead><TableHead>Matches when</TableHead>
+                        <TableHead className="w-24">Order</TableHead><TableHead>Pivot column</TableHead><TableHead>Matches when</TableHead>
                         <TableHead className="w-20">Active</TableHead><TableHead className="w-24 text-right">Actions</TableHead>
                     </TableRow></TableHeader>
                     <TableBody>
-                        {visible.map((rule) => <TableRow key={rule.id} className={rule.is_active ? "" : "opacity-50"}>
-                            <TableCell className="tabular-nums text-muted-foreground">{rule.stage}.{rule.priority}</TableCell>
+                        {visible.map((rule) => <TableRow key={rule.id} data-rule-id={rule.id}
+                            className={cn(rule.is_active ? "" : "opacity-50", dragId === rule.id && "opacity-40", overId === rule.id && dragId !== rule.id && "bg-primary/10")}
+                            draggable={!reordering}
+                            onDragStart={(e) => { e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setData("text/plain", String(rule.id)); setDragId(rule.id); }}
+                            onDragOver={(e) => { if (dragId !== null) { e.preventDefault(); setOverId(rule.id); } }}
+                            onDrop={(e) => { e.preventDefault(); if (dragId !== null) void moveRule(dragId, rule.id); }}
+                            onDragEnd={() => { setDragId(null); setOverId(null); }}>
+                            <TableCell className="tabular-nums text-muted-foreground">
+                                <button type="button" aria-label={`Reorder ${rule.category || rule.key}. Drag, or press the up and down arrow keys.`}
+                                    className="mr-1 inline-flex cursor-grab touch-none items-center rounded p-0.5 hover:bg-accent focus-visible:outline focus-visible:outline-2 active:cursor-grabbing"
+                                    onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); stepRule(rule, e.key === "ArrowUp" ? -1 : 1); } }}>
+                                    <GripVertical className="size-4" aria-hidden="true" /></button>
+                                {rule.stage}.{rule.priority}</TableCell>
                             <TableCell className="font-medium">
                                 {rule.outcome === "AMBIGUOUS" ? <Badge variant="secondary">Needs review</Badge> : rule.category}
                                 {rule.resolution === "UNIQUE" && <span className="ml-2 text-xs font-normal text-muted-foreground">exactly one match</span>}

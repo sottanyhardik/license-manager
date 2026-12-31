@@ -154,7 +154,7 @@ class TestINRReconciliationGoldenCase:
             cif_fc=cif_amount,
             mode="CIF_INR",
             pct=100,
-            amount_inr=inr_amount,
+            cif_inr=inr_amount,  # DEF-009: amount is server-derived (cif_inr x pct/100)
         )
 
     def test_api_canonical_shows_purchase_inr(self):

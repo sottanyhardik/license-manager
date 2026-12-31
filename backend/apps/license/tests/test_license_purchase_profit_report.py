@@ -199,7 +199,8 @@ def _make_debit_trade(item, amount_inr, invoice_date=None, cif_fc=None, qty_kg=N
         sr_number=item,
         mode=LicenseTradeLine.MODE_QTY,
         qty_kg=Decimal(qty_kg) if qty_kg is not None else Decimal("1.000"),
-        rate_inr_per_kg=Decimal(amount_inr),
+        # DEF-009: amount is server-derived (qty x rate), so pick the rate that yields amount_inr
+        rate_inr_per_kg=Decimal(amount_inr) / (Decimal(qty_kg) if qty_kg is not None else Decimal("1")),
         amount_inr=Decimal(amount_inr),
         cif_fc=Decimal(cif_fc) if cif_fc is not None else Decimal("0.00"),
     )

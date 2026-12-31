@@ -117,6 +117,7 @@ class LicenseTradeLineSerializer(serializers.ModelSerializer):
             'fob_inr', 'pct', 'amount_inr', 'computed_amount',
             'source_row_id', 'authoritative_available_cif',
         )
+        read_only_fields = ('amount_inr',)  # DEF-009: server-derived from the mode formula
 
     def _sibling_lines(self, line):
         """All trade lines in the current response (page), for batching."""
@@ -239,6 +240,7 @@ class IncentiveTradeLineSerializer(serializers.ModelSerializer):
     class Meta:
         model = IncentiveTradeLine
         fields = ('id', 'incentive_license', 'incentive_license_label', 'license_value', 'rate_pct', 'amount_inr')
+        read_only_fields = ('amount_inr',)  # DEF-009: server-derived
 
     def get_incentive_license_label(self, obj):
         """Return formatted incentive license label"""

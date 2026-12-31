@@ -557,7 +557,8 @@ class LicenseTradeLine(models.Model):
 
     def compute_amount(self) -> Decimal:
         if self.mode == self.MODE_QTY:
-            return q2(q4(self.qty_kg) * q2(self.rate_inr_per_kg))
+            # The rate is stored to 3 d.p., so bill with all 3 (q2 here mis-billed e.g. 1000 kg x 10.555 as 10,560).
+            return q2(q4(self.qty_kg) * q2(self.rate_inr_per_kg, q=Decimal("0.001")))
         if self.mode == self.MODE_CIF_INR:
             return q2(q2(self.cif_inr) * (Decimal(str(self.pct if self.pct is not None else 0)) / Decimal("100")))
         if self.mode == self.MODE_FOB_INR:
@@ -565,10 +566,8 @@ class LicenseTradeLine(models.Model):
         return Decimal("0.00")
 
     def save(self, *args, **kwargs) -> None:
-        # Don't auto-calculate amount_inr - allow manual entry from frontend
-        # If amount_inr is not set (0 or None), calculate it
-        if not self.amount_inr or self.amount_inr == 0:
-            self.amount_inr = self.compute_amount()
+        # DEF-009: amount is always derived from the mode formula; stored/client values are ignored.
+        self.amount_inr = self.compute_amount()
         super().save(*args, **kwargs)
         if self.trade_id:
             # Safe: recompute uses queryset.update(), so no recursion
@@ -635,9 +634,8 @@ class IncentiveTradeLine(models.Model):
         return q2(q2(self.license_value) * (Decimal(str(self.rate_pct if self.rate_pct is not None else 0)) / Decimal("100")))
 
     def save(self, *args, **kwargs) -> None:
-        # Auto-calculate amount_inr if not manually set
-        if not self.amount_inr or self.amount_inr == 0:
-            self.amount_inr = self.compute_amount()
+        # DEF-009: amount is always derived from the mode formula; stored/client values are ignored.
+        self.amount_inr = self.compute_amount()
         super().save(*args, **kwargs)
         if self.trade_id:
             # Recompute trade totals

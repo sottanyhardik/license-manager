@@ -62,7 +62,7 @@ class TestLedgerReconciliationMatrixSmokingGun(TestCase):
         trade.lines.create(
             sr_number=import_item,
             cif_fc=cif_fc,
-            amount_inr=amount_inr,
+            cif_inr=amount_inr,  # DEF-009: amount is server-derived (cif_inr x pct/100)
             mode="CIF_INR",
             pct=Decimal("100.000"),
         )

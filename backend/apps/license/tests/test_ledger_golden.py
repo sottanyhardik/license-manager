@@ -122,7 +122,8 @@ class GoldenLedgerTestFixture:
                 hsn_code="49070000",
                 mode="CIF_INR",
                 cif_fc=amount_cif_fc,
-                amount_inr=amount_inr,
+                cif_inr=amount_inr,  # DEF-009: amount is server-derived (cif_inr x pct/100)
+                pct=Decimal("100"),
             )
         return trade
 
@@ -143,7 +144,8 @@ class GoldenLedgerTestFixture:
                 hsn_code="49070000",
                 mode="CIF_INR",
                 cif_fc=amount_cif_fc,
-                amount_inr=amount_inr,
+                cif_inr=amount_inr,  # DEF-009: amount is server-derived (cif_inr x pct/100)
+                pct=Decimal("100"),
             )
         return trade
 

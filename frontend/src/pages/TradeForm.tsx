@@ -428,7 +428,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                 if (line.rate_pct > 0) {
                     const licenseValue = parseFloat(line.license_value) || 0;
                     const ratePct = parseFloat(line.rate_pct) || 0;
-                    line.amount_inr = Math.round(licenseValue * (ratePct / 100));
+                    line.amount_inr = Math.round(licenseValue * ratePct) / 100;
                 }
             } catch (err) {
                 console.error('Failed to fetch incentive license details:', err);
@@ -440,7 +440,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
         if (field === 'license_value' || field === 'rate_pct') {
             const licenseValue = parseFloat(line.license_value) || 0;
             const ratePct = parseFloat(line.rate_pct) || 0;
-            line.amount_inr = Math.round(licenseValue * (ratePct / 100));
+            line.amount_inr = Math.round(licenseValue * ratePct) / 100;
         }
 
         // If amount is changed, reverse calculate rate_pct
@@ -522,11 +522,11 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
         } else {
             // Forward calculation: calculate amount from rate (round to whole number)
             if (line.mode === "QTY") {
-                line.amount_inr = Math.round((parseFloat(line.qty_kg) || 0) * (parseFloat(line.rate_inr_per_kg) || 0));
+                line.amount_inr = Math.round((parseFloat(line.qty_kg) || 0) * (parseFloat(line.rate_inr_per_kg) || 0) * 100) / 100;
             } else if (line.mode === "CIF_INR") {
-                line.amount_inr = Math.round((parseFloat(line.cif_inr) || 0) * ((parseFloat(line.pct) || 0) / 100));
+                line.amount_inr = Math.round((parseFloat(line.cif_inr) || 0) * (parseFloat(line.pct) || 0)) / 100;
             } else if (line.mode === "FOB_INR") {
-                line.amount_inr = Math.round((parseFloat(line.fob_inr) || 0) * ((parseFloat(line.pct) || 0) / 100));
+                line.amount_inr = Math.round((parseFloat(line.fob_inr) || 0) * (parseFloat(line.pct) || 0)) / 100;
             }
         }
 
@@ -1445,7 +1445,8 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                             step="0.01"
                                             className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-right text-sm font-bold outline-none focus-visible:border-ring "
                                             value={line.amount_inr || ""}
-                                            onChange={(e) => handleLineChange(index, 'amount_inr', e.target.value)}
+                                            readOnly
+                                            title="Computed from the mode formula"
                                             placeholder="0.00"
                                         />
                                     </TableCell>
@@ -1554,7 +1555,8 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                                     step="0.01"
                                                     className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-right text-sm font-bold outline-none focus-visible:border-ring "
                                                     value={line.amount_inr || ""}
-                                                    onChange={(e) => handleIncentiveLineChange(index, 'amount_inr', e.target.value)}
+                                                    readOnly
+                                                    title="Computed from the mode formula"
                                                     placeholder="0.00"
                                                 />
                                             </TableCell>

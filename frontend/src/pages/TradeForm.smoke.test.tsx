@@ -171,7 +171,6 @@ describe("TradeForm smoke", () => {
         await user.type(fieldControl("Invoice Number (optional)"), "TRD-NEW");
         await user.click(screen.getByRole("button", { name: /add row/i }));
         await user.click(await screen.findByRole("button", { name: "Select License SR..." }));
-        await user.type(screen.getByPlaceholderText("0.00"), "1200");
         await user.click(screen.getByRole("button", { name: /save trade/i }));
 
         await waitFor(() => {
@@ -186,7 +185,7 @@ describe("TradeForm smoke", () => {
                         expect.objectContaining({
                             sr_number: 501,
                             hsn_code: "49070000",
-                            amount_inr: "1200",
+                            amount_inr: 0, // display-only, server-computed (DEF-009)
                         }),
                     ],
                     auto_create_paired: false,

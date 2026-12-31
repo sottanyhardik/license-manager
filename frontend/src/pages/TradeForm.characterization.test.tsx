@@ -72,14 +72,14 @@ describe("TradeForm line billing (characterization)", () => {
     });
 
     describe("By CIF INR (%)", () => {
-        it("derives CIF INR from CIF $ x exchange rate, then amount = CIF INR x % rounded to a whole rupee", async () => {
+        it("derives CIF INR from CIF $ x exchange rate, then amount = CIF INR x % to 2 dp (server formula, DEF-009)", async () => {
             renderEdit(trade("CIF_INR", { pct: 7.9 }));
             let [cifFc, exc] = await firstRowInputs();
             set(cifFc, "100");
             [cifFc, exc] = await firstRowInputs();
             set(exc, "83");
             // columns: CIF $, Exch Rate, CIF INR, %, Amount
-            expect(values(await firstRowInputs())).toEqual(["100", "83", "8300", "7.9", "656"]);
+            expect(values(await firstRowInputs())).toEqual(["100", "83", "8300", "7.9", "655.7"]);
         });
 
         it("derives the exchange rate (2 dp) from CIF INR and CIF $ when CIF INR is typed", async () => {
@@ -88,37 +88,31 @@ describe("TradeForm line billing (characterization)", () => {
             set(cifInr, "8333");
             const row = await firstRowInputs();
             expect(row[1].value).toBe("83.33");
-            expect(row[4].value).toBe("833"); // round(8333 x 10%)
+            expect(row[4].value).toBe("833.3"); // 8333 x 10%, 2 dp (was whole rupee)
         });
 
-        it("editing the amount back-calculates the % to 3 dp and leaves the amount as typed", async () => {
+        it("the amount is display-only (server-computed, DEF-009): no back-calculation of the %", async () => {
             renderEdit(trade("CIF_INR", { cif_fc: 100, exc_rate: 83, cif_inr: 8300, pct: 7.9, amount_inr: 656 }));
             const row = await firstRowInputs();
-            set(row[4], "830");
-            const after = await firstRowInputs();
-            expect(after[3].value).toBe("10");
-            expect(after[4].value).toBe("830");
+            expect(row[4].readOnly).toBe(true);
         });
     });
 
     describe("By Quantity (KG x Rate)", () => {
-        it("amount = qty x rate rounded to a whole rupee", async () => {
+        it("amount = qty x rate to 2 dp (server formula, DEF-009)", async () => {
             renderEdit(trade("QTY", {}));
             // columns: CIF $, Qty, Rate, Amount
             let row = await firstRowInputs();
             set(row[1], "12.5");
             row = await firstRowInputs();
             set(row[2], "3.3");
-            expect(values(await firstRowInputs())).toEqual(["", "12.5", "3.3", "41"]);
+            expect(values(await firstRowInputs())).toEqual(["", "12.5", "3.3", "41.25"]);
         });
 
-        it("editing the amount back-calculates the rate to 3 dp", async () => {
+        it("the amount is display-only (DEF-009): no back-calculation of the rate", async () => {
             renderEdit(trade("QTY", { qty_kg: 3 }));
             const row = await firstRowInputs();
-            set(row[3], "10");
-            const after = await firstRowInputs();
-            expect(after[2].value).toBe("3.333");
-            expect(after[3].value).toBe("10");
+            expect(row[3].readOnly).toBe(true);
         });
     });
 
@@ -209,13 +203,10 @@ describe("TradeForm line billing (characterization)", () => {
             expect(values(await incentiveInputs())).toEqual(["100000", "1.234", "1234"]);
         });
 
-        it("editing the amount back-calculates the rate to 3 dp", async () => {
+        it("the amount is display-only (DEF-009): no back-calculation of the rate", async () => {
             renderEdit(incentive({ license_value: 100000 }));
             const inputs = await incentiveInputs();
-            set(inputs[2], "1500");
-            const after = await incentiveInputs();
-            expect(after[1].value).toBe("1.5");
-            expect(after[2].value).toBe("1500");
+            expect(inputs[2].readOnly).toBe(true);
         });
     });
 });

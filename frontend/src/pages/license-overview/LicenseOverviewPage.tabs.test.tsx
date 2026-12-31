@@ -27,6 +27,7 @@ vi.mock("./OverviewTab", () => marker("overview"));
 vi.mock("./BoesTab", () => marker("boes"));
 vi.mock("./AllotmentsTab", () => marker("allotments"));
 vi.mock("./ItemsTab", () => marker("items"));
+vi.mock("@/pages/LicenseLedgerDetail", () => ({ default: () => <div>ledger</div> }));
 vi.mock("./InvoiceLedgerTab", () => marker("invoice-ledger"));
 vi.mock("./ReplanStatus", () => ({ default: () => null }));
 vi.mock("@/components/planning/PlanningEditor", () => marker("planning"));
@@ -49,7 +50,7 @@ function renderAt(url: string) {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(
         <QueryClientProvider client={queryClient}>
-            <AuthContext.Provider value={{ hasRole: () => true } as never}>
+            <AuthContext.Provider value={{ hasRole: () => true, hasAnyRole: () => true } as never}>
                 <MemoryRouter initialEntries={[url]}>
                     <Routes><Route path="/licenses/:id/overview" element={<><LicenseOverviewPage /><Where /></>} /></Routes>
                 </MemoryRouter>
@@ -69,7 +70,7 @@ describe("LicenseOverviewPage tabs and URL", () => {
     it("offers exactly these tabs, in this order", async () => {
         renderAt("/licenses/2260/overview");
         expect((await screen.findAllByRole("tab")).map(t => t.textContent)).toEqual(
-            ["Overview", "BOEs & Allotments", "Planning", "Items", "Invoice Ledger"]);
+            ["Overview", "BOEs & Allotments", "Planning", "Items", "Invoice Ledger", "Ledger"]);
     });
 
     it("opens on Overview when no tab is given", async () => {
@@ -80,6 +81,7 @@ describe("LicenseOverviewPage tabs and URL", () => {
     it.each([
         ["items", "Items"],
         ["invoice-ledger", "Invoice Ledger"],
+        ["ledger", "Ledger"],
         ["planning", "Planning"],
         ["boes-allotments", "BOEs & Allotments"],
     ])("deep link ?tab=%s opens %s", async (tab, label) => {

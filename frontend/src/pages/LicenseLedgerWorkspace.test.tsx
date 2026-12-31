@@ -13,6 +13,7 @@ vi.mock("./LicenseLedgerDetail", () => ({
 }));
 
 import LicenseLedgerWorkspace from "./LicenseLedgerWorkspace";
+import { AuthContext } from "@/context/AuthContext";
 
 function Where() {
     return <output data-testid="path">{useLocation().pathname}</output>;
@@ -58,5 +59,28 @@ describe("LicenseLedgerWorkspace", () => {
         await screen.findByRole("dialog");
         fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
         await waitFor(() => expect(screen.getByTestId("path").textContent).toBe("/license-ledger"));
+    });
+});
+
+describe("LicenseLedgerWorkspace redirect", () => {
+    const renderAs = (roles: string[], path: string) => render(
+        <AuthContext.Provider value={{ hasAnyRole: (r: string[]) => r.some((x) => roles.includes(x)) } as never}>
+            <MemoryRouter initialEntries={[path]}>
+                <Routes>
+                    <Route path="/license-ledger/*" element={<LicenseLedgerWorkspace />} />
+                    <Route path="/licenses/:id/overview" element={<Where />} />
+                </Routes>
+            </MemoryRouter>
+        </AuthContext.Provider>,
+    );
+
+    it("sends a licence (and company) statement to the licence workspace Ledger tab", async () => {
+        renderAs(["LICENSE_MANAGER"], "/license-ledger/12/34");
+        await waitFor(() => expect(screen.getByTestId("path")).toHaveTextContent("/licenses/12/overview"));
+    });
+
+    it("keeps the drawer when the user cannot open the overview page", async () => {
+        renderAs(["LEDGER_MANAGER"], "/license-ledger/12");
+        expect(await screen.findByText("statement 12/all")).toBeInTheDocument();
     });
 });

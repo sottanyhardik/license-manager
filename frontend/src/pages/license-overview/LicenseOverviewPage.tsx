@@ -23,10 +23,12 @@ import AllotmentsTab from "./AllotmentsTab";
 import PlanningEditor from "@/components/planning/PlanningEditor";
 import ItemsTab from "./ItemsTab";
 import InvoiceLedgerTab from "./InvoiceLedgerTab";
+import LicenseLedgerDetail from "@/pages/LicenseLedgerDetail";
+import { LEDGER_ROLES } from "@/routes/authorizationRoles";
 import ReplanStatus from "./ReplanStatus";
 import { autoPlanLicense } from "@/services/api/planningRuleApi";
 
-type TabId = "overview" | "boes-allotments" | "planning" | "items" | "invoice-ledger";
+type TabId = "overview" | "boes-allotments" | "planning" | "items" | "invoice-ledger" | "ledger";
 type LicenseDocument = { id: number; type: string; file: string };
 
 const TABS: { id: TabId; label: string }[] = [
@@ -35,8 +37,8 @@ const TABS: { id: TabId; label: string }[] = [
     { id: "planning", label: "Planning" },
     { id: "items", label: "Items" },
     { id: "invoice-ledger", label: "Invoice Ledger" },
+    { id: "ledger", label: "Ledger" },
 ];
-const TAB_IDS = new Set<string>(TABS.map((t) => t.id));
 
 /**
  * License Overview dashboard — page shell. Fetches nothing itself except
@@ -59,7 +61,9 @@ const TAB_IDS = new Set<string>(TABS.map((t) => t.id));
 export default function LicenseOverviewPage() {
     const { id } = useParams<{ id: string }>();
     const queryClient = useQueryClient();
-    const { hasRole } = useContext(AuthContext);
+    const { hasRole, hasAnyRole } = useContext(AuthContext);
+    const canSeeLedger = hasAnyRole(LEDGER_ROLES);
+    const visibleTabs = TABS.filter((t) => t.id !== "ledger" || canSeeLedger);
     const [searchParams, setSearchParams] = useSearchParams();
     const [isAutoPlanning, setIsAutoPlanning] = useState(false);
 
@@ -70,7 +74,7 @@ export default function LicenseOverviewPage() {
     // combined "BOEs & Allotments" tab.
     const normalizedTab =
         rawTab === "plan" ? "planning" : rawTab === "boes" || rawTab === "allotments" ? "boes-allotments" : rawTab;
-    const activeTab: TabId = TAB_IDS.has(normalizedTab ?? "") ? (normalizedTab as TabId) : "overview";
+    const activeTab: TabId = visibleTabs.some((t) => t.id === normalizedTab) ? (normalizedTab as TabId) : "overview";
 
     const { data: summary } = useLicenseOverviewSummary(id, true);
     // There is no documents-only endpoint. Reuse the exact retrieve response
@@ -125,6 +129,7 @@ export default function LicenseOverviewPage() {
             const next = new URLSearchParams(searchParams);
             if (value === "overview") next.delete("tab");
             else next.set("tab", value);
+            next.delete("company"); // only meaningful on the Ledger tab
             setSearchParams(next, { replace: true });
         },
         [searchParams, setSearchParams]
@@ -204,7 +209,7 @@ export default function LicenseOverviewPage() {
 
             <Tabs value={activeTab} onValueChange={handleTabChange}>
                 <TabsList className="sticky top-2 z-10 mb-0 flex h-auto w-full flex-nowrap justify-start gap-1 overflow-x-auto rounded-lg border border-border bg-card/95 p-2 shadow-sm backdrop-blur supports-[backdrop-filter]:bg-card/90">
-                    {TABS.map((t) => (
+                    {visibleTabs.map((t) => (
                         <TabsTrigger key={t.id} value={t.id}>{t.label}</TabsTrigger>
                     ))}
                 </TabsList>
@@ -238,6 +243,13 @@ export default function LicenseOverviewPage() {
                 <TabsContent value="invoice-ledger" className="mt-4">
                     <InvoiceLedgerTab licenseId={id} isActive={activeTab === "invoice-ledger"} />
                 </TabsContent>
+                {canSeeLedger && (
+                    <TabsContent value="ledger" className="mt-4">
+                        {activeTab === "ledger" && (
+                            <LicenseLedgerDetail licenseId={id} itemId={searchParams.get("company") ?? undefined} onClose={() => handleTabChange("overview")} />
+                        )}
+                    </TabsContent>
+                )}
             </Tabs>
         </div>
     );

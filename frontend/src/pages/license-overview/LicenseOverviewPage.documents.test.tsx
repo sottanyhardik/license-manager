@@ -56,7 +56,7 @@ function renderPage(documents: Document[]) {
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     return render(
         <QueryClientProvider client={queryClient}>
-            <AuthContext.Provider value={{ hasRole: () => true } as never}>
+            <AuthContext.Provider value={{ hasRole: () => true, hasAnyRole: () => true } as never}>
                 <MemoryRouter initialEntries={["/licenses/2260/overview"]}>
                     <Routes><Route path="/licenses/:id/overview" element={<LicenseOverviewPage />} /></Routes>
                 </MemoryRouter>
@@ -107,7 +107,7 @@ describe("LicenseOverviewPage stored document actions", () => {
             return Promise.reject(new Error(`Unexpected request: ${url}`));
         });
         const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-        render(<QueryClientProvider client={queryClient}><AuthContext.Provider value={{ hasRole: () => true } as never}><MemoryRouter initialEntries={["/licenses/2260/overview"]}><Routes><Route path="/licenses/:id/overview" element={<LicenseOverviewPage />} /></Routes></MemoryRouter></AuthContext.Provider></QueryClientProvider>);
+        render(<QueryClientProvider client={queryClient}><AuthContext.Provider value={{ hasRole: () => true, hasAnyRole: () => true } as never}><MemoryRouter initialEntries={["/licenses/2260/overview"]}><Routes><Route path="/licenses/:id/overview" element={<LicenseOverviewPage />} /></Routes></MemoryRouter></AuthContext.Provider></QueryClientProvider>);
 
         expect(screen.queryByRole("button", { name: /view (licence copy|tl)/i })).not.toBeInTheDocument();
         resolveDetails?.({ data: { license_documents: [{ id: 8, type: "LICENSE COPY", file: "/media/copy.pdf" }] } });

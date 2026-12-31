@@ -228,7 +228,7 @@ describe("LicenseLedger fresh filters", () => {
         expect(screen.getByRole("heading", { name: "SION: E5, E132" })).toBeInTheDocument();
         expect(screen.getByRole("heading", { name: "SION: N/A / EMPTY" })).toBeInTheDocument();
         expect(screen.getAllByText("LIC-MULTI")).toHaveLength(1);
-        expect(screen.getByText("NO BILL")).toBeInTheDocument();
+        expect(screen.getByText("Sale, no purchase")).toBeInTheDocument();
         expect(screen.getAllByText("₹100.00").length).toBeGreaterThan(0);
         expect(screen.getAllByText("₹175.00").length).toBeGreaterThan(0);
         // Verify company total row exists under the company heading
@@ -236,5 +236,25 @@ describe("LicenseLedger fresh filters", () => {
 
         fireEvent.click(screen.getAllByRole("button", { name: /^Ledger$/i })[0]);
         expect(navigate).toHaveBeenCalledWith("/license-ledger/1/766");
+
+        fireEvent.click(screen.getByRole("button", { name: "Sale, no purchase" }));
+        expect(navigate).toHaveBeenCalledWith("/license-ledger/1/766");
+    });
+
+    it("flags a negative balance and links to planning; no flag when balance is fine", async () => {
+        const row = (id: number, bal: string) => ({ license_id: id, license_number: `LIC-${id}`, license_type: "DFIA", license_date: "2026-01-01", first_purchase_date: "2025-12-01", sion_norms: "E1", current_balance: bal, purchase_bill_inr: "100", sale_bill_inr: "0", profit_loss_inr: "0", has_purchase_bill: true });
+        mockedApiGet.mockImplementation((url: string) => {
+            if (url.startsWith("license-ledger/license-wise/?")) return Promise.resolve({ data: { licenses: [], company_groups: [{
+                company_id: 766, company_name: "ACME", total_purchase_bill_inr: "200", total_sale_bill_inr: "0", total_balance: "0", total_profit_loss_inr: "0",
+                sion_groups: [{ sion_norm: "E1", sion_label: "E1", license_count: 2, total_purchase_bill_inr: "200", total_sale_bill_inr: "0", total_balance: "0", total_profit_loss_inr: "0", licenses: [row(7, "-5"), row(8, "5")] }],
+            }] } });
+            if (url.startsWith("license-ledger/summary/?")) return Promise.resolve({ data: summaryData });
+            return Promise.reject(new Error(`Unexpected URL: ${url}`));
+        });
+        render(<LicenseLedger />);
+        await screen.findByRole("heading", { name: "ACME" });
+        expect(screen.getAllByRole("button", { name: "Negative balance" })).toHaveLength(1);
+        fireEvent.click(screen.getByRole("button", { name: "Negative balance" }));
+        expect(navigate).toHaveBeenCalledWith("/licenses/7/overview?tab=planning");
     });
 });

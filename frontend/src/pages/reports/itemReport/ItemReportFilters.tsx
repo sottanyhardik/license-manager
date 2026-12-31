@@ -192,6 +192,7 @@ export default function ItemReportFilters({
                                         labelField="name"
                                         valueField="id"
                                         value={selectedCompanies}
+                                        ariaLabel="Include companies"
                                         onChange={onCompanyChange}
                                         isMulti={true}
                                         placeholder="All..."
@@ -211,6 +212,7 @@ export default function ItemReportFilters({
                                         labelField="name"
                                         valueField="id"
                                         value={excludeCompanies}
+                                        ariaLabel="Exclude companies"
                                         onChange={onExcludeCompanyChange}
                                         isMulti={true}
                                         placeholder="None..."

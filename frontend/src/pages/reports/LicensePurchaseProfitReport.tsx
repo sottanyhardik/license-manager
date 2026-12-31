@@ -297,6 +297,7 @@ export default function LicensePurchaseProfitReport() {
                                 labelField="name"
                                 valueField="id"
                                 value={exporter}
+                                ariaLabel="Exporter"
                                 onChange={handleExporterChange}
                                 isMulti={false}
                                 placeholder="All exporters..."

@@ -915,7 +915,7 @@ export default function TradeForm() {
 
                                 <div className="mb-3">
                                     <label className="mb-1.5 block text-sm font-medium">From Company <span className="text-destructive">*</span></label>
-                                    <HybridSelect
+                                    <HybridSelect ariaLabel="From Company"
                                         fieldMeta={{
                                             endpoint: "/masters/companies/",
                                             label_field: "name"
@@ -933,7 +933,7 @@ export default function TradeForm() {
                                 <div className="grid grid-cols-2 gap-3 mb-3">
                                     <div>
                                         <label className="mb-1 block text-xs font-medium text-muted-foreground">PAN</label>
-                                        <input
+                                        <input aria-label="From PAN"
                                             type="text"
                                             className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring"
                                             value={formData.from_pan || ""}
@@ -942,7 +942,7 @@ export default function TradeForm() {
                                     </div>
                                     <div>
                                         <label className="mb-1 block text-xs font-medium text-muted-foreground">GST</label>
-                                        <input
+                                        <input aria-label="From GST"
                                             type="text"
                                             className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring"
                                             value={formData.from_gst || ""}
@@ -954,7 +954,7 @@ export default function TradeForm() {
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>
                                         <label className="mb-1 block text-xs font-medium text-muted-foreground">Address Line 1</label>
-                                        <input
+                                        <input aria-label="From Address Line 1"
                                             type="text"
                                             className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring"
                                             value={formData.from_addr_line_1 || ""}
@@ -963,7 +963,7 @@ export default function TradeForm() {
                                     </div>
                                     <div>
                                         <label className="mb-1 block text-xs font-medium text-muted-foreground">Address Line 2</label>
-                                        <input
+                                        <input aria-label="From Address Line 2"
                                             type="text"
                                             className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring"
                                             value={formData.from_addr_line_2 || ""}
@@ -987,7 +987,7 @@ export default function TradeForm() {
                             <div className="p-3">
                                 <div className="mb-3">
                                     <label className="mb-1.5 block text-sm font-medium">To Company <span className="text-destructive">*</span></label>
-                                    <HybridSelect
+                                    <HybridSelect ariaLabel="To Company"
                                         fieldMeta={{
                                             endpoint: "/masters/companies/",
                                             label_field: "name"
@@ -1005,7 +1005,7 @@ export default function TradeForm() {
                                 <div className="grid grid-cols-2 gap-3 mb-3">
                                     <div>
                                         <label className="mb-1 block text-xs font-medium text-muted-foreground">PAN</label>
-                                        <input
+                                        <input aria-label="To PAN"
                                             type="text"
                                             className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring"
                                             value={formData.to_pan || ""}
@@ -1014,7 +1014,7 @@ export default function TradeForm() {
                                     </div>
                                     <div>
                                         <label className="mb-1 block text-xs font-medium text-muted-foreground">GST</label>
-                                        <input
+                                        <input aria-label="To GST"
                                             type="text"
                                             className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring"
                                             value={formData.to_gst || ""}
@@ -1026,7 +1026,7 @@ export default function TradeForm() {
                                 <div className="grid grid-cols-2 gap-3">
                                     <div>
                                         <label className="mb-1 block text-xs font-medium text-muted-foreground">Address Line 1</label>
-                                        <input
+                                        <input aria-label="To Address Line 1"
                                             type="text"
                                             className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring"
                                             value={formData.to_addr_line_1 || ""}
@@ -1035,7 +1035,7 @@ export default function TradeForm() {
                                     </div>
                                     <div>
                                         <label className="mb-1 block text-xs font-medium text-muted-foreground">Address Line 2</label>
-                                        <input
+                                        <input aria-label="To Address Line 2"
                                             type="text"
                                             className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring"
                                             value={formData.to_addr_line_2 || ""}
@@ -1090,7 +1090,7 @@ export default function TradeForm() {
                                 Prefill Invoice Number
                             </button>
                         </div>
-                        <input
+                        <input aria-label="Invoice number"
                             type="text"
                             className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring "
                             value={formData.invoice_number || ""}
@@ -1100,6 +1100,7 @@ export default function TradeForm() {
                     <div>
                         <label id="trade-invoice-date-label" className="mb-1.5 block text-sm font-medium">Invoice Date</label>
                     <DatePicker
+                            ariaLabelledBy="trade-invoice-date-label"
                             selected={formData.invoice_date instanceof Date ? formData.invoice_date : parseDate(formData.invoice_date)}
                             onChange={(date: Date | null) => setFormData(prev => ({ ...prev, invoice_date: date }))}
                             dateFormat="dd-MM-yyyy"
@@ -1113,7 +1114,7 @@ export default function TradeForm() {
                     <div className="row mb-3">
                         <div>
                             <label className="mb-1.5 block text-sm font-medium">Purchase Invoice Copy (optional)</label>
-                            <input
+                            <input aria-label="Purchase invoice copy"
                                 type="file"
                                 className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring "
                                 accept=".pdf,.jpg,.jpeg,.png"

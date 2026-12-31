@@ -40,6 +40,7 @@ export default function LicenseParsePanel({
                                             type="file"
                                             accept=".pdf,application/pdf"
                                             id="licence-pdf-input"
+                                            aria-label="DFIA licence PDF file"
                                             className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring max-w-[340px]"
                                             onChange={(e) => {
                                                 setLicensePdfFile(e.target.files?.[0] || null);

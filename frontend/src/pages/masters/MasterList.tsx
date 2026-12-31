@@ -1169,7 +1169,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                                                 { label: 'Unit Price', value: item.unit_price ? Number(item.unit_price).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '—' },
                                             ]}
                                             actions={[
-                                                hasDispute && {
+                                                canWrite && hasDispute && {
                                                     icon: 'check2-circle', title: 'Resolve Dispute', tone: 'danger',
                                                     onClick: async () => {
                                                         const confirmed = await confirmDangerousAction('Resolve Dispute', `Resolve ${disputeRows.length} dispute row(s) on BOE ${item.bill_of_entry_number}? This clears the dispute flag on all flagged rows.`);
@@ -1185,9 +1185,9 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                                                 },
                                                 canOpenBoeTransferLetter && { icon: 'file-earmark-text', title: 'Transfer Letter', tone: 'warning',
                                                     onClick: () => openBoeTransferLetter(item) },
-                                                { icon: 'intersect', title: 'Merge BOE', tone: 'info',
+                                                canWrite && { icon: 'intersect', title: 'Merge BOE', tone: 'info',
                                                     onClick: () => openMergeModal(item) },
-                                                (!item.product_name || item.product_name.trim() === '') && {
+                                                canWrite && (!item.product_name || item.product_name.trim() === '') && {
                                                     icon: 'arrow-repeat', title: 'Update Product Name', tone: 'info',
                                                     onClick: async () => {
                                                         const confirmed = await confirmDangerousAction('Update Product Name', `Update product name for BOE ${item.bill_of_entry_number}?`);

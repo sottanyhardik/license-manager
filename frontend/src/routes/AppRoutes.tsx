@@ -13,6 +13,7 @@ import Unauthorized from "../pages/errors/Unauthorized";
 import NotFound from "../pages/errors/NotFound";
 import Forbidden from "../pages/Forbidden";
 import { ALLOTMENT_ROLES, BOE_DOCUMENT_ROLES, BOE_ROLES, INCENTIVE_LICENSE_ROLES, LEDGER_MANAGE_ROLES, LEDGER_ROLES, LEDGER_UPLOAD_ROLES, LICENSE_OVERVIEW_ROLES, LICENSE_ROLES, RECONCILIATION_READ_ROLES, RECONCILIATION_WRITE_ROLES, REPORT_ROLES, TRADE_ROLES, USER_ADMIN_ROLES } from "./authorizationRoles";
+import { MASTER_READ_ROLES } from "./masterRoles";
 
 const UserList = lazyLoadWithRetry(() => import("../pages/admin/UserList"));
 const ActivityLog = lazyLoadWithRetry(() => import("../pages/admin/ActivityLog"));
@@ -259,7 +260,7 @@ export default function AppRoutes() {
 
                 {/* Master CRUD */}
                 <Route path="/masters/:entity/*" element={
-                    <ProtectedRoute>
+                    <ProtectedRoute requiredAnyRole={MASTER_READ_ROLES}>
                         <AdminLayout><MasterWorkspace /></AdminLayout>
                     </ProtectedRoute>
                 } />

@@ -14,14 +14,14 @@ test("Custom Ledger action downloads one deterministic native PDF without naviga
   await page.getByRole("button", { name: "Sign in" }).click();
   await page.waitForURL("**/dashboard");
   await page.goto("/license-ledger", { waitUntil: "networkidle" });
-  const licenceNumbers = page.getByText("License Numbers", { exact: true }).locator("..").locator("input");
+  const licenceNumbers = page.getByLabel("Include License Numbers");
   await licenceNumbers.fill(licence);
   await licenceNumbers.press("Enter");
   await page.waitForLoadState("networkidle");
   await page.getByText("Loading license-wise ledger").waitFor({ state: "hidden", timeout: 15000 });
-  const licenceRow = page.getByText(licence, { exact: true }).first().locator("xpath=ancestor::tr[1]");
-  await expect(licenceRow).toBeVisible();
-  const action = licenceRow.getByRole("button", { name: "Custom Ledger PDF" });
+  await expect(page.getByText(licence, { exact: true }).first()).toBeVisible();
+  // The company/SION layout shows a text "PDF" action on the licence's own row.
+  const action = page.getByRole("row", { name: new RegExp(licence) }).getByRole("button", { name: "PDF", exact: true });
   await expect(action).toBeVisible();
   const requestCount = { value: 0 };
   const pdfResponses: import("@playwright/test").Response[] = [];
@@ -32,8 +32,8 @@ test("Custom Ledger action downloads one deterministic native PDF without naviga
   expect(pdfResponses).toHaveLength(1);
   expect(pdfResponses[0].headers()["content-type"]).toContain("application/pdf");
   expect(page.url()).toContain("/license-ledger");
-  expect(download.suggestedFilename()).toBe(`${licence}-customs-ledger.pdf`);
+  expect(download.suggestedFilename()).toBe(`${licence}.pdf`);
   mkdirSync("../artifacts", { recursive: true });
-  await download.saveAs(`../artifacts/${licence}-customs-ledger.pdf`);
+  await download.saveAs(`../artifacts/${licence}.pdf`);
   expect(errors).toEqual([]);
 });

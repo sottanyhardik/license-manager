@@ -368,7 +368,7 @@ export default function LicensePurchaseProfitReport() {
                     </div>
                     <CardContent className="p-0">
                         <div className="w-full overflow-auto">
-                            <Table aria-busy="true" label="Loading License Summary">
+                            <Table aria-busy="true" label="Loading License Summary" containerClassName="overflow-visible rounded-none border-0" focusable={false}>
                                 <TableHeader>
                                     <TableRow>
                                         {COLUMNS.map((column) => (
@@ -515,7 +515,7 @@ export default function LicensePurchaseProfitReport() {
                         </div>
                         <CardContent className="p-0">
                             <div className="max-h-[70vh] w-full overflow-auto">
-                                <Table label="Purchase and profit data">
+                                <Table label="Purchase and profit data" containerClassName="overflow-visible rounded-none border-0" focusable={false}>
                                     <TableHeader>
                                         <TableRow>
                                             {COLUMNS.map((column) => (

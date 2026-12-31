@@ -255,7 +255,7 @@ function ItemSummaryTable({ group }: { group: any }) {
         : (group?.item_summary_totals?.total_cif != null ? toFiniteNumber(group.item_summary_totals.total_cif) : undefined);
     const subtotal = itemSummarySubtotal(rows, distinctCif);
     const cellClass = 'border p-2 text-right tabular-nums';
-    return <CardContent className="p-0"><div className="overflow-x-auto"><Table className="min-w-[1000px]" label="Item pivot data"><TableHeader className="sticky top-0 z-10 bg-muted"><TableRow><TableHead className="border p-2 text-left">ITEM</TableHead><TableHead className="border p-2">SION</TableHead><TableHead className="border p-2">LICENCES</TableHead><TableHead className="border p-2">HSN CODES</TableHead>{ITEM_SUMMARY_COLUMNS.map(([key, label]) => <TableHead key={key} className="border p-2 text-right whitespace-nowrap">{label}</TableHead>)}</TableRow></TableHeader><TableBody>{rows.map((item: any, index: number) => <TableRow key={`${item.sion}:${item.item_name}:${index}`} className="hover:bg-muted/30"><TableCell className="border p-2 font-semibold">{item.item_name}</TableCell><TableCell className="border p-2 text-center">{item.sion}</TableCell><TableCell className="border p-2 text-right">{item.license_count}</TableCell><TableCell className="border p-2">{item.hsn_codes?.join(', ') || '—'}</TableCell>{ITEM_SUMMARY_COLUMNS.map(([key]) => <TableCell key={key} className={cellClass}>{itemSummaryValue(item[key])}</TableCell>)}</TableRow>)}<TableRow className="bg-muted font-bold"><TableCell colSpan={4} className="border p-2">SUBTOTAL</TableCell>{ITEM_SUMMARY_COLUMNS.map(([key]) => <TableCell key={key} className={cellClass}>{itemSummaryValue(subtotal[key])}</TableCell>)}</TableRow></TableBody></Table></div></CardContent>;
+    return <CardContent className="p-0"><div className="overflow-x-auto"><Table className="min-w-[1000px]" label="Item pivot data" containerClassName="overflow-visible rounded-none border-0" focusable={false}><TableHeader className="sticky top-0 z-10 bg-muted"><TableRow><TableHead className="border p-2 text-left">ITEM</TableHead><TableHead className="border p-2">SION</TableHead><TableHead className="border p-2">LICENCES</TableHead><TableHead className="border p-2">HSN CODES</TableHead>{ITEM_SUMMARY_COLUMNS.map(([key, label]) => <TableHead key={key} className="border p-2 text-right whitespace-nowrap">{label}</TableHead>)}</TableRow></TableHeader><TableBody>{rows.map((item: any, index: number) => <TableRow key={`${item.sion}:${item.item_name}:${index}`} className="hover:bg-muted/30"><TableCell className="border p-2 font-semibold">{item.item_name}</TableCell><TableCell className="border p-2 text-center">{item.sion}</TableCell><TableCell className="border p-2 text-right">{item.license_count}</TableCell><TableCell className="border p-2">{item.hsn_codes?.join(', ') || '—'}</TableCell>{ITEM_SUMMARY_COLUMNS.map(([key]) => <TableCell key={key} className={cellClass}>{itemSummaryValue(item[key])}</TableCell>)}</TableRow>)}<TableRow className="bg-muted font-bold"><TableCell colSpan={4} className="border p-2">SUBTOTAL</TableCell>{ITEM_SUMMARY_COLUMNS.map(([key]) => <TableCell key={key} className={cellClass}>{itemSummaryValue(subtotal[key])}</TableCell>)}</TableRow></TableBody></Table></div></CardContent>;
 }
 
 function FioriSummary({ summary, groups, grandTotal, showCards = true, showGrandTotal = true }: { summary: any; groups: any[]; grandTotal: any; showCards?: boolean; showGrandTotal?: boolean }) {
@@ -304,7 +304,7 @@ function CanonicalPivot({ groups, onCondition, onTransfer, onReplan, onIssue, se
                     <div><div className="flex items-center gap-2 font-semibold"><Bell className="size-4" /> Notification Number: {group.notification_number}<Badge variant="secondary">{group.purchase_status?.name || 'UNASSIGNED'}</Badge></div><div className="mt-1 text-xs opacity-90">{group.license_count} Licences</div></div>
                     <span className="flex size-9 items-center justify-center rounded-full bg-white/20 font-bold">{group.license_count}</span>
                 </CardHeader>
-                <CardContent className="p-0"><div className="overflow-x-auto" data-item-pivot-scroll-container><Table className="w-max" label="Item pivot data"><TableHeader className="bg-muted">
+                <CardContent className="p-0"><div className="overflow-x-auto" data-item-pivot-scroll-container><Table className="w-max" label="Item pivot data" containerClassName="overflow-visible rounded-none border-0" focusable={false}><TableHeader className="bg-muted">
                     {/* Row 1: Product category headers */}
                     <TableRow data-item-pivot-header-tier>
                         {fixed.map((name, i) => <TableHead key={name} rowSpan={2} className={cn('border p-2 text-left whitespace-nowrap', i < 2 && 'sticky z-30 bg-muted')} style={i === 0 ? {left: 0} : i === 1 ? {left: 58} : {}}>{name}</TableHead>)}
@@ -929,7 +929,7 @@ export default function ItemPivotReport() {
                                         </CardHeader>
                                         <CardContent className="p-0">
                                             <div className="overflow-x-auto" onScroll={handlePivotTableScroll(groupKey)} data-testid="pivot-scroll-container" data-item-pivot-scroll-container>
-                                                <Table style={{tableLayout: 'auto', minWidth: '960px'}} label="Item pivot data">
+                                                <Table style={{tableLayout: 'auto', minWidth: '960px'}} label="Item pivot data" containerClassName="overflow-visible rounded-none border-0" focusable={false}>
                                                     <TableHeader style={{ position: 'sticky', top: 0, zIndex: 10 }}>
                                                     <TableRow data-item-pivot-header-tier className="table-light">
                                                         <TableHead ref={makeFrozenColRef(groupKey, 'srNo')} scope="col" className="text-center" style={{
@@ -1624,7 +1624,7 @@ export default function ItemPivotReport() {
                                         </CardHeader>
                                         <CardContent className="p-0">
                                             <div style={{ maxWidth: '1400px', overflowX: 'auto' }}>
-                                                <Table style={{ tableLayout: 'fixed', width: '1400px' }} label="Item pivot data">
+                                                <Table style={{ tableLayout: 'fixed', width: '1400px' }} label="Item pivot data" containerClassName="overflow-visible rounded-none border-0" focusable={false}>
                                                     <TableHeader className="table-light">
                                                         <TableRow>
                                                             <TableHead scope="col" style={{ width: '50px' }}>Sr No</TableHead>

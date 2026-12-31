@@ -123,7 +123,7 @@ async function mockAuthenticatedOverview(page: Page) {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify(emptyBalanceLedger) });
       return;
     }
-    if (pathname.endsWith("/overview-boes/")) {
+    if (pathname.endsWith("/overview-boes/") || pathname.endsWith("/overview-allotments/")) {
       await route.fulfill({ contentType: "application/json", body: JSON.stringify([]) });
       return;
     }
@@ -190,7 +190,7 @@ test.describe("licence overview balance route accessibility mock", () => {
     await boesTab.focus();
     await expect(boesTab).toBeFocused();
     await page.keyboard.press("Enter");
-    await expect(page).toHaveURL(/\?tab=boes$/);
+    await expect(page).toHaveURL(/\?tab=boes-allotments$/);
     await expectNoPageOverflow(page);
     expect(errors).toEqual([]);
   });

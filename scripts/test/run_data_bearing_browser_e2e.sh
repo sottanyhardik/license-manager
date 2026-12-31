@@ -24,6 +24,8 @@ PYTHON_BIN="${PYTHON_BIN:-$ROOT_DIR/.venv/bin/python}"
 }
 
 cleanup() {
+  [[ -n "${WORKER_PID:-}" ]] && kill "$WORKER_PID" 2>/dev/null || true
+  [[ -n "${WORKER_PID:-}" ]] && wait "$WORKER_PID" 2>/dev/null || true
   [[ -n "${BACKEND_PID:-}" ]] && kill "$BACKEND_PID" 2>/dev/null || true
   [[ -n "${FRONTEND_PID:-}" ]] && kill "$FRONTEND_PID" 2>/dev/null || true
   [[ -n "${BACKEND_PID:-}" ]] && wait "$BACKEND_PID" 2>/dev/null || true
@@ -49,6 +51,15 @@ psql -d "$DB_NAME" -c "GRANT ALL ON SCHEMA public TO \"$DB_USER\"" >/dev/null
 cd "$ROOT_DIR"
 DB_NAME="$DB_NAME" "$PYTHON_BIN" backend/manage.py migrate --noinput
 DB_NAME="$DB_NAME" "$PYTHON_BIN" backend/manage.py seed_browser_2509
+# Background jobs (e.g. ledger package downloads) need a worker.  Use a private Redis
+# database so this worker never consumes a developer's tasks and theirs never run
+# against the disposable database.
+export REDIS_URL="${LM_E2E_REDIS_URL:-redis://127.0.0.1:6379/15}"
+if [[ -z "${LM_E2E_REDIS_URL:-}" ]] && command -v redis-cli >/dev/null && redis-cli -n 15 ping >/dev/null 2>&1; then
+  redis-cli -n 15 flushdb >/dev/null
+fi
+(cd backend && exec env DB_NAME="$DB_NAME" "$PYTHON_BIN" -m celery -A lmanagement worker --pool=solo -Q celery -l info >"/tmp/license-manager-e2e-worker.log" 2>&1) &
+WORKER_PID=$!
 DB_NAME="$DB_NAME" "$PYTHON_BIN" backend/manage.py runserver "127.0.0.1:$BACKEND_PORT" --noreload >"/tmp/license-manager-e2e-backend.log" 2>&1 &
 BACKEND_PID=$!
 

@@ -74,7 +74,7 @@ export default function ItemReportTable({
         <Card>
             <CardContent className="p-0">
                 <div className="overflow-x-auto">
-                    <Table style={{tableLayout: 'auto', minWidth: '1600px'}} label="Item report">
+                    <Table style={{tableLayout: 'auto', minWidth: '1600px'}} label="Item report" containerClassName="overflow-visible rounded-none border-0" focusable={false}>
                         <TableHeader style={{position: 'sticky', top: 0, zIndex: 10}}>
                         <TableRow className="table-light">
                             <TableHead scope="col" className="text-center" style={{

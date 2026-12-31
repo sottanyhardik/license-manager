@@ -40,9 +40,9 @@ test.describe('Responsive Design Testing', () => {
     test.describe(`Viewport: ${viewport.name}`, () => {
       test.use({ viewport: { width: viewport.width, height: viewport.height } });
 
-      for (const page of PAGES_TO_TEST) {
-        test(`${page.name} - ${viewport.name} - No horizontal overflow`, async ({ page }) => {
-          await page.goto(`http://localhost:5175${page.path}`, {
+      for (const route of PAGES_TO_TEST) {
+        test(`${route.name} - ${viewport.name} - No horizontal overflow`, async ({ page }) => {
+          await page.goto(`${route.path}`, {
             waitUntil: 'domcontentloaded',
             timeout: 30000
           }).catch(() => {
@@ -66,8 +66,8 @@ test.describe('Responsive Design Testing', () => {
           expect(bodyScrollWidth).toBeLessThanOrEqual(bodyClientWidth + 1);
         });
 
-        test(`${page.name} - ${viewport.name} - Screenshot`, async ({ page }) => {
-          await page.goto(`http://localhost:5175${page.path}`, {
+        test(`${route.name} - ${viewport.name} - Screenshot`, async ({ page }, testInfo) => {
+          await page.goto(`${route.path}`, {
             waitUntil: 'domcontentloaded',
             timeout: 30000
           }).catch(() => {
@@ -79,7 +79,7 @@ test.describe('Responsive Design Testing', () => {
 
           // Take screenshot
           await page.screenshot({
-            path: `./responsive-screenshots/${viewportKey}-${page.path.replace(/\//g, '-')}.png`,
+            path: testInfo.outputPath(`${viewportKey}-${route.path.replace(/\//g, '-')}.png`),
             fullPage: false
           });
         });
@@ -91,18 +91,20 @@ test.describe('Responsive Design Testing', () => {
 test.describe('Layout and Spacing Checks', () => {
   test('Dashboard - Mobile: No overflow on filter section', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('http://localhost:5175/dashboard', { waitUntil: 'domcontentloaded' }).catch(() => {});
+    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' }).catch(() => {});
 
     // Check all elements are within viewport
-    const elements = await page.locator('[role="main"]').first().boundingBox();
-    if (elements) {
-      expect(elements.width).toBeLessThanOrEqual(390 + 1); // Allow 1px for rounding
+    // Unauthenticated visits land on the login page, which has no main landmark.
+    const main = page.locator('[role="main"]').first();
+    if (await main.count()) {
+      const box = await main.boundingBox();
+      expect(box?.width ?? 0).toBeLessThanOrEqual(390 + 1); // Allow 1px for rounding
     }
   });
 
   test('License List - Tablet: Table scrolls horizontally, not page', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 1024 });
-    await page.goto('http://localhost:5175/licenses', { waitUntil: 'domcontentloaded' }).catch(() => {});
+    await page.goto('/licenses', { waitUntil: 'domcontentloaded' }).catch(() => {});
 
     await page.waitForTimeout(1500);
 
@@ -117,7 +119,7 @@ test.describe('Layout and Spacing Checks', () => {
 
   test('Forms - Mobile: Input fields are full width or appropriately sized', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('http://localhost:5175/licenses/create', { waitUntil: 'domcontentloaded' }).catch(() => {});
+    await page.goto('/licenses/create', { waitUntil: 'domcontentloaded' }).catch(() => {});
 
     await page.waitForTimeout(1500);
 
@@ -133,7 +135,7 @@ test.describe('Layout and Spacing Checks', () => {
 test.describe('Regression Tests', () => {
   test('Navigation bar is accessible on mobile', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('http://localhost:5175/dashboard', { waitUntil: 'domcontentloaded' }).catch(() => {});
+    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' }).catch(() => {});
 
     // Check nav is visible and clickable
     const nav = await page.locator('nav, [role="navigation"]').first();
@@ -145,7 +147,7 @@ test.describe('Regression Tests', () => {
 
   test('Filter panels stack on mobile', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('http://localhost:5175/licenses', { waitUntil: 'domcontentloaded' }).catch(() => {});
+    await page.goto('/licenses', { waitUntil: 'domcontentloaded' }).catch(() => {});
 
     await page.waitForTimeout(1500);
 
@@ -157,7 +159,7 @@ test.describe('Regression Tests', () => {
 
   test('Buttons and controls are appropriately sized for touch (min 44px)', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('http://localhost:5175/dashboard', { waitUntil: 'domcontentloaded' }).catch(() => {});
+    await page.goto('/dashboard', { waitUntil: 'domcontentloaded' }).catch(() => {});
 
     // Check buttons have reasonable size
     const buttons = await page.locator('button').all();

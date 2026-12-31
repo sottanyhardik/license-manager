@@ -356,7 +356,7 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
                     <Card>
                         <CardContent className="p-0">
                             <div className="overflow-auto" style={{maxHeight: '600px'}}>
-                                <Table label="SION norm data">
+                                <Table label="SION norm data" containerClassName="overflow-visible rounded-none border-0" focusable={false}>
                                     {renderTableHeaders()}
                                     <TableBody>
                                         {licenses.map((license) => {
@@ -380,7 +380,7 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
                 </div>
                 <CardContent className="p-0">
                     <div className="overflow-auto">
-                        <Table label="SION norm data">
+                        <Table label="SION norm data" containerClassName="overflow-visible rounded-none border-0" focusable={false}>
                             {renderTableHeaders()}
                             <TableBody>{renderTotalsRow(totals, "Grand Total")}</TableBody>
                         </Table>

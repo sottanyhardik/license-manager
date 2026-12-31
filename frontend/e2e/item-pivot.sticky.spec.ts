@@ -10,6 +10,8 @@ async function signInAndOpenPivot(page: import("@playwright/test").Page) {
   await page.getByRole("button", { name: /E2E2509 Managed browser gate/ }).click();
   await page.getByRole("button", { name: "E2E2509" }).click();
   await page.waitForLoadState("networkidle");
+  // The report opens on "Total Summary"; the sticky stack lives on a notification tab.
+  await page.getByRole("button", { name: /Notification 2509/ }).click();
   await expect(page.locator("[data-item-pivot-sticky-stack]")).toBeVisible({ timeout: 15000 });
 }
 

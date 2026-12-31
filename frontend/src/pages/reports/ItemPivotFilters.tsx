@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { selectTheme, skin } from "@/components/reactSelectSkin";
 import Select from "react-select";
 import AsyncSelectField from "../../components/AsyncSelectField";
 import DateRangeFilter from "../../components/DateRangeFilter";
@@ -123,7 +124,7 @@ export default function ItemPivotFilters({
                             <ShoppingCart className="size-4" aria-hidden="true" />
                             Purchase Status
                         </label>
-                        <Select
+                        <Select theme={selectTheme}
                             inputId={purchaseStatusId}
                             isMulti
                             isClearable
@@ -135,10 +136,10 @@ export default function ItemPivotFilters({
                             menuPortalTarget={menuPortalTarget}
                             menuPosition="fixed"
                             closeMenuOnScroll
-                            styles={{
+                            styles={skin({
                                 menuPortal: (base) => ({ ...base, zIndex: 9999 }),
                                 control: (base) => ({ ...base, minHeight: "38px" }),
-                            }}
+                            })}
                         />
                     </div>
 

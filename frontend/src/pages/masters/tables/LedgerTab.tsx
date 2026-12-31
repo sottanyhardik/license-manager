@@ -22,6 +22,7 @@
  *   PATCH license-items/{id}/   { condition_type: "AU"|… } ← marking
  */
 
+import { selectTheme, skin } from "@/components/reactSelectSkin";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useState, useCallback, useMemo } from "react";
 import AsyncSelect from "react-select/async";
@@ -887,11 +888,11 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                                                                     placeholder="Search item names…"
                                                                                     menuPortalTarget={document.body}
                                                                                     menuPosition="fixed"
-                                                                                    styles={{
+                                                                                    theme={selectTheme} styles={skin({
                                                                                         control: (b) => ({ ...b, minHeight: 36, fontSize: 14, borderRadius: 8 }),
                                                                                         menuPortal: (b) => ({ ...b, zIndex: 9999 }),
                                                                                         menu: (b) => ({ ...b, minWidth: 240 }),
-                                                                                    }}
+                                                                                    })}
                                                                                 />
                                                                                 <div className="flex gap-2">
                                                                                     <Button size="sm" onClick={() => handleSaveEditTags(r.id)}
@@ -934,11 +935,11 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                                                                                 placeholder="Search to add item…"
                                                                                                 menuPortalTarget={document.body}
                                                                                                 menuPosition="fixed"
-                                                                                                styles={{
+                                                                                                theme={selectTheme} styles={skin({
                                                                                                     control: (b) => ({ ...b, minHeight: 34, fontSize: 14, borderRadius: 8 }),
                                                                                                     menuPortal: (b) => ({ ...b, zIndex: 9999 }),
                                                                                                     menu: (b) => ({ ...b, minWidth: 240 }),
-                                                                                                }}
+                                                                                                })}
                                                                                             />
                                                                                         </div>
                                                                                     ) : (
@@ -985,10 +986,10 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                                                                     isSearchable={false}
                                                                                     menuPortalTarget={document.body}
                                                                                     menuPosition="fixed"
-                                                                                    styles={{
+                                                                                    theme={selectTheme} styles={skin({
                                                                                         control: (b) => ({ ...b, minHeight: 36, fontSize: 14, borderRadius: 8 }),
                                                                                         menuPortal: (b) => ({ ...b, zIndex: 9999 }),
-                                                                                    }}
+                                                                                    })}
                                                                                 />
                                                                                 <Button variant="outline" size="sm" onClick={() => setMarkingEditingId(null)}
                                                                                     className="h-7 text-xs gap-1.5">

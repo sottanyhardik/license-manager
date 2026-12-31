@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { selectTheme, skin } from "@/components/reactSelectSkin";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import CreatableSelect from "react-select/creatable";
@@ -266,7 +267,7 @@ export default function TransferLetterForm({
                                         formatCreateLabel={(v) => `Use: "${v}"`}
                                         isDisabled={disabled}
                                         classNamePrefix="react-select"
-                                        styles={{ control: (b) => ({ ...b, minHeight: 34, fontSize: 14 }), valueContainer: (b) => ({ ...b, padding: "0 8px" }) }}
+                                        theme={selectTheme} styles={skin({ control: (b) => ({ ...b, minHeight: 34, fontSize: 14 }), valueContainer: (b) => ({ ...b, padding: "0 8px" }) })}
                                     />
                                 </div>
                                 <Input className="h-[34px] min-w-[150px] flex-[1.5] text-sm" value={party.addressLine1}
@@ -284,13 +285,13 @@ export default function TransferLetterForm({
                                         placeholder="Template..."
                                         isClearable isDisabled={disabled}
                                         classNamePrefix="react-select"
-                                        styles={{
+                                        theme={selectTheme} styles={skin({
                                             control: (b) => ({
                                                 ...b, minHeight: 34, fontSize: 14,
                                                 borderColor: !party.template && (party.company?.label || "").trim() ? "var(--tb-warning)" : b.borderColor,
                                             }),
                                             valueContainer: (b) => ({ ...b, padding: "0 8px" }),
-                                        }}
+                                        })}
                                     />
                                 </div>
                                 {parties.length > 1 && (

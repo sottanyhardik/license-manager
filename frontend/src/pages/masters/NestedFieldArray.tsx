@@ -1,4 +1,5 @@
 import AsyncSelectField from "../../components/AsyncSelectField";
+import { selectTheme, skin } from "@/components/reactSelectSkin";
 import ConditionBadge from "../../components/ConditionBadge";
 import { cn } from "@/lib/utils";
 import Select from "react-select";
@@ -290,7 +291,7 @@ export default function NestedFieldArray({
                         isClearable
                         className="react-select-sm"
                         classNamePrefix="react-select"
-                        styles={{
+                        theme={selectTheme} styles={skin({
                             control: (base, state) => ({
                                 ...base,
                                 minHeight: "34px",
@@ -323,7 +324,7 @@ export default function NestedFieldArray({
                                 ...base,
                                 zIndex: 9999
                             })
-                        }}
+                        })}
                         noOptionsMessage={({inputValue}) =>
                             !inputValue || inputValue.length < 2
                                 ? "Type at least 2 characters..."
@@ -448,7 +449,7 @@ export default function NestedFieldArray({
                         placeholder={`Select ${field.label || field.name}`}
                         className="react-select-sm"
                         classNamePrefix="react-select"
-                        styles={{
+                        theme={selectTheme} styles={skin({
                             control: (base, state) => ({
                                 ...base,
                                 minHeight: "34px",
@@ -459,7 +460,7 @@ export default function NestedFieldArray({
                                 ...base,
                                 zIndex: 9999
                             })
-                        }}
+                        })}
                     />
                 </div>
             );

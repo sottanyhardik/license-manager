@@ -1,4 +1,5 @@
 import {useState, useEffect, useCallback, useMemo} from "react";
+import { selectTheme, skin } from "@/components/reactSelectSkin";
 import AsyncSelect from "react-select/async";
 import api from "../api/axios";
 import { _fkDetailCache, _fkInFlight } from "./fkDetailCache";
@@ -210,17 +211,17 @@ export default function DebouncedAsyncSelect({
                 placeholder={placeholder}
                 className={className}
                 classNamePrefix="react-select"
-                styles={{
+                theme={selectTheme} styles={skin({
                     control: (base) => ({
                         ...base,
                         minHeight: "38px",
-                        borderColor: "var(--tb-border)"
+                        
                     }),
                     menu: (base) => ({
                         ...base,
                         zIndex: 9999
                     })
-                }}
+                })}
             />
 
             {/* Searching indicator */}

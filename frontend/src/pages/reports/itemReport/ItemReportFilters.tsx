@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { selectTheme, skin } from "@/components/reactSelectSkin";
 import Select from "react-select";
 import AsyncSelectField from "@/components/AsyncSelectField";
 import DateRangeFilter from "@/components/DateRangeFilter";
@@ -242,7 +243,7 @@ export default function ItemReportFilters({
                                     <ShoppingCart className="size-3.5" aria-hidden="true" />
                                     Purchase Status
                                 </label>
-                                <Select
+                                <Select theme={selectTheme} styles={skin()}
                                     inputId={purchaseStatusId}
                                     isMulti
                                     isClearable
@@ -260,7 +261,7 @@ export default function ItemReportFilters({
                                     <Tags className="size-3.5" aria-hidden="true" />
                                     Norms
                                 </label>
-                                <Select
+                                <Select theme={selectTheme} styles={skin()}
                                     inputId={normsId}
                                     isMulti
                                     isClearable
@@ -278,7 +279,7 @@ export default function ItemReportFilters({
                                     <Bell className="size-3.5" aria-hidden="true" />
                                     Notification
                                 </label>
-                                <Select
+                                <Select theme={selectTheme} styles={skin()}
                                     inputId={notificationId}
                                     isMulti
                                     isClearable
@@ -329,7 +330,7 @@ export default function ItemReportFilters({
                                     <Tag className="size-3.5" aria-hidden="true" />
                                     Item Names
                                 </label>
-                                <Select
+                                <Select theme={selectTheme}
                                     inputId={itemNameFilterId}
                                     isMulti
                                     isClearable
@@ -343,7 +344,7 @@ export default function ItemReportFilters({
                                     // report card below the filter panel.
                                     menuPortalTarget={typeof document !== 'undefined' ? document.body : undefined}
                                     menuPosition="fixed"
-                                    styles={{ menuPortal: (base) => ({ ...base, zIndex: 9999 }) }}
+                                    styles={skin({ menuPortal: (base) => ({ ...base, zIndex: 9999 }) })}
                                 />
                             </div>
                         </div>

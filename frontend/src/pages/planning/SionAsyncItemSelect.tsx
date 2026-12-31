@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { selectTheme, skin } from "@/components/reactSelectSkin";
 import { useQuery } from "@tanstack/react-query";
 import Select from "react-select";
 import {
@@ -137,7 +138,7 @@ export function SionImportItemAsyncSelect({
       noOptionsMessage={() => !sionId ? "Select a SION first" : failed ? "Failed to load items" : loading ? "Loading..." : "No items found"}
       loadingMessage={() => "Loading..."}
       maxMenuHeight={300}
-      styles={{ control: (base) => ({ ...base, borderColor: error ? "#dc2626" : base.borderColor, minHeight: 36 }) }}
+      theme={selectTheme} styles={skin({ control: (base) => ({ ...base, borderColor: error ? "var(--destructive)" : base.borderColor, minHeight: 36 }) })}
     />
     {error && <div className="mt-1 text-sm text-red-500">{error}</div>}
     {failed && <div className="mt-1 text-sm text-red-500">Failed to load items</div>}

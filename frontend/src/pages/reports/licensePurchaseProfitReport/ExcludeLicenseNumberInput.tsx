@@ -1,4 +1,5 @@
 import CreatableSelect from "react-select/creatable";
+import { selectTheme, skin } from "@/components/reactSelectSkin";
 import type { ClipboardEvent } from "react";
 
 type ChipOption = { label: string; value: string };
@@ -52,6 +53,8 @@ export default function ExcludeLicenseNumberInput({
                 isMulti
                 isClearable
                 classNamePrefix="react-select"
+                theme={selectTheme}
+                styles={skin()}
                 placeholder={placeholder}
                 value={toOptions(value)}
                 onChange={(selected) => onChange((selected ?? []).map((o) => o.value))}

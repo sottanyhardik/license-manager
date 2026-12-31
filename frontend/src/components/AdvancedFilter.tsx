@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { selectTheme, skin } from "@/components/reactSelectSkin";
 import { X } from "lucide-react";
 import Select from "react-select";
 import DebouncedAsyncSelect from "./DebouncedAsyncSelect";
@@ -107,7 +108,7 @@ export default function AdvancedFilter({
     const activeEntries = Object.entries(filterValues).filter(([field, value]) => value !== "" && value !== null && value !== undefined && value !== "all" && String(value) !== String(defaultFilters[field] ?? ""));
 
     // shared style token for react-select border
-    const rsControl = (base) => ({ ...base, minHeight: "44px", borderColor: "var(--tb-border)" });
+    const rsControl = (base) => ({ ...base, minHeight: "44px",  });
 
     const renderFilterField = (fieldName, config) => {
         const filterType = config.type || "exact";
@@ -168,7 +169,7 @@ export default function AdvancedFilter({
                     return (
                         <Col key={fieldName}>
                             <Label className="mb-2">{label}</Label>
-                            <Select options={opts} value={selected} onChange={(s) => handleFilterChange(fieldName, s ? s.value : "", true)} isClearable placeholder={`Select ${label.toLowerCase()}`} styles={{ control: rsControl }} classNamePrefix="react-select" />
+                            <Select options={opts} value={selected} onChange={(s) => handleFilterChange(fieldName, s ? s.value : "", true)} isClearable placeholder={`Select ${label.toLowerCase()}`} theme={selectTheme} styles={skin({ control: rsControl })} classNamePrefix="react-select" />
                         </Col>
                     );
                 }
@@ -256,7 +257,7 @@ export default function AdvancedFilter({
                             isClearable isMulti
                             placeholder={`Select ${label.toLowerCase()}`}
                             classNamePrefix="react-select"
-                            styles={{ control: rsControl, valueContainer: (b) => ({ ...b, flexWrap: "wrap" }), multiValue: (b) => ({ ...b, maxWidth: "100%" }), multiValueLabel: (b) => ({ ...b, whiteSpace: "normal", wordBreak: "break-word" }), menu: (b) => ({ ...b, zIndex: 9999 }) }}
+                            theme={selectTheme} styles={skin({ control: rsControl, valueContainer: (b) => ({ ...b, flexWrap: "wrap" }), multiValue: (b) => ({ ...b, maxWidth: "100%" }), multiValueLabel: (b) => ({ ...b, whiteSpace: "normal", wordBreak: "break-word" }), menu: (b) => ({ ...b, zIndex: 9999 }) })}
                         />
                     </Col>
                 );

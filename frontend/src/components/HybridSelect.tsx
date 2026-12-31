@@ -1,4 +1,5 @@
 import Select from "react-select";
+import { selectTheme, skin } from "@/components/reactSelectSkin";
 import AsyncSelectField from "./AsyncSelectField";
 import type { FieldMeta, SelectOption } from "../types";
 
@@ -120,14 +121,14 @@ export default function HybridSelect({
                 classNamePrefix="react-select"
                 aria-label={ariaLabel}
                 inputId={inputId}
-                styles={{
+                theme={selectTheme} styles={skin({
                     control: (base) => ({
                         ...base,
                         minHeight: "38px",
-                        borderColor: "var(--tb-border)",
+                        
                     }),
                     menu: (base) => ({ ...base, zIndex: 9999 }),
-                }}
+                })}
             />
         );
     }

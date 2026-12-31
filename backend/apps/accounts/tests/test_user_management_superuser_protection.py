@@ -86,8 +86,83 @@ def test_manager_still_manages_ordinary_users(manager, ordinary):
 @pytest.mark.django_db
 def test_manager_cannot_grant_superuser_flags(manager, ordinary):
     c = _client(manager)
-    c.patch(f"{BASE}{ordinary.id}/", {"is_superuser": True, "is_staff": True}, format="json")
+    # is_superuser/is_staff are read-only for non-superusers: the request succeeds, the flags are ignored.
+    r = c.patch(f"{BASE}{ordinary.id}/", {"is_superuser": True, "is_staff": True}, format="json")
+    assert r.status_code == 200
     u = User.objects.get(pk=ordinary.pk)
     assert not u.is_superuser and not u.is_staff
-    r = c.post(BASE, {"username": "fresh", "is_superuser": True, "password": PW}, format="json")
-    assert not User.objects.filter(username="fresh", is_superuser=True).exists()
+    assert r.data["is_superuser"] is False and r.data["is_staff"] is False
+
+
+@pytest.mark.django_db
+def test_manager_cannot_create_a_privileged_user(manager):
+    r = _client(manager).post(
+        BASE, {"username": "fresh", "is_superuser": True, "is_staff": True, "password": PW}, format="json")
+    assert r.status_code == 201, r.data
+    created = User.objects.filter(username="fresh").first()
+    assert created is None or (not created.is_superuser and not created.is_staff)
+
+
+@pytest.fixture
+def staff_manager(db):
+    """A USER_MANAGER who is also is_staff (not superuser): the case the own-row clause exists for."""
+    u = User.objects.create_user(username="staffmgr", password=PW, is_staff=True)
+    u.groups.add(Group.objects.get_or_create(name="USER_MANAGER")[0])
+    return u
+
+
+@pytest.mark.django_db
+class TestStaffManagerOwnRow:
+    def test_sees_and_edits_own_row_but_not_other_privileged_accounts(self, staff_manager, superuser, staff, ordinary):
+        c = _client(staff_manager)
+        data = c.get(BASE).data
+        usernames = {u["username"] for u in (data["results"] if isinstance(data, dict) else data)}
+        assert usernames == {"staffmgr", "ordinary"}
+        assert c.get(f"{BASE}{staff_manager.id}/").status_code == 200
+        assert c.patch(f"{BASE}{staff_manager.id}/", {"first_name": "Sam"}, format="json").status_code == 200
+        assert User.objects.get(pk=staff_manager.pk).first_name == "Sam"
+        assert c.get(f"{BASE}{staff.id}/").status_code == 404
+        assert c.get(f"{BASE}{superuser.id}/").status_code == 404
+
+    def test_cannot_change_own_privilege_flags(self, staff_manager):
+        c = _client(staff_manager)
+        r = c.patch(f"{BASE}{staff_manager.id}/", {"is_superuser": True, "is_staff": False}, format="json")
+        assert r.status_code == 200
+        u = User.objects.get(pk=staff_manager.pk)
+        assert u.is_staff and not u.is_superuser
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("target", ["superuser", "staff"])
+class TestFiltersCannotRevealProtectedAccounts:
+    def _usernames(self, client, query):
+        data = client.get(f"{BASE}?{query}").data
+        return {u["username"] for u in (data["results"] if isinstance(data, dict) else data)}
+
+    def test_search_role_and_status_filters(self, manager, target, request):
+        victim = request.getfixturevalue(target)
+        victim.groups.add(Group.objects.get_or_create(name="USER_MANAGER")[0])
+        c = _client(manager)
+        assert victim.username not in self._usernames(c, f"search={victim.username}")
+        assert victim.username not in self._usernames(c, "search=" + (victim.email or victim.username))
+        assert victim.username not in self._usernames(c, "role=USER_MANAGER")
+        assert victim.username not in self._usernames(c, "is_active=true")
+        assert "um" in self._usernames(c, "role=USER_MANAGER")
+
+
+@pytest.mark.django_db
+class TestPut:
+    @pytest.mark.parametrize("target", ["superuser", "staff"])
+    def test_put_on_protected_account_is_404_and_changes_nothing(self, manager, target, request):
+        victim = request.getfixturevalue(target)
+        r = _client(manager).put(
+            f"{BASE}{victim.id}/", {"username": victim.username, "email": "evil@example.com", "is_active": False}, format="json")
+        assert r.status_code == 404
+        v = User.objects.get(pk=victim.pk)
+        assert v.is_active and v.email != "evil@example.com"
+
+    def test_put_on_ordinary_user_still_works(self, manager, ordinary):
+        r = _client(manager).put(
+            f"{BASE}{ordinary.id}/", {"username": "ordinary", "email": "o@example.com", "first_name": "Olive"}, format="json")
+        assert r.status_code == 200, r.data
+        assert User.objects.get(pk=ordinary.pk).first_name == "Olive"

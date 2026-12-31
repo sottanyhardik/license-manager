@@ -1,0 +1,205 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1360" height="896" viewBox="0 0 1360 896" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="sitemap-title sitemap-desc" id="d-01-enterprise-sitemap-root">
+<title id="sitemap-title">Enterprise application sitemap</title>
+<desc id="sitemap-desc">Every route in AppRoutes.tsx grouped by business area, with the role guard that protects it.</desc>
+<defs>
+      <style>@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Serif:ital@0;1&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap');
+      #d-01-enterprise-sitemap-root { --paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--font-sans:'Geist',system-ui,sans-serif;--font-serif:'Instrument Serif',serif;--font-mono:'Geist Mono',ui-monospace,monospace }
+      #d-01-enterprise-sitemap-root { font-family: var(--font-sans); color: var(--ink); }
+      #d-01-enterprise-sitemap-root .diagram-container { width:100%;overflow-x:auto }
+      #d-01-enterprise-sitemap-root .notes { margin-top:1.25rem;font-size:.8rem;line-height:1.5;color:var(--muted);padding-left:1.1rem;max-width:960px }
+      #d-01-enterprise-sitemap-root .notes li { margin-bottom:.25rem }
+      @media print {
+#d-01-enterprise-sitemap-root .diagram-container { overflow-x:visible }
+}</style>
+<marker id="d-01-enterprise-sitemap-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+<marker id="d-01-enterprise-sitemap-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+<marker id="d-01-enterprise-sitemap-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#f5f5f5"/>
+<rect x="24" y="12" width="256" height="796" rx="6" fill="#ecece8" stroke="#c9ccd4" stroke-width="1"/>
+<text x="36" y="30" font-family="Geist Mono, monospace" font-size="9" font-weight="500" letter-spacing="1.4" fill="#4f5d75">ENTRY AND AUTH</text>
+<rect x="288" y="12" width="256" height="528" rx="6" fill="#ecece8" stroke="#c9ccd4" stroke-width="1"/>
+<text x="300" y="30" font-family="Geist Mono, monospace" font-size="9" font-weight="500" letter-spacing="1.4" fill="#4f5d75">LICENCES</text>
+<rect x="552" y="12" width="256" height="528" rx="6" fill="#ecece8" stroke="#c9ccd4" stroke-width="1"/>
+<text x="564" y="30" font-family="Geist Mono, monospace" font-size="9" font-weight="500" letter-spacing="1.4" fill="#4f5d75">LEDGER AND DOCUMENTS</text>
+<rect x="816" y="12" width="256" height="712" rx="6" fill="#ecece8" stroke="#c9ccd4" stroke-width="1"/>
+<text x="828" y="30" font-family="Geist Mono, monospace" font-size="9" font-weight="500" letter-spacing="1.4" fill="#4f5d75">OPERATIONS</text>
+<rect x="1080" y="12" width="256" height="696" rx="6" fill="#ecece8" stroke="#c9ccd4" stroke-width="1"/>
+<text x="1092" y="30" font-family="Geist Mono, monospace" font-size="9" font-weight="500" letter-spacing="1.4" fill="#4f5d75">INSIGHT AND CONTROL</text>
+<rect x="40" y="44" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="44" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="52" y="66" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Login</text>
+<text x="52" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/login</text>
+<text x="52" y="96" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">public</text>
+<rect x="40" y="128" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="128" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="52" y="150" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Password reset</text>
+<text x="52" y="166" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/forgot-password</text>
+<text x="52" y="180" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">public</text>
+<rect x="40" y="228" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="228" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="52" y="250" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Unauthorized</text>
+<text x="52" y="266" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/401</text>
+<text x="52" y="280" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">public</text>
+<rect x="40" y="328" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="328" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="52" y="350" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Forbidden</text>
+<text x="52" y="366" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/403</text>
+<text x="52" y="380" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">public</text>
+<rect x="40" y="440" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="440" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="52" y="462" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Dashboard</text>
+<text x="52" y="478" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/dashboard</text>
+<text x="52" y="492" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">any signed-in user</text>
+<rect x="40" y="540" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="540" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="52" y="562" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Profile</text>
+<text x="52" y="578" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/profile</text>
+<text x="52" y="592" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">any signed-in user</text>
+<rect x="40" y="624" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="624" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="52" y="646" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">PDF viewer</text>
+<text x="52" y="662" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/pdf-viewer</text>
+<text x="52" y="676" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">any signed-in user</text>
+<rect x="40" y="724" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="724" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="52" y="746" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Not found</text>
+<text x="52" y="762" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">*</text>
+<text x="52" y="776" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">public</text>
+<rect x="304" y="44" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="304" y="44" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="316" y="66" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Licence list</text>
+<text x="316" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/licenses</text>
+<text x="316" y="96" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LICENSE_ROLES</text>
+<rect x="304" y="128" width="224" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="304" y="128" width="224" height="84" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="316" y="150" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Create / edit licence</text>
+<text x="316" y="166" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/licenses/create</text>
+<text x="316" y="180" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/licenses/:id/edit</text>
+<text x="316" y="194" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LICENSE_MANAGER</text>
+<rect x="304" y="228" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="304" y="228" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="316" y="250" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Licence overview</text>
+<text x="316" y="266" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/licenses/:id/overview</text>
+<text x="316" y="280" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LICENSE_OVERVIEW_ROLES</text>
+<rect x="304" y="328" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="304" y="328" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="316" y="350" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Planning workspace</text>
+<text x="316" y="366" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/planning</text>
+<text x="316" y="380" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LICENSE_MANAGER</text>
+<rect x="304" y="440" width="224" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="304" y="440" width="224" height="84" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="316" y="462" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Incentive licences</text>
+<text x="316" y="478" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/incentive-licenses</text>
+<text x="316" y="492" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">+ create, :id/edit</text>
+<text x="316" y="506" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">INCENTIVE_LICENSE_*</text>
+<rect x="568" y="44" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="568" y="44" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="580" y="66" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Ledger upload</text>
+<text x="580" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/ledger-upload</text>
+<text x="580" y="96" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LEDGER_UPLOAD_ROLES</text>
+<rect x="568" y="128" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="568" y="128" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="580" y="150" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Licence ledger</text>
+<text x="580" y="166" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/license-ledger/*</text>
+<text x="580" y="180" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LEDGER_ROLES</text>
+<rect x="568" y="228" width="224" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="568" y="228" width="224" height="84" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="580" y="250" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Download requests</text>
+<text x="580" y="266" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/license-ledger</text>
+<text x="580" y="280" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/download-requests</text>
+<text x="580" y="294" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LEDGER_ROLES</text>
+<rect x="568" y="328" width="224" height="96" rx="6" fill="#f5f5f5"/>
+<rect x="568" y="328" width="224" height="96" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="580" y="350" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Download request detail</text>
+<text x="580" y="366" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/license-ledger</text>
+<text x="580" y="380" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/download-requests</text>
+<text x="580" y="394" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/:requestId</text>
+<text x="580" y="408" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LEDGER_ROLES</text>
+<rect x="568" y="440" width="224" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="568" y="440" width="224" height="84" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="580" y="462" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Package readiness</text>
+<text x="580" y="478" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/license-ledger</text>
+<text x="580" y="492" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/package-readiness/:jobId</text>
+<text x="580" y="506" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LEDGER_MANAGE_ROLES</text>
+<rect x="832" y="44" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="832" y="44" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="844" y="66" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Allotments</text>
+<text x="844" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/allotments/*</text>
+<text x="844" y="96" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">ALLOTMENT_ROLES</text>
+<rect x="832" y="128" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="832" y="128" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="844" y="150" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Allocate</text>
+<text x="844" y="166" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/allotments/:id/allocate</text>
+<text x="844" y="180" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">ALLOTMENT_MANAGER</text>
+<rect x="832" y="228" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="832" y="228" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="844" y="250" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Bills of entry</text>
+<text x="844" y="266" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/bill-of-entries</text>
+<text x="844" y="280" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">BOE_ROLES</text>
+<rect x="832" y="328" width="224" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="832" y="328" width="224" height="84" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="844" y="350" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Create / edit BOE</text>
+<text x="844" y="366" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/bill-of-entries/create</text>
+<text x="844" y="380" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/bill-of-entries/:id/edit</text>
+<text x="844" y="394" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">BOE_MANAGER</text>
+<rect x="832" y="440" width="224" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="832" y="440" width="224" height="84" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="844" y="462" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Transfer letter</text>
+<text x="844" y="478" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/bill-of-entries/:id</text>
+<text x="844" y="492" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/generate-transfer-letter</text>
+<text x="844" y="506" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">BOE_DOCUMENT_ROLES</text>
+<rect x="832" y="540" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="832" y="540" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="844" y="562" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Trades</text>
+<text x="844" y="578" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/trades</text>
+<text x="844" y="592" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">TRADE_ROLES</text>
+<rect x="832" y="624" width="224" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="832" y="624" width="224" height="84" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="844" y="646" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Create / edit trade</text>
+<text x="844" y="662" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/trades/create</text>
+<text x="844" y="676" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/trades/:id/edit</text>
+<text x="844" y="690" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">TRADE_MANAGER</text>
+<rect x="1096" y="44" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="1096" y="44" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="1108" y="66" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Reconciliation panel</text>
+<text x="1108" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/reconciliation</text>
+<text x="1108" y="96" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">RECONCILIATION_WRITE_ROLES</text>
+<rect x="1096" y="128" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="1096" y="128" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="1108" y="150" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Reconciliation issues</text>
+<text x="1108" y="166" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/reconciliation-issues</text>
+<text x="1108" y="180" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">RECONCILIATION_READ_ROLES</text>
+<rect x="1096" y="228" width="224" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="1096" y="228" width="224" height="84" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="1108" y="250" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Reports hub + 11 reports</text>
+<text x="1108" y="266" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/reports</text>
+<text x="1108" y="280" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/reports/* (11 routes)</text>
+<text x="1108" y="294" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">REPORT_ROLES</text>
+<rect x="1096" y="328" width="224" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="1096" y="328" width="224" height="84" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="1108" y="350" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Masters</text>
+<text x="1108" y="366" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/masters/:entity</text>
+<text x="1108" y="380" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">+ create, :id/edit</text>
+<text x="1108" y="394" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">list: any; write: USER_MANAGER</text>
+<rect x="1096" y="440" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="1096" y="440" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="1108" y="462" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">User admin</text>
+<text x="1108" y="478" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/admin/users/*</text>
+<text x="1108" y="492" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">USER_MANAGER</text>
+<rect x="1096" y="540" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="1096" y="540" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="1108" y="562" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Activity log</text>
+<text x="1108" y="578" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/admin/activity-log</text>
+<text x="1108" y="592" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">USER_MANAGER</text>
+<rect x="1096" y="624" width="224" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="1096" y="624" width="224" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="1108" y="646" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Settings</text>
+<text x="1108" y="662" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/settings</text>
+<text x="1108" y="676" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">superuser only</text>
+<rect x="40" y="860" width="16" height="12" rx="2" fill="#fff" stroke="#2d3142"/>
+<text x="62" y="870" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Route and its guard</text>
+<rect x="200" y="860" width="16" height="12" rx="2" fill="#ecece8" stroke="#c9ccd4"/>
+<text x="222" y="870" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Business area</text>
+</svg>

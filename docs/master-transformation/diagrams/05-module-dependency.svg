@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1432" height="728" viewBox="0 0 1432 728" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="dependencies-title dependencies-desc" id="d-05-module-dependency-root">
+<title id="dependencies-title">Backend module dependency diagram</title>
+<desc id="dependencies-desc">Arc diagram of cross-app imports between backend Django apps, with import counts.</desc>
+<defs>
+      <style>@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Serif:ital@0;1&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap');
+      #d-05-module-dependency-root { --paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--font-sans:'Geist',system-ui,sans-serif;--font-serif:'Instrument Serif',serif;--font-mono:'Geist Mono',ui-monospace,monospace }
+      #d-05-module-dependency-root { font-family: var(--font-sans); color: var(--ink); }
+      #d-05-module-dependency-root .diagram-container { width:100%;overflow-x:auto }
+      #d-05-module-dependency-root .notes { margin-top:1.25rem;font-size:.8rem;line-height:1.5;color:var(--muted);padding-left:1.1rem;max-width:960px }
+      #d-05-module-dependency-root .notes li { margin-bottom:.25rem }
+      @media print {
+#d-05-module-dependency-root .diagram-container { overflow-x:visible }
+}</style>
+<marker id="d-05-module-dependency-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+<marker id="d-05-module-dependency-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+<marker id="d-05-module-dependency-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#f5f5f5"/>
+<path d="M493.3,348 A101.8,78 0 0 1 289.7,348" fill="none" stroke="#bf4520" stroke-width="4.71" marker-end="url(#d-05-module-dependency-arrow-accent)"/>
+<path d="M689.3,348 A188.4,122 0 0 1 312.6,348" fill="none" stroke="#4f5d75" stroke-width="2.67" marker-end="url(#d-05-module-dependency-arrow)"/>
+<path d="M493.3,300 A124.7,78 0 0 1 742.7,300" fill="none" stroke="#4f5d75" stroke-width="2.56" marker-end="url(#d-05-module-dependency-arrow)"/>
+<path d="M546.7,300 A280.7,166 0 0 1 1108.0,300" fill="none" stroke="#4f5d75" stroke-width="2.56" marker-end="url(#d-05-module-dependency-arrow)"/>
+<path d="M466.7,348 A156.0,122 0 0 1 154.7,348" fill="none" stroke="#4f5d75" stroke-width="2.53" marker-end="url(#d-05-module-dependency-arrow)"/>
+<path d="M520.0,300 A209.3,122 0 0 1 938.7,300" fill="none" stroke="#4f5d75" stroke-width="2.49" marker-end="url(#d-05-module-dependency-arrow)"/>
+<path d="M742.7,348 A111.3,78 0 0 1 520.0,348" fill="none" stroke="#4f5d75" stroke-width="2.41" marker-end="url(#d-05-module-dependency-arrow)"/>
+<path d="M284.0,300 A91.3,78 0 0 1 466.7,300" fill="none" stroke="#2e5aa8" stroke-width="2.41" marker-end="url(#d-05-module-dependency-arrow-link)"/>
+<path d="M885.3,348 A275.0,166 0 0 1 335.4,348" fill="none" stroke="#4f5d75" stroke-width="2.20" marker-end="url(#d-05-module-dependency-arrow)"/>
+<path d="M573.3,300 A365.3,210 0 0 1 1304.0,300" fill="none" stroke="#4f5d75" stroke-width="2.00" marker-end="url(#d-05-module-dependency-arrow)"/>
+<path d="M1277.3,348 A448.1,254 0 0 1 381.1,348" fill="none" stroke="#4f5d75" stroke-width="1.88" marker-end="url(#d-05-module-dependency-arrow)"/>
+<path d="M1108.0,348 A267.3,166 0 0 1 573.3,348" fill="none" stroke="#4f5d75" stroke-width="1.88" marker-end="url(#d-05-module-dependency-arrow)"/>
+<path d="M266.9,348 A82.8,78 0 0 1 101.3,348" fill="none" stroke="#4f5d75" stroke-width="1.82" marker-end="url(#d-05-module-dependency-arrow)"/>
+<path d="M1068.0,348 A354.9,210 0 0 1 358.3,348" fill="none" stroke="#4f5d75" stroke-width="1.82" marker-end="url(#d-05-module-dependency-arrow)"/>
+<path d="M938.7,348 A196.0,122 0 0 1 546.7,348" fill="none" stroke="#4f5d75" stroke-width="1.75" marker-end="url(#d-05-module-dependency-arrow)"/>
+<path d="M364.0,300 A260.7,166 0 0 1 885.3,300" fill="none" stroke="#2e5aa8" stroke-width="1.75" marker-end="url(#d-05-module-dependency-arrow-link)"/>
+<path d="M324.0,300 A182.7,122 0 0 1 689.3,300" fill="none" stroke="#2e5aa8" stroke-width="1.75" marker-end="url(#d-05-module-dependency-arrow-link)"/>
+<path d="M1330.7,348 A91.3,78 0 0 1 1148.0,348" fill="none" stroke="#4f5d75" stroke-width="1.75" marker-end="url(#d-05-module-dependency-arrow)"/>
+<rect x="377.5" y="418.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="391.5" y="430.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">124</text>
+<rect x="487.0" y="462.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="501.0" y="474.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">25</text>
+<rect x="604.0" y="214.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="618.0" y="226.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">22</text>
+<rect x="813.3" y="126.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="827.3" y="138.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">22</text>
+<rect x="296.7" y="462.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="310.7" y="474.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">21</text>
+<rect x="715.3" y="170.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="729.3" y="182.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">20</text>
+<rect x="617.3" y="418.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="631.3" y="430.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">18</text>
+<rect x="361.3" y="214.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="375.3" y="226.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">18</text>
+<rect x="596.4" y="506.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="610.4" y="518.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">13</text>
+<rect x="924.7" y="82.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="938.7" y="94.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">9</text>
+<rect x="815.2" y="594.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="829.2" y="606.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">7</text>
+<rect x="826.7" y="506.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="840.7" y="518.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">7</text>
+<rect x="170.1" y="418.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="184.1" y="430.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">6</text>
+<rect x="699.1" y="550.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="713.1" y="562.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">6</text>
+<rect x="728.7" y="462.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="742.7" y="474.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">5</text>
+<rect x="610.7" y="126.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="624.7" y="138.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">5</text>
+<rect x="492.7" y="170.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="506.7" y="182.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">5</text>
+<rect x="1225.3" y="418.0" width="28" height="16" rx="2" fill="#f5f5f5"/>
+<text x="1239.3" y="430.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="10" font-weight="500" fill="#2d3142">5</text>
+<rect x="48" y="300" width="160" height="48" rx="6" fill="#fff" stroke="#2d3142" stroke-width="1"/>
+<text x="128.0" y="321" text-anchor="middle" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">accounts</text>
+<text x="128.0" y="337" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9" fill="#4f5d75">models: 17 dependents</text>
+<rect x="244" y="300" width="160" height="48" rx="6" fill="#f6e3dc" stroke="#bf4520" stroke-width="1.5"/>
+<text x="324.0" y="321" text-anchor="middle" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">core</text>
+<text x="324.0" y="337" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9" fill="#4f5d75">models: 245 dependents</text>
+<rect x="440" y="300" width="160" height="48" rx="6" fill="#f6e3dc" stroke="#bf4520" stroke-width="1.5"/>
+<text x="520.0" y="321" text-anchor="middle" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">license</text>
+<text x="520.0" y="337" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9" fill="#4f5d75">models: 307 dependents</text>
+<rect x="636" y="300" width="160" height="48" rx="6" fill="#fff" stroke="#2d3142" stroke-width="1"/>
+<text x="716.0" y="321" text-anchor="middle" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">allotment</text>
+<text x="716.0" y="337" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9" fill="#4f5d75">models: 74 dependents</text>
+<rect x="832" y="300" width="160" height="48" rx="6" fill="#fff" stroke="#2d3142" stroke-width="1"/>
+<text x="912.0" y="321" text-anchor="middle" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">bill_of_entry</text>
+<text x="912.0" y="337" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9" fill="#4f5d75">models: 72 dependents</text>
+<rect x="1028" y="300" width="160" height="48" rx="6" fill="#fff" stroke="#2d3142" stroke-width="1"/>
+<text x="1108.0" y="321" text-anchor="middle" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">trade</text>
+<text x="1108.0" y="337" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9" fill="#4f5d75">models: 81 dependents</text>
+<rect x="1224" y="300" width="160" height="48" rx="6" fill="#fff" stroke="#2d3142" stroke-width="1"/>
+<text x="1304.0" y="321" text-anchor="middle" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">reconciliation</text>
+<text x="1304.0" y="337" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9" fill="#4f5d75">models: 26 dependents</text>
+<text x="48" y="702" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">ARCS ABOVE THE LINE: IMPORTS TOWARD THE RIGHT.  ARCS BELOW: IMPORTS TOWARD THE LEFT.  LABEL = NON-TEST FILE IMPORTS (SOURCE FILE COUNT).  WIDTH ~ COUNT.</text>
+<text x="48" y="718" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">ORANGE: license -> core (124).  BLUE: core imports upward into license, bill_of_entry, allotment (layering inversion).</text>
+</svg>

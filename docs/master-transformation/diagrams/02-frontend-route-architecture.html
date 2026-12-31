@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Frontend route architecture</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--font-sans:'Geist',system-ui,sans-serif;--font-serif:'Instrument Serif',serif;--font-mono:'Geist Mono',ui-monospace,monospace}
+body{font-family:var(--font-sans);background:var(--paper);color:var(--ink);padding:3rem 2rem}
+.frame{max-width:968px;width:100%;margin:0 auto}
+.diagram-container{width:100%;overflow-x:auto}
+.eyebrow{font-family:var(--font-mono);font-size:.66rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem}
+h1{font-family:var(--font-serif);font-size:clamp(1.5rem,2.4vw + .75rem,2rem);font-weight:400;letter-spacing:-.02em;line-height:1.15;margin-bottom:1.5rem}
+svg{width:100%;min-width:960px;display:block}
+.notes{margin-top:1.25rem;font-size:.8rem;line-height:1.5;color:var(--muted);padding-left:1.1rem;max-width:960px}
+.notes li{margin-bottom:.25rem}
+@media print{.diagram-container{overflow-x:visible}svg{min-width:0}}
+</style>
+</head>
+<body>
+<div class="frame">
+<p class="eyebrow">Frontend · License Manager</p>
+<h1>Frontend route architecture</h1>
+<div class="diagram-container">
+<svg viewBox="0 0 960 884" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="route-arch-title route-arch-desc">
+<title id="route-arch-title">Frontend route architecture</title>
+<desc id="route-arch-desc">How a URL becomes a guarded, lazily loaded page: providers, AppRoutes, ProtectedRoute, AdminLayout and the shared axios client.</desc>
+<defs>
+<marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+<marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+<marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#f5f5f5"/>
+<path d="M224.0,72.0 L272.0,72.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M456.0,78.0 L504.0,78.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M364.0,112.0 L364.0,192.0" fill="none" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4" marker-end="url(#arrow)"/>
+<path d="M565.3,112.0 L565.3,132.0 Q565.3,140.0 557.3,140.0 L140.0,140.0 Q132.0,140.0 132.0,148.0 L132.0,192.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M626.7,112.0 L626.7,156.0 Q626.7,164.0 618.7,164.0 L604.0,164.0 Q596.0,164.0 596.0,172.0 L596.0,192.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M456.0,226.0 L504.0,226.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M736.0,226.0 L688.0,226.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M596.0,260.0 L596.0,316.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M540.8,372.0 L540.8,416.0 Q540.8,424.0 532.8,424.0 L140.0,424.0 Q132.0,424.0 132.0,432.0 L132.0,500.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M577.6,372.0 L577.6,440.0 Q577.6,448.0 569.6,448.0 L372.0,448.0 Q364.0,448.0 364.0,456.0 L364.0,500.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M614.4,372.0 L614.4,464.0 Q614.4,472.0 606.4,472.0 L604.0,472.0 Q596.0,472.0 596.0,480.0 L596.0,500.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M651.2,372.0 L651.2,392.0 Q651.2,400.0 659.2,400.0 L820.0,400.0 Q828.0,400.0 828.0,408.0 L828.0,500.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M132.0,584.0 L132.0,604.0 Q132.0,612.0 140.0,612.0 L300.8,612.0 Q308.8,612.0 308.8,620.0 L308.8,712.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M364.0,568.0 L364.0,628.0 Q364.0,636.0 356.0,636.0 L353.6,636.0 Q345.6,636.0 345.6,644.0 L345.6,712.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M596.0,568.0 L596.0,652.0 Q596.0,660.0 588.0,660.0 L390.4,660.0 Q382.4,660.0 382.4,668.0 L382.4,712.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M828.0,568.0 L828.0,676.0 Q828.0,684.0 820.0,684.0 L427.2,684.0 Q419.2,684.0 419.2,692.0 L419.2,712.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M456.0,746.0 L504.0,746.0" fill="none" stroke="#2e5aa8" stroke-width="1.2" marker-end="url(#arrow-link)"/>
+<rect x="372.0" y="145.0" width="63.2" height="14" rx="2" fill="#f5f5f5"/>
+<text x="378.0" y="155.0" font-family="Geist Mono, monospace" font-size="8.5" letter-spacing="0.6" fill="#4f5d75">PROVIDES</text>
+<rect x="461.2" y="204.0" width="37.6" height="14" rx="2" fill="#f5f5f5"/>
+<text x="480.0" y="214.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="8.5" letter-spacing="0.6" fill="#4f5d75">USER</text>
+<rect x="40" y="44" width="184" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="44" width="184" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="52" y="66" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">main.tsx</text>
+<text x="52" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">QueryClientProvider</text>
+<rect x="272" y="44" width="184" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="272" y="44" width="184" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="284" y="66" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">App.tsx</text>
+<text x="284" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">Theme &gt; Auth &gt; Parsing</text>
+<text x="284" y="96" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">BrowserRouter, ErrBoundary</text>
+<rect x="504" y="44" width="184" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="504" y="44" width="184" height="68" rx="6" fill="#f6e3dc" stroke="#bf4520" stroke-width="1.5"/>
+<text x="516" y="66" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">AppRoutes.tsx</text>
+<text x="516" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">Suspense + Routes</text>
+<text x="516" y="96" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">lazy / lazyLoadWithRetry</text>
+<rect x="40" y="192" width="184" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="192" width="184" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="52" y="214" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Public routes</text>
+<text x="52" y="230" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/login /forgot-password</text>
+<text x="52" y="244" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/401 /403, * NotFound</text>
+<rect x="272" y="192" width="184" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="272" y="192" width="184" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="284" y="214" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">AuthContext</text>
+<text x="284" y="230" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">user, hasRole,</text>
+<text x="284" y="244" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">hasAnyRole (41 dependents)</text>
+<rect x="504" y="192" width="184" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="504" y="192" width="184" height="68" rx="6" fill="#f6e3dc" stroke="#bf4520" stroke-width="1.5"/>
+<text x="516" y="214" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">ProtectedRoute</text>
+<text x="516" y="230" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">no user -&gt; /login</text>
+<text x="516" y="244" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">no role -&gt; /403</text>
+<rect x="736" y="192" width="184" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="736" y="192" width="184" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="748" y="214" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">authorizationRoles.ts</text>
+<text x="748" y="230" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">role-code lists:</text>
+<text x="748" y="244" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LICENSE_ROLES, ...</text>
+<rect x="504" y="316" width="184" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="504" y="316" width="184" height="56" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="516" y="338" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">AdminLayout</text>
+<text x="516" y="354" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">shell wrapped per page</text>
+<rect x="40" y="500" width="184" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="500" width="184" height="84" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="52" y="522" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Licence pages</text>
+<text x="52" y="538" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">licenses, planning,</text>
+<text x="52" y="552" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">overview, incentive,</text>
+<text x="52" y="566" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">ledger pages</text>
+<rect x="272" y="500" width="184" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="272" y="500" width="184" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="284" y="522" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Operations pages</text>
+<text x="284" y="538" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">allotments, BOE, trades</text>
+<text x="284" y="552" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">(AllotmentsRoute)</text>
+<rect x="504" y="500" width="184" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="504" y="500" width="184" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="516" y="522" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Insight pages</text>
+<text x="516" y="538" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">dashboard, reconciliation,</text>
+<text x="516" y="552" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">reports (reportCatalog.ts)</text>
+<rect x="736" y="500" width="184" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="736" y="500" width="184" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="748" y="522" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Admin and masters</text>
+<text x="748" y="538" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">masters, admin/users,</text>
+<text x="748" y="552" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">activity-log, settings</text>
+<rect x="272" y="712" width="184" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="272" y="712" width="184" height="68" rx="6" fill="#e4e9f2" stroke="#4f5d75" stroke-width="1"/>
+<text x="284" y="734" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">api/axios.js</text>
+<text x="284" y="750" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">shared HTTP client</text>
+<text x="284" y="764" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">120 dependents</text>
+<rect x="504" y="712" width="184" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="504" y="712" width="184" height="56" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1"/>
+<text x="516" y="734" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#4f5d75">Django /api/</text>
+<text x="516" y="750" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">config/urls.py</text>
+<rect x="40" y="848" width="16" height="12" rx="2" fill="#fff" stroke="#2d3142"/>
+<text x="62" y="858" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Component</text>
+<rect x="140" y="848" width="16" height="12" rx="2" fill="#f6e3dc" stroke="#bf4520"/>
+<text x="162" y="858" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Focal</text>
+<rect x="216" y="848" width="16" height="12" rx="2" fill="#e4e9f2" stroke="#4f5d75"/>
+<text x="238" y="858" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Data store</text>
+<rect x="322" y="848" width="16" height="12" rx="2" fill="#f5f5f5" stroke="#4f5d75"/>
+<text x="344" y="858" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">External / other layer</text>
+<rect x="500" y="848" width="16" height="12" rx="2" fill="#fff" stroke="#4f5d75" stroke-dasharray="3,2"/>
+<text x="522" y="858" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Unverified</text>
+<line x1="606" y1="854" x2="622" y2="854" stroke="#4f5d75" stroke-width="1.2"/>
+<text x="628" y="858" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Relationship</text>
+<line x1="724" y1="854" x2="740" y2="854" stroke="#4f5d75" stroke-width="1.2" stroke-dasharray="5,4"/>
+<text x="746" y="858" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Optional / async</text>
+</svg>
+</div>
+<ul class="notes"><li>Source: frontend/src/main.tsx, App.tsx, routes/AppRoutes.tsx, routes/ProtectedRoute.tsx, routes/authorizationRoles.ts, routes/reportCatalog.ts (drives the reports hub; not drawn separately).</li><li>AdminLayout is applied inside each route element, not once as a parent route; the diagram draws it as the common shell.</li><li>AllotmentsRoute adds an inner check: /allotments/create and /allotments/:id/edit need ALLOTMENT_MANAGER before the list mounts.</li><li>routes/config.js (nav entries, flags such as protected:false) is not drawn: how the sidebar consumes it was not verified.</li></ul>
+</div>
+</body>
+</html>

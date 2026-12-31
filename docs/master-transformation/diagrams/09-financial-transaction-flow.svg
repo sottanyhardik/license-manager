@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1152" height="536" viewBox="0 0 1152 536" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="financial-flow-title financial-flow-desc" id="d-09-financial-transaction-flow-root">
+<title id="financial-flow-title">Financial transaction flow</title>
+<desc id="financial-flow-desc">A trade moves from entry through lines, counterpart, payments and documents to invoice-to-BOE allocation, the licence balance and profit reporting.</desc>
+<defs>
+      <style>@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Serif:ital@0;1&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap');
+      #d-09-financial-transaction-flow-root { --paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--font-sans:'Geist',system-ui,sans-serif;--font-serif:'Instrument Serif',serif;--font-mono:'Geist Mono',ui-monospace,monospace }
+      #d-09-financial-transaction-flow-root { font-family: var(--font-sans); color: var(--ink); }
+      #d-09-financial-transaction-flow-root .diagram-container { width:100%;overflow-x:auto }
+      #d-09-financial-transaction-flow-root .notes { margin-top:1.25rem;font-size:.8rem;line-height:1.5;color:var(--muted);padding-left:1.1rem;max-width:960px }
+      #d-09-financial-transaction-flow-root .notes li { margin-bottom:.25rem }
+      @media print {
+#d-09-financial-transaction-flow-root .diagram-container { overflow-x:visible }
+}</style>
+<marker id="d-09-financial-transaction-flow-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+<marker id="d-09-financial-transaction-flow-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+<marker id="d-09-financial-transaction-flow-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#f5f5f5"/>
+<path d="M272.0,72.0 L320.0,72.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-09-financial-transaction-flow-arrow)"/>
+<path d="M552.0,78.0 L600.0,78.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-09-financial-transaction-flow-arrow)"/>
+<path d="M832.0,78.0 L880.0,78.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-09-financial-transaction-flow-arrow)"/>
+<path d="M378.0,112.0 L378.0,180.0 Q378.0,188.0 370.0,188.0 L164.0,188.0 Q156.0,188.0 156.0,196.0 L156.0,240.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-09-financial-transaction-flow-arrow)"/>
+<path d="M436.0,112.0 L436.0,240.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-09-financial-transaction-flow-arrow)"/>
+<path d="M494.0,112.0 L494.0,156.0 Q494.0,164.0 502.0,164.0 L708.0,164.0 Q716.0,164.0 716.0,172.0 L716.0,240.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-09-financial-transaction-flow-arrow)"/>
+<path d="M716.0,112.0 L716.0,132.0 Q716.0,140.0 724.0,140.0 L988.0,140.0 Q996.0,140.0 996.0,148.0 L996.0,240.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-09-financial-transaction-flow-arrow)"/>
+<path d="M996.0,308.0 L996.0,364.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-09-financial-transaction-flow-arrow)"/>
+<path d="M880.0,398.0 L832.0,398.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-09-financial-transaction-flow-arrow)"/>
+<path d="M600.0,392.0 L552.0,392.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-09-financial-transaction-flow-arrow)"/>
+<rect x="40" y="44" width="232" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="44" width="232" height="56" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1"/>
+<text x="52" y="66" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#4f5d75">Trade form</text>
+<text x="52" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/trades/create (TRADE_MANAGER)</text>
+<rect x="320" y="44" width="232" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="320" y="44" width="232" height="68" rx="6" fill="#f6e3dc" stroke="#bf4520" stroke-width="1.5"/>
+<text x="332" y="66" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">LicenseTrade</text>
+<text x="332" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">direction: sale / purchase</text>
+<text x="332" y="96" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">trade_service.py</text>
+<rect x="600" y="44" width="232" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="600" y="44" width="232" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="612" y="66" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">LicenseTradeLine</text>
+<text x="612" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">mode: qty or CIF</text>
+<text x="612" y="96" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">sr_number -&gt; import item</text>
+<rect x="880" y="44" width="232" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="880" y="44" width="232" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="892" y="66" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Sale classification</text>
+<text x="892" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">SaleClassificationDecision</text>
+<text x="892" y="96" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">sale_classification_review</text>
+<rect x="40" y="240" width="232" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="240" width="232" height="68" rx="6" fill="#e4e9f2" stroke="#4f5d75" stroke-width="1"/>
+<text x="52" y="262" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Payments</text>
+<text x="52" y="278" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LicenseTradePayment</text>
+<text x="52" y="292" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/api/payments</text>
+<rect x="320" y="240" width="232" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="320" y="240" width="232" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="332" y="262" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Counterpart trade</text>
+<text x="332" y="278" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">copy_sale_to_purchase</text>
+<text x="332" y="292" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">linked_trade / counterpart</text>
+<rect x="600" y="240" width="232" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="600" y="240" width="232" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="612" y="262" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Invoice documents</text>
+<text x="612" y="278" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">bill_of_supply_pdf</text>
+<text x="612" y="292" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">purchase_invoice_pdf</text>
+<rect x="880" y="240" width="232" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="880" y="240" width="232" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="892" y="262" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Invoice-BOE allocation</text>
+<text x="892" y="278" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">InvoiceBOEAllocation</text>
+<text x="892" y="292" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">qty, CIF fc, CIF inr</text>
+<rect x="880" y="364" width="232" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="880" y="364" width="232" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="892" y="386" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Ledger / balance</text>
+<text x="892" y="402" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">balance_calculator</text>
+<text x="892" y="416" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">canonical_ledger_service</text>
+<rect x="600" y="364" width="232" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="600" y="364" width="232" height="56" rx="6" fill="#e4e9f2" stroke="#4f5d75" stroke-width="1"/>
+<text x="612" y="386" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">LicenseBalance</text>
+<text x="612" y="402" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">balance_cif</text>
+<rect x="320" y="364" width="232" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="320" y="364" width="232" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="332" y="386" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Purchase &amp; profit</text>
+<text x="332" y="402" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">purchase_profit_report.py</text>
+<text x="332" y="416" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/reports/license-purchase-profit</text>
+<rect x="40" y="500" width="16" height="12" rx="2" fill="#f6e3dc" stroke="#bf4520"/>
+<text x="62" y="510" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Source of truth</text>
+<rect x="176" y="500" width="16" height="12" rx="2" fill="#fff" stroke="#2d3142"/>
+<text x="198" y="510" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Step</text>
+<rect x="246" y="500" width="16" height="12" rx="2" fill="#e4e9f2" stroke="#4f5d75"/>
+<text x="268" y="510" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Store</text>
+<rect x="322" y="500" width="16" height="12" rx="2" fill="#f5f5f5" stroke="#4f5d75"/>
+<text x="344" y="510" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">UI</text>
+<line x1="380" y1="506" x2="396" y2="506" stroke="#4f5d75" stroke-width="1.2"/>
+<text x="402" y="510" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Flow</text>
+</svg>

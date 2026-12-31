@@ -1,0 +1,3 @@
+# Page inventory
+
+42 static routes crawled (see browser-qa-register.md). Parametrised, not yet visited: `/licenses/:id/{overview,edit,balance}`, `/allotments/:id/allocate`, `/bill-of-entries/:id/{edit,generate-transfer-letter}`, `/trades/:id/edit`, `/incentive-licenses/:id/edit`, `/masters/:entity/{create,:id/edit}`, `/license-ledger/download-requests/:requestId`, `/license-ledger/package-readiness/:jobId`, `/pdf-viewer`, `/401`, `/403`, `/forgot-password`. `/settings` redirects to `/admin/users`. No Superuser Command Centre route exists in the router (items in prompt section 11 such as feature flags/field registry have no page).

@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Planning and mapping decision flow</title>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{--paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--font-sans:'Geist',system-ui,sans-serif;--font-serif:'Instrument Serif',serif;--font-mono:'Geist Mono',ui-monospace,monospace}
+body{font-family:var(--font-sans);background:var(--paper);color:var(--ink);padding:3rem 2rem}
+.frame{max-width:1160px;width:100%;margin:0 auto}
+.diagram-container{width:100%;overflow-x:auto}
+.eyebrow{font-family:var(--font-mono);font-size:.66rem;font-weight:500;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-bottom:.5rem}
+h1{font-family:var(--font-serif);font-size:clamp(1.5rem,2.4vw + .75rem,2rem);font-weight:400;letter-spacing:-.02em;line-height:1.15;margin-bottom:1.5rem}
+svg{width:100%;min-width:1152px;display:block}
+.notes{margin-top:1.25rem;font-size:.8rem;line-height:1.5;color:var(--muted);padding-left:1.1rem;max-width:960px}
+.notes li{margin-bottom:.25rem}
+@media print{.diagram-container{overflow-x:visible}svg{min-width:0}}
+</style>
+</head>
+<body>
+<div class="frame">
+<p class="eyebrow">Decision flow · License Manager</p>
+<h1>Planning and mapping decision flow</h1>
+<div class="diagram-container">
+<svg viewBox="0 0 1152 760" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="planning-flow-title planning-flow-desc">
+<title id="planning-flow-title">Planning and mapping decision flow</title>
+<desc id="planning-flow-desc">How a mapping change triggers a replan, the HSN/SION verification and conflict gates, target resolution, SION planner choice and tolerances, ending at owner approval.</desc>
+<defs>
+<marker id="arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+<marker id="arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+<marker id="arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#f5f5f5"/>
+<path d="M272.0,78.0 L320.0,78.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M552.0,78.0 L600.0,78.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M832.0,88.0 L880.0,88.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M716.0,132.0 L716.0,188.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M832.0,232.0 L880.0,232.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M716.0,276.0 L716.0,332.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M832.0,376.0 L880.0,376.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M716.0,420.0 L716.0,476.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M600.0,510.0 L552.0,510.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M320.0,510.0 L272.0,510.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<path d="M156.0,532.0 L156.0,600.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#arrow)"/>
+<rect x="843.6" y="66.0" width="24.8" height="14" rx="2" fill="#f5f5f5"/>
+<text x="856.0" y="76.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="8.5" letter-spacing="0.6" fill="#4f5d75">NO</text>
+<rect x="724.0" y="153.0" width="31.2" height="14" rx="2" fill="#f5f5f5"/>
+<text x="730.0" y="163.0" font-family="Geist Mono, monospace" font-size="8.5" letter-spacing="0.6" fill="#4f5d75">YES</text>
+<rect x="840.4" y="210.0" width="31.2" height="14" rx="2" fill="#f5f5f5"/>
+<text x="856.0" y="220.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="8.5" letter-spacing="0.6" fill="#4f5d75">YES</text>
+<rect x="724.0" y="297.0" width="24.8" height="14" rx="2" fill="#f5f5f5"/>
+<text x="730.0" y="307.0" font-family="Geist Mono, monospace" font-size="8.5" letter-spacing="0.6" fill="#4f5d75">NO</text>
+<rect x="843.6" y="354.0" width="24.8" height="14" rx="2" fill="#f5f5f5"/>
+<text x="856.0" y="364.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="8.5" letter-spacing="0.6" fill="#4f5d75">NO</text>
+<rect x="724.0" y="441.0" width="31.2" height="14" rx="2" fill="#f5f5f5"/>
+<text x="730.0" y="451.0" font-family="Geist Mono, monospace" font-size="8.5" letter-spacing="0.6" fill="#4f5d75">YES</text>
+<rect x="40" y="44" width="232" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="44" width="232" height="68" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1"/>
+<text x="52" y="66" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#4f5d75">Mapping change</text>
+<text x="52" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">BOE or allotment target</text>
+<text x="52" y="96" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">mapping edited in UI</text>
+<rect x="320" y="44" width="232" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="320" y="44" width="232" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="332" y="66" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Replan request</text>
+<text x="332" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">replan_requests.py</text>
+<text x="332" y="96" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">idempotent, select_for_update</text>
+<polygon points="716.0,44 832,88.0 716.0,132 600,88.0" fill="#ffffff" stroke="#2d3142" stroke-width="1.4"/>
+<text x="716.0" y="88.0" text-anchor="middle" font-family="Geist, sans-serif" font-size="12.5" font-weight="600" fill="#2d3142">HSN / SION present?</text>
+<rect x="880" y="44" width="232" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="880" y="44" width="232" height="68" rx="6" fill="#ffffff" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="892" y="66" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Map, Not verified</text>
+<text x="892" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">no block; continues to</text>
+<text x="892" y="96" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">target check (unverified)</text>
+<text x="1104" y="57" text-anchor="end" font-family="Geist Mono, monospace" font-size="7.5" letter-spacing="1" fill="#bf4520">UNVERIFIED</text>
+<polygon points="716.0,188 832,232.0 716.0,276 600,232.0" fill="#ffffff" stroke="#2d3142" stroke-width="1.4"/>
+<text x="716.0" y="232.0" text-anchor="middle" font-family="Geist, sans-serif" font-size="12.5" font-weight="600" fill="#2d3142">Real conflict?</text>
+<rect x="880" y="188" width="232" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="880" y="188" width="232" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="892" y="210" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Block mapping</text>
+<text x="892" y="226" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">only real conflicts</text>
+<text x="892" y="240" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">block</text>
+<polygon points="716.0,332 832,376.0 716.0,420 600,376.0" fill="#ffffff" stroke="#2d3142" stroke-width="1.4"/>
+<text x="716.0" y="374.0" text-anchor="middle" font-family="Geist, sans-serif" font-size="12.5" font-weight="600" fill="#2d3142">Target unique?</text>
+<text x="716.0" y="390.0" text-anchor="middle" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">resolve_targets_for_source</text>
+<rect x="880" y="332" width="232" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="880" y="332" width="232" height="68" rx="6" fill="#ffffff" stroke="#4f5d75" stroke-width="1" stroke-dasharray="4,3"/>
+<text x="892" y="354" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Unmapped / ambiguous</text>
+<text x="892" y="370" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">label unverified</text>
+<text x="892" y="384" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">no qty or CIF change</text>
+<text x="1104" y="345" text-anchor="end" font-family="Geist Mono, monospace" font-size="7.5" letter-spacing="1" fill="#bf4520">UNVERIFIED</text>
+<rect x="600" y="476" width="232" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="600" y="476" width="232" height="68" rx="6" fill="#f6e3dc" stroke="#bf4520" stroke-width="1.5"/>
+<text x="612" y="498" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Planner by SION</text>
+<text x="612" y="514" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">E1 / E5 / E126 / E132</text>
+<text x="612" y="528" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">E126: no REBALANCE</text>
+<rect x="320" y="476" width="232" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="320" y="476" width="232" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="332" y="498" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Tolerances</text>
+<text x="332" y="514" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">200 / 500 / 100</text>
+<text x="332" y="528" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">CIF-short keeps qty</text>
+<rect x="40" y="476" width="232" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="476" width="232" height="56" rx="6" fill="#e4e9f2" stroke="#4f5d75" stroke-width="1"/>
+<text x="52" y="498" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">Proposed plan lines</text>
+<text x="52" y="514" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LicenseItemPlan</text>
+<rect x="40" y="600" width="232" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="600" width="232" height="56" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1"/>
+<text x="52" y="622" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#4f5d75">Owner applies plan</text>
+<text x="52" y="638" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">in UI; no agent DB writes</text>
+<rect x="40" y="724" width="16" height="12" rx="2" fill="#f6e3dc" stroke="#bf4520"/>
+<text x="62" y="734" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Planner</text>
+<rect x="128" y="724" width="16" height="12" rx="2" fill="#fff" stroke="#2d3142"/>
+<text x="150" y="734" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Step</text>
+<rect x="198" y="724" width="16" height="12" rx="2" fill="#e4e9f2" stroke="#4f5d75"/>
+<text x="220" y="734" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Result</text>
+<rect x="280" y="724" width="16" height="12" rx="2" fill="#f5f5f5" stroke="#4f5d75"/>
+<text x="302" y="734" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Human / external</text>
+<rect x="422" y="724" width="16" height="12" rx="2" fill="#fff" stroke="#4f5d75" stroke-dasharray="3,2"/>
+<text x="444" y="734" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Unverified</text>
+<line x1="528" y1="730" x2="544" y2="730" stroke="#4f5d75" stroke-width="1.2"/>
+<text x="550" y="734" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Flow</text>
+</svg>
+</div>
+<ul class="notes"><li>Sources: docs/master-transformation/planning-mapping-audit.md, license/services/replan_requests.py, planning_actual_target_mapping.py, plan_lifecycle.py, e1/e5/e126/e132 planners, planning_tolerances.py; owner decisions recorded in project memory (E126 no REBALANCE, CIF-short keeps qty, HSN/SION Not-verified policy, both mappings auto-replan, owner applies via UI).</li><li>UNVERIFIED: the exact ambiguous label (audit says UNMAPPED_AMBIGUOUS; plan_lifecycle.py defines RESOLVED / UNRESOLVED / AMBIGUOUS) and whether Not-verified mappings re-enter the target check.</li><li>The audit flags that apply_deterministic_target_mapping and validate_explicit_target have no direct tests (P1 gap); the flow is therefore code-intent, not test-proven.</li></ul>
+</div>
+</body>
+</html>

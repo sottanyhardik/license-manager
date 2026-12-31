@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg width="1588" height="992" viewBox="0 0 1588 992" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="backend-api-title backend-api-desc" id="d-03-backend-api-architecture-root">
+<title id="backend-api-title">Backend API architecture</title>
+<desc id="backend-api-desc">Django project URL root, six app routers plus core, their viewsets, services and models, sharing core models.</desc>
+<defs>
+      <style>@import url('https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=Geist:wght@400;500;600&amp;family=Geist+Mono:wght@400;500;600&amp;family=Noto+Serif:ital@0;1&amp;family=Noto+Sans+KR:wght@400;500;600&amp;family=Noto+Serif+KR:wght@400&amp;family=Noto+Sans+TC:wght@400;500;600&amp;family=Noto+Serif+TC:wght@400&amp;display=swap');
+      #d-03-backend-api-architecture-root { --paper:#f5f5f5;--ink:#2d3142;--muted:#4f5d75;--font-sans:'Geist',system-ui,sans-serif;--font-serif:'Instrument Serif',serif;--font-mono:'Geist Mono',ui-monospace,monospace }
+      #d-03-backend-api-architecture-root { font-family: var(--font-sans); color: var(--ink); }
+      #d-03-backend-api-architecture-root .diagram-container { width:100%;overflow-x:auto }
+      #d-03-backend-api-architecture-root .notes { margin-top:1.25rem;font-size:.8rem;line-height:1.5;color:var(--muted);padding-left:1.1rem;max-width:960px }
+      #d-03-backend-api-architecture-root .notes li { margin-bottom:.25rem }
+      @media print {
+#d-03-backend-api-architecture-root .diagram-container { overflow-x:visible }
+}</style>
+<marker id="d-03-backend-api-architecture-arrow" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#4f5d75"/></marker>
+<marker id="d-03-backend-api-architecture-arrow-accent" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#bf4520"/></marker>
+<marker id="d-03-backend-api-architecture-arrow-link" markerWidth="8" markerHeight="6" refX="7" refY="3" orient="auto"><polygon points="0 0, 8 3, 0 6" fill="#2e5aa8"/></marker>
+</defs>
+<rect width="100%" height="100%" fill="#f5f5f5"/>
+<path d="M134.0,100.0 L134.0,284.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M134.0,368.0 L134.0,420.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M134.0,488.0 L134.0,572.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M354.0,100.0 L354.0,284.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M354.0,380.0 L354.0,420.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M354.0,532.0 L354.0,572.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M574.0,100.0 L574.0,284.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M574.0,368.0 L574.0,420.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M574.0,488.0 L574.0,572.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M794.0,100.0 L794.0,284.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M794.0,368.0 L794.0,420.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M794.0,488.0 L794.0,572.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M1014.0,100.0 L1014.0,284.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M1014.0,368.0 L1014.0,420.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M1014.0,504.0 L1014.0,572.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M1234.0,100.0 L1234.0,284.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M1234.0,352.0 L1234.0,420.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M1234.0,516.0 L1234.0,572.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M1454.0,100.0 L1454.0,284.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M1454.0,368.0 L1454.0,420.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M1454.0,504.0 L1454.0,572.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M134.0,640.0 L134.0,852.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M354.0,668.0 L354.0,852.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M574.0,640.0 L574.0,852.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M794.0,640.0 L794.0,852.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M1014.0,656.0 L1014.0,852.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M1234.0,640.0 L1234.0,852.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<path d="M1454.0,656.0 L1454.0,852.0" fill="none" stroke="#4f5d75" stroke-width="1.2" marker-end="url(#d-03-backend-api-architecture-arrow)"/>
+<rect x="40" y="44" width="1508" height="56" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="44" width="1508" height="56" rx="6" fill="#f6e3dc" stroke="#bf4520" stroke-width="1.5"/>
+<text x="52" y="66" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">config/urls.py</text>
+<text x="52" y="82" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/api/auth, /api/ (5 app routers + tasks), /api/masters, /api/sync, /api/media, /api/schema, /api/health</text>
+<rect x="40" y="284" width="188" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="284" width="188" height="84" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="52" y="306" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">accounts API</text>
+<text x="52" y="322" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/api/auth/</text>
+<text x="52" y="336" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">UserManagementViewSet</text>
+<text x="52" y="350" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">Login/Logout/Me views</text>
+<rect x="40" y="420" width="188" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="420" width="188" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="52" y="442" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">services</text>
+<text x="52" y="458" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">permissions.py (RBAC)</text>
+<text x="52" y="472" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">services.py</text>
+<rect x="40" y="572" width="188" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="572" width="188" height="68" rx="6" fill="#e4e9f2" stroke="#4f5d75" stroke-width="1"/>
+<text x="52" y="594" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">models</text>
+<text x="52" y="610" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">User</text>
+<text x="52" y="624" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">RevokedAccessToken</text>
+<rect x="260" y="284" width="188" height="96" rx="6" fill="#f5f5f5"/>
+<rect x="260" y="284" width="188" height="96" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="272" y="306" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">license API</text>
+<text x="272" y="322" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/api/ licenses, plans,</text>
+<text x="272" y="336" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">license-ledger, item-pivot,</text>
+<text x="272" y="350" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">item-report, reports/*,</text>
+<text x="272" y="364" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">upload-ledger, dashboard</text>
+<rect x="260" y="420" width="188" height="112" rx="6" fill="#f5f5f5"/>
+<rect x="260" y="420" width="188" height="112" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="272" y="442" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">services</text>
+<text x="272" y="458" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">balance_calculator</text>
+<text x="272" y="472" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">canonical_ledger_service</text>
+<text x="272" y="486" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">sion_planning_execution</text>
+<text x="272" y="500" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">sion_rule_engine</text>
+<text x="272" y="514" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">item_pivot_service</text>
+<rect x="260" y="572" width="188" height="96" rx="6" fill="#f5f5f5"/>
+<rect x="260" y="572" width="188" height="96" rx="6" fill="#e4e9f2" stroke="#4f5d75" stroke-width="1"/>
+<text x="272" y="594" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">models</text>
+<text x="272" y="610" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LicenseDetailsModel</text>
+<text x="272" y="624" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LicenseImportItemsModel</text>
+<text x="272" y="638" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LicenseItemPlan</text>
+<text x="272" y="652" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LicenseReplanRequest</text>
+<rect x="480" y="284" width="188" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="480" y="284" width="188" height="84" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="492" y="306" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">allotment API</text>
+<text x="492" y="322" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/api/allotments,</text>
+<text x="492" y="336" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">allotment-actions</text>
+<text x="492" y="350" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">AllotmentViewSet</text>
+<rect x="480" y="420" width="188" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="480" y="420" width="188" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="492" y="442" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">services</text>
+<text x="492" y="458" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">allocation_service</text>
+<text x="492" y="472" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">allocation_availability</text>
+<rect x="480" y="572" width="188" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="480" y="572" width="188" height="68" rx="6" fill="#e4e9f2" stroke="#4f5d75" stroke-width="1"/>
+<text x="492" y="594" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">models</text>
+<text x="492" y="610" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">AllotmentModel</text>
+<text x="492" y="624" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">AllotmentItems</text>
+<rect x="700" y="284" width="188" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="700" y="284" width="188" height="84" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="712" y="306" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">bill_of_entry API</text>
+<text x="712" y="322" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/api/bill-of-entries,</text>
+<text x="712" y="336" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">bill-of-entries/parse-pdf</text>
+<text x="712" y="350" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">BillOfEntryViewSet</text>
+<rect x="700" y="420" width="188" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="700" y="420" width="188" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="712" y="442" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">services</text>
+<text x="712" y="458" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">boe_service (hide, merge)</text>
+<text x="712" y="472" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">parsers/boe_pdf.py</text>
+<rect x="700" y="572" width="188" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="700" y="572" width="188" height="68" rx="6" fill="#e4e9f2" stroke="#4f5d75" stroke-width="1"/>
+<text x="712" y="594" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">models</text>
+<text x="712" y="610" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">BillOfEntryModel</text>
+<text x="712" y="624" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">RowDetails</text>
+<rect x="920" y="284" width="188" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="920" y="284" width="188" height="84" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="932" y="306" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">trade API</text>
+<text x="932" y="322" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/api/trades, lines, pay</text>
+<text x="932" y="336" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">invoice-documents/view/</text>
+<text x="932" y="350" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LicenseTradeViewSet</text>
+<rect x="920" y="420" width="188" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="920" y="420" width="188" height="84" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="932" y="442" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">services</text>
+<text x="932" y="458" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">trade_service</text>
+<text x="932" y="472" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">invoice_document_service</text>
+<text x="932" y="486" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">sale_classification_review</text>
+<rect x="920" y="572" width="188" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="920" y="572" width="188" height="84" rx="6" fill="#e4e9f2" stroke="#4f5d75" stroke-width="1"/>
+<text x="932" y="594" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">models</text>
+<text x="932" y="610" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LicenseTrade</text>
+<text x="932" y="624" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LicenseTradeLine</text>
+<text x="932" y="638" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">LicenseTradePayment</text>
+<rect x="1140" y="284" width="188" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="1140" y="284" width="188" height="68" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="1152" y="306" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">reconciliation API</text>
+<text x="1152" y="322" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/api/reconciliation</text>
+<text x="1152" y="336" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">ReconciliationViewSet</text>
+<rect x="1140" y="420" width="188" height="96" rx="6" fill="#f5f5f5"/>
+<rect x="1140" y="420" width="188" height="96" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="1152" y="442" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">services</text>
+<text x="1152" y="458" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">allocation_service</text>
+<text x="1152" y="472" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">queries (detectors)</text>
+<text x="1152" y="486" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">boe_link_reconciler</text>
+<text x="1152" y="500" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">warning_service</text>
+<rect x="1140" y="572" width="188" height="68" rx="6" fill="#f5f5f5"/>
+<rect x="1140" y="572" width="188" height="68" rx="6" fill="#e4e9f2" stroke="#4f5d75" stroke-width="1"/>
+<text x="1152" y="594" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">models</text>
+<text x="1152" y="610" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">InvoiceBOEAllocation</text>
+<text x="1152" y="624" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">BOEAllotmentAllocation</text>
+<rect x="1360" y="284" width="188" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="1360" y="284" width="188" height="84" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="1372" y="306" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">core API</text>
+<text x="1372" y="322" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/api/masters/* (15 routes)</text>
+<text x="1372" y="336" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">/api/sync/*, /api/media/*</text>
+<text x="1372" y="350" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">ActivityLogViewSet</text>
+<rect x="1360" y="420" width="188" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="1360" y="420" width="188" height="84" rx="6" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
+<text x="1372" y="442" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">services</text>
+<text x="1372" y="458" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">sync/service.py</text>
+<text x="1372" y="472" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">cache_signals.py</text>
+<text x="1372" y="486" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">exporters/ (excel, pdf)</text>
+<rect x="1360" y="572" width="188" height="84" rx="6" fill="#f5f5f5"/>
+<rect x="1360" y="572" width="188" height="84" rx="6" fill="#e4e9f2" stroke="#4f5d75" stroke-width="1"/>
+<text x="1372" y="594" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#2d3142">models</text>
+<text x="1372" y="610" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">CompanyModel, ItemNameModel</text>
+<text x="1372" y="624" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">SION + HS masters</text>
+<text x="1372" y="638" font-family="Geist Mono, monospace" font-size="10" fill="#4f5d75">ActivityLog</text>
+<rect x="40" y="852" width="1508" height="36" rx="6" fill="#f5f5f5"/>
+<rect x="40" y="852" width="1508" height="36" rx="6" fill="#f5f5f5" stroke="#4f5d75" stroke-width="1"/>
+<text x="52" y="874" font-family="Geist, sans-serif" font-size="13" font-weight="600" fill="#4f5d75">core/models.py (245 dependents), core/constants.py (94), core/utils/decimal_utils.py (24)</text>
+<rect x="40" y="956" width="16" height="12" rx="2" fill="#f6e3dc" stroke="#bf4520"/>
+<text x="62" y="966" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">URL root</text>
+<rect x="134" y="956" width="16" height="12" rx="2" fill="#fff" stroke="#2d3142"/>
+<text x="156" y="966" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Viewset / service</text>
+<rect x="282" y="956" width="16" height="12" rx="2" fill="#e4e9f2" stroke="#4f5d75"/>
+<text x="304" y="966" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Models</text>
+<rect x="364" y="956" width="16" height="12" rx="2" fill="#f5f5f5" stroke="#4f5d75"/>
+<text x="386" y="966" font-family="Geist Mono, monospace" font-size="9.5" fill="#4f5d75">Shared base</text>
+</svg>

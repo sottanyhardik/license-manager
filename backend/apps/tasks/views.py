@@ -52,7 +52,10 @@ class TaskViewSet(viewsets.ModelViewSet):
         # Default assignee = creator when not specified, so the "by" line always renders
         user = self.request.user
         assigned_to = serializer.validated_data.get("assigned_to") or user
+        # created_by must be explicit: AuditModel's thread-local fill-in is never wired up (DEF-007),
+        # and the queryset scoping and delete permission both depend on it.
         serializer.save(
+            created_by=user,
             assigned_to=assigned_to,
             assigned_on=timezone.now(),
         )

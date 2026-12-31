@@ -162,6 +162,25 @@ def _item_summary_rows_from_projection(rows):
     return named
 
 
+def _item_summary_rows_summed_over_groups(groups):
+    """All-notification rows and distinct-licence Total CIF as the sum of each notification's Item Summary (matches the screen)."""
+    merged, total_cif = {}, 0.0
+    for group in groups:
+        total_cif += sum(float(lic.get("total_cif") or 0) for lic in group.get("licenses", []) if lic.get("items"))
+        for row in _item_summary_rows_from_matrix(group):
+            acc = merged.setdefault((row["item_name"], row["sion"]), {**row, "hsn_codes": [], **{f: 0 for f in _SUMMED_FIELDS}})
+            for f in _SUMMED_FIELDS:
+                acc[f] = float(acc[f] or 0) + float(row[f] or 0)
+            acc["hsn_codes"] = list(dict.fromkeys([*acc["hsn_codes"], *row["hsn_codes"]]))
+    rows = list(merged.values())
+    for row in rows:
+        row["unit_price"] = _summary_unit_price(row["planned_cif"], row["balance_qty"])
+    return rows, total_cif
+
+
+_SUMMED_FIELDS = ("license_count", "total_cif", "total_qty", "allotted_qty", "allotted_cif", "boe_used_qty", "boe_used_cif", "balance_qty", "planned_qty", "planned_cif")
+
+
 def _item_summary_subtotal(rows, total_cif=None):
     """SUBTOTAL of the Item Summary rows. Total CIF is passed in (distinct licences) so shared licences count once."""
     subtotal = {
@@ -1987,8 +2006,11 @@ class ItemPivotReportView(APIView):
                 # existing per-notification matrix sheets for consumers that
                 # discover those sheets by name.
                 summary_sheet = workbook.create_sheet(title="TOTAL_Summary")
-                summary_rows = _item_summary_rows_from_projection(report_data.get("grand_total", {}).get("item_summary", []))
-                _write_item_summary_table(summary_sheet, 1, TOTAL_SUMMARY_TITLE, summary_rows, _item_summary_subtotal(summary_rows, (report_data.get("grand_total", {}).get("item_summary_totals") or {}).get("total_cif")), headerFont, headerFill)
+                summary_rows, summary_cif = _item_summary_rows_summed_over_groups(report_data.get("groups", []))
+                if not summary_rows:  # no matrix rows to sum: fall back to the backend projection
+                    summary_rows = _item_summary_rows_from_projection(report_data.get("grand_total", {}).get("item_summary", []))
+                    summary_cif = (report_data.get("grand_total", {}).get("item_summary_totals") or {}).get("total_cif")
+                _write_item_summary_table(summary_sheet, 1, TOTAL_SUMMARY_TITLE, summary_rows, _item_summary_subtotal(summary_rows, summary_cif), headerFont, headerFill)
                 _fit_sheet_columns(summary_sheet)
                 workbook.save(temp_file.name)
                 def canonical_stream():

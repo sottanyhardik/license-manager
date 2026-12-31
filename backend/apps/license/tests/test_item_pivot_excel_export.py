@@ -265,9 +265,11 @@ def test_item_pivot_excel_total_summary_matches_grand_total_projection(superuser
     assert len(body) == len(report["grand_total"]["item_summary"]) + 1
     subtotal_row = body[-1]
     assert subtotal_row[0] == "SUBTOTAL"
-    totals = report["grand_total"]["item_summary_totals"]
+    # The total is the sum of each notification's Item Summary, exactly as on screen.
+    from apps.license.views.item_pivot_report import _item_summary_rows_summed_over_groups
+    rows, _ = _item_summary_rows_summed_over_groups(report["groups"])
     for index, field in ((5, "total_qty"), (6, "allotted_qty"), (7, "allotted_cif"), (8, "boe_used_qty"), (9, "boe_used_cif"), (10, "balance_qty"), (12, "planned_cif")):
-        _assert_excel_value_matches_json(subtotal_row[index], _blank_if_zero(totals[field]))
+        _assert_excel_value_matches_json(subtotal_row[index], _blank_if_zero(sum(float(r[field] or 0) for r in rows)))
 
 
 @pytest.mark.django_db

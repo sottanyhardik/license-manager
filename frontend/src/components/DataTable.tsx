@@ -84,6 +84,19 @@ export default function DataTable({
     onInlineUpdate = undefined,
     customCellRender = {},
     getRowStyle = null,
+    label = "Data table",
+    maxHeight = undefined,
+    error = undefined,
+    emptyMessage = "Try adjusting your search or filter criteria",
+}: {
+    [key: string]: any;
+    /** Accessible name of the table region. */
+    label?: string;
+    /** Bounded scroll height (e.g. "70vh") so the sticky header engages. */
+    maxHeight?: string;
+    /** When set, replaces the table with an alert message. */
+    error?: string;
+    emptyMessage?: string;
 }) {
     const [editingCell, setEditingCell] = useState(null);
     const [editValue, setEditValue] = useState("");
@@ -184,6 +197,10 @@ export default function DataTable({
         }
     };
 
+    if (error) {
+        return <div role="alert" className="px-6 py-10 text-center text-sm text-destructive">{error}</div>;
+    }
+
     if (loading) {
         return <TableSkeleton colCount={Math.max(columns.length, 3)} rowCount={7} />;
     }
@@ -195,13 +212,13 @@ export default function DataTable({
                     <Inbox className="size-5 text-muted-foreground/50" aria-hidden="true" />
                 </span>
                 <p className="text-sm font-semibold text-foreground">No records found</p>
-                <p className="mt-1 text-xs text-muted-foreground">Try adjusting your search or filter criteria</p>
+                <p className="mt-1 text-xs text-muted-foreground">{emptyMessage}</p>
             </div>
         );
     }
 
     return (
-        <Table label="Data table" containerClassName={RESPONSIVE_CARDS}>
+        <Table label={label} maxHeight={maxHeight} containerClassName={RESPONSIVE_CARDS}>
                 <TableHeader>
                     <TableRow>
                         {columns.map(col => (

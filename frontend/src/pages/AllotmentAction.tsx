@@ -748,7 +748,7 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
                 <div className="p-3">
 
                     {allocationInitialization?.plan_status === "AMBIGUOUS_ACTIVE_PLAN" && (
-                        <div className="mb-3 flex items-start gap-2 rounded-lg border border-amber-400/40 bg-amber-50 px-3.5 py-2.5 text-sm text-amber-900" role="alert">
+                        <div className="mb-3 flex items-start gap-2 rounded-lg border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm text-warning" role="alert">
                             <TriangleAlert className="size-4" aria-hidden="true" />
                             <div>{allocationInitialization.message || allocationInitialization.plan_message}</div>
                         </div>

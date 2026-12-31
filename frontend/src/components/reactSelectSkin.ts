@@ -4,7 +4,7 @@ import type { CSSObjectWithLabel, StylesConfig, Theme } from "react-select";
 // so light/dark follow the active theme. Per-instance sizing goes through skin({...}).
 export const selectTheme = (t: Theme): Theme => ({
     ...t,
-    borderRadius: 6,
+    borderRadius: 8,
     spacing: { ...t.spacing, controlHeight: 36 },
     colors: {
         ...t.colors,

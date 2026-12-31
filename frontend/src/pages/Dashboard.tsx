@@ -349,7 +349,7 @@ export default function Dashboard() {
             {/* ── Error State ─────────────────────────────────────────── */}
             {error && (
                 <div
-                    className="flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-900/30 dark:bg-red-950/30 dark:text-red-200"
+                    className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
                     role="alert"
                 >
                     <AlertTriangle className="size-4 shrink-0" />
@@ -380,7 +380,7 @@ export default function Dashboard() {
                     <div className="space-y-1">
                         <h2
                             id="urgent-alerts-title"
-                            className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                            className="text-xs font-semibold text-muted-foreground"
                         >
                             Urgent alerts
                         </h2>
@@ -453,7 +453,7 @@ export default function Dashboard() {
                 <div className="space-y-1">
                     <h2
                         id="snapshot-title"
-                        className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400"
+                        className="text-xs font-semibold text-muted-foreground"
                     >
                         Snapshot
                     </h2>
@@ -526,7 +526,7 @@ export default function Dashboard() {
                 ════════════════════════════════════════════════════════ */}
             {canSeeLicenses && c969Review.error && (
                 <div
-                    className="flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-900 dark:border-red-900/30 dark:bg-red-950/30 dark:text-red-200"
+                    className="flex flex-wrap items-center gap-3 rounded-lg border border-destructive/30 bg-destructive/10 px-4 py-3 text-sm text-destructive"
                     role="alert"
                 >
                     <AlertTriangle className="size-4 shrink-0" />
@@ -537,15 +537,15 @@ export default function Dashboard() {
             )}
 
             {canSeeLicenses && c969Review.count > 0 && (
-                <Card className="overflow-hidden border-amber-300 dark:border-amber-800">
-                    <CardHeader className="border-b border-amber-200 bg-amber-50 pb-3 dark:border-amber-900 dark:bg-amber-950/40">
+                <Card className="overflow-hidden border-warning/40">
+                    <CardHeader className="border-b border-warning/30 bg-warning/10 pb-3">
                         <div className="flex items-start gap-3">
-                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
                             <div>
-                                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                                <h3 className="text-sm font-semibold text-foreground">
                                     C969 saved items to review ({c969Review.count})
                                 </h3>
-                                <p className="text-xs text-slate-600 dark:text-slate-400">
+                                <p className="text-xs text-muted-foreground">
                                     Nothing has been changed — please review. Each line below has a saved item that differs from the item its product name selects.
                                 </p>
                             </div>
@@ -565,24 +565,24 @@ export default function Dashboard() {
                                 {c969Review.rows.map((row) => (
                                     <TableRow
                                         key={row.import_item_id}
-                                        className="border-t border-slate-200 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900/50"
+                                        className="border-t border-border hover:bg-muted/50"
                                     >
                                         <TableCell className="text-sm font-medium">
                                             <Link
                                                 to={`/licenses/${row.licence_id}/edit`}
-                                                className="text-blue-600 hover:underline dark:text-blue-400"
+                                                className="text-primary hover:underline"
                                                 title="Open this licence to correct the saved item"
                                             >
                                                 {row.licence_number}
                                             </Link>
                                         </TableCell>
-                                        <TableCell className="text-xs text-slate-900 dark:text-slate-100">
+                                        <TableCell className="text-xs text-foreground">
                                             {row.description || "—"}
                                         </TableCell>
-                                        <TableCell className="text-xs text-slate-900 dark:text-slate-100">
+                                        <TableCell className="text-xs text-foreground">
                                             {row.saved_items.join(", ") || "—"}
                                         </TableCell>
-                                        <TableCell className="text-xs font-medium text-slate-900 dark:text-slate-100">
+                                        <TableCell className="text-xs font-medium text-foreground">
                                             {row.expected_item}
                                         </TableCell>
                                     </TableRow>
@@ -590,7 +590,7 @@ export default function Dashboard() {
                             </TableBody>
                         </Table>
                         {c969Review.count > c969Review.rows.length && (
-                            <p className="px-4 py-2.5 text-xs text-slate-500 dark:text-slate-400">
+                            <p className="px-4 py-2.5 text-xs text-muted-foreground">
                                 Showing {c969Review.rows.length} of {c969Review.count}.
                             </p>
                         )}
@@ -602,14 +602,14 @@ export default function Dashboard() {
                 PHASE 2: EXPIRING SOON TABLE (Full width, scannable)
                 ════════════════════════════════════════════════════════ */}
             {canSeeLicenses && expiringLicenses.length > 0 && (
-                <Card className="overflow-hidden border-slate-200 dark:border-slate-800">
-                    <CardHeader className="border-b border-slate-200 pb-3 dark:border-slate-800">
+                <Card className="overflow-hidden border-border">
+                    <CardHeader className="border-b border-border pb-3">
                         <div className="flex items-center justify-between gap-3">
                             <div>
-                                <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                                <h3 className="text-sm font-semibold text-foreground">
                                     Expiring soon
                                 </h3>
-                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                <p className="text-xs text-muted-foreground">
                                     Next {EXPIRY_WINDOW_DAYS} days (
                                     {expiringLicenses.length} records)
                                 </p>
@@ -649,25 +649,25 @@ export default function Dashboard() {
                                     return (
                                         <TableRow
                                             key={lic.license_number}
-                                            className="border-t border-slate-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:bg-slate-100 dark:border-slate-800 dark:hover:bg-slate-900/50 dark:focus-visible:bg-slate-900"
+                                            className="border-t border-border hover:bg-muted/50 focus-visible:outline-none focus-visible:bg-muted"
                                             {...rowNav(() =>
                                                 navigate(
                                                     `/licenses?search=${lic.license_number}`
                                                 )
                                             )}
                                         >
-                                            <TableCell className="text-sm font-medium text-blue-600 dark:text-blue-400">
+                                            <TableCell className="text-sm font-medium text-primary">
                                                 {lic.license_number}
                                             </TableCell>
-                                            <TableCell className="text-xs text-slate-500 dark:text-slate-400">
+                                            <TableCell className="text-xs text-muted-foreground">
                                                 {displayDate(
                                                     lic.license_expiry_date
                                                 )}
                                             </TableCell>
-                                            <TableCell numeric className="text-xs text-slate-900 dark:text-slate-100">
+                                            <TableCell numeric className="text-xs text-foreground">
                                                 {displayMoney(lic.balance_cif)}
                                             </TableCell>
-                                            <TableCell numeric className="text-xs text-slate-900 dark:text-slate-100">
+                                            <TableCell numeric className="text-xs text-foreground">
                                                 {days <= 0
                                                     ? "Expired"
                                                     : `${days}d`}
@@ -697,14 +697,14 @@ export default function Dashboard() {
                 <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
                     {/* Recent BOE Entries */}
                     {canSeeBOE && (
-                        <Card className="overflow-hidden border-slate-200 dark:border-slate-800">
-                            <CardHeader className="border-b border-slate-200 pb-3 dark:border-slate-800">
+                        <Card className="overflow-hidden border-border">
+                            <CardHeader className="border-b border-border pb-3">
                                 <div className="flex items-center justify-between gap-3">
                                     <div>
-                                        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                                        <h3 className="text-sm font-semibold text-foreground">
                                             Recent BOE entries
                                         </h3>
-                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                        <p className="text-xs text-muted-foreground">
                                             Latest{" "}
                                             {stats.boe.recent.length} records
                                         </p>
@@ -740,24 +740,24 @@ export default function Dashboard() {
                                             {stats.boe.recent.map((boe) => (
                                                 <TableRow
                                                     key={boe.id}
-                                                    className="border-t border-slate-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:bg-slate-100 dark:border-slate-800 dark:hover:bg-slate-900/50 dark:focus-visible:bg-slate-900"
+                                                    className="border-t border-border hover:bg-muted/50 focus-visible:outline-none focus-visible:bg-muted"
                                                     {...rowNav(() =>
                                                         navigate(
                                                             `/bill-of-entries/${boe.id}/edit`
                                                         )
                                                     )}
                                                 >
-                                                    <TableCell className="text-sm font-medium text-blue-600 dark:text-blue-400">
+                                                    <TableCell className="text-sm font-medium text-primary">
                                                         {boe.bill_of_entry_number ||
                                                             "—"}
                                                     </TableCell>
-                                                    <TableCell className="text-xs text-slate-500 dark:text-slate-400">
+                                                    <TableCell className="text-xs text-muted-foreground">
                                                         {displayDate(
                                                             boe.bill_of_entry_date
                                                         )}
                                                     </TableCell>
                                                     <TableCell
-                                                        className="max-w-[170px] truncate text-xs text-slate-900 dark:text-slate-100"
+                                                        className="max-w-[170px] truncate text-xs text-foreground"
                                                         title={
                                                             boe.company_name ??
                                                             undefined
@@ -783,14 +783,14 @@ export default function Dashboard() {
 
                     {/* Recent Allotments */}
                     {canSeeAllotments && (
-                        <Card className="overflow-hidden border-slate-200 dark:border-slate-800">
-                            <CardHeader className="border-b border-slate-200 pb-3 dark:border-slate-800">
+                        <Card className="overflow-hidden border-border">
+                            <CardHeader className="border-b border-border pb-3">
                                 <div className="flex items-center justify-between gap-3">
                                     <div>
-                                        <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+                                        <h3 className="text-sm font-semibold text-foreground">
                                             Recent allotments
                                         </h3>
-                                        <p className="text-xs text-slate-500 dark:text-slate-400">
+                                        <p className="text-xs text-muted-foreground">
                                             Latest{" "}
                                             {stats.allotments.recent.length}{" "}
                                             records
@@ -831,21 +831,21 @@ export default function Dashboard() {
                                                 (allotment) => (
                                                     <TableRow
                                                         key={allotment.id}
-                                                        className="border-t border-slate-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:bg-slate-100 dark:border-slate-800 dark:hover:bg-slate-900/50 dark:focus-visible:bg-slate-900"
+                                                        className="border-t border-border hover:bg-muted/50 focus-visible:outline-none focus-visible:bg-muted"
                                                         {...rowNav(() =>
                                                             navigate(
                                                                 `/allotments/${allotment.id}/allocate`
                                                             )
                                                         )}
                                                     >
-                                                        <TableCell className="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
+                                                        <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
                                                             {displayDate(
                                                                 allotment.modified_on ||
                                                                     allotment.created_at
                                                             )}
                                                         </TableCell>
                                                         <TableCell
-                                                            className="max-w-[200px] truncate text-sm text-slate-900 dark:text-slate-100"
+                                                            className="max-w-[200px] truncate text-sm text-foreground"
                                                             title={
                                                                 allotment.item_name ??
                                                                 undefined
@@ -854,12 +854,12 @@ export default function Dashboard() {
                                                             {allotment.item_name ||
                                                                 "—"}
                                                         </TableCell>
-                                                        <TableCell numeric className="text-sm text-slate-900 dark:text-slate-100">
+                                                        <TableCell numeric className="text-sm text-foreground">
                                                             {displayQuantity(
                                                                 allotment.required_quantity
                                                             )}
                                                         </TableCell>
-                                                        <TableCell numeric className="text-sm text-slate-900 dark:text-slate-100">
+                                                        <TableCell numeric className="text-sm text-foreground">
                                                             {displayMoney(
                                                                 allotment.cif_fc
                                                             )}

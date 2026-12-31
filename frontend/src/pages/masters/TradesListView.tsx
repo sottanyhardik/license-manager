@@ -6,7 +6,6 @@ import EntityCard from "../../components/primitives/EntityCard";
 import DetailTable from "../../components/primitives/DetailTable";
 import { saveFilterState } from "../../utils/filterPersistence";
 import { cn } from "@/lib/utils";
-import "./TradesListView.css";
 
 /**
  * Presentation-only view for the /trades list.  Data fetching, permissions,
@@ -198,26 +197,26 @@ export default function TradesListView({
             >
                 <dl className="grid gap-x-5 gap-y-3 sm:grid-cols-2 lg:grid-cols-4">
                     <div className="min-w-0">
-                        <dt className="entity-card-stat-label trade-stat-label">From</dt>
+                        <dt className="entity-card-stat-label trade-stat-label !text-[var(--tb-text-secondary)]">From</dt>
                         <dd className="truncate text-sm font-medium text-foreground" title={item.from_company_label || dash}>{item.from_company_label || dash}</dd>
                     </div>
                     <div className="min-w-0">
-                        <dt className="entity-card-stat-label trade-stat-label">To</dt>
+                        <dt className="entity-card-stat-label trade-stat-label !text-[var(--tb-text-secondary)]">To</dt>
                         <dd className="truncate text-sm font-medium text-foreground" title={item.to_company_label || dash}>{item.to_company_label || dash}</dd>
                     </div>
                     <div className="min-w-0">
-                        <dt className="entity-card-stat-label trade-stat-label">{counterpartyLabel}</dt>
+                        <dt className="entity-card-stat-label trade-stat-label !text-[var(--tb-text-secondary)]">{counterpartyLabel}</dt>
                         <dd className="truncate text-sm font-medium text-primary" title={counterparty || dash}>{counterparty || dash}</dd>
                     </div>
                     {item.boes && item.boes.length > 0 && (
                         <div className="min-w-0">
-                            <dt className="entity-card-stat-label trade-stat-label">BOE</dt>
+                            <dt className="entity-card-stat-label trade-stat-label !text-[var(--tb-text-secondary)]">BOE</dt>
                             <dd className="truncate text-sm font-medium text-primary" title={item.boes.map((boe) => boe.bill_of_entry_number).filter(Boolean).join(", ")}>{item.boes.map((boe) => boe.bill_of_entry_number).filter(Boolean).join(", ") || dash}</dd>
                         </div>
                     )}
                     {item.incentive_license && (
                         <div className="min-w-0">
-                            <dt className="entity-card-stat-label trade-stat-label">Incentive Licence</dt>
+                            <dt className="entity-card-stat-label trade-stat-label !text-[var(--tb-text-secondary)]">Incentive Licence</dt>
                             <dd className="truncate text-sm font-medium text-success" title={item.incentive_license}>{item.incentive_license}</dd>
                         </div>
                     )}
@@ -245,11 +244,11 @@ export default function TradesListView({
                         >
                             <span className="rounded-[--tb-r-sm] bg-success/10 px-2 py-0.5 text-xs font-bold text-success">Sale</span>
                             <LinkIcon className="size-4" aria-hidden="true" />
-                            <span className="trade-pair-purchase rounded-[--tb-r-sm] bg-primary/10 px-2 py-0.5 text-xs font-bold">Purchase</span>
-                            <span className="trade-pair-companies min-w-0 flex-1 truncate text-sm font-semibold">{companies}</span>
+                            <span className="!text-[var(--tb-brand-active)] rounded-[--tb-r-sm] bg-primary/10 px-2 py-0.5 text-xs font-bold">Purchase</span>
+                            <span className="!text-[var(--tb-brand-active)] min-w-0 flex-1 truncate text-sm font-semibold">{companies}</span>
                             <span className="text-xs text-muted-foreground">{sale.invoice_date || dash}</span>
                             <span className="text-xs tabular-nums text-muted-foreground">Sale: {formatInr(sale.total_amount)} · Purchase: {formatInr(purchase.total_amount)}</span>
-                            <ChevronDown className={cn("trade-pair-toggle size-4 shrink-0 transition-transform", isExpanded && "rotate-180")} aria-hidden="true" />
+                            <ChevronDown className={cn("size-4 !text-[var(--tb-brand-active)] shrink-0 transition-transform", isExpanded && "rotate-180")} aria-hidden="true" />
                         </button>
                         {isExpanded && <div id={`${pairKey}-contents`} className="flex flex-col gap-2 bg-[--tb-sunken] p-2">{renderTradeCard(sale)}{renderTradeCard(purchase)}</div>}
                     </section>

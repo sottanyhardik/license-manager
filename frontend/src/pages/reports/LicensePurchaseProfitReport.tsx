@@ -1,4 +1,5 @@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { nativeSelectClass } from "@/components/ui/select";
 import PageHeader from "@/components/PageHeader";
 import { useId, useMemo, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
@@ -277,7 +278,7 @@ export default function LicensePurchaseProfitReport() {
                             <FilterLabel htmlFor={normId} icon={Tag}>Norm</FilterLabel>
                             <select
                                 id={normId}
-                                className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm outline-none focus-visible:border-ring"
+                                className={nativeSelectClass}
                                 value={norm}
                                 onChange={(e) => setNorm(e.target.value)}
                             >

@@ -192,7 +192,7 @@ function SummaryMetric({
     variant?: "default" | "primary" | "success" | "danger" | "muted";
     size?: "sm" | "lg";
 }) {
-    const cls = { default: "text-foreground", primary: "text-primary", success: "text-emerald-700", danger: "text-destructive", muted: "text-muted-foreground" }[variant];
+    const cls = { default: "text-foreground", primary: "text-primary", success: "text-success", danger: "text-destructive", muted: "text-muted-foreground" }[variant];
     return (
         <div>
             <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
@@ -240,11 +240,11 @@ function BoeSection({ boes, openingCif }: { boes: BoeEntry[]; openingCif: number
     return (
         <div>
             <div className="mb-3 flex items-center gap-2">
-                <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-amber-100">
-                    <Receipt className="size-3.5 text-amber-700" aria-hidden="true" />
+                <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-warning/10">
+                    <Receipt className="size-3.5 text-warning" aria-hidden="true" />
                 </div>
                 <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">BOE Utilization</span>
-                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200">
+                <span className="rounded-full bg-warning/10 px-2 py-0.5 text-xs font-semibold text-warning ring-1 ring-warning/30">
                     {boes.length} {boes.length === 1 ? "entry" : "entries"}
                 </span>
             </div>
@@ -270,7 +270,7 @@ function BoeSection({ boes, openingCif }: { boes: BoeEntry[]; openingCif: number
                                             </button>
                                         )}
                                     </div>
-                                    <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200/60">
+                                    <span className="rounded-full bg-warning/10 px-2 py-0.5 text-xs font-semibold text-warning ring-1 ring-warning/30">
                                         BOE
                                     </span>
                                 </div>
@@ -296,13 +296,13 @@ function BoeSection({ boes, openingCif }: { boes: BoeEntry[]; openingCif: number
                                     </div>
                                     <div>
                                         <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">CIF</div>
-                                        <div className="tabular-nums text-xs font-semibold text-amber-700">{fmtUsd(b.cif_fc)}</div>
+                                        <div className="tabular-nums text-xs font-semibold text-warning">{fmtUsd(b.cif_fc)}</div>
                                     </div>
                                 </div>
                                 {/* Running balance */}
                                 <div className="mt-2 flex items-center justify-between rounded-lg bg-muted/40 px-2 py-1">
                                     <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Balance after</span>
-                                    <span className="tabular-nums text-xs font-bold text-emerald-700">{fmtUsd(b.running_balance)}</span>
+                                    <span className="tabular-nums text-xs font-bold text-success">{fmtUsd(b.running_balance)}</span>
                                 </div>
                             </div>
                         );
@@ -338,8 +338,8 @@ function BoeSection({ boes, openingCif }: { boes: BoeEntry[]; openingCif: number
                                     <TableCell className="text-xs">{b.company || "—"}</TableCell>
                                     <TableCell className="text-xs text-muted-foreground">{b.date ? String(b.date) : "—"}</TableCell>
                                     <TableCell numeric>{fmtQty(b.quantity)}</TableCell>
-                                    <TableCell numeric className="text-amber-700">{fmtUsd(b.cif_fc)}</TableCell>
-                                    <TableCell numeric className="text-emerald-700">{fmtUsd(b.running_balance)}</TableCell>
+                                    <TableCell numeric className="text-warning">{fmtUsd(b.cif_fc)}</TableCell>
+                                    <TableCell numeric className="text-success">{fmtUsd(b.running_balance)}</TableCell>
                                 </TableRow>
                             ))}
                         </TableBody>
@@ -347,11 +347,11 @@ function BoeSection({ boes, openingCif }: { boes: BoeEntry[]; openingCif: number
             )}
 
             {/* Section total */}
-            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-amber-50/60 px-4 py-2.5 ring-1 ring-amber-200/60">
-                <span className="text-xs font-bold uppercase tracking-widest text-amber-700">Total BOE Utilized</span>
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-warning/10 px-4 py-2.5 ring-1 ring-warning/30">
+                <span className="text-xs font-bold uppercase tracking-widest text-warning">Total BOE Utilized</span>
                 <div className="flex items-center gap-4">
-                    <span className="text-xs text-amber-700">Qty: <b>{fmtQty(totalQty)}</b></span>
-                    <span className="text-base font-bold tabular-nums text-amber-700">{fmtUsd(totalCif)}</span>
+                    <span className="text-xs text-warning">Qty: <b>{fmtQty(totalQty)}</b></span>
+                    <span className="text-base font-bold tabular-nums text-warning">{fmtUsd(totalCif)}</span>
                 </div>
             </div>
         </div>
@@ -654,7 +654,7 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                     <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                         License Summary
                         {commonBalance && (
-                            <span className="ml-2 rounded-full bg-blue-50 px-2 py-0.5 text-xs font-semibold text-blue-700 ring-1 ring-blue-200">
+                            <span className="ml-2 rounded-full bg-info/10 px-2 py-0.5 text-xs font-semibold text-info ring-1 ring-info/30">
                                 Common CIF Balance
                             </span>
                         )}
@@ -738,7 +738,7 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                             <TableCell numeric className="text-xs">{fmtUsd(r.cif_fc)}</TableCell>
                                             <TableCell numeric className="text-xs">
                                                 {r.debited_value != null && Number(r.debited_value) > 0
-                                                    ? <span className="text-amber-700">{fmtUsd(r.debited_value)}</span>
+                                                    ? <span className="text-warning">{fmtUsd(r.debited_value)}</span>
                                                     : <span className="text-muted-foreground/40">—</span>}
                                             </TableCell>
                                             {/* Billed (no BOE) — SALE trade CIF counted without a linked BOE */}
@@ -746,7 +746,7 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                                 {r.billed_no_boe != null && Number(r.billed_no_boe) > 0
                                                     ? (
                                                         <span
-                                                            className="rounded px-1.5 py-0.5 text-xs font-semibold text-orange-700 bg-orange-50 ring-1 ring-orange-200"
+                                                            className="rounded px-1.5 py-0.5 text-xs font-semibold text-warning bg-warning/10 ring-1 ring-warning/30"
                                                             title="This amount is debiting your balance via a SALE trade that has no BOE linked. Open the trade and link its BOE to fix the balance."
                                                         >
                                                             {fmtUsd(r.billed_no_boe)}
@@ -762,7 +762,7 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                             {!commonBalance && (
                                                 <TableCell numeric className="text-xs">
                                                     <span className={cn("font-semibold",
-                                                        balPct > 50 ? "text-emerald-700" : balPct > 20 ? "text-amber-700" : "text-destructive"
+                                                        balPct > 50 ? "text-success" : balPct > 20 ? "text-warning" : "text-destructive"
                                                     )}>{fmtUsd(balCif)}</span>
                                                 </TableCell>
                                             )}
@@ -815,7 +815,7 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                                                         <div>
                                                                             <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Remaining Balance</div>
                                                                             <div className={cn("mt-0.5 text-lg font-bold tabular-nums",
-                                                                                balCif > 0 ? "text-emerald-700" : "text-muted-foreground")}>
+                                                                                balCif > 0 ? "text-success" : "text-muted-foreground")}>
                                                                                 {fmtUsd(balCif)}
                                                                             </div>
                                                                             <div className="text-xs text-muted-foreground">{fmtInr(r.balance_cif_fc)}</div>
@@ -1040,10 +1040,10 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                                                                 <div className="flex-1 border-t border-dashed border-border/50" />
                                                                             </div>
                                                                             <div className="flex items-center justify-between">
-                                                                                <span className="flex items-center gap-1.5 text-sm text-amber-700">
+                                                                                <span className="flex items-center gap-1.5 text-sm text-warning">
                                                                                     <span className="text-muted-foreground">−</span> BOE Utilized
                                                                                 </span>
-                                                                                <span className="font-mono text-sm font-semibold text-amber-700">{fmtUsd(r.debited_value)}</span>
+                                                                                <span className="font-mono text-sm font-semibold text-warning">{fmtUsd(r.debited_value)}</span>
                                                                             </div>
                                                                             {/* Allotted */}
                                                                             <div className="my-1.5 flex items-center gap-2 text-muted-foreground/40">
@@ -1060,14 +1060,14 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                                                             {/* Remaining */}
                                                                             <div className="mt-3 flex items-center justify-between rounded-xl bg-card px-4 py-3">
                                                                                 <div className="flex items-center gap-2">
-                                                                                    <TrendingUp className={cn("size-5", balCif > 0 ? "text-emerald-700" : "text-muted-foreground")} />
+                                                                                    <TrendingUp className={cn("size-5", balCif > 0 ? "text-success" : "text-muted-foreground")} />
                                                                                     <div>
                                                                                         <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Remaining Balance</div>
                                                                                         <div className="text-xs text-muted-foreground">{fmtInr(r.balance_cif_fc)}</div>
                                                                                     </div>
                                                                                 </div>
                                                                                 <div className={cn("text-lg font-extrabold tabular-nums",
-                                                                                    balCif > 0 ? "text-emerald-700" : "text-muted-foreground")}>
+                                                                                    balCif > 0 ? "text-success" : "text-muted-foreground")}>
                                                                                     {fmtUsd(balCif)}
                                                                                 </div>
                                                                             </div>
@@ -1090,10 +1090,10 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                             <TableRow>
                                 <TableCell colSpan={4} className="px-3 py-2.5 text-right text-xs uppercase tracking-wider text-muted-foreground">Totals</TableCell>
                                 <TableCell numeric className="text-xs">{fmtUsd(licenseValue)}</TableCell>
-                                <TableCell numeric className="text-xs text-amber-700">{fmtUsd(totalDebited)}</TableCell>
+                                <TableCell numeric className="text-xs text-warning">{fmtUsd(totalDebited)}</TableCell>
                                 <TableCell numeric className="text-xs">
                                     {totalBilledNoBoe > 0
-                                        ? <span className="font-semibold text-orange-700">{fmtUsd(totalBilledNoBoe)}</span>
+                                        ? <span className="font-semibold text-warning">{fmtUsd(totalBilledNoBoe)}</span>
                                         : <span className="text-muted-foreground/40">—</span>}
                                 </TableCell>
                                 <TableCell numeric className="text-xs text-violet-700">{fmtUsd(totalAllotted)}</TableCell>
@@ -1120,12 +1120,12 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                         </div>
                     </div>
                     <div className="flex items-center gap-2.5">
-                        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-amber-50">
-                            <TrendingDown className="size-4 text-amber-700" />
+                        <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-warning/10">
+                            <TrendingDown className="size-4 text-warning" />
                         </div>
                         <div>
                             <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">BOE Utilized</div>
-                            <div className="text-sm font-bold tabular-nums text-amber-700">{fmtUsd(totalDebited)}</div>
+                            <div className="text-sm font-bold tabular-nums text-warning">{fmtUsd(totalDebited)}</div>
                         </div>
                     </div>
                     <div className="flex items-center gap-2.5">
@@ -1138,12 +1138,12 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                         </div>
                     </div>
                     <div className="flex items-center gap-2.5">
-                        <div className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", displayBalance > 0 ? "bg-emerald-50" : "bg-muted")}>
-                            <TrendingUp className={cn("size-4", displayBalance > 0 ? "text-emerald-700" : "text-muted-foreground")} />
+                        <div className={cn("flex size-8 shrink-0 items-center justify-center rounded-lg", displayBalance > 0 ? "bg-success/10" : "bg-muted")}>
+                            <TrendingUp className={cn("size-4", displayBalance > 0 ? "text-success" : "text-muted-foreground")} />
                         </div>
                         <div>
                             <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Remaining Balance</div>
-                            <div className={cn("text-lg font-bold tabular-nums", displayBalance > 0 ? "text-emerald-700" : "text-muted-foreground")}>
+                            <div className={cn("text-lg font-bold tabular-nums", displayBalance > 0 ? "text-success" : "text-muted-foreground")}>
                                 {fmtUsd(displayBalance)}
                             </div>
                         </div>

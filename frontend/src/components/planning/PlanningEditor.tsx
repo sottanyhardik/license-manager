@@ -284,7 +284,7 @@ function groupStatus(g: Group): PlanStatus {
 
 const STATUS_CFG: Record<PlanStatus, { label: string; Icon: React.ElementType; badge: string }> = {
     not_planned: { label: "Not Planned",       Icon: Circle,       badge: "bg-muted text-muted-foreground ring-1 ring-border" },
-    partial:     { label: "Partially Planned", Icon: MinusCircle,  badge: "bg-amber-50 text-amber-700 ring-1 ring-amber-200" },
+    partial:     { label: "Partially Planned", Icon: MinusCircle,  badge: "bg-warning/10 text-warning ring-1 ring-warning/30" },
     completed:   { label: "Planned",           Icon: CheckCircle2, badge: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200" },
     over:        { label: "Over Planned",      Icon: XCircle,      badge: "bg-destructive/10 text-destructive ring-1 ring-destructive/30" },
     blocked:     { label: "Blocked: Unit Mismatch", Icon: XCircle, badge: "bg-destructive/10 text-destructive ring-1 ring-destructive/30" },
@@ -969,7 +969,7 @@ export default function PlanningEditor({
                         onClick={handleAutoPlan}
                         disabled={isPlanning}
                         size="sm"
-                        className="gap-2 bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100"
+                        className="gap-2 bg-warning/10 text-warning border border-warning/30 hover:bg-warning/20"
                     >
                         {isPlanning ? (
                             <Loader2 className="size-3.5 animate-spin" aria-hidden="true" />
@@ -1012,7 +1012,7 @@ export default function PlanningEditor({
                         </span>
                     </div>
                     {editingGroupId !== null && (
-                        <span className="text-xs font-medium text-amber-700">
+                        <span className="text-xs font-medium text-warning">
                             1 item open for editing
                         </span>
                     )}
@@ -1172,7 +1172,7 @@ export default function PlanningEditor({
                                                         <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
                                                             {(sp.reconciliation_status ?? "NOT_USED").replace(/_/g, " ")}
                                                         </span>
-                                                        {sp.needs_rebuild && <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-xs font-semibold text-amber-800">Needs Rebuild</span>}
+                                                        {sp.needs_rebuild && <span className="rounded-full bg-warning/15 px-1.5 py-0.5 text-xs font-semibold text-warning">Needs Rebuild</span>}
                                                     </div>
                                                     <dl className="mt-2 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-5">
                                                         {(() => {

@@ -69,6 +69,7 @@ export default function MissingBoeTab() {
                 data={data ?? []}
                 columns={COLUMNS}
                 loading={isLoading}
+                emptyMessage="No unmatched BOEs"
                 customCellRender={{
                     invoice_number: (item: ReconRow) => String(pick(item, "invoice_number", "invoice_no") ?? "—"),
                     company: (item: ReconRow) => String(pick(item, "company_name", "counterparty_name", "counterparty", "company") ?? "—"),

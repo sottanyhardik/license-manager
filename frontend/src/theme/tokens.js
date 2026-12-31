@@ -62,15 +62,6 @@ export function tone(map, key) {
 // so these intentionally stay as a fixed palette rather than mapping to TONE_MAP.
 // Centralized here as the single source of truth for category-coded badges.
 
-// Per-item DFIA licence condition badges (see ConditionBadge).
-export const CONDITION_BADGE_PALETTE = {
-    "AU":  { bg: "#DBEAFE", color: "#1E3A8A", label: "AU" },
-    "2%":  { bg: "#FEE2E2", color: "#7F1D1D", label: "2%" },
-    "3%":  { bg: "#FED7AA", color: "#7C2D12", label: "3%" },
-    "5%":  { bg: "#FEF3C7", color: "#78350F", label: "5%" },
-    "10%": { bg: "#D1FAE5", color: "#065F46", label: "10%" },
-};
-
 // Purchase-status chips on the Item Pivot report.
 export const PURCHASE_STATUS_PALETTE = {
     GE: { bg: '#DBEAFE', color: '#1E3A8A', short: 'GE' },  // Global Exim — blue

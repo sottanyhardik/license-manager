@@ -4,43 +4,21 @@ import { cn } from "@/lib/utils";
 
 type Tone = "primary" | "success" | "danger" | "warning" | "info" | "neutral";
 
-const TONE: Record<Tone, { icon: string; ring: string; glow: string }> = {
-    primary: {
-        icon: "bg-primary/10 text-primary",
-        ring: "hover:ring-primary/20",
-        glow: "before:from-primary/5",
-    },
-    success: {
-        icon: "bg-success/10 text-success",
-        ring: "hover:ring-success/20",
-        glow: "before:from-success/5",
-    },
-    danger: {
-        icon: "bg-destructive/10 text-destructive",
-        ring: "hover:ring-destructive/20",
-        glow: "before:from-destructive/5",
-    },
-    warning: {
-        icon: "bg-warning/10 text-warning",
-        ring: "hover:ring-warning/20",
-        glow: "before:from-warning/5",
-    },
-    info: {
-        icon: "bg-info/10 text-info",
-        ring: "hover:ring-info/20",
-        glow: "before:from-info/5",
-    },
-    neutral: {
-        icon: "bg-muted text-muted-foreground",
-        ring: "hover:ring-border",
-        glow: "before:from-muted/40",
-    },
+// Tone colours the value text only; primary/neutral stay calm (foreground).
+const TONE: Record<Tone, string> = {
+    primary: "text-foreground",
+    neutral: "text-foreground",
+    success: "text-success",
+    danger: "text-destructive",
+    warning: "text-warning",
+    info: "text-info",
 };
 
 interface StatCardProps {
     label: string;
     value: React.ReactNode;
-    icon: LucideIcon;
+    /** Accepted for caller compatibility; Ledger stat tiles render no icon. */
+    icon?: LucideIcon;
     tone?: Tone;
     onClick?: () => void;
     loading?: boolean;
@@ -82,76 +60,39 @@ function valueTextSize(value: React.ReactNode): string {
 }
 
 export default function StatCard({
-    label, value, icon: Icon, tone = "primary", onClick, loading, secondaryValue, title, compact = false,
+    label, value, tone = "primary", onClick, loading, secondaryValue, title, compact = false,
 }: StatCardProps) {
-    const t = TONE[tone];
     const interactive = !!onClick;
     const Comp = interactive ? "button" : "div";
     return (
         <Comp
             onClick={onClick}
             className={cn(
-                // Base card — clean, no left border
-                "app-stat-card relative flex w-full items-center overflow-hidden rounded-lg border border-border/60 bg-card text-left",
-                compact ? "gap-3 px-3.5 py-3" : "gap-4 px-5 py-4",
-                // Subtle gradient wash at top via pseudo-element
-                "before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:h-16 before:bg-gradient-to-b before:to-transparent",
-                t.glow,
-                // Shadow + ring system
-                "shadow-sm",
-                "transition-all duration-200",
-                interactive && [
-                    "cursor-pointer",
-                    "hover:shadow-md hover:border-border/80",
-                    "hover:-translate-y-px",
-                    "hover:ring-2 hover:ring-offset-0",
-                    t.ring,
-                    "active:scale-[0.99] active:translate-y-0",
-                ]
+                "app-stat-card flex w-full flex-col justify-center overflow-hidden rounded-lg border border-border bg-card text-left shadow-sm",
+                compact ? "px-3.5 py-3" : "px-5 py-4",
+                interactive && "cursor-pointer transition-colors hover:border-[var(--tb-border-strong)] focus-visible:outline-2 focus-visible:outline-ring"
             )}
         >
-            {/* Icon */}
-            <span
+            <div className="text-xs font-medium text-muted-foreground">{label}</div>
+            <div
+                title={title}
                 className={cn(
-                    "relative z-10 flex shrink-0 items-center justify-center rounded-lg",
-                    compact ? "size-9" : "size-10",
-                    t.icon
+                    "mt-1 font-mono font-semibold leading-none tabular-nums",
+                    TONE[tone],
+                    // Only guaranteed single-line in compact mode (see valueTextSize).
+                    compact && "whitespace-nowrap",
+                    compact && !loading ? valueTextSize(value) : "text-lg",
                 )}
             >
-                <Icon className="size-[18px]" strokeWidth={1.75} />
-            </span>
-
-            {/* Text */}
-            <div className="relative z-10 min-w-0 flex-1">
-                <div className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-                    {label}
-                </div>
-                <div
-                    title={title}
-                    className={cn(
-                        "mt-0.5 font-bold leading-none tracking-tight text-foreground tabular-nums",
-                        // Only guaranteed single-line in compact mode — the
-                        // default (non-compact) callers never had
-                        // `whitespace-nowrap` before this task and keep not
-                        // having it, for genuine byte-for-byte parity.
-                        compact && "whitespace-nowrap",
-                        // Skip the length-based lookup while loading — the
-                        // skeleton placeholder below has its own fixed
-                        // h-7/w-14 sizing, independent of the value's
-                        // eventual length.
-                        compact && !loading ? valueTextSize(value) : compact ? "text-lg" : "text-lg",
-                    )}
-                >
-                    {loading
-                        ? <span className="inline-block h-7 w-14 animate-pulse rounded-md bg-muted" />
-                        : (value ?? "—")}
-                </div>
-                {!loading && secondaryValue != null && (
-                    <div className="mt-0.5 whitespace-nowrap text-xs font-medium text-muted-foreground">
-                        {secondaryValue}
-                    </div>
-                )}
+                {loading
+                    ? <span className="inline-block h-7 w-14 animate-pulse rounded-md bg-muted" />
+                    : (value ?? "—")}
             </div>
+            {!loading && secondaryValue != null && (
+                <div className="mt-1 whitespace-nowrap text-xs text-muted-foreground">
+                    {secondaryValue}
+                </div>
+            )}
         </Comp>
     );
 }

@@ -14,6 +14,7 @@ import { formatDate } from "../utils/dateFormatter";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { TONE_MAP } from "../theme/tokens";
 
 /**
  * Reusable Transfer Letter Form — used by Allotment, BOE and Trade pages.
@@ -196,21 +197,14 @@ export default function TransferLetterForm({
     const selectedCount = groupedItems.filter((g) => isGroupSelected(g.license_number)).length;
     const genDisabled = generating !== null || disabled || validParties.length === 0 || selectedItems.length === 0 || selectedCount === 0;
 
-    const psColors: Record<string, { bg: string; color: string }> = {
-        GE: { bg: "#DBEAFE", color: "#1E3A8A" },
-        MI: { bg: "#D1FAE5", color: "var(--tb-success-text)" },
-        CO: { bg: "#EDE9FE", color: "#5B21B6" },
-        PP: { bg: "#FED7AA", color: "#7C2D12" },
-        SM: { bg: "#FCE7F3", color: "#831843" },
-        GO: { bg: "#E2E8F0", color: "#1E293B" },
-    };
-    const getPsStyle = (s: string) => psColors[s] || { bg: "var(--tb-sunken)", color: "var(--tb-text-secondary)" };
+    const PS_TONE: Record<string, string> = { GE: "info", MI: "success", CO: "primary", PP: "warning", SM: "danger", GO: "neutral" };
+    const getPsStyle = (st: string) => { const t = TONE_MAP[PS_TONE[st] ?? "neutral"]; return { bg: t.bg, color: t.fg }; };
 
     return (
         <div className="mb-4 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
             {/* ── Header ─────────────────────────────────────────── */}
             <div className="flex items-center gap-3 border-b border-border/60 px-5 py-3.5" style={{ background: 'linear-gradient(135deg, var(--tb-brand-50), var(--tb-card-bg))' }}>
-                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg" style={{ background: 'var(--tb-brand)', boxShadow: '0 2px 8px rgba(var(--tb-brand-rgb,59,130,246),.25)' }}>
+                <div className="flex size-9 shrink-0 items-center justify-center rounded-lg" style={{ background: 'var(--tb-brand)' }}>
                     <Send className="size-4 text-white" aria-hidden="true" />
                 </div>
                 <div>
@@ -418,7 +412,6 @@ export default function TransferLetterForm({
                             {generating === "with_copy" ? "Generating…" : `With Copy (${selectedCount}${validParties.length > 1 ? ` × ${validParties.length}` : ""})`}
                         </Button>
                         <Button size="sm"
-                            style={{ background: 'linear-gradient(135deg, var(--tb-brand), var(--tb-brand-hover))', border: 'none', color: '#fff', boxShadow: '0 2px 8px rgba(59,130,246,.3)' }}
                             onClick={() => generating === null && handleGenerate(true, "pdf")}
                             disabled={genDisabled}>
                             {generating === "pdf" ? <Loader2 className="size-3.5 animate-spin" /> : <FileText className="size-3.5" />}

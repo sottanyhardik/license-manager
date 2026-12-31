@@ -22,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue, nativeSelectClass } from "@/components/ui/select";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import {
     ArrowDownCircle, ArrowUpCircle, BookOpen, Building2, Calendar,
@@ -720,7 +720,7 @@ export default function LicenseLedger() {
                         <div className="lg:col-span-1">
                             <label htmlFor="ledger-sort" className="mb-1 block text-xs font-semibold text-muted-foreground">Sort</label>
                             <select id="ledger-sort" value={filters.ordering} onChange={(event) => updateFilter('ordering', event.target.value)}
-                                className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm">
+                                className={nativeSelectClass}>
                                 <option value="-license_date">Latest</option>
                                 <option value="license_date">Oldest</option>
                                 <option value="-balance_value">High Balance</option>

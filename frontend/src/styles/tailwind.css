@@ -115,6 +115,9 @@
    Every pattern here replaces a recurring inline style or Bootstrap
    class. Adding to this layer benefits all 105 pages at once.
    ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ */
+/* Tailwind v4 defaults bare `border` to currentColor (white dividers in dark mode); restore the token. */
+@layer base { *, ::before, ::after { border-color: var(--border); } }
+
 @layer components {
 
   /* ── Layout & Page ─────────────────────────────────────── */

@@ -69,6 +69,7 @@ export default function MissingInvoiceTab() {
                 data={data ?? []}
                 columns={COLUMNS}
                 loading={isLoading}
+                emptyMessage="No unmatched invoices"
                 customCellRender={{
                     bill_of_entry_number: (item: ReconRow) => String(pick(item, "bill_of_entry_number") ?? "—"),
                     bill_of_entry_date: (item: ReconRow) => {

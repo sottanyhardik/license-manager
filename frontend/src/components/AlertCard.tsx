@@ -18,21 +18,21 @@ interface AlertCardProps {
 
 const TONE_STYLES: Record<AlertTone, { bg: string; border: string; icon: string; text: string }> = {
     danger: {
-        bg: "bg-destructive/5",
+        bg: "bg-card",
         border: "border-destructive/30",
-        icon: "bg-destructive/10 text-destructive",
+        icon: "text-destructive",
         text: "text-destructive",
     },
     warning: {
-        bg: "bg-warning/5",
+        bg: "bg-card",
         border: "border-warning/30",
-        icon: "bg-warning/10 text-warning",
+        icon: "text-warning",
         text: "text-warning",
     },
     info: {
-        bg: "bg-info/5",
+        bg: "bg-card",
         border: "border-info/30",
-        icon: "bg-info/10 text-info",
+        icon: "text-info",
         text: "text-info",
     },
 };
@@ -59,7 +59,7 @@ export default function AlertCard({
             className={cn(
                 "flex flex-col gap-3 rounded-lg border px-4 py-4 transition-all duration-200",
                 styles.bg,
-                styles.border,
+                count === 0 ? "border-border" : styles.border,
                 onViewAll && "cursor-pointer hover:shadow-md hover:border-opacity-100",
             )}
         >
@@ -67,8 +67,8 @@ export default function AlertCard({
             <div className="flex items-center gap-2.5">
                 <span
                     className={cn(
-                        "flex size-7 shrink-0 items-center justify-center rounded-md",
-                        styles.icon,
+                        "flex shrink-0 items-center",
+                        count === 0 ? "text-muted-foreground" : styles.icon,
                     )}
                 >
                     <Icon className="size-4" strokeWidth={2} />
@@ -81,7 +81,7 @@ export default function AlertCard({
                 {loading ? (
                     <div className="inline-block h-7 w-12 animate-pulse rounded bg-muted" />
                 ) : (
-                    <div className={cn("text-lg font-bold", styles.text)}>
+                    <div className={cn("text-lg font-bold", count === 0 ? "text-muted-foreground" : styles.text)}>
                         {count}
                     </div>
                 )}

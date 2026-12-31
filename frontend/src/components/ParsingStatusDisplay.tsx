@@ -14,13 +14,13 @@ export default function ParsingStatusDisplay() {
     switch (parsingStatus.status) {
       case 'parsing':
       case 'creating':
-        return 'text-blue-600';
+        return 'text-info';
       case 'complete':
-        return 'text-green-600';
+        return 'text-success';
       case 'error':
-        return 'text-red-600';
+        return 'text-destructive';
       default:
-        return 'text-gray-600';
+        return 'text-muted-foreground';
     }
   };
 
@@ -54,7 +54,7 @@ export default function ParsingStatusDisplay() {
   };
 
   return (
-    <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-blue-50 border border-blue-200">
+    <div className="flex items-center gap-2 px-3 py-1.5 rounded-md bg-info/10 border border-info/30">
       <Icon
         name={getStatusIcon()}
         className={`size-4 ${getStatusColor()} ${
@@ -66,13 +66,13 @@ export default function ParsingStatusDisplay() {
         <span className={`text-xs font-medium ${getStatusColor()}`}>
           PDF Parsing: {parsingStatus.fileName}
         </span>
-        <span className="text-xs text-gray-600">
+        <span className="text-xs text-muted-foreground">
           {getStatusText()}
         </span>
         {parsingStatus.status === 'parsing' && parsingStatus.totalItems > 0 && (
-          <div className="mt-1 h-1.5 bg-gray-200 rounded-full overflow-hidden">
+          <div className="mt-1 h-1.5 bg-muted rounded-full overflow-hidden">
             <div
-              className="h-full bg-blue-600 rounded-full transition-all duration-300"
+              className="h-full bg-info rounded-full transition-all duration-300"
               style={{ width: `${progress}%` }}
             />
           </div>

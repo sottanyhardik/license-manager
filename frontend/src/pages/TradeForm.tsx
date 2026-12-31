@@ -1249,15 +1249,10 @@ export default function TradeForm() {
                                                     setBillingMode(m.val);
                                                     setFormData(prev => ({ ...prev, lines: prev.lines.map(line => ({ ...line, mode: m.val })) }));
                                                 }}
-                                                className="inline-flex items-center gap-1.5"
-                                                style={{
-                                                    border: `2px solid ${active ? 'var(--tb-brand)' : 'var(--tb-border-soft)'}`,
-                                                    background: active ? 'var(--tb-brand-50)' : 'var(--tb-card-bg)',
-                                                    color: active ? 'var(--tb-brand)' : 'var(--tb-text-secondary)',
-                                                    borderRadius: 'var(--tb-r-md)', padding: '8px 18px',
-                                                    fontWeight: active ? '600' : '500',
-                                                    fontSize: '14px', cursor: 'pointer', transition: 'all 0.15s',
-                                                }}>
+                                                className={cn(
+                                                    "inline-flex cursor-pointer items-center gap-1.5 rounded-md border-2 px-[18px] py-2 text-sm transition-all",
+                                                    active ? "border-[var(--tb-brand)] bg-[var(--tb-brand-50)] font-semibold text-[var(--tb-brand)]" : "border-[var(--tb-border-soft)] bg-[var(--tb-card-bg)] font-medium text-[var(--tb-text-secondary)]",
+                                                )}>
                                                 <Icon className="size-3.5" aria-hidden="true" />{m.label}
                                             </button>
                                         );
@@ -1284,31 +1279,31 @@ export default function TradeForm() {
                                 </button>
                             </div>
                             <div className="p-0 overflow-x-auto">
-                    <Table style={{ borderCollapse: 'collapse' }} label="Trade line items" containerClassName="overflow-visible rounded-none border-0" focusable={false}>
+                    <Table label="Trade line items" containerClassName="overflow-visible rounded-none border-0" focusable={false}>
                         <TableHeader className="bg-muted/40 border-b-2 border-border">
                             <TableRow>
-                                <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "3%" }}>#</TableHead>
-                                <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "22%" }}>License (SR)</TableHead>
-                                <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "9%" }}>HSN</TableHead>
-                                <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "9%" }}>CIF $</TableHead>
+                                <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold w-[3%]">#</TableHead>
+                                <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold w-[22%]">License (SR)</TableHead>
+                                <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold w-[9%]">HSN</TableHead>
+                                <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold w-[9%]">CIF $</TableHead>
                                 {billingMode === "CIF_INR" && (
                                     <>
-                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "8%" }}>Exch Rate</TableHead>
-                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "10%" }}>CIF INR</TableHead>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold w-[8%]">Exch Rate</TableHead>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold w-[10%]">CIF INR</TableHead>
                                     </>
                                 )}
                                 {billingMode === "FOB_INR" && (
-                                    <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "10%" }}>FOB INR</TableHead>
+                                    <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold w-[10%]">FOB INR</TableHead>
                                 )}
                                 {billingMode === "QTY" && (
                                     <>
-                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "10%" }}>Qty (KG)</TableHead>
-                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "10%" }}>Rate (INR/KG)</TableHead>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold w-[10%]">Qty (KG)</TableHead>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold w-[10%]">Rate (INR/KG)</TableHead>
                                     </>
                                 )}
-                                {billingMode !== "QTY" && <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "8%" }}>Billing %</TableHead>}
-                                <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "12%" }}>Amount</TableHead>
-                                <TableHead scope="col" style={{ width: "3%" }}></TableHead>
+                                {billingMode !== "QTY" && <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold w-[8%]">Billing %</TableHead>}
+                                <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold w-[12%]">Amount</TableHead>
+                                <TableHead scope="col" className="w-[3%]"></TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -1481,15 +1476,15 @@ export default function TradeForm() {
                             </div>
                             <div className="p-0 overflow-x-auto">
                         <div>
-                            <Table style={{ borderCollapse: 'collapse' }} label="Trade line items">
+                            <Table label="Trade line items">
                                 <TableHeader className="bg-muted/40 border-b-2 border-border">
                                     <TableRow>
-                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "5%" }}>#</TableHead>
-                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "40%" }}>Incentive License</TableHead>
-                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "20%" }}>License Value (INR)</TableHead>
-                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "15%" }}>Rate (%)</TableHead>
-                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold" style={{ width: "15%" }}>Amount</TableHead>
-                                        <TableHead scope="col" style={{ width: "5%" }}></TableHead>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold w-[5%]">#</TableHead>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold w-[40%]">Incentive License</TableHead>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold w-[20%]">License Value (INR)</TableHead>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold w-[15%]">Rate (%)</TableHead>
+                                        <TableHead scope="col" className="px-3 py-2 text-muted-foreground font-semibold w-[15%]">Amount</TableHead>
+                                        <TableHead scope="col" className="w-[5%]"></TableHead>
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>

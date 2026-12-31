@@ -97,7 +97,7 @@ export default function AvailableLicenseCard({
                                         <span className="font-bold text-foreground">{item.description}</span>
                                     {item.cif_mode && (
                                         <span
-                                            className={cn("ml-2 rounded px-1.5 py-0.5 text-xs font-semibold", item.cif_mode === "INDIVIDUAL" ? "bg-amber-100 text-amber-900" : "bg-sky-100 text-sky-900")}
+                                            className={cn("ml-2 rounded px-1.5 py-0.5 text-xs font-semibold", item.cif_mode === "INDIVIDUAL" ? "bg-warning/15 text-warning" : "bg-sky-100 text-sky-900")}
                                             title={item.cif_mode === "INDIVIDUAL" ? "Individual-value licence: value is this item's own CIF" : "Licence-level CIF: value is the shared licence balance"}
                                         >{item.cif_mode === "INDIVIDUAL" ? "Individual CIF" : "Licence CIF"}</span>
                                     )}
@@ -142,7 +142,7 @@ export default function AvailableLicenseCard({
                             {isBelowMinValue ? <div className="flex items-center gap-3 text-xs text-muted-foreground" role="status">
                                 <span>Qty: <span className="font-semibold text-foreground">{maxAllocation.qty.toFixed(3)}</span></span>
                                 <span>Value: <span className="font-semibold text-foreground">${maxAllocation.value.toFixed(2)}</span></span>
-                            </div> : isBlocked ? <div className="rounded border border-amber-300 bg-amber-50 px-2 py-1 text-xs text-amber-900" role="status">
+                            </div> : isBlocked ? <div className="rounded border border-warning/30 bg-warning/10 px-2 py-1 text-xs text-warning" role="status">
                                 <strong className="mr-1">Allocation unavailable</strong>
                                 {maxAllocation.message || "No quantity or CIF remains for the selected mode."}
                             </div> : <div className="flex items-center gap-2 flex-wrap text-xs">

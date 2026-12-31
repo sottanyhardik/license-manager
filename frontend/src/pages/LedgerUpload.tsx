@@ -421,7 +421,7 @@ const LedgerUpload = () => {
                                 onDragOver={handleDrag}
                                 onDrop={handleDrop}
                                 className={cn(
-                                    "mb-3 flex min-h-[132px] cursor-pointer flex-col items-center justify-center rounded-lg border-2 border-dashed p-5 text-center transition-colors duration-200",
+                                    "relative mb-3 flex min-h-[132px] cursor-pointer focus-within:ring-2 focus-within:ring-ring focus-within:ring-offset-2 flex-col items-center justify-center rounded-lg border-2 border-dashed p-5 text-center transition-colors duration-200",
                                     dragActive ? "border-primary bg-primary/5" : "border-border bg-card hover:border-primary/60",
                                 )}
                             >
@@ -432,7 +432,7 @@ const LedgerUpload = () => {
                                     <FolderOpen className="size-3.5" />Browse Files
                                 </span>
                                 <small className="mt-2 block text-xs text-muted-foreground">CSV or HTM/HTML · Max 50MB per file</small>
-                                <input ref={fileInputRef} id="file-input" type="file" accept=".csv,.htm,.html" multiple onChange={handleFileChange} className="hidden" />
+                                <input ref={fileInputRef} id="file-input" type="file" accept=".csv,.htm,.html" multiple onChange={handleFileChange} className="sr-only" />
                             </label>
 
                             {/* Selected files */}

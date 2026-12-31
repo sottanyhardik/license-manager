@@ -1,4 +1,5 @@
 import { useId } from "react";
+import { nativeSelectClass } from "@/components/ui/select";
 import { selectTheme, skin } from "@/components/reactSelectSkin";
 import Select from "react-select";
 import AsyncSelectField from "@/components/AsyncSelectField";
@@ -116,7 +117,7 @@ export default function ItemReportFilters({
                                 </label>
                                 <select
                                     id={minBalanceId}
-                                    className="flex h-8 w-full rounded-lg border border-input bg-card px-2.5 py-1 text-xs outline-none focus-visible:border-ring"
+                                    className={nativeSelectClass}
                                     value={minBalance}
                                     onChange={(e) => onMinBalanceChange(normalizeReportNumber(e.target.value, minBalance))}
                                 >
@@ -136,7 +137,7 @@ export default function ItemReportFilters({
                                 </label>
                                 <select
                                     id={minAvailQtyId}
-                                    className="flex h-8 w-full rounded-lg border border-input bg-card px-2.5 py-1 text-xs outline-none focus-visible:border-ring"
+                                    className={nativeSelectClass}
                                     value={minAvailQty}
                                     onChange={(e) => onMinAvailQtyChange(normalizeReportNumber(e.target.value, minAvailQty))}
                                 >
@@ -156,7 +157,7 @@ export default function ItemReportFilters({
                                 </label>
                                 <select
                                     id={licenseStatusId}
-                                    className="flex h-8 w-full rounded-lg border border-input bg-card px-2.5 py-1 text-xs outline-none focus-visible:border-ring"
+                                    className={nativeSelectClass}
                                     value={licenseStatus}
                                     onChange={(e) => onLicenseStatusChange(e.target.value)}
                                 >
@@ -230,7 +231,7 @@ export default function ItemReportFilters({
                                 </label>
                                 <select
                                     id={restrictedId}
-                                    className="flex h-8 w-full rounded-lg border border-input bg-card px-2.5 py-1 text-xs outline-none focus-visible:border-ring"
+                                    className={nativeSelectClass}
                                     value={isRestricted}
                                     onChange={(e) => onIsRestrictedChange(e.target.value)}
                                 >
@@ -304,7 +305,7 @@ export default function ItemReportFilters({
                                 <input
                                     id={productDescriptionId}
                                     type="text"
-                                    className="flex h-8 w-full rounded-lg border border-input bg-card px-2.5 py-1 text-xs outline-none focus-visible:border-ring"
+                                    className={nativeSelectClass}
                                     placeholder="Search..."
                                     value={productDescSearch}
                                     onChange={(e) => onProductDescSearchChange(e.target.value)}
@@ -318,7 +319,7 @@ export default function ItemReportFilters({
                                 <input
                                     id={hsnCodeId}
                                     type="text"
-                                    className="flex h-8 w-full rounded-lg border border-input bg-card px-2.5 py-1 text-xs outline-none focus-visible:border-ring"
+                                    className={nativeSelectClass}
                                     placeholder="Search..."
                                     value={hsnCodeSearch}
                                     onChange={(e) => onHsnCodeSearchChange(e.target.value)}

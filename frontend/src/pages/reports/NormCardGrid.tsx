@@ -1,4 +1,5 @@
 import { Inbox, Loader2, RefreshCw, Tag } from "lucide-react";
+import { TONE_MAP } from "../../theme/tokens";
 import { normalizeNormCards } from "./normCardGridUtils";
 
 type AvailableNorm = {
@@ -45,9 +46,10 @@ export default function NormCardGrid({ availableNorms, activeNormTab, setActiveN
                             {normCards.map(({ normClass, description, isConversionNorm }) => {
                                 const isActive = activeNormTab === normClass;
                                 const activeBg = isConversionNorm ? 'var(--tb-success)' : 'var(--tb-brand)';
-                                const softBg = isConversionNorm ? 'var(--tb-success-soft)' : 'var(--tb-brand-50)';
-                                const softText = isConversionNorm ? 'var(--tb-success-text)' : 'var(--tb-brand)';
-                                const softBorder = isConversionNorm ? 'var(--tb-success-border, #B7E2BE)' : 'var(--tb-brand-100)';
+                                const t = TONE_MAP[isConversionNorm ? 'success' : 'primary'];
+                                const softBg = t.bg;
+                                const softText = t.fg;
+                                const softBorder = t.border;
                                 return (
                                     <button
                                         key={normClass}
@@ -68,20 +70,20 @@ export default function NormCardGrid({ availableNorms, activeNormTab, setActiveN
                                             // invalid CSS (`var(--tb-success)dd`), which killed the background and left
                                             // white text on a white card. Solid var() fill is always valid + readable.
                                             background: isActive ? activeBg : softBg,
-                                            color: isActive ? '#fff' : softText,
+                                            color: isActive ? 'var(--primary-foreground)' : softText,
                                             cursor: 'pointer',
                                             transition: 'all 0.18s ease',
-                                            boxShadow: isActive ? `0 4px 12px ${isConversionNorm ? 'rgba(40,167,69,.25)' : 'rgba(59,130,246,.25)'}` : 'none',
+                                            boxShadow: isActive ? 'var(--tb-shadow-2)' : 'none',
                                             textAlign: 'left',
                                         }}
                                     >
                                         <div style={{ display: 'flex', alignItems: 'center', gap: 6, width: '100%' }}>
                                             <span style={{
                                                 fontSize: 20, fontWeight: '800', letterSpacing: 0, lineHeight: 1,
-                                                color: isActive ? '#fff' : softText,
+                                                color: isActive ? 'var(--primary-foreground)' : softText,
                                             }}>{normClass}</span>
                                             {loading && isActive && (
-                                                <Loader2 className="size-3.5 animate-spin ml-auto" style={{ color: '#fff' }} aria-label="Loading selected norm" />
+                                                <Loader2 className="size-3.5 animate-spin ml-auto" style={{ color: 'var(--primary-foreground)' }} aria-label="Loading selected norm" />
                                             )}
                                             {isConversionNorm && !isActive && (
                                                 <RefreshCw className="ml-auto size-3" style={{ color: softText, opacity: 0.6 }} aria-hidden="true" />
@@ -90,7 +92,7 @@ export default function NormCardGrid({ availableNorms, activeNormTab, setActiveN
                                         {description && (
                                             <span style={{
                                                 fontSize: 12, lineHeight: '1.3', marginTop: 3,
-                                                color: isActive ? 'rgba(255,255,255,0.85)' : 'var(--tb-text-secondary)',
+                                                color: isActive ? 'var(--primary-foreground)' : 'var(--tb-text-secondary)',
                                                 overflow: 'hidden', display: '-webkit-box',
                                                 WebkitLineClamp: 2, WebkitBoxOrient: 'vertical',
                                                 maxWidth: '100%',

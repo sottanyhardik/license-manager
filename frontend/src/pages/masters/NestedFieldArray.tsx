@@ -296,8 +296,8 @@ export default function NestedFieldArray({
                                 ...base,
                                 minHeight: "34px",
                                 height: "auto",
-                                borderColor: hasError ? "#dc3545" : (isHighlighted ? "#ffc107" : "var(--tb-border)"),
-                                boxShadow: hasError ? "0 0 0 0.2rem rgba(220, 53, 69, 0.25)" : (state.isFocused ? "0 0 0 0.2rem rgba(13, 110, 253, 0.25)" : "none")
+                                borderColor: hasError ? "var(--destructive)" : (isHighlighted ? "var(--warning)" : "var(--tb-border)"),
+                                boxShadow: hasError ? "0 0 0 0.2rem color-mix(in srgb, var(--destructive) 25%, transparent)" : (state.isFocused ? "0 0 0 0.2rem color-mix(in srgb, var(--ring) 25%, transparent)" : "none")
                             }),
                             valueContainer: (base) => ({
                                 ...base,
@@ -453,8 +453,8 @@ export default function NestedFieldArray({
                             control: (base, state) => ({
                                 ...base,
                                 minHeight: "34px",
-                                borderColor: hasError ? "#dc3545" : (isHighlighted ? "#ffc107" : "var(--tb-border)"),
-                                boxShadow: hasError ? "0 0 0 0.2rem rgba(220, 53, 69, 0.25)" : (state.isFocused ? "0 0 0 0.2rem rgba(13, 110, 253, 0.25)" : "none")
+                                borderColor: hasError ? "var(--destructive)" : (isHighlighted ? "var(--warning)" : "var(--tb-border)"),
+                                boxShadow: hasError ? "0 0 0 0.2rem color-mix(in srgb, var(--destructive) 25%, transparent)" : (state.isFocused ? "0 0 0 0.2rem color-mix(in srgb, var(--ring) 25%, transparent)" : "none")
                             }),
                             menu: (base) => ({
                                 ...base,

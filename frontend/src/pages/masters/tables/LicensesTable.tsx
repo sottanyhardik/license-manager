@@ -248,14 +248,14 @@ function deriveStatus(item: LicenseListItem): {
     if (item.is_manually_planned) {
         return {
             label: "Planned",
-            dot: "bg-emerald-500",
-            badge: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+            dot: "bg-success/100",
+            badge: "bg-success/10 text-success ring-1 ring-success/30",
         };
     }
     return {
         label: "Active",
-        dot: "bg-emerald-500",
-        badge: "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200",
+        dot: "bg-success/100",
+        badge: "bg-success/10 text-success ring-1 ring-success/30",
     };
 }
 
@@ -265,7 +265,7 @@ function borderAccentCls(item: LicenseListItem): string {
         parseIndianDate(item.license_expiry_date)! < new Date()
     );
     if (isExpired) return "border-l-destructive";
-    if (item.is_manually_planned) return "border-l-emerald-500";
+    if (item.is_manually_planned) return "border-l-success";
     return "border-l-primary";
 }
 
@@ -510,7 +510,7 @@ function AllocationTab({ item: _item, detail, loading }: { item: LicenseListItem
                 <TableBody className="divide-y divide-border/40">
                     {rows.map((r) => {
                         const bal = (r.balanced_quantity ?? 0);
-                        const balCls = bal > 0 ? "text-emerald-700 font-semibold" : "text-muted-foreground";
+                        const balCls = bal > 0 ? "text-success font-semibold" : "text-muted-foreground";
                         return (
                             <TableRow key={r.id}>
                                 <TableCell className="pr-4 font-mono text-xs text-muted-foreground">{r.serial_number}</TableCell>
@@ -567,9 +567,9 @@ function TransactionsTab({
 
     function typeBadge(type: string) {
         const t = (type || "").toUpperCase();
-        if (t === "OPENING") return "bg-blue-50 text-blue-700 ring-1 ring-blue-200";
-        if (t.includes("PURCHASE") || t.includes("COMMISSION")) return "bg-amber-50 text-amber-700 ring-1 ring-amber-200";
-        if (t === "SALE") return "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200";
+        if (t === "OPENING") return "bg-info/10 text-info ring-1 ring-info/30";
+        if (t.includes("PURCHASE") || t.includes("COMMISSION")) return "bg-warning/10 text-warning ring-1 ring-warning/30";
+        if (t === "SALE") return "bg-success/10 text-success ring-1 ring-success/30";
         return "bg-muted text-muted-foreground ring-1 ring-border";
     }
 
@@ -638,17 +638,17 @@ function TransactionsTab({
                                         {txn.invoice_number || "—"}
                                     </TableCell>
                                     <TableCell numeric className="text-xs">
-                                        {isDebit ? <span className="font-medium text-amber-700">{fmtNum(txn.debit_cif)}</span> : <span className="text-muted-foreground/40">—</span>}
+                                        {isDebit ? <span className="font-medium text-warning">{fmtNum(txn.debit_cif)}</span> : <span className="text-muted-foreground/40">—</span>}
                                     </TableCell>
                                     <TableCell numeric className="text-xs">
-                                        {isCredit ? <span className="font-medium text-emerald-700">{fmtNum(txn.credit_cif)}</span> : <span className="text-muted-foreground/40">—</span>}
+                                        {isCredit ? <span className="font-medium text-success">{fmtNum(txn.credit_cif)}</span> : <span className="text-muted-foreground/40">—</span>}
                                     </TableCell>
                                     <TableCell numeric className="text-xs font-semibold text-foreground">
                                         {fmtNum(txn.balance)}
                                     </TableCell>
                                     <TableCell numeric className="hidden text-xs lg:table-cell">
                                         {txn.profit_loss !== 0 ? (
-                                            <span className={txn.profit_loss > 0 ? "text-emerald-700" : "text-destructive"}>
+                                            <span className={txn.profit_loss > 0 ? "text-success" : "text-destructive"}>
                                                 {txn.profit_loss > 0 ? "+" : ""}{fmtNum(txn.profit_loss, 0)}
                                             </span>
                                         ) : <span className="text-muted-foreground/40">—</span>}
@@ -669,7 +669,7 @@ function DocumentsTab({ item: _item, detail, loading }: { item: LicenseListItem;
 
     const typeBadgeCls = (type: string) => {
         const t = (type || "").toUpperCase();
-        if (t === "LICENSE COPY") return "bg-blue-50 text-blue-700 ring-1 ring-blue-200";
+        if (t === "LICENSE COPY") return "bg-info/10 text-info ring-1 ring-info/30";
         if (t === "TRANSFER LETTER") return "bg-violet-50 text-violet-700 ring-1 ring-violet-200";
         return "bg-muted text-muted-foreground ring-1 ring-border";
     };
@@ -764,8 +764,8 @@ function HistoryTab({
 
     function statusConfig(status: string | null) {
         const s = (status || "").toUpperCase();
-        if (s.includes("COMPLETE") || s.includes("TRANSFER")) return { dot: "bg-emerald-500", badge: "bg-emerald-50 text-emerald-700" };
-        if (s.includes("PENDING") || s.includes("PROCESSING") || s.includes("INITIAT")) return { dot: "bg-amber-400", badge: "bg-amber-50 text-amber-700" };
+        if (s.includes("COMPLETE") || s.includes("TRANSFER")) return { dot: "bg-success/100", badge: "bg-success/10 text-success" };
+        if (s.includes("PENDING") || s.includes("PROCESSING") || s.includes("INITIAT")) return { dot: "bg-warning", badge: "bg-warning/10 text-warning" };
         if (s.includes("REJECT") || s.includes("CANCEL")) return { dot: "bg-destructive", badge: "bg-destructive/10 text-destructive" };
         return { dot: "bg-muted-foreground/40", badge: "bg-muted text-muted-foreground" };
     }
@@ -1160,7 +1160,7 @@ const LicenseRow = memo(function LicenseRow({
                             </span>
                         )}
                         {item.ledger_date && (
-                            <span className="flex items-center gap-1 font-medium text-emerald-700">
+                            <span className="flex items-center gap-1 font-medium text-success">
                                 <BookCheck className="size-3" aria-hidden="true" />
                                 Ledger: {item.ledger_date}
                             </span>

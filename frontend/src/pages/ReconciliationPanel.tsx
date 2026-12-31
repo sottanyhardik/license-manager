@@ -131,8 +131,8 @@ export default function ReconciliationPanel() {
                 title="BOE / Invoice Reconciliation"
                 description="Find and manually fix mismatches between Bills of Entry and trade invoices."
                 actions={
-                    <div className="flex items-center gap-3">
-                    <Link className="text-sm font-medium text-primary underline" to="/reconciliation-issues">Read-only issues view</Link>
+                    <div className="flex flex-wrap items-center gap-3">
+                    <Button variant="ghost" asChild><Link to="/reconciliation-issues">Read-only issues view</Link></Button>
                     <Button onClick={handleRecalculate} disabled={recalculating}>
                         {recalculating
                             ? <Loader2 className="size-4 animate-spin" aria-hidden="true" />
@@ -143,7 +143,7 @@ export default function ReconciliationPanel() {
                 }
             />
 
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-5">
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4 2xl:grid-cols-7">
                 <StatCard label="Total BOE" value={val("total_boe") as ReactNode} icon={ReceiptText} tone="primary" loading={summaryLoading} />
                 <StatCard label="Total Import Invoices" value={val("total_import_invoices") as ReactNode} icon={FileText} tone="info" loading={summaryLoading} />
                 <StatCard label="Matched" value={val("matched") as ReactNode} icon={CheckCircle2} tone="success" loading={summaryLoading} />

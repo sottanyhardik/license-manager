@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { nativeSelectClass } from "@/components/ui/select";
 import { selectTheme, skin } from "@/components/reactSelectSkin";
 import Select from "react-select";
 import AsyncSelectField from "../../components/AsyncSelectField";
@@ -91,7 +92,7 @@ export default function ItemPivotFilters({
                         </label>
                         <select
                             id={minBalanceId}
-                            className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm outline-none focus-visible:border-ring"
+                            className={nativeSelectClass}
                             value={minBalance}
                             onChange={(e) => setMinBalance(normalizeMinBalance(e.target.value, minBalance))}
                         >
@@ -108,7 +109,7 @@ export default function ItemPivotFilters({
                         </label>
                         <select
                             id={licenseStatusId}
-                            className="flex h-9 w-full rounded-md border border-input bg-card px-3 py-1 text-sm outline-none focus-visible:border-ring"
+                            className={nativeSelectClass}
                             value={licenseStatus}
                             onChange={(e) => setLicenseStatus(e.target.value)}
                         >

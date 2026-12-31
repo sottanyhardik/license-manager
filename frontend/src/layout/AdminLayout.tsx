@@ -33,7 +33,7 @@ export default function AdminLayout({ children }) {
                 <div
                     className={[
                         "app-shell__content app-shell__content--admin page-enter mx-auto w-full max-w-[100%]",
-                        isInIframe ? "px-5 py-4" : "container-fluid",
+                        isInIframe ? "px-5 py-4" : "container-fluid pb-20", // pb-20 clears the fixed TaskFAB
                     ].join(" ")}
                 >
                     {/* ARIA live region for form validation announcements */}
@@ -80,10 +80,6 @@ export default function AdminLayout({ children }) {
                                     </button>
                                 ))}
                             </div>
-                            {/* Subtle meta text */}
-                            <span className="hidden text-xs text-muted-foreground sm:block">
-                                License Manager
-                            </span>
                         </div>
                     </div>
                 </footer>

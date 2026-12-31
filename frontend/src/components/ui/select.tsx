@@ -4,6 +4,10 @@ import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 
 import { cn } from "@/lib/utils";
 
+/** Shared skin for bare native <select>: same height/radius/border/focus as SelectTrigger size="sm" and the react-select skin. */
+const nativeSelectClass =
+    "flex h-9 w-full rounded-lg border border-input bg-card px-3 py-1 text-sm shadow-sm outline-none transition-[color,box-shadow,border-color] hover:border-input/80 focus-visible:border-ring focus-visible:ring-ring/30 focus-visible:ring-[3px] disabled:cursor-not-allowed disabled:opacity-50";
+
 const Select = SelectPrimitive.Root;
 const SelectGroup = SelectPrimitive.Group;
 const SelectValue = SelectPrimitive.Value;
@@ -131,6 +135,7 @@ function SelectSeparator({
 }
 
 export {
+    nativeSelectClass,
     Select,
     SelectGroup,
     SelectValue,

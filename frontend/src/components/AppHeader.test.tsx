@@ -43,7 +43,8 @@ describe("AppHeader authorization visibility", () => {
             </MemoryRouter>,
         );
 
-        expect(screen.getByRole("button", { name: /reports/i })).toBeInTheDocument();
+        fireEvent.click(screen.getByTestId("mobile-nav-toggle"));
+        expect(within(screen.getByTestId("mobile-nav-drawer")).getByRole("link", { name: "All reports" })).toBeInTheDocument();
     });
 
     it("provides an accessible mobile drawer without changing the available destinations", () => {
@@ -82,44 +83,6 @@ describe("AppHeader navigation menus", () => {
         return user;
     };
 
-    it("opens a group with the keyboard, moves with arrow keys, and returns focus on Escape", async () => {
-        const user = setup();
-        const trigger = screen.getByRole("button", { name: /^reports$/i });
-        trigger.focus();
-        await user.keyboard("{Enter}");
-
-        const menu = await screen.findByRole("menu");
-        const items = within(menu).getAllByRole("menuitem");
-        expect(items.length).toBeGreaterThan(1);
-        items.forEach(i => expect(i.getAttribute("href")).toMatch(/^\//));
-
-        await user.keyboard("{ArrowDown}");
-        const first = document.activeElement;
-        expect(items).toContain(first);
-        await user.keyboard("{ArrowDown}");
-        expect(document.activeElement).toBe(items[items.indexOf(first as HTMLElement) + 1]);
-
-        await user.keyboard("{Escape}");
-        await waitFor(() => expect(screen.queryByRole("menu")).not.toBeInTheDocument());
-        expect(trigger).toHaveFocus();
-    });
-
-    it("opens on click as well (touch parity) and not on hover alone", async () => {
-        const user = setup();
-        const trigger = screen.getByRole("button", { name: /^licenses$/i });
-        await user.hover(trigger);
-        expect(screen.queryByRole("menu")).not.toBeInTheDocument();
-        await user.click(trigger);
-        expect(await screen.findByRole("menu")).toBeInTheDocument();
-    });
-
-    it("lists only the destinations the role may enter", async () => {
-        const user = setup();
-        await user.click(screen.getByRole("button", { name: /^licenses$/i }));
-        const items = within(await screen.findByRole("menu")).getAllByRole("menuitem");
-        expect(items.map(i => i.textContent)).toEqual(["Licenses"]); // LICENSE_VIEWER cannot enter ledger/planning
-    });
-
     it("signs out from the user menu", async () => {
         const user = setup();
         await user.click(screen.getByRole("button", { name: /viewer/i }));
@@ -141,8 +104,8 @@ describe("AppHeader reconciliation entries", () => {
                 </ThemeContext.Provider>
             </MemoryRouter>,
         );
-        await userEvent.setup().click(screen.getByRole("button", { name: /operations/i }));
-        const names = within(await screen.findByRole("menu")).getAllByRole("menuitem").map(i => i.textContent);
+        await userEvent.setup().click(screen.getByTestId("mobile-nav-toggle"));
+        const names = within(screen.getByTestId("mobile-nav-drawer")).getAllByRole("link").map(i => i.textContent?.trim());
         expect(names).toContain("Reconciliation Issues");
         expect(names).not.toContain("Reconciliation");
     });

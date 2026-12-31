@@ -7,7 +7,7 @@ import {
     Moon, Network, NotebookText, Package, Pencil, Plus, PlusCircle, Receipt,
     ReceiptText, RefreshCw, ScanBarcode, ShieldCheck, Square, SquarePen, Star, Sun,
     Table, Tags, ToggleRight, Trash2, TrendingUp, TriangleAlert, User, UserPlus,
-    Users, X,
+    Settings, Users, X,
 } from "lucide-react";
 
 /**
@@ -60,6 +60,7 @@ const BI_TO_LUCIDE: Record<string, LucideIcon> = {
     "pencil-square": SquarePen,
     "people": Users,
     "person": User,
+    "gear": Settings,
     "person-circle": CircleUser,
     "person-plus": UserPlus,
     "plus-circle": PlusCircle,

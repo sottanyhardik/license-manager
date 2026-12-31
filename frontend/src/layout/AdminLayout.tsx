@@ -4,6 +4,7 @@ import { AuthContext } from "../context/AuthContext";
 import { REPORT_ROLES } from "../routes/authorizationRoles";
 import { usePageTitle } from "../hooks/usePageTitle";
 import AppHeader from "../components/AppHeader";
+import AppSidebar from "../components/AppSidebar";
 import TaskFAB from "../components/TaskFAB";
 import ParsingStatusDisplay from "../components/ParsingStatusDisplay";
 import Icon from "@/components/Icon";
@@ -29,7 +30,9 @@ export default function AdminLayout({ children }) {
         <div className="app-shell app-shell--admin flex min-h-screen flex-col bg-background">
             {!isInIframe && <AppHeader />}
 
-            <main id="main-content" className="app-shell__main flex-1 overflow-y-auto" tabIndex={-1}>
+            <div className="flex min-h-0 flex-1">
+            {!isInIframe && <AppSidebar />}
+            <main id="main-content" className="app-shell__main min-w-0 flex-1 overflow-y-auto" tabIndex={-1}>
                 <div
                     className={[
                         "app-shell__content app-shell__content--admin page-enter mx-auto w-full max-w-[100%]",
@@ -47,6 +50,7 @@ export default function AdminLayout({ children }) {
                     {children}
                 </div>
             </main>
+            </div>
 
             {!isInIframe && (
                 <footer

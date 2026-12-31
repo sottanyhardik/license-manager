@@ -2,8 +2,7 @@ import React, { lazy, Suspense, useCallback, useContext, useEffect, useRef, useS
 import { Link, useLocation } from "react-router-dom";
 import { AuthContext } from "../context/AuthContext";
 import { useTheme } from "../context/ThemeContext";
-import { reportEntities, masterEntities } from "../routes/config";
-import { ALLOTMENT_ROLES, BOE_ROLES, INCENTIVE_LICENSE_ROLES, LEDGER_ROLES, LEDGER_UPLOAD_ROLES, LICENSE_ROLES, RECONCILIATION_READ_ROLES, RECONCILIATION_WRITE_ROLES, REPORT_ROLES, TRADE_ROLES } from "../routes/authorizationRoles";
+import { activeNavPath, isAdminUser, visibleNavSections } from "../routes/navConfig";
 import { ChevronDown, Gauge, Menu, Search, ShieldCheck, X } from "lucide-react";
 import Icon from "@/components/Icon";
 import { cn } from "@/lib/utils";
@@ -13,32 +12,6 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
 // search.  Keeping them out of the navigation chunk materially reduces the
 // authenticated first-paint payload without changing the command workflow.
 const CommandPalette = lazy(() => import("./CommandPalette"));
-
-const NAV_GROUPS = [
-    {
-        label: "Licenses",
-        icon: "file-earmark-text",
-        items: [
-            { path: "/licenses",           label: "Licenses",           icon: "file-earmark-text", roles: LICENSE_ROLES },
-            { path: "/planning",           label: "Auto Plan",          icon: "diagram-3",          roles: ["LICENSE_MANAGER"] },
-            { path: "/incentive-licenses", label: "Incentive Licenses", icon: "award",              roles: INCENTIVE_LICENSE_ROLES },
-            { path: "/license-ledger",     label: "License Ledger",     icon: "journal-text",       roles: LEDGER_ROLES },
-            { path: "/ledger-upload",      label: "Ledger Upload",      icon: "cloud-upload",       roles: LEDGER_UPLOAD_ROLES },
-        ],
-    },
-    {
-        label: "Operations",
-        icon: "arrow-left-right",
-        items: [
-            { path: "/allotments",      label: "Allotments",     icon: "box-seam",         roles: ALLOTMENT_ROLES },
-            { path: "/bill-of-entries", label: "Bill of Entry",  icon: "receipt",          roles: BOE_ROLES },
-            { path: "/trades",          label: "Trade In & Out", icon: "arrow-left-right", roles: TRADE_ROLES },
-            { path: "/reconciliation",  label: "Reconciliation", icon: "check2-square",    roles: RECONCILIATION_WRITE_ROLES },
-            { path: "/reconciliation-issues", label: "Reconciliation Issues", icon: "exclamation-triangle", roles: RECONCILIATION_READ_ROLES },
-        ],
-    },
-];
-
 
 function NavMenu({ icon, label, items, isActive, end = false }: { icon: string; label: React.ReactNode; items: React.ReactNode; isActive?: boolean; end?: boolean }) {
     return (
@@ -91,7 +64,7 @@ export default function AppHeader() {
 
     const isPathActive = (path) =>
         location.pathname === path || location.pathname.startsWith(path + "/");
-    const isGroupActive = (items) => items.some(i => isPathActive(i.path));
+
     const isDashActive = isPathActive("/dashboard");
 
     const openCmd = useCallback(() => setCmdOpen(true), []);
@@ -100,10 +73,8 @@ export default function AppHeader() {
         setMobileOpen(false);
         window.requestAnimationFrame(() => mobileTriggerRef.current?.focus());
     }, []);
-    const visibleGroups = NAV_GROUPS.map(group => ({
-        ...group,
-        items: group.items.filter(item => !item.roles || hasAnyRole(item.roles)),
-    })).filter(group => group.items.length > 0);
+    const sections = visibleNavSections(hasAnyRole, isAdminUser(isSuperAdmin, hasAnyRole));
+    const activePath = activeNavPath(location.pathname, sections);
 
     useEffect(() => {
         const handler = (e) => {
@@ -151,65 +122,7 @@ export default function AppHeader() {
                     <span className="tb-nav-brand-text">License Manager</span>
                 </Link>
 
-                {/* Nav items */}
-                <div className="tb-nav-scroller nav-items-scroller" aria-label="Primary sections">
-                    <Link to="/dashboard" className={`tb-nav-trigger${isDashActive ? " is-active" : ""}`}>
-                        <Gauge className="size-4" aria-hidden="true" />
-                        Dashboard
-                    </Link>
-
-                    {visibleGroups.map(group => {
-                        return (
-                            <NavMenu
-                                key={group.label}
-                                icon={group.icon}
-                                label={group.label}
-                                isActive={isGroupActive(group.items)}
-                                items={group.items.map(item => (
-                                    <MenuItem
-                                        key={item.path}
-                                        to={item.path}
-                                        icon={item.icon}
-                                        label={item.label}
-                                        active={isPathActive(item.path)}
-                                    />
-                                ))}
-                            />
-                        );
-                    })}
-
-                    {hasAnyRole(REPORT_ROLES) && (
-                        <NavMenu
-                            icon="bar-chart-line"
-                            label="Reports"
-                            isActive={isGroupActive(reportEntities)}
-                            items={[<MenuItem key="all-reports" to="/reports" icon="bar-chart-line" label="All reports" active={location.pathname === "/reports"} />, ...reportEntities.filter(r => !r.roles || hasAnyRole(r.roles)).map(r => (
-                                <MenuItem
-                                    key={r.path}
-                                    to={r.path}
-                                    icon={r.icon}
-                                    label={r.label}
-                                    active={isPathActive(r.path)}
-                                />
-                            ))]}
-                        />
-                    )}
-
-                    <NavMenu
-                        icon="database"
-                        label="Masters"
-                        isActive={isGroupActive(masterEntities)}
-                        items={masterEntities.filter(m => !m.deprecated).map(m => (
-                            <MenuItem
-                                key={m.path}
-                                to={m.path}
-                                icon={m.icon}
-                                label={m.label}
-                                active={isPathActive(m.path)}
-                            />
-                        ))}
-                    />
-                </div>
+                <div className="flex-1" />
 
                 {/* Right-side controls */}
                 <div className="tb-nav__utilities flex items-center gap-1 ml-2 shrink-0" aria-label="Session controls">
@@ -300,24 +213,14 @@ export default function AppHeader() {
                         </div>
                         <div className="tb-mobile-nav-body">
                             <Link to="/dashboard" className={`tb-mobile-nav-link${isDashActive ? " is-active" : ""}`} onClick={closeMobileNav}><Gauge className="size-4" aria-hidden="true" /> Dashboard</Link>
-                            {visibleGroups.map(group => (
-                                <section className="tb-mobile-nav-group" key={group.label} aria-label={group.label}>
+                            {sections.map(group => (
+                                <section className="tb-mobile-nav-group" key={group.id} aria-label={group.label}>
                                     <div className="tb-mobile-nav-group-label"><Icon name={group.icon} className="size-3.5" aria-hidden="true" />{group.label}</div>
                                     {group.items.map(item => (
-                                        <Link key={item.path} to={item.path} className={`tb-mobile-nav-link${isPathActive(item.path) ? " is-active" : ""}`} onClick={closeMobileNav}><Icon name={item.icon} className="size-4" aria-hidden="true" />{item.label}</Link>
+                                        <Link key={item.path} to={item.path} className={`tb-mobile-nav-link${item.path === activePath ? " is-active" : ""}`} onClick={closeMobileNav}><Icon name={item.icon} className="size-4" aria-hidden="true" /> {item.label}</Link>
                                     ))}
                                 </section>
                             ))}
-                            {hasAnyRole(REPORT_ROLES) && (
-                                <section className="tb-mobile-nav-group" aria-label="Reports">
-                                    <div className="tb-mobile-nav-group-label"><Icon name="bar-chart-line" className="size-3.5" aria-hidden="true" />Reports</div>
-                                    {reportEntities.map(report => <Link key={report.path} to={report.path} className={`tb-mobile-nav-link${isPathActive(report.path) ? " is-active" : ""}`} onClick={closeMobileNav}><Icon name={report.icon} className="size-4" aria-hidden="true" />{report.label}</Link>)}
-                                </section>
-                            )}
-                            <section className="tb-mobile-nav-group" aria-label="Masters">
-                                <div className="tb-mobile-nav-group-label"><Icon name="database" className="size-3.5" aria-hidden="true" />Masters</div>
-                                {masterEntities.filter(master => !master.deprecated).map(master => <Link key={master.path} to={master.path} className={`tb-mobile-nav-link${isPathActive(master.path) ? " is-active" : ""}`} onClick={closeMobileNav}><Icon name={master.icon} className="size-4" aria-hidden="true" />{master.label}</Link>)}
-                            </section>
                         </div>
                         <div className="tb-mobile-nav-footer">
                             <button type="button" className="tb-mobile-nav-utility" onClick={() => { closeMobileNav(); openCmd(); }}><Search className="size-4" aria-hidden="true" /> Search</button>

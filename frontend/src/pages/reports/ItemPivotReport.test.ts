@@ -107,17 +107,17 @@ describe("Item Summary rows from the notification matrix", () => {
         expect(row).toMatchObject({
             item_name: "RUTILE", sion: "A3627", hsn_codes: ["32061190"], license_count: 2,
             total_qty: "1000.00", boe_used_qty: "200.00", boe_used_cif: "300.00", balance_qty: "800.00",
-            unit_price: "2.61", planned_qty: "100.00", planned_cif: "261.00",
+            unit_price: 261 / 800, planned_qty: "100.00", planned_cif: "261.00",
         });
     });
 
-    it("sums quantities for the SUBTOTAL and takes the unit price from the priced rows only", () => {
+    it("sums quantities for the SUBTOTAL and derives unit price as plan $ / balance qty", () => {
         const [rutile] = itemSummaryRowsFromMatrix(group);
         const unpriced = { unit_price: null, balance_qty: "50.00", total_qty: "5.00" };
         const subtotal = itemSummarySubtotal([rutile, unpriced]);
         expect(subtotal.total_qty).toBe(1005);
         expect(subtotal.balance_qty).toBe(850);
-        expect(subtotal.unit_price).toBeCloseTo(2.61);
+        expect(subtotal.unit_price).toBeCloseTo(261 / 850);
     });
 });
 

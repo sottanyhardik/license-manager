@@ -62,9 +62,11 @@ def project_item_summary(licenses):
                 "sion": sion, "hsn_codes": set(), "license_ids": set(), "affected_license_ids": set(),
                 **{field: ZERO_QTY for field in QTY_FIELDS}, **{field: ZERO_CIF for field in CIF_FIELDS},
                 "exception_count": 0, "has_item_cif_cap": False,
-                "priority_candidates": [], "unit_balance_cif": ZERO_CIF, "unit_balance_qty": ZERO_QTY,
+                "priority_candidates": [], "licence_cif": {}, "unit_balance_cif": ZERO_CIF, "unit_balance_qty": ZERO_QTY,
             })
             bucket["license_ids"].add(license_row.get("license_id"))
+            # Opening balance = licence export-item CIF; counted once per licence however many cells it has.
+            bucket["licence_cif"][license_row.get("license_id")] = _d(license_row.get("total_cif"))
             bucket["has_item_cif_cap"] = bucket["has_item_cif_cap"] or bool(cell.get("has_item_cif_cap"))
             # RUTILE is the only block with a unit price (matrix balance CIF / balance QTY).
             if cell.get("product_category") == "RUTILE":
@@ -123,6 +125,7 @@ def project_item_summary(licenses):
             "product_category": bucket["product_category"],
             "sion": bucket["sion"], "hsn_codes": sorted(bucket["hsn_codes"]),
             "license_count": len(bucket["license_ids"] - {None}),
+            "total_cif": _out(sum(bucket["licence_cif"].values(), ZERO_CIF), Decimal("0.00")),
             **{field: _out(bucket[field], Decimal("0.000")) for field in QTY_FIELDS},
             **{field: _out(bucket[field], Decimal("0.00")) for field in CIF_FIELDS},
             "average_unit_price": _out(planned_cif / planned_qty if planned_qty > ZERO_QTY else ZERO_CIF, Decimal("0.00")),
@@ -159,6 +162,9 @@ def project_item_summary(licenses):
     totals = {field: sum((_d(row[field]) for row in rows), ZERO_QTY if field in QTY_FIELDS else ZERO_CIF) for field in QTY_FIELDS + CIF_FIELDS}
     totals = {field: _out(value, Decimal("0.000") if field in QTY_FIELDS else Decimal("0.00")) for field, value in totals.items()}
     total_qty, total_cif = _d(totals["planned_qty"]), _d(totals["planned_cif"])
+    # Distinct licences, so a licence shared by several items is not counted twice.
+    distinct_cif = {k: v for b in buckets.values() for k, v in b["licence_cif"].items()}
+    totals["total_cif"] = _out(sum(distinct_cif.values(), ZERO_CIF), Decimal("0.00"))
     totals.update({"license_count": len({lic.get("license_id") for lic in licenses}), "item_count": len(rows),
                    "weighted_average_unit_price": _out(total_cif / total_qty if total_qty > ZERO_QTY else ZERO_CIF, Decimal("0.00")),
                    "unit_price": _unit_price(sum((bucket["unit_balance_cif"] for bucket in buckets.values()), ZERO_CIF), sum((bucket["unit_balance_qty"] for bucket in buckets.values()), ZERO_QTY))})

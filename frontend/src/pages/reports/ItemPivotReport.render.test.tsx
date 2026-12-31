@@ -546,21 +546,19 @@ describe("ItemPivotReport — Item Summary table for non-C969 norms", () => {
         const table = heading.closest("div.mt-4")?.querySelector("table") as HTMLElement;
         expect(table).not.toBeNull();
 
-        const headerRow = Array.from(table.querySelectorAll("thead tr:first-child th")).map((th) => th.textContent);
-        expect(headerRow).toEqual(["ITEM", "SION", "HSN CODES", "LICENCES", "QUANTITY POSITION", "CIF POSITION"]);
-        const metricRow = Array.from(table.querySelectorAll("thead tr:nth-child(2) th")).map((th) => th.textContent);
-        expect(metricRow).toEqual([
-            "TOTAL QTY", "ALLOTTED QTY", "ALLOTTED CIF", "DEBITED QTY", "DEBITED CIF", "BALANCE QTY", "UNIT PRICE", "PLAN QTY", "PLANNED CIF",
+        const headerRow = Array.from(table.querySelectorAll("thead tr th")).map((th) => th.textContent);
+        expect(headerRow).toEqual([
+            "ITEM", "SION", "LICENCES", "HSN CODES", "TOTAL CIF $", "TOTAL QTY", "ALLOTTED QTY", "ALLOTTED CIF", "DEBITED QTY", "DEBITED CIF", "BALANCE QTY", "UNIT PRICE (PLAN $ / BAL QTY)", "PLAN $",
         ]);
         expect(screen.queryByText("EXCEPTIONS")).not.toBeInTheDocument();
         expect(screen.queryByText("AVG PRICE")).not.toBeInTheDocument();
 
-        // Zero values are blank; the subtotal's unit price is RUTILE's, the only priced row.
+        // Zero values are blank; unit price is plan $ / balance qty.
         const bodyRows = Array.from(table.querySelectorAll("tbody tr")).map((tr) => Array.from(tr.querySelectorAll("td")).map((td) => td.textContent));
         expect(bodyRows).toEqual([
-            ["RUTILE", "A3627", "32061190", "25", "1,000.00", "", "", "200.00", "300.00", "800.00", "1.60", "100.00", "160.00"],
-            ["OLIVE OIL", "E1", "—", "2", "50.00", "", "", "", "", "50.00", "", "", ""],
-            ["SUBTOTAL", "1,050.00", "", "", "200.00", "300.00", "850.00", "1.60", "100.00", "160.00"],
+            ["RUTILE", "A3627", "25", "32061190", "", "1,000.00", "", "", "200.00", "300.00", "800.00", "0.20", "160.00"],
+            ["OLIVE OIL", "E1", "2", "—", "", "50.00", "", "", "", "", "50.00", "", ""],
+            ["SUBTOTAL", "", "1,050.00", "", "", "200.00", "300.00", "850.00", "0.19", "160.00"],
         ]);
     });
 });

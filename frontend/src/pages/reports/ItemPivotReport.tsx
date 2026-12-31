@@ -20,7 +20,7 @@ import ItemPivotFilters from "./ItemPivotFilters";
 import C969EntitlementTable, { C969GroupSummary } from "./C969EntitlementTable";
 import { openAuthedFile } from "../../utils/documentDownload";
 import { usePurchaseStatusOptions } from "../../hooks/useMasterOptions";
-import { buildItemPivotReportPath, itemSummaryName, itemSummaryRowsFromMatrix, itemSummarySubtotal, toFiniteNumber, visibleItemFields, TOTAL_SUMMARY_TITLE, type ItemPivotPathOptions } from "./itemPivotReportUtils";
+import { buildItemPivotReportPath, itemSummaryName, itemSummaryRowsFromMatrix, itemSummarySubtotal, summaryUnitPrice, toFiniteNumber, visibleItemFields, TOTAL_SUMMARY_TITLE, type ItemPivotPathOptions } from "./itemPivotReportUtils";
 
 // Default Purchase Status selection on first load — Global Exim, MITC,
 // Conversion (matches the bulk License Balance report's default filter).
@@ -231,8 +231,7 @@ function PivotTotalCells({ group }: { group: any }) {
     })}</>;
 }
 
-const ITEM_SUMMARY_QUANTITY_COLUMNS = [['total_qty', 'TOTAL QTY'], ['allotted_qty', 'ALLOTTED QTY'], ['allotted_cif', 'ALLOTTED CIF'], ['boe_used_qty', 'DEBITED QTY'], ['boe_used_cif', 'DEBITED CIF'], ['balance_qty', 'BALANCE QTY'], ['unit_price', 'UNIT PRICE']];
-const ITEM_SUMMARY_PLAN_COLUMNS = [['planned_qty', 'PLAN QTY'], ['planned_cif', 'PLANNED CIF']];
+const ITEM_SUMMARY_COLUMNS = [['total_cif', 'TOTAL CIF $'], ['total_qty', 'TOTAL QTY'], ['allotted_qty', 'ALLOTTED QTY'], ['allotted_cif', 'ALLOTTED CIF'], ['boe_used_qty', 'DEBITED QTY'], ['boe_used_cif', 'DEBITED CIF'], ['balance_qty', 'BALANCE QTY'], ['unit_price', 'UNIT PRICE (PLAN $ / BAL QTY)'], ['planned_cif', 'PLAN $']];
 // Zero and missing values read as blank in the item summary table.
 const itemSummaryValue = (value: unknown) => (Number(value) > 0 ? pivotNumber(value, 2) : '');
 
@@ -247,11 +246,15 @@ function ItemSummaryTable({ group }: { group: any }) {
             const name = itemSummaryName(row);
             const clash = all.filter((o: any) => itemSummaryName(o) === name && o.sion === row.sion).length > 1;
             const label = clash && row.item_name && row.item_name !== name ? `${name} (${row.item_name})` : name;
-            return { ...row, item_name: row.planning_priority != null ? `${row.planning_priority} · ${label}` : label };
+            return { ...row, unit_price: summaryUnitPrice(row.planned_cif, row.balance_qty), item_name: row.planning_priority != null ? `${row.planning_priority} · ${label}` : label };
         });
-    const subtotal = itemSummarySubtotal(rows);
+    // Licences shared by several items count once in the SUBTOTAL's opening balance.
+    const distinctCif = group?.item_groups
+        ? (group.licenses || []).filter((l: any) => Object.keys(l.items || {}).length).reduce((t: number, l: any) => t + (Number(l.total_cif) || 0), 0)
+        : (group?.item_summary_totals?.total_cif != null ? toFiniteNumber(group.item_summary_totals.total_cif) : undefined);
+    const subtotal = itemSummarySubtotal(rows, distinctCif);
     const cellClass = 'border p-2 text-right tabular-nums';
-    return <CardContent className="p-0"><div className="overflow-x-auto"><table className="min-w-[1000px] w-full border-collapse text-xs"><thead className="sticky top-0 z-10 bg-muted"><tr><th rowSpan={2} className="border p-2 text-left">ITEM</th><th rowSpan={2} className="border p-2">SION</th><th rowSpan={2} className="border p-2">HSN CODES</th><th rowSpan={2} className="border p-2">LICENCES</th><th colSpan={ITEM_SUMMARY_QUANTITY_COLUMNS.length} className="border p-2 text-center">QUANTITY POSITION</th><th colSpan={ITEM_SUMMARY_PLAN_COLUMNS.length} className="border p-2 text-center">CIF POSITION</th></tr><tr>{[...ITEM_SUMMARY_QUANTITY_COLUMNS, ...ITEM_SUMMARY_PLAN_COLUMNS].map(([key, label]) => <th key={key} className="border p-2 text-right whitespace-nowrap">{label}</th>)}</tr></thead><tbody>{rows.map((item: any, index: number) => <tr key={`${item.sion}:${item.item_name}:${index}`} className="hover:bg-muted/30"><td className="border p-2 font-semibold">{item.item_name}</td><td className="border p-2 text-center">{item.sion}</td><td className="border p-2">{item.hsn_codes?.join(', ') || '—'}</td><td className="border p-2 text-right">{item.license_count}</td>{[...ITEM_SUMMARY_QUANTITY_COLUMNS, ...ITEM_SUMMARY_PLAN_COLUMNS].map(([key]) => <td key={key} className={cellClass}>{itemSummaryValue(item[key])}</td>)}</tr>)}<tr className="bg-muted font-bold"><td colSpan={4} className="border p-2">SUBTOTAL</td>{[...ITEM_SUMMARY_QUANTITY_COLUMNS, ...ITEM_SUMMARY_PLAN_COLUMNS].map(([key]) => <td key={key} className={cellClass}>{itemSummaryValue(subtotal[key])}</td>)}</tr></tbody></table></div></CardContent>;
+    return <CardContent className="p-0"><div className="overflow-x-auto"><table className="min-w-[1000px] w-full border-collapse text-xs"><thead className="sticky top-0 z-10 bg-muted"><tr><th className="border p-2 text-left">ITEM</th><th className="border p-2">SION</th><th className="border p-2">LICENCES</th><th className="border p-2">HSN CODES</th>{ITEM_SUMMARY_COLUMNS.map(([key, label]) => <th key={key} className="border p-2 text-right whitespace-nowrap">{label}</th>)}</tr></thead><tbody>{rows.map((item: any, index: number) => <tr key={`${item.sion}:${item.item_name}:${index}`} className="hover:bg-muted/30"><td className="border p-2 font-semibold">{item.item_name}</td><td className="border p-2 text-center">{item.sion}</td><td className="border p-2 text-right">{item.license_count}</td><td className="border p-2">{item.hsn_codes?.join(', ') || '—'}</td>{ITEM_SUMMARY_COLUMNS.map(([key]) => <td key={key} className={cellClass}>{itemSummaryValue(item[key])}</td>)}</tr>)}<tr className="bg-muted font-bold"><td colSpan={4} className="border p-2">SUBTOTAL</td>{ITEM_SUMMARY_COLUMNS.map(([key]) => <td key={key} className={cellClass}>{itemSummaryValue(subtotal[key])}</td>)}</tr></tbody></table></div></CardContent>;
 }
 
 function FioriSummary({ summary, groups, grandTotal, showCards = true, showGrandTotal = true }: { summary: any; groups: any[]; grandTotal: any; showCards?: boolean; showGrandTotal?: boolean }) {

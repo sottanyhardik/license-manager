@@ -7,10 +7,7 @@ from collections import defaultdict
 from decimal import ROUND_HALF_UP, Decimal
 
 from apps.license.models import LicenseItemPlan
-from apps.license.services.item_usage import (
-    get_item_usage_for_items,
-    billed_no_boe_bulk_map,
-)
+from apps.license.services.item_usage import get_item_usage_for_items
 from apps.license.services.balance_calculator import ItemBalanceCalculator, LicenseBalanceCalculator
 from apps.license.services.c969_product_classifier import (
     C969_CATEGORY_ORDER,
@@ -220,7 +217,8 @@ class ItemPivotService:
         # batched query each — same source as the Customs Ledger "Billed (No BOE)"
         # fields: SALE trade lines with no BOE attached.
         all_import_item_ids = list(usage_totals.keys())
-        billed_no_boe_cif_map = billed_no_boe_bulk_map(all_import_item_ids) if all_import_item_ids else {}
+        # DEF-013: same rule as the quantity below (transfers ignored, BOE-represented CIF netted out).
+        billed_no_boe_cif_map = ItemBalanceCalculator.calculate_direct_sale_cif_for_items(all_import_item_ids)
         # DEF-013: the Item Report's direct-sale rule (paired transfers ignored, BOE/invoice-represented qty netted).
         billed_no_boe_qty_map = ItemBalanceCalculator.calculate_direct_sale_quantity_for_items(all_import_item_ids)
         for item_id in all_import_item_ids:

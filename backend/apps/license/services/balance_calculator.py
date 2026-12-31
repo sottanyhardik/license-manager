@@ -1968,6 +1968,44 @@ class ItemBalanceCalculator:
         return {row["sr_number_id"]: to_decimal(row["total"], DEC_0) for row in rows}
 
     @staticmethod
+    def calculate_direct_sale_cif_for_items(item_ids) -> dict:
+        """CIF twin of :meth:`calculate_direct_sale_quantity_for_items` (DEF-013).
+
+        Built on the same row set, so the same lines count: unpaired SALE lines only (transfers are
+        ignored), nothing for a line whose BOE already debits the item, and for a line partly
+        represented by invoice allocations only the unallocated CIF (``cif_fc - allocated_cif_fc``).
+        """
+        from apps.reconciliation.models import InvoiceBOEAllocation
+
+        ids = list(item_ids)
+        if not ids:
+            return {}
+        cif_field = DecimalField(max_digits=20, decimal_places=3)
+        allocation_cif = (
+            InvoiceBOEAllocation.objects.filter(
+                trade_line_id=OuterRef('pk'),
+                status=InvoiceBOEAllocation.STATUS_ACTIVE,
+                is_current=True,
+            )
+            .order_by()
+            .values('trade_line_id')
+            .annotate(total=Sum('allocated_cif_fc'))
+            .values('total')
+        )
+        rows = (
+            ItemBalanceCalculator._direct_sale_quantity_rows(item_ids=ids)
+            .annotate(allocated_cif=Coalesce(Subquery(allocation_cif, output_field=cif_field), Value(DEC_0), output_field=cif_field))
+            .annotate(contributed_cif=Case(
+                When(has_linked_boe=True, then=Value(DEC_0)),
+                default=Greatest(F('cif_fc') - F('allocated_cif'), Value(DEC_0), output_field=cif_field),
+                output_field=cif_field,
+            ))
+            .values("sr_number_id")
+            .annotate(total=Coalesce(Sum("contributed_cif"), Value(DEC_0), output_field=cif_field))
+        )
+        return {row["sr_number_id"]: to_decimal(row["total"], DEC_0) for row in rows}
+
+    @staticmethod
     def calculate_available_quantity(import_item) -> Decimal:
         """
         Available Quantity for an import item = current stored `quantity`

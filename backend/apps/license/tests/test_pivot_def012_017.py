@@ -54,7 +54,8 @@ class World:
             purchase = LicenseTrade.objects.create(direction=LicenseTrade.DIR_PURCHASE, from_company=self.other, to_company=self.company,
                                                    invoice_number=f"P{uuid.uuid4().hex[:6]}", invoice_date=date.today(), license_type="DFIA", counterpart=trade)
             LicenseTrade.objects.filter(pk=trade.pk).update(counterpart=purchase)
-        LicenseTradeLine.objects.create(trade=trade, sr_number=item, mode="QTY", qty_kg=D(qty), rate_inr_per_kg=D("1"), cif_fc=D(cif), amount_inr=D(cif))
+        line = LicenseTradeLine.objects.create(trade=trade, sr_number=item, mode="QTY", qty_kg=D(qty), rate_inr_per_kg=D("1"), cif_fc=D(cif), amount_inr=D(cif))
+        return trade, line
 
     def boe_row(self, item, qty, cif):
         b = BillOfEntryModel.objects.create(company=self.company, bill_of_entry_number=f"B{uuid.uuid4().hex[:6]}", bill_of_entry_date=date.today(), exchange_rate=D("1"))
@@ -152,3 +153,36 @@ def test_pivot_query_count_is_flat_in_licences():
     # 3 licences are added after the first measurement, so any per-licence query shows up as a spread of >= 3;
     # a spread of 1 appears under parallel runs from cache warm-up (flaky at <= 1).
     assert max(counts) - min(counts) <= 2, counts
+
+
+def _cell(payload, lic):
+    return next(iter(_rows(payload)[lic.license_number]["items"].values()))
+
+
+def test_def013_billed_cif_follows_the_same_rule_as_billed_qty():
+    """Transfers and BOE-represented sales are ignored for CIF exactly as for quantity; direct sales count."""
+    from apps.reconciliation.models import InvoiceBOEAllocation
+
+    w = World()
+    lic, (item,) = w.licence(items=((1000, 500),))
+
+    w.sale(item, "40", "8", paired=True)  # paired transfer: neither quantity nor CIF is consumed
+    cell = _cell(w.pivot(), lic)
+    assert (D(cell["billed_qty"]), D(cell["billed_cif"])) == (D("0"), D("0"))  # CIF was 8
+
+    w.sale(item, "25", "5")  # direct sale counts in both
+    cell = _cell(w.pivot(), lic)
+    assert (D(cell["billed_qty"]), D(cell["billed_cif"])) == (D("25"), D("5"))
+
+    trade, _line = w.sale(item, "10", "3")  # represented by a BOE attached to the trade: counts in neither
+    row = w.boe_row(item, "10", "3")
+    trade.boes.add(row.bill_of_entry)
+    cell = _cell(w.pivot(), lic)
+    assert (D(cell["billed_qty"]), D(cell["billed_cif"])) == (D("25"), D("5"))
+
+    _t, line = w.sale(item, "40", "8")  # partly represented by a BOE allocation: only the remainder counts
+    alloc_row = w.boe_row(item, "30", "6")
+    InvoiceBOEAllocation.objects.create(trade_line=line, row_details=alloc_row, allocated_qty=D("30"),
+                                        allocated_cif_fc=D("6"), allocated_cif_inr=D("6"))
+    cell = _cell(w.pivot(), lic)
+    assert (D(cell["billed_qty"]), D(cell["billed_cif"])) == (D("35"), D("7"))  # 25 + (40-30), 5 + (8-6)

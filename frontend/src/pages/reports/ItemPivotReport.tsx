@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import React, {useEffect, useState, useCallback, useRef, useLayoutEffect, useMemo} from "react";
 import {Link, useNavigate, useSearchParams} from "react-router-dom";
 import ConditionBadge from "../../components/ConditionBadge";
@@ -226,7 +227,7 @@ function PivotTotalCells({ group }: { group: any }) {
         const bg = {backgroundColor: itemBgColor(itemIndex)};
         return visibleItemFields(item, group).map(({ key }) => {
             const text =['hsn_code','description','restriction_percent'].includes(key) ? '—' : key === 'unit_price' && total?.[key] == null ? '—' : pivotNumber(total?.[key], key.includes('cif') || key.includes('value') || key === 'unit_price' ? 2 : 3);
-            return <td key={`${item.key}-total-${key}`} className={cn('border p-2', ['total_qty','allotted_qty','allotted_cif','debited_qty','boe_used_cif','billed_qty','billed_cif','balance_qty','unit_price','restriction_value','plan_qty','planned_cif'].includes(key) && 'text-right')} style={bg}>{text}</td>;
+            return <TableCell key={`${item.key}-total-${key}`} className={cn('border p-2', ['total_qty','allotted_qty','allotted_cif','debited_qty','boe_used_cif','billed_qty','billed_cif','balance_qty','unit_price','restriction_value','plan_qty','planned_cif'].includes(key) && 'text-right')} style={bg}>{text}</TableCell>;
         });
     })}</>;
 }
@@ -254,7 +255,7 @@ function ItemSummaryTable({ group }: { group: any }) {
         : (group?.item_summary_totals?.total_cif != null ? toFiniteNumber(group.item_summary_totals.total_cif) : undefined);
     const subtotal = itemSummarySubtotal(rows, distinctCif);
     const cellClass = 'border p-2 text-right tabular-nums';
-    return <CardContent className="p-0"><div className="overflow-x-auto"><table className="min-w-[1000px] w-full border-collapse text-xs"><thead className="sticky top-0 z-10 bg-muted"><tr><th className="border p-2 text-left">ITEM</th><th className="border p-2">SION</th><th className="border p-2">LICENCES</th><th className="border p-2">HSN CODES</th>{ITEM_SUMMARY_COLUMNS.map(([key, label]) => <th key={key} className="border p-2 text-right whitespace-nowrap">{label}</th>)}</tr></thead><tbody>{rows.map((item: any, index: number) => <tr key={`${item.sion}:${item.item_name}:${index}`} className="hover:bg-muted/30"><td className="border p-2 font-semibold">{item.item_name}</td><td className="border p-2 text-center">{item.sion}</td><td className="border p-2 text-right">{item.license_count}</td><td className="border p-2">{item.hsn_codes?.join(', ') || '—'}</td>{ITEM_SUMMARY_COLUMNS.map(([key]) => <td key={key} className={cellClass}>{itemSummaryValue(item[key])}</td>)}</tr>)}<tr className="bg-muted font-bold"><td colSpan={4} className="border p-2">SUBTOTAL</td>{ITEM_SUMMARY_COLUMNS.map(([key]) => <td key={key} className={cellClass}>{itemSummaryValue(subtotal[key])}</td>)}</tr></tbody></table></div></CardContent>;
+    return <CardContent className="p-0"><div className="overflow-x-auto"><Table className="min-w-[1000px]" label="Item pivot data"><TableHeader className="sticky top-0 z-10 bg-muted"><TableRow><TableHead className="border p-2 text-left">ITEM</TableHead><TableHead className="border p-2">SION</TableHead><TableHead className="border p-2">LICENCES</TableHead><TableHead className="border p-2">HSN CODES</TableHead>{ITEM_SUMMARY_COLUMNS.map(([key, label]) => <TableHead key={key} className="border p-2 text-right whitespace-nowrap">{label}</TableHead>)}</TableRow></TableHeader><TableBody>{rows.map((item: any, index: number) => <TableRow key={`${item.sion}:${item.item_name}:${index}`} className="hover:bg-muted/30"><TableCell className="border p-2 font-semibold">{item.item_name}</TableCell><TableCell className="border p-2 text-center">{item.sion}</TableCell><TableCell className="border p-2 text-right">{item.license_count}</TableCell><TableCell className="border p-2">{item.hsn_codes?.join(', ') || '—'}</TableCell>{ITEM_SUMMARY_COLUMNS.map(([key]) => <TableCell key={key} className={cellClass}>{itemSummaryValue(item[key])}</TableCell>)}</TableRow>)}<TableRow className="bg-muted font-bold"><TableCell colSpan={4} className="border p-2">SUBTOTAL</TableCell>{ITEM_SUMMARY_COLUMNS.map(([key]) => <TableCell key={key} className={cellClass}>{itemSummaryValue(subtotal[key])}</TableCell>)}</TableRow></TableBody></Table></div></CardContent>;
 }
 
 function FioriSummary({ summary, groups, grandTotal, showCards = true, showGrandTotal = true }: { summary: any; groups: any[]; grandTotal: any; showCards?: boolean; showGrandTotal?: boolean }) {
@@ -303,32 +304,32 @@ function CanonicalPivot({ groups, onCondition, onTransfer, onReplan, onIssue, se
                     <div><div className="flex items-center gap-2 font-semibold"><Bell className="size-4" /> Notification Number: {group.notification_number}<Badge variant="secondary">{group.purchase_status?.name || 'UNASSIGNED'}</Badge></div><div className="mt-1 text-xs opacity-90">{group.license_count} Licences</div></div>
                     <span className="flex size-9 items-center justify-center rounded-full bg-white/20 font-bold">{group.license_count}</span>
                 </CardHeader>
-                <CardContent className="p-0"><div className="overflow-x-auto" data-item-pivot-scroll-container><table className="w-max min-w-full border-collapse text-sm"><thead className="bg-muted">
+                <CardContent className="p-0"><div className="overflow-x-auto" data-item-pivot-scroll-container><Table className="w-max" label="Item pivot data"><TableHeader className="bg-muted">
                     {/* Row 1: Product category headers */}
-                    <tr data-item-pivot-header-tier>
-                        {fixed.map((name, i) => <th key={name} rowSpan={2} className={cn('border p-2 text-left whitespace-nowrap', i < 2 && 'sticky z-30 bg-muted')} style={i === 0 ? {left: 0} : i === 1 ? {left: 58} : {}}>{name}</th>)}
+                    <TableRow data-item-pivot-header-tier>
+                        {fixed.map((name, i) => <TableHead key={name} rowSpan={2} className={cn('border p-2 text-left whitespace-nowrap', i < 2 && 'sticky z-30 bg-muted')} style={i === 0 ? {left: 0} : i === 1 ? {left: 58} : {}}>{name}</TableHead>)}
                         {categorySpans.map((cs) => {
                             // Category header takes the same background as its data cells (first item block of the span).
                             const bgColor = itemBgColor(cs.start);
-                            return <th key={`cat-${cs.category}`} colSpan={cs.span} className="border p-2 text-center font-bold text-xs uppercase tracking-wider" style={{backgroundColor: bgColor, color: '#374151'}}>{cs.category}</th>;
+                            return <TableHead key={`cat-${cs.category}`} colSpan={cs.span} className="border p-2 text-center font-bold text-xs uppercase tracking-wider" style={{backgroundColor: bgColor, color: '#374151'}}>{cs.category}</TableHead>;
                         })}
-                    </tr>
+                    </TableRow>
                     {/* Row 2: Field sub-headers */}
-                    <tr data-item-pivot-header-tier>
-                        {group.item_groups.flatMap((item, i) => visibleItemFields(item, group).map(({ key, label }) => <th key={`${item.key}-${key}`} className="border p-2 whitespace-nowrap" style={{backgroundColor: itemBgColor(i)}}>{label}</th>))}
-                    </tr>
-                </thead>
-                <tbody>{visibleLicenses.map((license, index) => {
+                    <TableRow data-item-pivot-header-tier>
+                        {group.item_groups.flatMap((item, i) => visibleItemFields(item, group).map(({ key, label }) => <TableHead key={`${item.key}-${key}`} className="border p-2 whitespace-nowrap" style={{backgroundColor: itemBgColor(i)}}>{label}</TableHead>))}
+                    </TableRow>
+                </TableHeader>
+                <TableBody>{visibleLicenses.map((license, index) => {
                     const pivotCells = group.item_groups.flatMap((item, itemIndex) => {
                         const cell = license.items?.[item.key];
                         const bg = {backgroundColor: itemBgColor(itemIndex)};
                         return visibleItemFields(item, group).map(({ key }) => {
                             const display =!cell ? '—' : (key === 'description' || key === 'hsn_code' ? (cell[key] || '—') : key === 'restriction_percent' && cell[key] != null ? <Badge>{cell[key]}%</Badge> : key === 'unit_price' && cell[key] == null ? '—' : pivotNumber(cell[key], key.includes('cif') || key.includes('value') || key === 'unit_price' ? 2 : 3));
-                            return <td key={`${item.key}-${key}`} className={cn('border p-2', ['total_qty','allotted_qty','allotted_cif','debited_qty','boe_used_cif','billed_qty','billed_cif','balance_qty','unit_price','restriction_value','plan_qty','planned_cif'].includes(key) && 'text-right', (key === 'debited_qty' || key === 'boe_used_cif') && 'text-orange-700', key === 'allotted_cif' && 'text-blue-700', (key === 'billed_qty' || key === 'billed_cif') && 'text-purple-700', key === 'balance_qty' && 'text-green-700')} style={bg}>{display}</td>;
+                            return <TableCell key={`${item.key}-${key}`} className={cn('border p-2', ['total_qty','allotted_qty','allotted_cif','debited_qty','boe_used_cif','billed_qty','billed_cif','balance_qty','unit_price','restriction_value','plan_qty','planned_cif'].includes(key) && 'text-right', (key === 'debited_qty' || key === 'boe_used_cif') && 'text-orange-700', key === 'allotted_cif' && 'text-blue-700', (key === 'billed_qty' || key === 'billed_cif') && 'text-purple-700', key === 'balance_qty' && 'text-green-700')} style={bg}>{display}</TableCell>;
                         });
                     });
-                    return <tr key={license.license_id} className={cn('align-middle hover:bg-muted/40', license.issue_count && 'border-l-4 border-l-red-600')}><td className="sticky left-0 z-10 border bg-background p-2 text-right">{index + 1}</td><td className="dfia-sticky-cell sticky z-20 border bg-background p-2" style={{left: 58, pointerEvents: 'auto'}}><Link to={`/licenses/${license.license_id}/overview`} className="font-semibold text-primary underline hover:text-primary/80 focus-visible:outline focus-visible:outline-2">{license.license_number}</Link>{license.highest_issue && <Badge variant="destructive" className="ml-1 text-xs">{license.highest_issue.replace('_', ' ')}</Badge>}<div className="mt-1 flex flex-col gap-1 text-xs">{license.condition_available ? <button type="button" onClick={(event) => { event.stopPropagation(); onCondition(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-warning-text)', backgroundColor: 'var(--tb-warning-soft)', border: '1px solid var(--tb-warning-border, #FAC9A8)'}}><FileText className="size-3.5" aria-hidden="true" />Condition</button> : <button type="button" disabled title="No condition sheet is available" style={{...ACTION_PILL_BASE, opacity: .5}}>Condition</button>}{license.transfer_available ? <button type="button" onClick={(event) => { event.stopPropagation(); onTransfer(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-info-text)', backgroundColor: 'var(--tb-info-soft)', border: '1px solid var(--tb-info-border, #BBD4ED)'}}><ArrowLeftRight className="size-3.5" aria-hidden="true" />Transfer</button> : <button type="button" disabled title="No transfer status is available" style={{...ACTION_PILL_BASE, opacity: .5}}>Transfer</button>}<button type="button" onClick={(event) => { event.stopPropagation(); onReplan(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-brand-active)', backgroundColor: 'var(--tb-brand-50)', border: '1px solid var(--tb-brand-100)'}}><Target className="size-3.5" aria-hidden="true" />Re Plan me</button></div></td><td className="border p-2 whitespace-nowrap">{license.expiry_date || '—'}</td><td className="border p-2 min-w-48 whitespace-normal">{license.exporter || '—'}</td>{['total_cif','debited_cif','allotted_cif','planned_cif','balance_cif'].map(key => <td key={key} className={cn('border p-2 text-right whitespace-nowrap', key === 'debited_cif' && 'text-orange-700', key === 'allotted_cif' && 'text-blue-700', key === 'balance_cif' && 'text-green-700')}>{pivotNumber(license[key], 2)}</td>)}<td className="border p-2 text-center">{license.issue_count ? <button type="button" onClick={() => onIssue(license)}><Badge variant="destructive">{license.issue_count} Issues</Badge></button> : <Badge variant="secondary" className="text-green-700">OK</Badge>}</td>{pivotCells}</tr>;
-                })}<tr className="border-t-4 border-double border-slate-400 bg-slate-200 font-bold"><td className="sticky left-0 z-10 border bg-slate-200 p-2 text-right" colSpan={2}>TOTAL — {group.license_count} LICENCES</td><td className="border bg-slate-200 p-2">—</td><td className="border bg-slate-200 p-2">—</td>{['total_cif','debited_cif','allotted_cif','planned_cif','balance_cif'].map(key => <td key={key} className="border bg-slate-200 p-2 text-right whitespace-nowrap">{pivotNumber(group.totals?.[key], 2)}</td>)}<td className="border bg-slate-200 p-2">{group.issue_license_count || 'OK'}</td><PivotTotalCells group={group} /></tr></tbody></table></div></CardContent>
+                    return <TableRow key={license.license_id} className={cn('align-middle hover:bg-muted/40', license.issue_count && 'border-l-4 border-l-red-600')}><TableCell className="sticky left-0 z-10 border bg-background p-2 text-right">{index + 1}</TableCell><TableCell className="dfia-sticky-cell sticky z-20 border bg-background p-2" style={{left: 58, pointerEvents: 'auto'}}><Link to={`/licenses/${license.license_id}/overview`} className="font-semibold text-primary underline hover:text-primary/80 focus-visible:outline focus-visible:outline-2">{license.license_number}</Link>{license.highest_issue && <Badge variant="destructive" className="ml-1 text-xs">{license.highest_issue.replace('_', ' ')}</Badge>}<div className="mt-1 flex flex-col gap-1 text-xs">{license.condition_available ? <button type="button" onClick={(event) => { event.stopPropagation(); onCondition(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-warning-text)', backgroundColor: 'var(--tb-warning-soft)', border: '1px solid var(--tb-warning-border, #FAC9A8)'}}><FileText className="size-3.5" aria-hidden="true" />Condition</button> : <button type="button" disabled title="No condition sheet is available" style={{...ACTION_PILL_BASE, opacity: .5}}>Condition</button>}{license.transfer_available ? <button type="button" onClick={(event) => { event.stopPropagation(); onTransfer(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-info-text)', backgroundColor: 'var(--tb-info-soft)', border: '1px solid var(--tb-info-border, #BBD4ED)'}}><ArrowLeftRight className="size-3.5" aria-hidden="true" />Transfer</button> : <button type="button" disabled title="No transfer status is available" style={{...ACTION_PILL_BASE, opacity: .5}}>Transfer</button>}<button type="button" onClick={(event) => { event.stopPropagation(); onReplan(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-brand-active)', backgroundColor: 'var(--tb-brand-50)', border: '1px solid var(--tb-brand-100)'}}><Target className="size-3.5" aria-hidden="true" />Re Plan me</button></div></TableCell><TableCell className="border p-2 whitespace-nowrap">{license.expiry_date || '—'}</TableCell><TableCell className="border p-2 min-w-48 whitespace-normal">{license.exporter || '—'}</TableCell>{['total_cif','debited_cif','allotted_cif','planned_cif','balance_cif'].map(key => <TableCell key={key} className={cn('border p-2 text-right whitespace-nowrap', key === 'debited_cif' && 'text-orange-700', key === 'allotted_cif' && 'text-blue-700', key === 'balance_cif' && 'text-green-700')}>{pivotNumber(license[key], 2)}</TableCell>)}<TableCell className="border p-2 text-center">{license.issue_count ? <button type="button" onClick={() => onIssue(license)}><Badge variant="destructive">{license.issue_count} Issues</Badge></button> : <Badge variant="secondary" className="text-green-700">OK</Badge>}</TableCell>{pivotCells}</TableRow>;
+                })}<TableRow className="border-t-4 border-double border-slate-400 bg-slate-200 font-bold"><TableCell className="sticky left-0 z-10 border bg-slate-200 p-2 text-right" colSpan={2}>TOTAL — {group.license_count} LICENCES</TableCell><TableCell className="border bg-slate-200 p-2">—</TableCell><TableCell className="border bg-slate-200 p-2">—</TableCell>{['total_cif','debited_cif','allotted_cif','planned_cif','balance_cif'].map(key => <TableCell key={key} className="border bg-slate-200 p-2 text-right whitespace-nowrap">{pivotNumber(group.totals?.[key], 2)}</TableCell>)}<TableCell className="border bg-slate-200 p-2">{group.issue_license_count || 'OK'}</TableCell><PivotTotalCells group={group} /></TableRow></TableBody></Table></div></CardContent>
         </Card> : null})}
     </div>;
 }
@@ -379,7 +380,7 @@ export default function ItemPivotReport() {
     // columns, while the page scrolls vertically in #main-content.  Measure
     // the navigation, notification banner, and each real header row, then pin
     // the cells (not a cloned table or spacer) at cumulative offsets.  This
-    // avoids the browser treating a multi-row <thead> as independently sticky
+    // avoids the browser treating a multi-row <TableHeader> as independently sticky
     // tiers, and keeps the stack correct when either banner wraps on mobile.
     useLayoutEffect(() => {
         const navigation = document.querySelector<HTMLElement>('.top-nav');
@@ -684,21 +685,7 @@ export default function ItemPivotReport() {
             {/* Sticky PageHeader wrapper for large report */}
             <div className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
                 <PageHeader
-                    pretitle={
-                        <>
-                            <a
-                                href="/"
-                                onClick={(e) => { e.preventDefault(); navigate('/'); }}
-                                className="text-inherit no-underline hover:underline"
-                            >
-                                Home
-                            </a>
-                            <span className="mx-1.5 opacity-50">/</span>
-                            <span>Reports</span>
-                            <span className="mx-1.5 opacity-50">/</span>
-                            <span>Item Pivot Report</span>
-                        </>
-                    }
+                    breadcrumbs={[{ label: "Home", to: "/" }, { label: "Reports", to: "/reports" }, { label: "Item Pivot Report" }]}
                     title="Item Pivot Report"
                     description={
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
@@ -865,7 +852,7 @@ export default function ItemPivotReport() {
                     )}
 
                     {!loading && activeNormTab && Array.isArray(reportData?.groups) && (
-                        reportData.groups.length ? <>{/* Total first; each notification keeps its concise license, matrix, and item views together. */}<div className="mb-4 flex flex-wrap gap-1 border-b pb-2"><Button variant={activeNotification === 'total' ? 'default' : 'ghost'} size="sm" onClick={() => setActiveNotification('total')}>Total Summary</Button>{reportData.groups.map((group: any) => { const tabId = `${group.notification_number}:${group.purchase_status?.id ?? group.purchase_status?.name ?? ''}`; return <Button key={tabId} variant={activeNotification === tabId ? 'default' : 'ghost'} size="sm" onClick={() => setActiveNotification(tabId)}>Notification {group.notification_number}</Button>; })}</div>{activeNotification === 'total' ? <><FioriSummary summary={reportData.global_summary || reportData.summary} groups={[]} grandTotal={activeNormTab === 'C969' && reportData.c969_entitlement ? null : (reportData.grand_total?.license_count ? reportData.grand_total : null)} />{activeNormTab === 'C969' && reportData.c969_entitlement && <C969EntitlementTable data={reportData.c969_entitlement} licenceCount={reportData.grand_total?.license_count} />}</> : reportData.groups.filter((group: any) => `${group.notification_number}:${group.purchase_status?.id ?? group.purchase_status?.name ?? ''}` === activeNotification).map((group: any) => <div key={activeNotification} className="space-y-4"><NotificationLicenseSummary group={group} /><CanonicalPivot groups={[group]} onCondition={handleCanonicalCondition} onTransfer={handleCanonicalTransfer} onReplan={handleCanonicalReplan} onIssue={handleCanonicalIssue} selectedItem={searchParams.get('item')} exceptionOnly={searchParams.get('exceptions_only') === '1'} /><FioriSummary summary={{}} groups={[group]} grandTotal={null} showCards={false} showGrandTotal={false} /></div>)}{searchParams.get('exceptions_only') && <Button className="mt-3" variant="outline" size="sm" onClick={clearExceptionFilter}>Clear Exception Filter</Button>}</> : (
+                        reportData.groups.length ? <>{/* Total first; each notification keeps its concise license, matrix, and item views together. */}<div className="mb-4 flex flex-wrap gap-1 border-b pb-2"><Button variant={activeNotification === 'total' ? 'default' : 'ghost'} size="sm" onClick={() => setActiveNotification('total')}>Total Summary</Button>{reportData.groups.map((group: any) => { const tabId = `${group.notification_number}:${group.purchase_status?.id ?? group.purchase_status?.name ?? ''}`; return <Button key={tabId} variant={activeNotification === tabId ? 'default' : 'ghost'} size="sm" onClick={() => setActiveNotification(tabId)}>Notification {group.notification_number}</Button>; })}</div>{activeNotification === 'total' ? <><FioriSummary summary={reportData.global_summary || reportData.summary} groups={[]} grandTotal={activeNormTab === 'C969' && reportData.c969_entitlement ? null : (reportData.grand_total?.license_count ? reportData.grand_total : null)} />{activeNormTab === 'C969' && reportData.c969_entitlement && <C969EntitlementTable data={reportData.c969_entitlement} licenceCount={reportData.grand_total?.license_count} />}</> : reportData.groups.filter((group: any) => `${group.notification_number}:${group.purchase_status?.id ?? group.purchase_status?.name ?? ''}` === activeNotification).map((group: any) => <div key={activeNotification} className="space-y-4"><NotificationLicenseSummary group={group} /><CanonicalPivot groups={[group]} onCondition={handleCanonicalCondition} onTransfer={handleCanonicalTransfer} onReplan={handleCanonicalReplan} onIssue={handleCanonicalIssue} selectedItem={searchParams.get('item')} exceptionOnly={searchParams.get('exceptions_only') === '1'} /><FioriSummary summary={{}} groups={[group]} grandTotal={activeNormTab === 'C969' && reportData.c969_entitlement ? null : (reportData.grand_total?.license_count ? reportData.grand_total : null)} showCards={false} /></div>)}{searchParams.get('exceptions_only') && <Button className="mt-3" variant="outline" size="sm" onClick={clearExceptionFilter}>Clear Exception Filter</Button>}</> : (
                             <div className="rounded-xl border border-border bg-card py-8 text-center text-muted-foreground sm:py-10 md:py-12">No licences match the selected filters.</div>
                         )
                     )}
@@ -942,47 +929,46 @@ export default function ItemPivotReport() {
                                         </CardHeader>
                                         <CardContent className="p-0">
                                             <div className="overflow-x-auto" onScroll={handlePivotTableScroll(groupKey)} data-testid="pivot-scroll-container" data-item-pivot-scroll-container>
-                                                <table className="table table-hover table-sm table-bordered mb-0"
-                                                       style={{tableLayout: 'auto', minWidth: '960px'}}>
-                                                    <thead style={{ position: 'sticky', top: 0, zIndex: 10 }}>
-                                                    <tr data-item-pivot-header-tier className="table-light">
-                                                        <th ref={makeFrozenColRef(groupKey, 'srNo')} scope="col" className="text-center" style={{
+                                                <Table style={{tableLayout: 'auto', minWidth: '960px'}} label="Item pivot data">
+                                                    <TableHeader style={{ position: 'sticky', top: 0, zIndex: 10 }}>
+                                                    <TableRow data-item-pivot-header-tier className="table-light">
+                                                        <TableHead ref={makeFrozenColRef(groupKey, 'srNo')} scope="col" className="text-center" style={{
                                                             position: 'sticky',
                                                             left: 0,
                                                             zIndex: 11,
                                                             backgroundColor: 'var(--tb-sunken)',
                                                             minWidth: '60px'
                                                         }}>Sr No
-                                                        </th>
-                                                        <th ref={makeFrozenColRef(groupKey, 'dfia')} scope="col" style={{
+                                                        </TableHead>
+                                                        <TableHead ref={makeFrozenColRef(groupKey, 'dfia')} scope="col" style={{
                                                             position: 'sticky',
                                                             left: dfiaLeft,
                                                             zIndex: 11,
                                                             backgroundColor: 'var(--tb-sunken)',
                                                             minWidth: '120px'
                                                         }}>DFIA No
-                                                        </th>
-                                                        <th ref={makeFrozenColRef(groupKey, 'expiry')} scope="col" style={{
+                                                        </TableHead>
+                                                        <TableHead ref={makeFrozenColRef(groupKey, 'expiry')} scope="col" style={{
                                                             position: 'sticky',
                                                             left: expiryLeft,
                                                             zIndex: 11,
                                                             backgroundColor: 'var(--tb-sunken)',
                                                             minWidth: '100px'
                                                         }}>Expiry Dt
-                                                        </th>
+                                                        </TableHead>
                                                         {!isCompact && (<>
-                                                        <th scope="col" style={{minWidth: '150px'}}>Exporter
-                                                        </th>
-                                                        <th scope="col" className="text-right" style={{minWidth: '100px'}}>Total CIF
-                                                        </th>
-                                                        <th scope="col" className="text-right" style={{minWidth: '100px'}}>Debited CIF
-                                                        </th>
-                                                        <th scope="col" className="text-right" style={{minWidth: '100px'}}>Alloted CIF
-                                                        </th>
-                                                        <th scope="col" className="text-right" style={{minWidth: '100px'}}>Remaining CIF
-                                                        </th>
+                                                        <TableHead scope="col" style={{minWidth: '150px'}}>Exporter
+                                                        </TableHead>
+                                                        <TableHead scope="col" className="text-right" style={{minWidth: '100px'}}>Total CIF
+                                                        </TableHead>
+                                                        <TableHead scope="col" className="text-right" style={{minWidth: '100px'}}>Debited CIF
+                                                        </TableHead>
+                                                        <TableHead scope="col" className="text-right" style={{minWidth: '100px'}}>Alloted CIF
+                                                        </TableHead>
+                                                        <TableHead scope="col" className="text-right" style={{minWidth: '100px'}}>Remaining CIF
+                                                        </TableHead>
                                                         </>)}
-                                                        <th scope="col" className="text-right" style={{
+                                                        <TableHead scope="col" className="text-right" style={{
                                                             position: 'sticky',
                                                             left: balanceLeft,
                                                             zIndex: 11,
@@ -991,10 +977,10 @@ export default function ItemPivotReport() {
                                                             boxShadow: '3px 0 8px rgba(0,0,0,0.15)',
                                                             borderRight: '2px solid var(--tb-border)'
                                                         }}>Balance CIF
-                                                        </th>
+                                                        </TableHead>
                                                         {/* DFIA Dt / Notif No temporarily hidden
-                                                        <th style={{ minWidth: '100px' }}>DFIA Dt</th>
-                                                        <th style={{ minWidth: '120px' }}>Notif No</th>
+                                                        <TableHead style={{ minWidth: '100px' }}>DFIA Dt</TableHead>
+                                                        <TableHead style={{ minWidth: '120px' }}>Notif No</TableHead>
                                                         */}
                                                         {groupItems.map((item, itemIdx) => {
                                                             // Sub-cols per item: HSN, Description, Total, Allotted,
@@ -1006,119 +992,119 @@ export default function ItemPivotReport() {
                                                                 + (item.has_restriction ? 2 : 0)
                                                                 + (isRutile ? 1 : 0);
                                                             return (
-                                                                <th scope="col" key={`${item.id}-qty`} colSpan={colSpan}
+                                                                <TableHead scope="col" key={`${item.id}-qty`} colSpan={colSpan}
                                                                     className="text-center"
                                                                     style={{minWidth: '200px', backgroundColor: itemBgColor(itemIdx)}}>
                                                                     <Package className="size-4" aria-hidden="true" />
                                                                     {item.name}
-                                                                </th>
+                                                                </TableHead>
                                                             );
                                                         })}
-                                                    </tr>
-                                                    <tr data-item-pivot-header-tier className="table-secondary">
-                                                        <th scope="col" style={{
+                                                    </TableRow>
+                                                    <TableRow data-item-pivot-header-tier className="table-secondary">
+                                                        <TableHead scope="col" style={{
                                                             position: 'sticky',
                                                             left: 0,
                                                             zIndex: 11,
                                                             backgroundColor: 'var(--tb-border)'
-                                                        }}></th>
-                                                        <th scope="col" style={{
+                                                        }}></TableHead>
+                                                        <TableHead scope="col" style={{
                                                             position: 'sticky',
                                                             left: dfiaLeft,
                                                             zIndex: 11,
                                                             backgroundColor: 'var(--tb-border)'
-                                                        }}></th>
-                                                        <th scope="col" style={{
+                                                        }}></TableHead>
+                                                        <TableHead scope="col" style={{
                                                             position: 'sticky',
                                                             left: expiryLeft,
                                                             zIndex: 11,
                                                             backgroundColor: 'var(--tb-border)'
-                                                        }}></th>
+                                                        }}></TableHead>
                                                         {!isCompact && (<>
-                                                        <th scope="col" style={{backgroundColor: 'var(--tb-border)'}}></th>
-                                                        <th scope="col" style={{backgroundColor: 'var(--tb-border)'}}></th>
-                                                        <th scope="col" style={{backgroundColor: 'var(--tb-border)'}}></th>
-                                                        <th scope="col" style={{backgroundColor: 'var(--tb-border)'}}></th>
-                                                        <th scope="col" style={{backgroundColor: 'var(--tb-border)'}}></th>
+                                                        <TableHead scope="col" style={{backgroundColor: 'var(--tb-border)'}}></TableHead>
+                                                        <TableHead scope="col" style={{backgroundColor: 'var(--tb-border)'}}></TableHead>
+                                                        <TableHead scope="col" style={{backgroundColor: 'var(--tb-border)'}}></TableHead>
+                                                        <TableHead scope="col" style={{backgroundColor: 'var(--tb-border)'}}></TableHead>
+                                                        <TableHead scope="col" style={{backgroundColor: 'var(--tb-border)'}}></TableHead>
                                                         </>)}
-                                                        <th scope="col" style={{
+                                                        <TableHead scope="col" style={{
                                                             position: 'sticky',
                                                             left: balanceLeft,
                                                             zIndex: 11,
                                                             backgroundColor: 'var(--tb-border)',
                                                             boxShadow: '3px 0 8px rgba(0,0,0,0.15)',
                                                             borderRight: '2px solid var(--tb-border)'
-                                                        }}></th>
+                                                        }}></TableHead>
                                                         {/* DFIA Dt / Notif No spacers temporarily hidden */}
                                                         {groupItems.map(item => (
                                                             <React.Fragment key={`${item.id}-headers`}>
-                                                                <th scope="col" style={{minWidth: '90px', fontSize: 14}}>HSN
+                                                                <TableHead scope="col" style={{minWidth: '90px', fontSize: 14}}>HSN
                                                                     Code
-                                                                </th>
-                                                                <th scope="col" style={{
+                                                                </TableHead>
+                                                                <TableHead scope="col" style={{
                                                                     minWidth: '150px',
                                                                     fontSize: 14
                                                                 }}>Description
-                                                                </th>
-                                                                <th scope="col" className="text-right" style={{
+                                                                </TableHead>
+                                                                <TableHead scope="col" className="text-right" style={{
                                                                     minWidth: '90px',
                                                                     fontSize: 14
                                                                 }}>Total QTY
-                                                                </th>
-                                                                <th scope="col" className="text-right" style={{
+                                                                </TableHead>
+                                                                <TableHead scope="col" className="text-right" style={{
                                                                     minWidth: '100px',
                                                                     fontSize: 14
                                                                 }}>Allotted QTY
-                                                                </th>
-                                                                <th scope="col" className="text-right" style={{
+                                                                </TableHead>
+                                                                <TableHead scope="col" className="text-right" style={{
                                                                     minWidth: '100px',
                                                                     fontSize: 14
                                                                 }}>Debited QTY
-                                                                </th>
-                                                                <th scope="col" className="text-right" style={{
+                                                                </TableHead>
+                                                                <TableHead scope="col" className="text-right" style={{
                                                                     minWidth: '110px',
                                                                     fontSize: 14
                                                                 }}>Balance QTY
-                                                                </th>
+                                                                </TableHead>
                                                                 {item.has_restriction && (
                                                                     <>
-                                                                        <th scope="col" className="text-center" style={{
+                                                                        <TableHead scope="col" className="text-center" style={{
                                                                             minWidth: '90px',
                                                                             fontSize: 14
                                                                         }}>Restriction %
-                                                                        </th>
-                                                                        <th scope="col" className="text-right" style={{
+                                                                        </TableHead>
+                                                                        <TableHead scope="col" className="text-right" style={{
                                                                             minWidth: '120px',
                                                                             fontSize: 14
                                                                         }}>Restriction Val
-                                                                        </th>
+                                                                        </TableHead>
                                                                     </>
                                                                 )}
                                                                 {/* Manual plan when present, else norm unit price / planned CIF */}
-                                                                <th scope="col" className="text-right" style={{ minWidth: '110px', fontSize: 14 }}>Plan Qty</th>
-                                                                <th scope="col" className="text-right" style={{ minWidth: '110px', fontSize: 14 }}>Remaining CIF</th>
+                                                                <TableHead scope="col" className="text-right" style={{ minWidth: '110px', fontSize: 14 }}>Plan Qty</TableHead>
+                                                                <TableHead scope="col" className="text-right" style={{ minWidth: '110px', fontSize: 14 }}>Remaining CIF</TableHead>
                                                                 {item.name === 'RUTILE - A3627' && (
-                                                                    <th scope="col" className="text-right" style={{
+                                                                    <TableHead scope="col" className="text-right" style={{
                                                                         minWidth: '100px',
                                                                         fontSize: 14
                                                                     }}>Unit Price (RUTILE)
-                                                                    </th>
+                                                                    </TableHead>
                                                                 )}
                                                             </React.Fragment>
                                                         ))}
-                                                    </tr>
-                                                    </thead>
-                                                    <tbody>
+                                                    </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
                                                     {licenses.map((license, idx) => (
                                                         <React.Fragment key={license.license_number}>
-                                                        <tr className="align-middle">
-                                                            <td className="text-center font-bold" style={{
+                                                        <TableRow className="align-middle">
+                                                            <TableCell className="text-center font-bold" style={{
                                                                 position: 'sticky',
                                                                 left: 0,
                                                                 zIndex: 1,
                                                                 backgroundColor: 'var(--tb-card-bg)'
-                                                            }}>{idx + 1}</td>
-                                                            <td className="text-nowrap" style={{
+                                                            }}>{idx + 1}</TableCell>
+                                                            <TableCell className="text-nowrap" style={{
                                                                 position: 'sticky',
                                                                 left: dfiaLeft,
                                                                 zIndex: 1,
@@ -1201,40 +1187,40 @@ export default function ItemPivotReport() {
                                                                             </button>
                                                                         </div>)}
                                                                 </div>
-                                                            </td>
-                                                            <td className="text-nowrap" style={{
+                                                            </TableCell>
+                                                            <TableCell className="text-nowrap" style={{
                                                                 position: 'sticky',
                                                                 left: expiryLeft,
                                                                 zIndex: 1,
                                                                 backgroundColor: 'var(--tb-card-bg)'
-                                                            }}>{formatDate(license.license_expiry_date)}</td>
+                                                            }}>{formatDate(license.license_expiry_date)}</TableCell>
                                                             {!isCompact && (<>
-                                                            <td className="text-truncate" style={{maxWidth: '150px'}} title={license.exporter}>
+                                                            <TableCell className="text-truncate" style={{maxWidth: '150px'}} title={license.exporter}>
                                                                 {license.exporter}
-                                                            </td>
-                                                            <td className="text-right font-semibold">{license.total_cif.toFixed(2)}</td>
-                                                            <td className="text-right font-semibold text-warning">{(license.debited_cif || 0).toFixed(2)}</td>
-                                                            <td className="text-right font-semibold text-info">{(license.alloted_cif || 0).toFixed(2)}</td>
-                                                            <td className="text-right font-semibold text-secondary">
+                                                            </TableCell>
+                                                            <TableCell className="text-right font-semibold">{license.total_cif.toFixed(2)}</TableCell>
+                                                            <TableCell className="text-right font-semibold text-warning">{(license.debited_cif || 0).toFixed(2)}</TableCell>
+                                                            <TableCell className="text-right font-semibold text-info">{(license.alloted_cif || 0).toFixed(2)}</TableCell>
+                                                            <TableCell className="text-right font-semibold text-secondary">
                                                                 {/* Planned CIF for this license — backend-computed sum of
                                                                     every item column's own effective planned CIF (manual
                                                                     plan when the product was manually planned, else
                                                                     norm-derived). See `total_effective_planned_cif` in
                                                                     item_pivot_report.py's `_build_license_row`. */}
                                                                 {(license.total_effective_planned_cif || 0).toFixed(2)}
-                                                            </td>
+                                                            </TableCell>
                                                             </>)}
-                                                            <td className="text-right font-semibold text-success" style={{
+                                                            <TableCell className="text-right font-semibold text-success" style={{
                                                                 position: 'sticky',
                                                                 left: balanceLeft,
                                                                 zIndex: 1,
                                                                 backgroundColor: 'var(--tb-card-bg)',
                                                                 boxShadow: '3px 0 8px rgba(0,0,0,0.15)',
                                                                 borderRight: '2px solid var(--tb-border)'
-                                                            }}>{license.balance_cif.toFixed(2)}</td>
+                                                            }}>{license.balance_cif.toFixed(2)}</TableCell>
                                                             {/* DFIA Dt / Notif No temporarily hidden
-                                                            <td className="text-nowrap">{formatDate(license.license_date)}</td>
-                                                            <td className="text-nowrap">{license.notification_number}</td>
+                                                            <TableCell className="text-nowrap">{formatDate(license.license_date)}</TableCell>
+                                                            <TableCell className="text-nowrap">{license.notification_number}</TableCell>
                                                             */}
                                                             {groupItems.map((item, itemIdx) => {
                                                                 const itemData = license.items[item.name] || {};
@@ -1264,7 +1250,7 @@ export default function ItemPivotReport() {
                                                                 return (
                                                                     <React.Fragment
                                                                         key={`${license.license_number}-${item.id}`}>
-                                                                        <td style={{backgroundColor: itemBg}}>
+                                                                        <TableCell style={{backgroundColor: itemBg}}>
                                                                             {hasMultiplePlannedItems ? (
                                                                                 <div className="d-flex flex-column gap-1">
                                                                                     <span
@@ -1281,8 +1267,8 @@ export default function ItemPivotReport() {
                                                                             {itemData.condition_type && (
                                                                                 <ConditionBadge type={itemData.condition_type} size="xs" />
                                                                             )}
-                                                                        </td>
-                                                                        <td className="text-truncate"
+                                                                        </TableCell>
+                                                                        <TableCell className="text-truncate"
                                                                             style={{maxWidth: '180px', backgroundColor: itemBg}}
                                                                             title={hasMultiplePlannedItems
                                                                                 ? plannedItems.map((pit) => pit.description || '-').join(', ')
@@ -1290,7 +1276,7 @@ export default function ItemPivotReport() {
                                                                             {hasMultiplePlannedItems
                                                                                 ? plannedItems.map((pit) => pit.description || '-').join(', ')
                                                                                 : (itemData.description || '-')}
-                                                                        </td>
+                                                                        </TableCell>
                                                                         {/* Quantity/Allotted/Debited/Available are already
                                                                             summed across every distinct product sharing this
                                                                             cell by the backend (see _build_license_row in
@@ -1298,29 +1284,29 @@ export default function ItemPivotReport() {
                                                                             (strings, never merged), these numeric totals are
                                                                             unambiguous, so `itemData.*` is rendered as-is here
                                                                             with no per-product branching. */}
-                                                                        <td className="text-right" style={{backgroundColor: itemBg}}>
+                                                                        <TableCell className="text-right" style={{backgroundColor: itemBg}}>
                                                                             {itemData.quantity ? itemData.quantity.toFixed(3) : '-'}
-                                                                        </td>
-                                                                        <td className={cn('text-right', hasData && 'font-semibold text-primary')} style={{backgroundColor: itemBg}}>
+                                                                        </TableCell>
+                                                                        <TableCell className={cn('text-right', hasData && 'font-semibold text-primary')} style={{backgroundColor: itemBg}}>
                                                                             {itemData.allotted_quantity ? itemData.allotted_quantity.toFixed(3) : '-'}
-                                                                        </td>
-                                                                        <td className="text-right" style={{backgroundColor: itemBg, ...(hasData ? {color: 'var(--warning-color)'} : {})}}>
+                                                                        </TableCell>
+                                                                        <TableCell className="text-right" style={{backgroundColor: itemBg, ...(hasData ? {color: 'var(--warning-color)'} : {})}}>
                                                                             {itemData.debited_quantity ? itemData.debited_quantity.toFixed(3) : '-'}
-                                                                        </td>
-                                                                        <td className={cn('text-right', hasData && 'text-success font-semibold')} style={{backgroundColor: itemBg}}>
+                                                                        </TableCell>
+                                                                        <TableCell className={cn('text-right', hasData && 'text-success font-semibold')} style={{backgroundColor: itemBg}}>
                                                                             {itemData.available_quantity ? itemData.available_quantity.toFixed(3) : '-'}
-                                                                        </td>
+                                                                        </TableCell>
                                                                         {item.has_restriction && (
                                                                             <>
-                                                                                <td className="text-center" style={{backgroundColor: itemBg}}>
+                                                                                <TableCell className="text-center" style={{backgroundColor: itemBg}}>
                                                                                     {itemData.restriction !== null && itemData.restriction !== undefined ? (
                                                                                         <span
                                                                                             className="chip chip-info">{itemData.restriction}%</span>
                                                                                     ) : '-'}
-                                                                                </td>
-                                                                                <td className={cn('text-right', hasData && 'font-semibold')} style={{backgroundColor: itemBg}}>
+                                                                                </TableCell>
+                                                                                <TableCell className={cn('text-right', hasData && 'font-semibold')} style={{backgroundColor: itemBg}}>
                                                                                     {itemData.restriction_value ? itemData.restriction_value.toFixed(2) : '-'}
-                                                                                </td>
+                                                                                </TableCell>
                                                                             </>
                                                                         )}
                                                                         {/* Per-product plan: manual plan takes priority when
@@ -1334,12 +1320,12 @@ export default function ItemPivotReport() {
                                                                             Excel export's equivalent column — there is no
                                                                             per-product branching here even when the cell
                                                                             has several genuinely distinct merged products. */}
-                                                                        <td className="text-right" style={{backgroundColor: itemBg}}>
+                                                                        <TableCell className="text-right" style={{backgroundColor: itemBg}}>
                                                                             {(Number(itemData.plan_quantity || 0) > 0 || Number(itemData.plan_cif || 0) > 0)
                                                                                 ? Number(itemData.plan_quantity || 0).toFixed(3)
                                                                                 : (itemData.unit_price != null ? Number(itemData.unit_price).toFixed(2) : '-')}
-                                                                        </td>
-                                                                        <td className={cn('text-right', hasData && 'font-semibold')} style={{backgroundColor: itemBg}}>
+                                                                        </TableCell>
+                                                                        <TableCell className={cn('text-right', hasData && 'font-semibold')} style={{backgroundColor: itemBg}}>
                                                                             {/* Value is the backend's single manual-vs-norm
                                                                                 selection (`effective_planned_cif`) — the
                                                                                 manual/hasManual check here is display-only
@@ -1349,26 +1335,26 @@ export default function ItemPivotReport() {
                                                                             {(Number(itemData.plan_quantity || 0) > 0 || Number(itemData.plan_cif || 0) > 0)
                                                                                 ? Number(itemData.effective_planned_cif || 0).toFixed(2)
                                                                                 : (itemData.effective_planned_cif ? Number(itemData.effective_planned_cif).toFixed(2) : '-')}
-                                                                        </td>
+                                                                        </TableCell>
                                                                         {item.name === 'RUTILE - A3627' && (
-                                                                            <td className={cn('text-right', hasData && 'font-semibold text-warning')} style={{backgroundColor: itemBg}}>
+                                                                            <TableCell className={cn('text-right', hasData && 'font-semibold text-warning')} style={{backgroundColor: itemBg}}>
                                                                                 {itemData.unit_price ? itemData.unit_price.toFixed(4) : '-'}
-                                                                            </td>
+                                                                            </TableCell>
                                                                         )}
                                                                     </React.Fragment>
                                                                 );
                                                             })}
-                                                        </tr>
+                                                        </TableRow>
                                                         {/* Notes & Latest Transfer now open from the Note / Transfer buttons
                                                             in the DFIA cell (see above) — bottom detail row removed. */}
                                                         </React.Fragment>
                                                     ))}
-                                                    <tr className="table-warning font-bold" style={{
+                                                    <TableRow className="table-warning font-bold" style={{
                                                         position: 'sticky',
                                                         bottom: 0,
                                                         backgroundColor: 'var(--warning-bg)'
                                                     }}>
-                                                        <td className="text-uppercase" style={{
+                                                        <TableCell className="text-uppercase" style={{
                                                             position: 'sticky',
                                                             left: 0,
                                                             zIndex: 1,
@@ -1376,23 +1362,23 @@ export default function ItemPivotReport() {
                                                         }} colSpan={3}>
                                                             <Calculator className="size-4" aria-hidden="true" />
                                                             TOTAL
-                                                        </td>
+                                                        </TableCell>
                                                         {!isCompact && (<>
-                                                        <td style={{backgroundColor: 'var(--warning-bg)'}}></td>
-                                                        <td className="text-right text-primary" style={{backgroundColor: 'var(--warning-bg)'}}>
+                                                        <TableCell style={{backgroundColor: 'var(--warning-bg)'}}></TableCell>
+                                                        <TableCell className="text-right text-primary" style={{backgroundColor: 'var(--warning-bg)'}}>
                                                             {(groupTotals.total_cif || 0).toFixed(2)}
-                                                        </td>
-                                                        <td className="text-right text-warning" style={{backgroundColor: 'var(--warning-bg)'}}>
+                                                        </TableCell>
+                                                        <TableCell className="text-right text-warning" style={{backgroundColor: 'var(--warning-bg)'}}>
                                                             {(groupTotals.debited_cif || 0).toFixed(2)}
-                                                        </td>
-                                                        <td className="text-right text-info" style={{backgroundColor: 'var(--warning-bg)'}}>
+                                                        </TableCell>
+                                                        <TableCell className="text-right text-info" style={{backgroundColor: 'var(--warning-bg)'}}>
                                                             {(groupTotals.alloted_cif || 0).toFixed(2)}
-                                                        </td>
-                                                        <td className="text-right text-secondary" style={{backgroundColor: 'var(--warning-bg)'}}>
+                                                        </TableCell>
+                                                        <TableCell className="text-right text-secondary" style={{backgroundColor: 'var(--warning-bg)'}}>
                                                             {(groupTotals.total_effective_planned_cif || 0).toFixed(2)}
-                                                        </td>
+                                                        </TableCell>
                                                         </>)}
-                                                        <td className="text-right text-success" style={{
+                                                        <TableCell className="text-right text-success" style={{
                                                             position: 'sticky',
                                                             left: balanceLeft,
                                                             zIndex: 1,
@@ -1401,7 +1387,7 @@ export default function ItemPivotReport() {
                                                             borderRight: '2px solid var(--tb-border)'
                                                         }}>
                                                             {(groupTotals.balance_cif || 0).toFixed(2)}
-                                                        </td>
+                                                        </TableCell>
                                                         {/* DFIA Dt / Notif No totals temporarily hidden */}
                                                         {groupItems.map(item => {
                                                             // Backend-computed per-item totals for this group — see
@@ -1424,49 +1410,49 @@ export default function ItemPivotReport() {
                                                             const totalPlanQty = itemTotals.plan_quantity || 0;
                                                             return (
                                                                 <React.Fragment key={`total-${item.id}`}>
-                                                                    <td className="text-muted-foreground">-</td>
-                                                                    <td className="text-muted-foreground">-</td>
-                                                                    <td className="text-right">
+                                                                    <TableCell className="text-muted-foreground">-</TableCell>
+                                                                    <TableCell className="text-muted-foreground">-</TableCell>
+                                                                    <TableCell className="text-right">
                                                                         {totalQty > 0 ? totalQty.toFixed(3) : '-'}
-                                                                    </td>
-                                                                    <td className="text-right text-primary">
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right text-primary">
                                                                         {totalAllotted > 0 ? totalAllotted.toFixed(3) : '-'}
-                                                                    </td>
-                                                                    <td className="text-right text-warning">
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right text-warning">
                                                                         {totalDebited > 0 ? totalDebited.toFixed(3) : '-'}
-                                                                    </td>
-                                                                    <td className="text-right text-success">
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right text-success">
                                                                         {totalAvail > 0 ? totalAvail.toFixed(3) : '-'}
-                                                                    </td>
+                                                                    </TableCell>
                                                                     {item.has_restriction && (
                                                                         <>
-                                                                            <td className="text-muted-foreground">-</td>
-                                                                            <td className="text-right font-bold">
+                                                                            <TableCell className="text-muted-foreground">-</TableCell>
+                                                                            <TableCell className="text-right font-bold">
                                                                                 {totalRestrictionVal > 0 ? totalRestrictionVal.toFixed(2) : '-'}
-                                                                            </td>
+                                                                            </TableCell>
                                                                         </>
                                                                     )}
-                                                                    {/* Plan Qty total. Must be exactly one <td> here — an
+                                                                    {/* Plan Qty total. Must be exactly one <TableCell> here — an
                                                                         extra placeholder cell shifts this and every later
                                                                         item's totals out from under their headers (this
                                                                         column previously rendered blank "-" under
                                                                         "Plan Qty / Unit Price" while the real number
                                                                         landed one column over). */}
-                                                                    <td className="text-right">
+                                                                    <TableCell className="text-right">
                                                                         {totalPlanQty > 0 ? totalPlanQty.toFixed(3) : '-'}
-                                                                    </td>
-                                                                    <td className="text-right font-bold">
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right font-bold">
                                                                         {totalPlanned > 0 ? totalPlanned.toFixed(2) : '-'}
-                                                                    </td>
+                                                                    </TableCell>
                                                                     {item.name === 'RUTILE - A3627' && (
-                                                                        <td className="text-muted-foreground">-</td>
+                                                                        <TableCell className="text-muted-foreground">-</TableCell>
                                                                     )}
                                                                 </React.Fragment>
                                                             );
                                                         })}
-                                                    </tr>
-                                                    </tbody>
-                                                </table>
+                                                    </TableRow>
+                                                    </TableBody>
+                                                </Table>
                                             </div>
 
                                             {/* Summary Table */}
@@ -1482,47 +1468,47 @@ export default function ItemPivotReport() {
                                                             Summary
                                                         </h6>
                                                         <div style={{maxWidth: '1400px'}}>
-                                                            <table className="table table-bordered table-sm" style={{tableLayout: 'fixed', width: '1400px'}}>
-                                                                <thead className="table-light">
-                                                                <tr>
-                                                                    <th scope="col" style={{width: '70px'}}>Sr No</th>
-                                                                    <th scope="col" style={{width: '460px'}}>Item Name</th>
-                                                                    <th scope="col" className="text-right" style={{width: '220px'}}>Available Balance QTY</th>
-                                                                    <th scope="col" className="text-right" style={{width: '150px'}}>Remaining Qty</th>
-                                                                    <th scope="col" className="text-right" style={{width: '170px'}}>Unit Price</th>
-                                                                    <th scope="col" className="text-right" style={{width: '300px'}}>Total Remaining CIF ($)</th>
-                                                                </tr>
-                                                                </thead>
-                                                                <tbody>
+                                                            <Table style={{tableLayout: 'fixed', width: '1400px'}} label="Item pivot data">
+                                                                <TableHeader className="table-light">
+                                                                <TableRow>
+                                                                    <TableHead scope="col" style={{width: '70px'}}>Sr No</TableHead>
+                                                                    <TableHead scope="col" style={{width: '460px'}}>Item Name</TableHead>
+                                                                    <TableHead scope="col" className="text-right" style={{width: '220px'}}>Available Balance QTY</TableHead>
+                                                                    <TableHead scope="col" className="text-right" style={{width: '150px'}}>Remaining Qty</TableHead>
+                                                                    <TableHead scope="col" className="text-right" style={{width: '170px'}}>Unit Price</TableHead>
+                                                                    <TableHead scope="col" className="text-right" style={{width: '300px'}}>Total Remaining CIF ($)</TableHead>
+                                                                </TableRow>
+                                                                </TableHeader>
+                                                                <TableBody>
                                                                 {/* Opening Balance */}
-                                                                <tr className="table-info">
-                                                                    <td colSpan={2} className="text-center font-bold">OPENING BALANCE</td>
-                                                                    <td className="text-right font-bold">
+                                                                <TableRow className="table-info">
+                                                                    <TableCell colSpan={2} className="text-center font-bold">OPENING BALANCE</TableCell>
+                                                                    <TableCell className="text-right font-bold">
                                                                         {formatIndianNumber(summary.opening_balance || 0, 2)}
-                                                                    </td>
-                                                                    <td className="text-right font-bold">-</td>
-                                                                    <td className="text-right font-bold">-</td>
-                                                                    <td className="text-right font-bold">-</td>
-                                                                </tr>
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right font-bold">-</TableCell>
+                                                                    <TableCell className="text-right font-bold">-</TableCell>
+                                                                    <TableCell className="text-right font-bold">-</TableCell>
+                                                                </TableRow>
 
                                                                 {/* Regular Items */}
                                                                 {(Object.entries(summary.regular_items || {}) as [string, any][]).map(([itemName, itemData]: [string, any], idx) => (
-                                                                    <tr key={itemName}>
-                                                                        <td className="text-center">{idx + 1}</td>
-                                                                        <td className="font-bold">{itemName}</td>
-                                                                        <td className="text-right">
+                                                                    <TableRow key={itemName}>
+                                                                        <TableCell className="text-center">{idx + 1}</TableCell>
+                                                                        <TableCell className="font-bold">{itemName}</TableCell>
+                                                                        <TableCell className="text-right">
                                                                             {formatIndianNumber(itemData.available, 2)}
-                                                                        </td>
-                                                                        <td className="text-right">
+                                                                        </TableCell>
+                                                                        <TableCell className="text-right">
                                                                             {itemData.planned_qty ? formatIndianNumber(itemData.planned_qty, 2) : '-'}
-                                                                        </td>
-                                                                        <td className="text-right">
+                                                                        </TableCell>
+                                                                        <TableCell className="text-right">
                                                                             {itemData.unit_price ? itemData.unit_price.toFixed(2) : '-'}
-                                                                        </td>
-                                                                        <td className="text-right font-semibold">
+                                                                        </TableCell>
+                                                                        <TableCell className="text-right font-semibold">
                                                                             {itemData.planned_cif ? formatIndianNumber(itemData.planned_cif, 2) : '-'}
-                                                                        </td>
-                                                                    </tr>
+                                                                        </TableCell>
+                                                                    </TableRow>
                                                                 ))}
 
                                                                 {/* Restricted Items Grouped by Percentage */}
@@ -1538,65 +1524,65 @@ export default function ItemPivotReport() {
 
                                                                                 return (
                                                                                     <React.Fragment key={percentage}>
-                                                                                        <tr className="table-warning">
-                                                                                            <td colSpan={6} className="text-center font-bold">
+                                                                                        <TableRow className="table-warning">
+                                                                                            <TableCell colSpan={6} className="text-center font-bold">
                                                                                                 <TriangleAlert className="size-4" aria-hidden="true" />
                                                                                                 RESTRICTED ITEMS - {parseFloat(percentage)}%
-                                                                                            </td>
-                                                                                        </tr>
+                                                                                            </TableCell>
+                                                                                        </TableRow>
                                                                                         {(Object.entries((groupData as any).items || {}) as [string, any][]).map(([itemName, itemData]: [string, any], idx) => (
-                                                                                            <tr key={itemName} className="table-light">
-                                                                                                <td className="text-center">{startIdx + idx + 1}</td>
-                                                                                                <td className="font-bold">{itemName}</td>
-                                                                                                <td className="text-right">
+                                                                                            <TableRow key={itemName} className="table-light">
+                                                                                                <TableCell className="text-center">{startIdx + idx + 1}</TableCell>
+                                                                                                <TableCell className="font-bold">{itemName}</TableCell>
+                                                                                                <TableCell className="text-right">
                                                                                                     {formatIndianNumber(itemData.available, 2)}
-                                                                                                </td>
-                                                                                                <td className="text-right">
+                                                                                                </TableCell>
+                                                                                                <TableCell className="text-right">
                                                                                                     {itemData.planned_qty ? formatIndianNumber(itemData.planned_qty, 2) : '-'}
-                                                                                                </td>
-                                                                                                <td className="text-right">
+                                                                                                </TableCell>
+                                                                                                <TableCell className="text-right">
                                                                                                     {itemData.unit_price ? itemData.unit_price.toFixed(2) : '-'}
-                                                                                                </td>
-                                                                                                <td className="text-right font-semibold">
+                                                                                                </TableCell>
+                                                                                                <TableCell className="text-right font-semibold">
                                                                                                     {itemData.planned_cif ? formatIndianNumber(itemData.planned_cif, 2) : '-'}
-                                                                                                </td>
-                                                                                            </tr>
+                                                                                                </TableCell>
+                                                                                            </TableRow>
                                                                                         ))}
                                                                                         {/* Balance for this restriction percentage (shared across all items) */}
-                                                                                        <tr className="table-warning">
-                                                                                            <td colSpan={2} className="text-center font-bold">Balance {parseFloat(percentage)}%</td>
-                                                                                            <td className="text-right font-bold">
+                                                                                        <TableRow className="table-warning">
+                                                                                            <TableCell colSpan={2} className="text-center font-bold">Balance {parseFloat(percentage)}%</TableCell>
+                                                                                            <TableCell className="text-right font-bold">
                                                                                                 {formatIndianNumber((groupData as any).shared_restriction_value, 2)}
-                                                                                            </td>
-                                                                                            <td className="text-right font-bold">-</td>
-                                                                                            <td className="text-right font-bold">-</td>
-                                                                                            <td className="text-right font-bold">-</td>
-                                                                                        </tr>
+                                                                                            </TableCell>
+                                                                                            <TableCell className="text-right font-bold">-</TableCell>
+                                                                                            <TableCell className="text-right font-bold">-</TableCell>
+                                                                                            <TableCell className="text-right font-bold">-</TableCell>
+                                                                                        </TableRow>
                                                                                     </React.Fragment>
                                                                                 );
                                                                             })}
                                                                     </>
                                                                 )}
                                                                 {/* Grand-total row for the Summary table. */}
-                                                                <tr className="table-success">
-                                                                    <td colSpan={2} className="text-center font-bold">TOTAL REMAINING CIF ($)</td>
-                                                                    <td className="text-right font-bold">
+                                                                <TableRow className="table-success">
+                                                                    <TableCell colSpan={2} className="text-center font-bold">TOTAL REMAINING CIF ($)</TableCell>
+                                                                    <TableCell className="text-right font-bold">
                                                                         {formatIndianNumber(summary.total_available || 0, 2)}
-                                                                    </td>
-                                                                    <td className="text-right font-bold">
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right font-bold">
                                                                         {formatIndianNumber(summary.total_planned_qty || 0, 2)}
-                                                                    </td>
-                                                                    <td className="text-right font-bold">
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right font-bold">
                                                                         {summary.total_planned_qty > 0
                                                                             ? summary.blended_unit_price.toFixed(2)
                                                                             : '-'}
-                                                                    </td>
-                                                                    <td className="text-right font-bold">
+                                                                    </TableCell>
+                                                                    <TableCell className="text-right font-bold">
                                                                         {formatIndianNumber(summary.total_planned_cif || 0, 2)}
-                                                                    </td>
-                                                                </tr>
-                                                                </tbody>
-                                                            </table>
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                                </TableBody>
+                                                            </Table>
                                                         </div>
                                                     </div>
                                                 );
@@ -1638,67 +1624,67 @@ export default function ItemPivotReport() {
                                         </CardHeader>
                                         <CardContent className="p-0">
                                             <div style={{ maxWidth: '1400px', overflowX: 'auto' }}>
-                                                <table className="table table-bordered table-sm mb-0" style={{ tableLayout: 'fixed', width: '1400px' }}>
-                                                    <thead className="table-light">
-                                                        <tr>
-                                                            <th scope="col" style={{ width: '50px' }}>Sr No</th>
-                                                            <th scope="col" style={{ width: '400px' }}>Item Name</th>
-                                                            <th scope="col" className="text-right" style={{ width: '220px' }}>Available Balance QTY</th>
-                                                            <th scope="col" className="text-right" style={{ width: '150px' }}>Remaining Qty</th>
-                                                            <th scope="col" className="text-right" style={{ width: '170px' }}>Unit Price</th>
-                                                            <th scope="col" className="text-right" style={{ width: '300px' }}>Total Remaining CIF ($)</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody>
+                                                <Table style={{ tableLayout: 'fixed', width: '1400px' }} label="Item pivot data">
+                                                    <TableHeader className="table-light">
+                                                        <TableRow>
+                                                            <TableHead scope="col" style={{ width: '50px' }}>Sr No</TableHead>
+                                                            <TableHead scope="col" style={{ width: '400px' }}>Item Name</TableHead>
+                                                            <TableHead scope="col" className="text-right" style={{ width: '220px' }}>Available Balance QTY</TableHead>
+                                                            <TableHead scope="col" className="text-right" style={{ width: '150px' }}>Remaining Qty</TableHead>
+                                                            <TableHead scope="col" className="text-right" style={{ width: '170px' }}>Unit Price</TableHead>
+                                                            <TableHead scope="col" className="text-right" style={{ width: '300px' }}>Total Remaining CIF ($)</TableHead>
+                                                        </TableRow>
+                                                    </TableHeader>
+                                                    <TableBody>
                                                         {/* Opening Balance */}
-                                                        <tr className="table-info">
-                                                            <td colSpan={2} className="text-center font-bold">OPENING BALANCE</td>
-                                                            <td className="text-right font-bold">{formatIndianNumber(ns.opening_balance || 0, 2)}</td>
-                                                            <td className="text-right font-bold">-</td>
-                                                            <td className="text-right font-bold">-</td>
-                                                            <td className="text-right font-bold">-</td>
-                                                        </tr>
+                                                        <TableRow className="table-info">
+                                                            <TableCell colSpan={2} className="text-center font-bold">OPENING BALANCE</TableCell>
+                                                            <TableCell className="text-right font-bold">{formatIndianNumber(ns.opening_balance || 0, 2)}</TableCell>
+                                                            <TableCell className="text-right font-bold">-</TableCell>
+                                                            <TableCell className="text-right font-bold">-</TableCell>
+                                                            <TableCell className="text-right font-bold">-</TableCell>
+                                                        </TableRow>
 
                                                         {/* Item rows */}
                                                         {itemRows.map(([itemName, itemData], idx) => (
-                                                            <tr key={itemName}>
-                                                                <td className="text-center">{idx + 1}</td>
-                                                                <td className="font-bold">{itemName}</td>
-                                                                <td className="text-right">
+                                                            <TableRow key={itemName}>
+                                                                <TableCell className="text-center">{idx + 1}</TableCell>
+                                                                <TableCell className="font-bold">{itemName}</TableCell>
+                                                                <TableCell className="text-right">
                                                                     {formatIndianNumber(itemData.available, 2)}
-                                                                </td>
-                                                                <td className="text-right">
+                                                                </TableCell>
+                                                                <TableCell className="text-right">
                                                                     {itemData.planned_qty ? formatIndianNumber(itemData.planned_qty, 2) : '-'}
-                                                                </td>
-                                                                <td className="text-right">
+                                                                </TableCell>
+                                                                <TableCell className="text-right">
                                                                     {itemData.unit_price ? itemData.unit_price.toFixed(2) : '-'}
-                                                                </td>
-                                                                <td className="text-right font-semibold">
+                                                                </TableCell>
+                                                                <TableCell className="text-right font-semibold">
                                                                     {itemData.planned_cif ? formatIndianNumber(itemData.planned_cif, 2) : '-'}
-                                                                </td>
-                                                            </tr>
+                                                                </TableCell>
+                                                            </TableRow>
                                                         ))}
 
                                                         {/* Grand total */}
-                                                        <tr className="table-primary font-bold">
-                                                            <td colSpan={2} className="text-center font-bold">TOTAL REMAINING CIF ($)</td>
-                                                            <td className="text-right font-bold">
+                                                        <TableRow className="table-primary font-bold">
+                                                            <TableCell colSpan={2} className="text-center font-bold">TOTAL REMAINING CIF ($)</TableCell>
+                                                            <TableCell className="text-right font-bold">
                                                                 {formatIndianNumber(ns.total_available || 0, 2)}
-                                                            </td>
-                                                            <td className="text-right font-bold">
+                                                            </TableCell>
+                                                            <TableCell className="text-right font-bold">
                                                                 {formatIndianNumber(ns.total_planned_qty || 0, 2)}
-                                                            </td>
-                                                            <td className="text-right font-bold">
+                                                            </TableCell>
+                                                            <TableCell className="text-right font-bold">
                                                                 {(ns.total_planned_qty || 0) > 0
                                                                     ? (ns.blended_unit_price || 0).toFixed(2)
                                                                     : '-'}
-                                                            </td>
-                                                            <td className="text-right font-bold">
+                                                            </TableCell>
+                                                            <TableCell className="text-right font-bold">
                                                                 {formatIndianNumber(ns.total_planned_cif || 0, 2)}
-                                                            </td>
-                                                        </tr>
-                                                    </tbody>
-                                                </table>
+                                                            </TableCell>
+                                                        </TableRow>
+                                                    </TableBody>
+                                                </Table>
                                             </div>
                                         </CardContent>
                                     </Card>

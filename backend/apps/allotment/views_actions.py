@@ -1211,6 +1211,37 @@ class AllotmentActionViewSet(ViewSet):
         touched_source_item_ids = set()
         touched_license_ids = set()
 
+        # Lock and read everything the per-row checks need ONCE for the whole
+        # request (fixed query count) instead of once per row.  Locks are taken
+        # items-then-licences in id order, as each row did before, and the
+        # balances are read only after the licences are locked.  A row that is
+        # written invalidates just its own licence's entries (see below), so a
+        # later row for the same licence recomputes exactly as before.
+        from apps.license.models import LicenseDetailsModel as _LDM
+        from apps.license.services.balance_calculator import (
+            ItemBalanceCalculator as _IBC,
+            LicenseBalanceCalculator as _LBC,
+            financial_balance_memo,
+        )
+        requested_item_ids = set()
+        for _alloc in allocations:
+            try:
+                requested_item_ids.add(int(_alloc.get('item_id')))
+            except (AttributeError, TypeError, ValueError):
+                pass
+        prefetched_items = {
+            i.id: i for i in LicenseImportItemsModel.objects.select_for_update(of=('self',))
+            .select_related('license').filter(id__in=requested_item_ids).order_by('id')
+        }
+        locked_licences = {
+            lic.pk: lic for lic in _LDM.objects.select_for_update()
+            .filter(pk__in={i.license_id for i in prefetched_items.values()}).order_by('pk')
+        }
+        live_balance_by_license = _LBC.calculate_financial_balance_for_licenses(list(locked_licences))
+        live_qty_by_item = _IBC.calculate_available_quantity_for_items(prefetched_items.values())
+        own_cif_by_item = _IBC.calculate_item_attributed_balances_for_items(prefetched_items.values())
+        stale_item_ids = set()
+
         for allocation in allocations:
             if not isinstance(allocation, dict):
                 errors.append({'code': 'INVALID_ALLOCATION', 'error': 'Each allocation must be an object.'})
@@ -1256,7 +1287,11 @@ class AllotmentActionViewSet(ViewSet):
                 # the read-check-create sequence (the whole action runs in one
                 # transaction via @transaction.atomic), so two concurrent
                 # allocations cannot both pass the plan/availability cap.
-                license_item = LicenseImportItemsModel.objects.select_for_update().get(id=item_id)
+                try:
+                    license_item = prefetched_items[int(item_id)]
+                except (KeyError, TypeError, ValueError):
+                    # Not prefetched (unknown/malformed id): original per-row path.
+                    license_item = LicenseImportItemsModel.objects.select_for_update().get(id=item_id)
 
                 if search_mode == DebitBasis.ACTUAL and explicit_search_mode:
                     # ``item_id`` is the canonical source-row identity for an
@@ -1408,8 +1443,10 @@ class AllotmentActionViewSet(ViewSet):
                 # Live (ledger-derived) quantity, not the stored column: the stored
                 # field is refreshed by signals/tasks and can lag a just-committed
                 # allotment or BOE, which let more than the real balance be allotted.
-                from apps.license.services.balance_calculator import ItemBalanceCalculator as _IBC
-                actual_available_qty = Decimal(str(_IBC.calculate_available_quantity(license_item) or 0))
+                actual_available_qty = live_qty_by_item.get(license_item.id)
+                if actual_available_qty is None:
+                    actual_available_qty = _IBC.calculate_available_quantity(license_item)
+                actual_available_qty = Decimal(str(actual_available_qty or 0))
 
                 # Check if available quantity is sufficient
                 if actual_available_qty < qty:
@@ -1444,27 +1481,34 @@ class AllotmentActionViewSet(ViewSet):
                 # can borrow a sibling row's CIF.
                 # Pool enforcement follows the screen's Is Restricted filter:
                 # only 'Yes' applies the shared %-condition pool.
-                _pool_raw = allocation.get('is_restricted', request.data.get('is_restricted', ''))
-                _pool_applies = str(_pool_raw).strip().lower() in ('true', '1', 'yes')
-                if _pool_applies:
-                    _legacy = lambda: Decimal(str(license_item.available_value_calculated or 0))
-                else:
-                    from apps.license.services.condition_pool import available_value_bulk_map as _avbm
-                    _legacy = lambda: Decimal(str(_avbm([license_item], apply_pool=False).get(license_item.id) or 0))
-                available_cif = effective_source_row_cif_available(
-                    licence=license_item.license,
-                    item=license_item,
-                    legacy_available=_legacy,
-                )
-
                 # Independent hard gate, whatever the CIF mode: never allot more
                 # than the licence's LIVE balance (opening - BOE debits - trades -
                 # outstanding allotments).  The licence row is locked first so two
                 # items of the same licence cannot both spend the same remainder.
-                from apps.license.models import LicenseDetailsModel as _LDM
-                from apps.license.services.balance_calculator import LicenseBalanceCalculator as _LBC
-                _locked_licence = _LDM.objects.select_for_update().get(pk=license_item.license_id)
-                live_licence_balance = _LBC.calculate_financial_balance(_locked_licence)
+                _locked_licence = locked_licences.get(license_item.license_id)
+                if _locked_licence is None:
+                    _locked_licence = _LDM.objects.select_for_update().get(pk=license_item.license_id)
+                    locked_licences[_locked_licence.pk] = _locked_licence
+                live_licence_balance = live_balance_by_license.get(license_item.license_id)
+                if live_licence_balance is None:
+                    live_licence_balance = _LBC.calculate_financial_balance(_locked_licence)
+                    live_balance_by_license[license_item.license_id] = live_licence_balance
+
+                # The licence balance the CIF projection reads is this same live
+                # financial balance; seed it instead of recomputing it per row.
+                license_item.license._effective_cif_license_balance = live_licence_balance
+                # The projection returns only the effective balance (never the
+                # legacy figure), so the legacy availability is not computed.
+                available_cif = effective_source_row_cif_available(
+                    licence=license_item.license,
+                    item=license_item,
+                    legacy_available=Decimal('0'),
+                    individual_item_balance=(
+                        None if license_item.id in stale_item_ids  # written this request: re-read
+                        else own_cif_by_item.get(license_item.id) if license_item.id in own_cif_by_item
+                        else Decimal('0') if license_item.cif_fc is not None else None
+                    ),
+                )
                 if live_licence_balance < cif_fc:
                     errors.append({
                         'item_id': item_id,
@@ -1548,12 +1592,14 @@ class AllotmentActionViewSet(ViewSet):
                     # candidate write.  Without the savepoint the outer action
                     # transaction becomes broken and later serialisation turns
                     # the useful validation error into an HTTP 500.
-                    with transaction.atomic():
+                    # The post-save handlers all read the same, already-written
+                    # licence balance: compute it once, not once per handler.
+                    with transaction.atomic(), financial_balance_memo():
                         existing.save()
                     allotment_item = existing
                 else:
                     # Create new allotment item
-                    with transaction.atomic():
+                    with transaction.atomic(), financial_balance_memo():
                         allotment_item = AllotmentItems(
                             allotment=allotment,
                             item=license_item,
@@ -1580,6 +1626,14 @@ class AllotmentActionViewSet(ViewSet):
                 })
                 touched_source_item_ids.add(license_item.id)
                 touched_license_ids.add(license_item.license_id)
+                # This write changed the licence's balance and its items'
+                # availability: drop those cached reads so a later row for the
+                # same licence recomputes them live, as before batching.
+                live_balance_by_license.pop(license_item.license_id, None)
+                for _sibling in prefetched_items.values():
+                    if _sibling.license_id == license_item.license_id:
+                        live_qty_by_item.pop(_sibling.id, None)
+                        stale_item_ids.add(_sibling.id)
                 remaining_requirement_qty = max(remaining_requirement_qty - qty, Decimal('0.000'))
                 remaining_requirement_cif = max(remaining_requirement_cif - cif_fc, Decimal('0.00'))
 
@@ -1615,9 +1669,11 @@ class AllotmentActionViewSet(ViewSet):
         # candidate request share one persisted source-row balance.
         if touched_source_item_ids:
             from apps.core.scripts.calculate_balance import update_balance_values
-            for source_item in LicenseImportItemsModel.objects.filter(id__in=touched_source_item_ids):
-                source_item._inline_allocation_replan = True
-                update_balance_values(source_item)
+            # Only cached projection columns change here, never a balance input.
+            with financial_balance_memo():
+                for source_item in LicenseImportItemsModel.objects.filter(id__in=touched_source_item_ids):
+                    source_item._inline_allocation_replan = True
+                    update_balance_values(source_item)
 
         # Refresh allotment to get updated balanced_quantity
         # Serialize allotment data to return updated balance

@@ -233,3 +233,63 @@ def test_available_licenses_individual_cif_is_bounded_and_unchanged(api, company
     assert Decimal(rows[held.id]["raw_available_cif"]) == Decimal("300.00")
     assert Decimal(rows[zero_cif.id]["raw_available_cif"]) == Decimal("5000.00")
     assert q2 <= q1 + 2, f"{q1} queries at 1 row but {q2} at 21 rows"
+
+
+def _allocate_rows(api, allotment, rows):
+    return api.post(
+        f"/api/allotment-actions/{allotment.id}/allocate-items/",
+        {"allocations": [{"item_id": i.id, "qty": q, "cif_fc": c} for i, q, c in rows]}, format="json",
+    )
+
+
+def test_allocate_items_multi_row_query_growth_is_bounded(api, company):
+    """Each extra row must cost only its own writes (signals, balance refresh, replan),
+    not another round of validation reads. Before batching: ~117 queries per extra row."""
+    def build(n):
+        allot = make_allotment(company, 0)
+        return allot, [(make_item(company), "1", "10") for _ in range(n)]
+    a1, rows1 = build(1)
+    _allocate_rows(api, make_allotment(company, 0), [(make_item(company), "1", "10")])  # warm caches
+    r1, q1, t1 = measure(lambda: _allocate_rows(api, a1, rows1))
+    a20, rows20 = build(20)
+    r20, q20, t20 = measure(lambda: _allocate_rows(api, a20, rows20))
+    print(f"QBUDGET allocate-items multi-row: 1 row -> {q1}q {t1:.0f}ms ; 20 rows -> {q20}q {t20:.0f}ms ({(q20 - q1) / 19:.0f}q per extra row)")
+    assert r1.status_code == r20.status_code == 201, (r1.data, r20.data)
+    assert (q20 - q1) / 19 <= 70
+    # The memoised balance must not leave a stale persisted cache behind.
+    for _item, _q, _c in rows20:
+        licence = LicenseDetailsModel.objects.get(pk=_item.license_id)
+        licence.balance.refresh_from_db()
+        assert licence.balance.balance_cif == licence.get_balance_cif == Decimal("4990.00")
+
+
+def test_second_row_on_same_licence_sees_the_first_rows_balance(api, company):
+    """Cached licence balance must be dropped after a write: 600 + 600 > 1000."""
+    first = make_item(company, qty="1000.000", cif="1000.00")
+    second = LicenseImportItemsModel.objects.create(
+        license=first.license, serial_number=2, description="Second", quantity=Decimal("1000.000"),
+        available_quantity=Decimal("1000.000"), condition_type="",
+    )
+    allotment = make_allotment(company, 0)
+    allotment.unit_value_per_unit = Decimal("1.000")
+    allotment.save()
+    response = _allocate_rows(api, allotment, [(first, "600", "600"), (second, "600", "600")])
+    assert response.status_code == 400
+    assert [e["code"] for e in response.data["errors"]] == ["ALLOTMENT_CIF_EXCEEDS_ACTUAL"]
+    assert response.data["errors"][0]["item_id"] == second.id
+    assert not AllotmentItems.objects.filter(allotment=allotment).exists()  # all-or-nothing
+
+    # Within the balance, both rows go through.
+    ok = _allocate_rows(api, allotment, [(first, "300", "300"), (second, "300", "300")])
+    assert ok.status_code == 201, ok.data
+    assert AllotmentItems.objects.filter(allotment=allotment).count() == 2
+
+
+def test_second_row_on_same_item_sees_the_first_rows_quantity(api, company):
+    """Cached item availability must be dropped after a write: 60 + 60 > 100."""
+    item = make_item(company, qty="100.000", cif="5000.00")
+    allotment = make_allotment(company, 0)
+    response = _allocate_rows(api, allotment, [(item, "60", "600"), (item, "60", "600")])
+    assert response.status_code == 400
+    assert [e["code"] for e in response.data["errors"]] == ["ALLOTMENT_QTY_EXCEEDS_ACTUAL"]
+    assert not AllotmentItems.objects.filter(allotment=allotment).exists()

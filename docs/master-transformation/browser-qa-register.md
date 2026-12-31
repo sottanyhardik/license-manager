@@ -3,6 +3,8 @@
 Read-only crawl as `demo_superuser`, 1440x900, `scripts/qa/browser_crawl.mjs`. Screenshots: `screenshots/`. Raw: `crawl-results.json`.
 Covers: load, redirect, console errors, HTTP>=400, horizontal overflow, error boundary. **Not yet covered:** per-control actions, forms, create/edit/delete, 390px, dark mode, restricted-role checks, parametrised routes (`/:id`).
 
+**Re-captured 2026-12-31 on a freshly seeded disposable `test_*` database** (e2e seed, no real business or staff data), so screenshots and `crawl-results.json` show seed data only. The first crawl ran against the real local database; those screenshots were discarded and never committed. Seeded result: 42/42 routes load, no overflow, no error boundary; one console error + one failed request on `/incentive-licenses/create` (DEF-008: hardcoded default port id 513). The table below is the earlier real-DB result and is otherwise unchanged.
+
 | Route | Result | Console | Failed requests |
 |---|---|---|---|
 | /dashboard | PASS | 0 | 0 |

@@ -1,4 +1,5 @@
 import { useContext, useState, useMemo } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -170,30 +171,28 @@ export default function UserList() {
                         </div>
                     )}
                     {loading ? (
-                        <div className="max-h-[calc(100vh-20rem)] overflow-auto">
-                            <table className="w-full text-sm">
-                                <thead>
-                                    <tr className="sticky top-0 z-10 border-b border-border bg-muted/95 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground backdrop-blur-sm">
-                                        <th scope="col" className="px-4 py-2.5">User</th>
-                                        <th scope="col" className="px-4 py-2.5">Email</th>
-                                        <th scope="col" className="px-4 py-2.5">Roles</th>
-                                        <th scope="col" className="px-4 py-2.5">Status</th>
-                                        <th scope="col" className="px-4 py-2.5 text-right">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
+                        <Table label="Users (loading)" containerClassName="rounded-none border-0" maxHeight="calc(100vh - 20rem)">
+                                <TableHeader className="uppercase tracking-wide">
+                                    <TableRow>
+                                        <TableHead>User</TableHead>
+                                        <TableHead>Email</TableHead>
+                                        <TableHead>Roles</TableHead>
+                                        <TableHead>Status</TableHead>
+                                        <TableHead numeric>Actions</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
                                     {[...Array(5)].map((_, i) => (
-                                        <tr key={i} className="border-b border-border/60">
-                                            <td className="px-4 py-2.5"><Skeleton className="h-4 w-28" /></td>
-                                            <td className="px-4 py-2.5"><Skeleton className="h-3 w-36" /></td>
-                                            <td className="px-4 py-2.5"><Skeleton className="h-4 w-20 rounded-full" /></td>
-                                            <td className="px-4 py-2.5"><Skeleton className="h-4 w-14 rounded-full" /></td>
-                                            <td className="px-4 py-2.5"><div className="flex justify-end gap-1.5"><Skeleton className="h-7 w-16 rounded-md" /><Skeleton className="size-7 rounded-md" /></div></td>
-                                        </tr>
+                                        <TableRow key={i}>
+                                            <TableCell><Skeleton className="h-4 w-28" /></TableCell>
+                                            <TableCell><Skeleton className="h-3 w-36" /></TableCell>
+                                            <TableCell><Skeleton className="h-4 w-20 rounded-full" /></TableCell>
+                                            <TableCell><Skeleton className="h-4 w-14 rounded-full" /></TableCell>
+                                            <TableCell><div className="flex justify-end gap-1.5"><Skeleton className="h-7 w-16 rounded-md" /><Skeleton className="size-7 rounded-md" /></div></TableCell>
+                                        </TableRow>
                                     ))}
-                                </tbody>
-                            </table>
-                        </div>
+                                </TableBody>
+                            </Table>
                     ) : users.length === 0 ? (
                         <EmptyState
                             icon={Users}
@@ -202,21 +201,20 @@ export default function UserList() {
                             action={<Button size="sm" onClick={() => navigate("/admin/users/create")}><Plus className="size-4" />Add User</Button>}
                         />
                     ) : (
-                        <div className="max-h-[calc(100vh-20rem)] overflow-auto">
-                            <table className="w-full text-sm">
-                                <thead>
-                                    <tr className="sticky top-0 z-10 border-b border-border bg-muted/95 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground backdrop-blur-sm">
-                                        <th scope="col" className="px-4 py-2.5">User</th>
-                                        <th scope="col" className="px-4 py-2.5">Email</th>
-                                        <th scope="col" className="px-4 py-2.5">Roles</th>
-                                        <th scope="col" className="px-4 py-2.5">Status</th>
-                                        <th scope="col" className="px-4 py-2.5 text-right">Actions</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
+                        <Table label="Users" containerClassName="rounded-none border-0" maxHeight="calc(100vh - 20rem)">
+                                <TableHeader className="uppercase tracking-wide">
+                                    <TableRow>
+                                        <TableHead>User</TableHead>
+                                        <TableHead>Email</TableHead>
+                                        <TableHead>Roles</TableHead>
+                                        <TableHead>Status</TableHead>
+                                        <TableHead numeric>Actions</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
                                     {users.map((u) => (
-                                        <tr key={u.id} className="border-b border-border/60 transition-colors hover:bg-accent/40">
-                                            <td className="px-4 py-2.5">
+                                        <TableRow key={u.id}>
+                                            <TableCell>
                                                 <div className="flex items-center gap-1.5 font-medium text-foreground">
                                                     {u.username}
                                                     {u.is_superuser && <Badge variant="destructive">Super Admin</Badge>}
@@ -224,9 +222,9 @@ export default function UserList() {
                                                 {(u.first_name || u.last_name) && (
                                                     <div className="text-xs text-muted-foreground">{u.first_name} {u.last_name}</div>
                                                 )}
-                                            </td>
-                                            <td className="px-4 py-2.5 text-muted-foreground">{u.email || "—"}</td>
-                                            <td className="px-4 py-2.5">
+                                            </TableCell>
+                                            <TableCell className="text-muted-foreground">{u.email || "—"}</TableCell>
+                                            <TableCell>
                                                 {(u.roles ?? []).length === 0 ? (
                                                     <span className="text-xs text-muted-foreground">No roles</span>
                                                 ) : (
@@ -247,13 +245,13 @@ export default function UserList() {
                                                         })}
                                                     </div>
                                                 )}
-                                            </td>
-                                            <td className="px-4 py-2.5">
+                                            </TableCell>
+                                            <TableCell>
                                                 <Badge variant={u.is_active ? "success" : "secondary"}>
                                                     {u.is_active ? "Active" : "Inactive"}
                                                 </Badge>
-                                            </td>
-                                            <td className="px-4 py-2.5">
+                                            </TableCell>
+                                            <TableCell>
                                                 <div className="flex justify-end gap-1.5">
                                                     <Button variant="outline" size="sm" onClick={() => navigate(`/admin/users/${u.id}/edit`)}>
                                                         <Pencil className="size-3.5" aria-hidden="true" />
@@ -265,12 +263,11 @@ export default function UserList() {
                                                         </Button>
                                                     )}
                                                 </div>
-                                            </td>
-                                        </tr>
+                                            </TableCell>
+                                        </TableRow>
                                     ))}
-                                </tbody>
-                            </table>
-                        </div>
+                                </TableBody>
+                            </Table>
                     )}
                 </CardContent>
             </Card>

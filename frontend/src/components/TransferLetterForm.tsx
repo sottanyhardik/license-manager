@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import CreatableSelect from "react-select/creatable";
 import AsyncSelect from "react-select/async";
@@ -325,18 +326,17 @@ export default function TransferLetterForm({
                                 <span className="text-xs text-muted-foreground">({items.length} rows merged by license)</span>
                             )}
                         </div>
-                        <div className="overflow-hidden rounded-lg border border-border">
-                            <table className="w-full text-sm">
-                                <thead>
-                                    <tr className="border-b border-border bg-muted/40 text-left text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                                        <th scope="col" className="w-10 px-3 py-2.5">#</th>
-                                        <th scope="col" className="px-3 py-2.5">License Number</th>
-                                        <th scope="col" className="w-28 px-3 py-2.5">Purchase Status</th>
-                                        <th scope="col" className="w-44 px-3 py-2.5">Total CIF FC <span className="font-normal normal-case opacity-60">(editable)</span></th>
-                                        <th scope="col" className="w-16 px-3 py-2.5 text-center">Select</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-border/40">
+                        <Table label="Licences for transfer letter">
+                                <TableHeader className="uppercase tracking-wide">
+                                    <TableRow>
+                                        <TableHead className="w-10">#</TableHead>
+                                        <TableHead>License Number</TableHead>
+                                        <TableHead className="w-28">Purchase Status</TableHead>
+                                        <TableHead className="w-44">Total CIF FC <span className="font-normal normal-case opacity-60">(editable)</span></TableHead>
+                                        <TableHead className="w-16 text-center">Select</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody className="divide-y divide-border/40">
                                     {groupedItems.map((group, idx) => {
                                         const isSelected = isGroupSelected(group.license_number);
                                         const displayCif = licenseEdits[group.license_number] !== undefined
@@ -344,28 +344,28 @@ export default function TransferLetterForm({
                                             : group.total_cif.toFixed(2);
                                         const psStyle = getPsStyle(group.purchase_status);
                                         return (
-                                            <tr key={group.license_number}
+                                            <TableRow key={group.license_number}
                                                 className={`transition-colors ${isSelected ? "bg-background hover:bg-muted/30" : "bg-muted/20 opacity-50"}`}>
-                                                <td className="px-3 py-2 text-muted-foreground">{idx + 1}</td>
-                                                <td className="px-3 py-2">
+                                                <TableCell className="text-muted-foreground">{idx + 1}</TableCell>
+                                                <TableCell>
                                                     <span className="font-mono text-sm font-semibold text-foreground">{group.license_number}</span>
                                                     {group.item_ids.length > 1 && (
                                                         <span className="ml-2 rounded bg-primary/5 px-1.5 py-0.5 text-xs font-semibold text-primary">
                                                             {group.item_ids.length} rows
                                                         </span>
                                                     )}
-                                                </td>
-                                                <td className="px-3 py-2">
+                                                </TableCell>
+                                                <TableCell>
                                                     <span className="rounded px-2 py-0.5 text-xs font-semibold" style={{ background: psStyle.bg, color: psStyle.color }}>
                                                         {group.purchase_status || "N/A"}
                                                     </span>
-                                                </td>
-                                                <td className="px-3 py-2">
+                                                </TableCell>
+                                                <TableCell>
                                                     <Input type="number" className="h-8 text-sm font-mono" value={displayCif}
                                                         onChange={(e) => handleLicenseEdit(group.license_number, e.target.value)}
                                                         step="0.01" disabled={disabled || !isSelected} />
-                                                </td>
-                                                <td className="px-3 py-2 text-center">
+                                                </TableCell>
+                                                <TableCell className="text-center">
                                                     <button type="button" onClick={() => toggleGroup(group.license_number)} disabled={disabled}
                                                         className={`flex size-7 items-center justify-center rounded-md border transition-colors ${
                                                             isSelected
@@ -375,13 +375,12 @@ export default function TransferLetterForm({
                                                         title={isSelected ? "Remove from transfer letter" : "Add to transfer letter"}>
                                                         {isSelected ? <Trash2 className="size-3" /> : <Plus className="size-3" />}
                                                     </button>
-                                                </td>
-                                            </tr>
+                                                </TableCell>
+                                            </TableRow>
                                         );
                                     })}
-                                </tbody>
-                            </table>
-                        </div>
+                                </TableBody>
+                            </Table>
                     </div>
                 )}
 

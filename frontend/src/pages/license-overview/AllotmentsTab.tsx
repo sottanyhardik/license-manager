@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertTriangle, ClipboardCopy, Loader2, Package } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -137,10 +138,9 @@ export default function AllotmentsTab({ licenseId, isActive }: AllotmentsTabProp
                     })}
                 </div>
             ) : (
-                <div className="max-h-[calc(100vh-17rem)] overflow-auto rounded-lg border border-border/70 bg-card">
-                    <table className="w-full min-w-[800px] text-sm">
-                        <thead className="sticky top-0 z-[1] bg-muted/95 text-xs uppercase tracking-wide text-muted-foreground backdrop-blur">
-                            <tr>
+                <Table label="Licence allotments" maxHeight="calc(100vh - 17rem)" className="min-w-[800px]">
+                        <TableHeader className="uppercase tracking-wide">
+                            <TableRow>
                                 <SortableHeader label="Allotment Number" sortKey="allotment_number" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                                 <SortableHeader label="Date" sortKey="date" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                                 <SortableHeader label="Customer" sortKey="customer" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
@@ -148,25 +148,24 @@ export default function AllotmentsTab({ licenseId, isActive }: AllotmentsTabProp
                                 <SortableHeader label="Quantity" sortKey="quantity" activeKey={sort.key} direction={sort.direction} onSort={handleSort} align="right" />
                                 <SortableHeader label="CIF" sortKey="cif_fc" activeKey={sort.key} direction={sort.direction} onSort={handleSort} align="right" />
                                 <SortableHeader label="Status" sortKey="status" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
-                            </tr>
-                        </thead>
-                        <tbody>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
                             {rows.map((a) => (
-                            <tr key={a.allotment_number} className="border-t border-border/60 hover:bg-muted/30">
-                                    <td className="px-3 py-1.5 font-mono text-xs">{a.allotment_number}</td>
-                                    <td className="whitespace-nowrap px-3 py-1.5">{fmtDate(a.date)}</td>
-                                    <td className="px-3 py-1.5">{a.customer ?? "—"}</td>
-                                    <td className="px-3 py-1.5">{a.product ?? "—"}</td>
-                                    <td className="px-3 py-1.5 text-right tabular-nums">{fmtNum(a.quantity)}</td>
-                                    <td className="px-3 py-1.5 text-right tabular-nums">{fmtNum(a.cif_fc)}</td>
-                                    <td className="px-3 py-1.5">
+                            <TableRow key={a.allotment_number}>
+                                    <TableCell className="font-mono text-xs">{a.allotment_number}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{fmtDate(a.date)}</TableCell>
+                                    <TableCell>{a.customer ?? "—"}</TableCell>
+                                    <TableCell>{a.product ?? "—"}</TableCell>
+                                    <TableCell numeric>{fmtNum(a.quantity)}</TableCell>
+                                    <TableCell numeric>{fmtNum(a.cif_fc)}</TableCell>
+                                    <TableCell>
                                         <Badge variant={overviewAllotmentStatusVariant(a.status)}>{a.status}</Badge>
-                                    </td>
-                                </tr>
+                                    </TableCell>
+                                </TableRow>
                             ))}
-                        </tbody>
-                    </table>
-                </div>
+                        </TableBody>
+                    </Table>
             )}
 
             <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-primary/20 bg-primary/5 px-3 py-2">

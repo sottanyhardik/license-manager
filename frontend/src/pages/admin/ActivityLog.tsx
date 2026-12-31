@@ -1,4 +1,5 @@
 import { useCallback, useContext, useEffect, useRef, useState, useMemo } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { toast } from "sonner";
 import {
     RefreshCw, LogIn, LogOut, Eye, PlusCircle, Pencil, Trash2,
@@ -266,38 +267,36 @@ export default function ActivityLog() {
                             description="Try adjusting the date range or filters"
                         />
                     ) : (
-                        <div className="overflow-x-auto">
-                            <table className="w-full text-sm">
-                                <thead>
-                                    <tr className="border-b border-border bg-muted/50 text-left text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                                        <th scope="col" className="px-3 py-2.5 w-[170px]">Time</th>
-                                        {user?.is_superuser && <th scope="col" className="px-3 py-2.5">User</th>}
-                                        <th scope="col" className="px-3 py-2.5 w-[120px]">Action</th>
-                                        <th scope="col" className="px-3 py-2.5">Module</th>
-                                        <th scope="col" className="px-3 py-2.5">Description</th>
-                                        <th scope="col" className="px-3 py-2.5 w-[70px]">Status</th>
-                                        <th scope="col" className="px-3 py-2.5 w-[130px]">IP</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
+                        <Table label="Activity log">
+                                <TableHeader className="uppercase tracking-wide">
+                                    <TableRow>
+                                        <TableHead className="w-[170px]">Time</TableHead>
+                                        {user?.is_superuser && <TableHead>User</TableHead>}
+                                        <TableHead className="w-[120px]">Action</TableHead>
+                                        <TableHead>Module</TableHead>
+                                        <TableHead>Description</TableHead>
+                                        <TableHead className="w-[70px]">Status</TableHead>
+                                        <TableHead className="w-[130px]">IP</TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
                                     {logs.map(log => {
                                         const m = ACTION_META[log.action] ?? { chipClass: "bg-muted text-muted-foreground", Icon: ScrollText };
                                         const Icon = m.Icon;
                                         const isError = log.status_code != null && log.status_code >= 400;
                                         return (
-                                            <tr
+                                            <TableRow
                                                 key={log.id}
                                                 className={cn(
-                                                    "border-b border-border/60",
                                                     isError && "bg-destructive/5",
                                                 )}
                                             >
-                                                <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
+                                                <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
                                                     {fmtDate(log.timestamp)}
-                                                </td>
+                                                </TableCell>
 
                                                 {user?.is_superuser && (
-                                                    <td className="px-3 py-2">
+                                                    <TableCell>
                                                         <div className="flex items-center gap-2">
                                                             <div
                                                                 className="flex size-6 shrink-0 items-center justify-center rounded-full bg-primary text-xs font-bold text-primary-foreground"
@@ -309,10 +308,10 @@ export default function ActivityLog() {
                                                                 {log.username || "—"}
                                                             </span>
                                                         </div>
-                                                    </td>
+                                                    </TableCell>
                                                 )}
 
-                                                <td className="px-3 py-2">
+                                                <TableCell>
                                                     <span className={cn(
                                                         "inline-flex items-center gap-1 rounded px-2 py-0.5 text-xs font-medium",
                                                         m.chipClass,
@@ -320,27 +319,27 @@ export default function ActivityLog() {
                                                         <Icon className="size-3" aria-hidden="true" />
                                                         {log.action}
                                                     </span>
-                                                </td>
+                                                </TableCell>
 
-                                                <td className="px-3 py-2 text-xs text-muted-foreground">
+                                                <TableCell className="text-xs text-muted-foreground">
                                                     {log.module || "—"}
                                                     {log.resource_id && (
                                                         <span className="ml-1 text-muted-foreground/70">
                                                             #{log.resource_id}
                                                         </span>
                                                     )}
-                                                </td>
+                                                </TableCell>
 
-                                                <td className="max-w-[300px] px-3 py-2 text-xs">
+                                                <TableCell className="max-w-[300px] text-xs">
                                                     <span
                                                         className="block truncate"
                                                         title={log.description ?? log.endpoint ?? undefined}
                                                     >
                                                         {log.description || log.endpoint || "—"}
                                                     </span>
-                                                </td>
+                                                </TableCell>
 
-                                                <td className="px-3 py-2">
+                                                <TableCell>
                                                     {log.status_code != null ? (
                                                         <span className={cn(
                                                             "rounded px-1.5 py-0.5 text-xs font-medium",
@@ -351,17 +350,16 @@ export default function ActivityLog() {
                                                             {log.status_code}
                                                         </span>
                                                     ) : "—"}
-                                                </td>
+                                                </TableCell>
 
-                                                <td className="px-3 py-2 text-xs text-muted-foreground">
+                                                <TableCell className="text-xs text-muted-foreground">
                                                     {log.ip_address || "—"}
-                                                </td>
-                                            </tr>
+                                                </TableCell>
+                                            </TableRow>
                                         );
                                     })}
-                                </tbody>
-                            </table>
-                        </div>
+                                </TableBody>
+                            </Table>
                     )}
                 </CardContent>
 

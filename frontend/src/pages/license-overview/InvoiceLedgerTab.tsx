@@ -1,3 +1,4 @@
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -14,45 +15,43 @@ function InvoiceTable({ title, rows }: { title: string; rows: InvoiceLedgerRow[]
     return (
         <div>
             <h3 className="mb-2 text-sm font-semibold text-foreground">{title}</h3>
-            <div className="max-h-[calc(100vh-18rem)] overflow-auto rounded-lg border border-border/70 bg-card">
-                <table className="w-full min-w-[760px] text-sm">
-                    <thead className="sticky top-0 z-[1] bg-muted/95 text-xs uppercase tracking-wide text-muted-foreground backdrop-blur">
-                        <tr>
-                            <th scope="col" className="px-3 py-2 text-left font-semibold">Invoice Number</th>
-                            <th scope="col" className="px-3 py-2 text-left font-semibold">Invoice Date</th>
-                            <th scope="col" className="px-3 py-2 text-left font-semibold">Company</th>
-                            <th scope="col" className="px-3 py-2 text-right font-semibold">Amount</th>
-                            <th scope="col" className="px-3 py-2 text-right font-semibold">GST</th>
-                            <th scope="col" className="px-3 py-2 text-right font-semibold">Total</th>
-                            <th scope="col" className="px-3 py-2 text-left font-semibold">Status</th>
-                        </tr>
-                    </thead>
-                    <tbody>
+            <Table label={title} maxHeight="calc(100vh - 18rem)" className="min-w-[760px]">
+                    <TableHeader className="uppercase tracking-wide">
+                        <TableRow>
+                            <TableHead>Invoice Number</TableHead>
+                            <TableHead>Invoice Date</TableHead>
+                            <TableHead>Company</TableHead>
+                            <TableHead numeric>Amount</TableHead>
+                            <TableHead numeric>GST</TableHead>
+                            <TableHead numeric>Total</TableHead>
+                            <TableHead>Status</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
                         {rows.length === 0 && (
-                            <tr>
-                                <td colSpan={7} className="px-3 py-6 text-center text-muted-foreground">
+                            <TableRow>
+                                <TableCell colSpan={7} className="px-3 py-6 text-center text-muted-foreground">
                                     No invoices recorded.
-                                </td>
-                            </tr>
+                                </TableCell>
+                            </TableRow>
                         )}
                         {rows.map((row) => (
-                            <tr key={row.invoice_number} className="border-t border-border/60 hover:bg-muted/30">
-                                <td className="px-3 py-1.5 font-medium">{row.invoice_number}</td>
-                                <td className="whitespace-nowrap px-3 py-1.5">{fmtDate(row.invoice_date)}</td>
-                                <td className="px-3 py-1.5">{row.company_name ?? "—"}</td>
-                                <td className="px-3 py-1.5 text-right tabular-nums">{fmtNum(row.amount)}</td>
+                            <TableRow key={row.invoice_number}>
+                                <TableCell className="font-medium">{row.invoice_number}</TableCell>
+                                <TableCell className="whitespace-nowrap">{fmtDate(row.invoice_date)}</TableCell>
+                                <TableCell>{row.company_name ?? "—"}</TableCell>
+                                <TableCell numeric>{fmtNum(row.amount)}</TableCell>
                                 {/* `gst` is always `null` on the wire — GST amount isn't tracked in
                                     this schema — so it is never rendered as `0` or blank. */}
-                                <td className="px-3 py-1.5 text-right text-muted-foreground">Not tracked</td>
-                                <td className="px-3 py-1.5 text-right font-medium tabular-nums">{fmtNum(row.total)}</td>
-                                <td className="px-3 py-1.5">
+                                <TableCell numeric className="text-muted-foreground">Not tracked</TableCell>
+                                <TableCell numeric className="font-medium">{fmtNum(row.total)}</TableCell>
+                                <TableCell>
                                     <Badge variant={invoiceLedgerStatusVariant(row.status)}>{row.status}</Badge>
-                                </td>
-                            </tr>
+                                </TableCell>
+                            </TableRow>
                         ))}
-                    </tbody>
-                </table>
-            </div>
+                    </TableBody>
+                </Table>
         </div>
     );
 }

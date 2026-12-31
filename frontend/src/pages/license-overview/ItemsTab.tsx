@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertTriangle, Loader2 } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { useLicenseOverviewItems } from "./useLicenseOverviewItems";
@@ -61,10 +62,9 @@ export default function ItemsTab({ licenseId, isActive }: ItemsTabProps) {
     }
 
     return (
-        <div className="max-h-[calc(100vh-15rem)] overflow-auto rounded-lg border border-border/70 bg-card">
-            <table className="w-full min-w-[1120px] text-sm">
-                <thead className="sticky top-0 z-[1] bg-muted/95 text-xs uppercase tracking-wide text-muted-foreground backdrop-blur">
-                    <tr>
+        <Table label="Licence import items" maxHeight="calc(100vh - 15rem)" className="min-w-[1120px]">
+                <TableHeader className="uppercase tracking-wide">
+                    <TableRow>
                         <SortableHeader label="Product Description" sortKey="description" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                         <SortableHeader label="HSN Code" sortKey="hs_code" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                         <SortableHeader label="Unit" sortKey="unit" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
@@ -76,47 +76,46 @@ export default function ItemsTab({ licenseId, isActive }: ItemsTabProps) {
                         <SortableHeader label="Allotted CIF" sortKey="allotted_cif" activeKey={sort.key} direction={sort.direction} onSort={handleSort} align="right" />
                         <SortableHeader label="Balance Qty" sortKey="balance_qty" activeKey={sort.key} direction={sort.direction} onSort={handleSort} align="right" />
                         <SortableHeader label="Balance CIF" sortKey="effective_balance_cif" activeKey={sort.key} direction={sort.direction} onSort={handleSort} align="right" />
-                    </tr>
-                </thead>
-                <tbody>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
                     {rows.length === 0 && (
-                        <tr>
-                            <td colSpan={11} className="px-3 py-6 text-center text-muted-foreground">
+                        <TableRow>
+                            <TableCell colSpan={11} className="px-3 py-6 text-center text-muted-foreground">
                                 No import items on this licence.
-                            </td>
-                        </tr>
+                            </TableCell>
+                        </TableRow>
                     )}
                     {rows.map((row) => (
-                        <tr key={row.id} className="border-t border-border/60 hover:bg-muted/30">
-                            <td className="max-w-[280px] truncate px-3 py-1.5" title={row.description ?? ""}>{row.description ?? "—"}</td>
-                            <td className="px-3 py-1.5">{row.hs_code ?? "—"}</td>
-                            <td className="px-3 py-1.5">{row.unit ?? "—"}</td>
-                            <td className="px-3 py-1.5 text-right tabular-nums">{fmtNum(row.total_qty)}</td>
-                            <td className="px-3 py-1.5 text-right tabular-nums">{fmtNum(row.total_cif)}</td>
-                            <td className="px-3 py-1.5 text-right tabular-nums">{fmtNum(row.debited_qty)}</td>
-                            <td className="px-3 py-1.5 text-right tabular-nums">{fmtNum(row.debited_cif)}</td>
-                            <td className="px-3 py-1.5 text-right tabular-nums">{fmtNum(row.allotted_qty)}</td>
-                            <td className="px-3 py-1.5 text-right tabular-nums">{fmtNum(row.allotted_cif)}</td>
-                            <td className="px-3 py-1.5 text-right font-medium tabular-nums">{fmtNum(row.balance_qty)}</td>
-                            <td className="px-3 py-1.5 text-right font-medium tabular-nums" title={row.balance_cif_source === "LICENSE" ? "Licence-level CIF" : "Individual item CIF"}>{fmtNum(effectiveBalance(row))}</td>
-                        </tr>
+                        <TableRow key={row.id}>
+                            <TableCell className="max-w-[280px] truncate" title={row.description ?? ""}>{row.description ?? "—"}</TableCell>
+                            <TableCell>{row.hs_code ?? "—"}</TableCell>
+                            <TableCell>{row.unit ?? "—"}</TableCell>
+                            <TableCell numeric>{fmtNum(row.total_qty)}</TableCell>
+                            <TableCell numeric>{fmtNum(row.total_cif)}</TableCell>
+                            <TableCell numeric>{fmtNum(row.debited_qty)}</TableCell>
+                            <TableCell numeric>{fmtNum(row.debited_cif)}</TableCell>
+                            <TableCell numeric>{fmtNum(row.allotted_qty)}</TableCell>
+                            <TableCell numeric>{fmtNum(row.allotted_cif)}</TableCell>
+                            <TableCell numeric className="font-medium">{fmtNum(row.balance_qty)}</TableCell>
+                            <TableCell numeric className="font-medium" title={row.balance_cif_source === "LICENSE" ? "Licence-level CIF" : "Individual item CIF"}>{fmtNum(effectiveBalance(row))}</TableCell>
+                        </TableRow>
                     ))}
-                </tbody>
+                </TableBody>
                 {footerTotals && (
                     <tfoot className="border-t-2 border-border bg-muted/40 text-sm font-semibold">
-                        <tr>
-                            <td colSpan={4} className="px-3 py-2">Total</td>
-                            <td data-column-id="total-cif" className="px-3 py-2 text-right tabular-nums">{fmtNum(footerTotals.total_cif ?? 0)}</td>
-                            <td />
-                            <td data-column-id="debited-cif" className="px-3 py-2 text-right tabular-nums">{fmtNum(footerTotals.debited_cif ?? 0)}</td>
-                            <td />
-                            <td data-column-id="allotted-cif" className="px-3 py-2 text-right tabular-nums">{fmtNum(footerTotals.allotted_cif ?? 0)}</td>
-                            <td />
-                            <td data-column-id="effective-balance-cif" className="px-3 py-2 text-right tabular-nums">{fmtNum(footerTotals.actual_effective_balance_cif ?? footerTotals.balance_cif ?? 0)}</td>
-                        </tr>
+                        <TableRow>
+                            <TableCell colSpan={4} className="px-3 py-2">Total</TableCell>
+                            <TableCell data-column-id="total-cif" className="px-3 py-2 text-right tabular-nums">{fmtNum(footerTotals.total_cif ?? 0)}</TableCell>
+                            <TableCell />
+                            <TableCell data-column-id="debited-cif" className="px-3 py-2 text-right tabular-nums">{fmtNum(footerTotals.debited_cif ?? 0)}</TableCell>
+                            <TableCell />
+                            <TableCell data-column-id="allotted-cif" className="px-3 py-2 text-right tabular-nums">{fmtNum(footerTotals.allotted_cif ?? 0)}</TableCell>
+                            <TableCell />
+                            <TableCell data-column-id="effective-balance-cif" className="px-3 py-2 text-right tabular-nums">{fmtNum(footerTotals.actual_effective_balance_cif ?? footerTotals.balance_cif ?? 0)}</TableCell>
+                        </TableRow>
                     </tfoot>
                 )}
-            </table>
-        </div>
+            </Table>
     );
 }

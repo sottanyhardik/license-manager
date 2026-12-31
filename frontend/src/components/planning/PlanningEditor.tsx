@@ -19,6 +19,7 @@
  *   3-way auto-calc  ·  remaining cap per split  ·  bulkUpsert on save
  */
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
     AlertTriangle,
@@ -1017,25 +1018,24 @@ export default function PlanningEditor({
                     )}
                 </div>
 
-                <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                        <thead className="bg-muted/50">
-                            <tr className="border-b border-border/50 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                <th scope="col" className="px-4 py-2.5">Item</th>
-                                <th scope="col" className="px-4 py-2.5">HS Code</th>
-                                <th scope="col" className="px-4 py-2.5">S.No</th>
-                                <th scope="col" className="px-4 py-2.5">Status</th>
-                                <th scope="col" className="px-4 py-2.5 text-right">Total Qty</th>
-                                <th scope="col" className="px-4 py-2.5 text-right">Total Utilized Qty</th>
-                                <th scope="col" className="px-4 py-2.5 text-right">Available Qty</th>
-                                <th scope="col" className="px-4 py-2.5 text-right">Planned Qty</th>
-                                <th scope="col" className="px-4 py-2.5 text-right">Balance Qty</th>
-                                <th scope="col" className="px-4 py-2.5 text-right">Unit Price</th>
-                                <th scope="col" className="px-4 py-2.5 text-right">Planned CIF</th>
-                                <th scope="col" className="px-4 py-2.5 text-center">Actions</th>
-                            </tr>
-                        </thead>
-                        <tbody>
+                <Table label="Planning import items">
+                        <TableHeader className="uppercase tracking-wide">
+                            <TableRow>
+                                <TableHead>Item</TableHead>
+                                <TableHead>HS Code</TableHead>
+                                <TableHead>S.No</TableHead>
+                                <TableHead>Status</TableHead>
+                                <TableHead numeric>Total Qty</TableHead>
+                                <TableHead numeric>Total Utilized Qty</TableHead>
+                                <TableHead numeric>Available Qty</TableHead>
+                                <TableHead numeric>Planned Qty</TableHead>
+                                <TableHead numeric>Balance Qty</TableHead>
+                                <TableHead numeric>Unit Price</TableHead>
+                                <TableHead numeric>Planned CIF</TableHead>
+                                <TableHead className="text-center">Actions</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
                             {groups.map((g) => {
                                 const status     = groupStatus(g);
                                 const planned    = g.splits.reduce((s, sp) => s + num(sp.planned_quantity), 0);
@@ -1068,14 +1068,14 @@ export default function PlanningEditor({
 
                                 return (
                                     <Fragment key={g.id}>
-                                        <tr
+                                        <TableRow
                                             key={g.id}
                                             className={cn(
                                                 "border-b border-border/40 transition-colors",
                                                 isEditing ? "bg-primary/5 border-primary/20" : "hover:bg-muted/20",
                                             )}
                                         >
-                                            <td className="px-4 py-3">
+                                            <TableCell className="py-3">
                                                 <div className="flex items-start gap-1.5">
                                                     {hasSplitRows ? (
                                                         <button
@@ -1100,32 +1100,32 @@ export default function PlanningEditor({
                                                         )}
                                                     </div>
                                                 </div>
-                                            </td>
-                                            <td className="px-4 py-3 text-muted-foreground">{g.hsCode || "—"}</td>
-                                            <td className="px-4 py-3 text-muted-foreground">{g.serials.join(", ")}</td>
-                                            <td className="px-4 py-3">
+                                            </TableCell>
+                                            <TableCell className="py-3 text-muted-foreground">{g.hsCode || "—"}</TableCell>
+                                            <TableCell className="py-3 text-muted-foreground">{g.serials.join(", ")}</TableCell>
+                                            <TableCell className="py-3">
                                                 <StatusBadge status={status} />
-                                            </td>
-                                            <td className="px-4 py-3 text-right tabular-nums">{fmtQty(totalQty)}</td>
-                                            <td className="px-4 py-3 text-right tabular-nums">{fmtQty(totalUtilized)}</td>
-                                            <td className="px-4 py-3 text-right tabular-nums">{fmtQty(g.available_quantity)}</td>
-                                            <td className="px-4 py-3 text-right tabular-nums font-semibold">
+                                            </TableCell>
+                                            <TableCell numeric className="py-3">{fmtQty(totalQty)}</TableCell>
+                                            <TableCell numeric className="py-3">{fmtQty(totalUtilized)}</TableCell>
+                                            <TableCell numeric className="py-3">{fmtQty(g.available_quantity)}</TableCell>
+                                            <TableCell numeric className="py-3 font-semibold">
                                                 {planned > 0 ? (
                                                     <span className={displayQty < -1e-6 ? "text-destructive" : undefined}>{fmtQty(displayQty)}</span>
                                                 ) : <span className="font-normal text-muted-foreground">—</span>}
-                                            </td>
-                                            <td className="px-4 py-3 text-right tabular-nums">{fmtQty(balanceQty)}</td>
-                                            <td className="px-4 py-3 text-right tabular-nums text-muted-foreground">
+                                            </TableCell>
+                                            <TableCell numeric className="py-3">{fmtQty(balanceQty)}</TableCell>
+                                            <TableCell numeric className="py-3 text-muted-foreground">
                                                 {planned > 0 && plannedCif > 0
                                                     ? `$${round2(plannedCif / planned).toFixed(2)}`
                                                     : <span>—</span>}
-                                            </td>
-                                            <td className="px-4 py-3 text-right tabular-nums">
+                                            </TableCell>
+                                            <TableCell numeric className="py-3">
                                                 {plannedCif > 0 ? (
                                                     <span className={cn("font-semibold", displayCif < -1e-6 ? "text-destructive" : "text-primary")}>{fmtUsd(displayCif)}</span>
                                                 ) : <span className="text-muted-foreground">—</span>}
-                                            </td>
-                                            <td className="px-4 py-3 text-center">
+                                            </TableCell>
+                                            <TableCell className="py-3 text-center">
                                                 {isEditing ? (
                                                     <span className="text-xs font-medium text-primary">Editing ↓</span>
                                                 ) : (
@@ -1155,16 +1155,16 @@ export default function PlanningEditor({
                                                         )}
                                                     </div>
                                                 )}
-                                            </td>
-                                        </tr>
+                                            </TableCell>
+                                        </TableRow>
 
                                         {isExpanded && splitRows.map((sp, si) => (
-                                            <tr
+                                            <TableRow
                                                 key={`${g.id}-split-${sp.key}`}
                                                 id={si === 0 ? splitRowsId : undefined}
                                                 className="border-b border-border/30 bg-primary/[0.02]"
                                             >
-                                                <td colSpan={12} className="px-4 py-2 pl-11">
+                                                <TableCell colSpan={12} className="px-4 py-2 pl-11">
                                                     <div className="flex flex-wrap items-center gap-2 text-xs">
                                                         <span className="text-muted-foreground/50" aria-hidden="true">└</span>
                                                         <span className="text-muted-foreground">Planning Item:</span>
@@ -1206,13 +1206,13 @@ export default function PlanningEditor({
                                                             return fields.map(([label, value]) => <div key={label}><dt className="text-muted-foreground">{label}</dt><dd className="font-medium tabular-nums">{value}</dd></div>);
                                                         })()}
                                                     </dl>
-                                                </td>
-                                            </tr>
+                                                </TableCell>
+                                            </TableRow>
                                         ))}
 
                                         {isEditing && (
-                                            <tr key={`${g.id}-editor`} className="border-b border-primary/20 bg-primary/[0.02]">
-                                                <td colSpan={10} className="p-0">
+                                            <TableRow key={`${g.id}-editor`} className="border-b border-primary/20 bg-primary/[0.02]">
+                                                <TableCell colSpan={10} className="p-0">
                                                     <InlineEditor
                                                         group={g}
                                                         poolBalance={poolBalance}
@@ -1224,8 +1224,8 @@ export default function PlanningEditor({
                                                         onSave={() => saveGroup(g.id)}
                                                         onCancel={cancelEditor}
                                                     />
-                                                </td>
-                                            </tr>
+                                                </TableCell>
+                                            </TableRow>
                                         )}
                                     </Fragment>
                                 );
@@ -1233,24 +1233,23 @@ export default function PlanningEditor({
 
                             {/* Totals follow the semantic planning-position columns. */}
                             {anyPlanExists && (
-                                <tr className="border-t-2 border-border bg-muted/40 font-semibold text-sm">
-                                    <td className="px-4 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">Totals</td>
-                                    <td />
-                                    <td />
-                                    <td />
-                                    <td className="px-4 py-2 text-right tabular-nums">{fmtQty(groups.reduce((sum, g) => sum + (g.total_qty ?? g.total_quantity), 0))}</td>
-                                    <td className="px-4 py-2 text-right tabular-nums">{fmtQty(groups.reduce((sum, g) => sum + (g.total_utilized_qty ?? g.splits.reduce((used, split) => used + num(split.effective_used_quantity), 0)), 0))}</td>
-                                    <td className="px-4 py-2 text-right tabular-nums">{fmtQty(totals.totalAvail)}</td>
-                                    <td className="px-4 py-2 text-right tabular-nums">{fmtQty(totals.effectivePlanned)}</td>
-                                    <td className="px-4 py-2 text-right tabular-nums">{fmtQty(groups.reduce((sum, g) => sum + (g.balance_qty ?? 0), 0))}</td>
-                                    <td />{/* Unit Price — rate, not summed */}
-                                    <td className="px-4 py-2 text-right tabular-nums text-primary">{fmtUsd(totals.effectiveCif)}</td>
-                                    <td />
-                                </tr>
+                                <TableRow>
+                                    <TableCell className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Totals</TableCell>
+                                    <TableCell />
+                                    <TableCell />
+                                    <TableCell />
+                                    <TableCell numeric>{fmtQty(groups.reduce((sum, g) => sum + (g.total_qty ?? g.total_quantity), 0))}</TableCell>
+                                    <TableCell numeric>{fmtQty(groups.reduce((sum, g) => sum + (g.total_utilized_qty ?? g.splits.reduce((used, split) => used + num(split.effective_used_quantity), 0)), 0))}</TableCell>
+                                    <TableCell numeric>{fmtQty(totals.totalAvail)}</TableCell>
+                                    <TableCell numeric>{fmtQty(totals.effectivePlanned)}</TableCell>
+                                    <TableCell numeric>{fmtQty(groups.reduce((sum, g) => sum + (g.balance_qty ?? 0), 0))}</TableCell>
+                                    <TableCell />{/* Unit Price — rate, not summed */}
+                                    <TableCell numeric className="text-primary">{fmtUsd(totals.effectiveCif)}</TableCell>
+                                    <TableCell />
+                                </TableRow>
                             )}
-                        </tbody>
-                    </table>
-                </div>
+                        </TableBody>
+                    </Table>
 
                 {/* Empty state */}
                 {groups.length === 0 && (

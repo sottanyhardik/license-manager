@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Network, Loader2, TriangleAlert } from "lucide-react";
 
 import api from "../api/axios";
@@ -123,35 +124,35 @@ export default function OwnershipDetailsModal({ show, onHide, licenseId, license
                                     {transfers.length === 0 ? (
                                         <div className="p-4 text-muted-foreground">No transfers recorded.</div>
                                     ) : (
-                                        <table className="w-full text-sm">
-                                            <thead>
-                                                <tr className="bg-destructive/10 text-left">
-                                                    <th scope="col" className="px-3 py-2.5 font-semibold">Initiation Date</th>
-                                                    <th scope="col" className="px-3 py-2.5 font-semibold">Acceptance Date</th>
-                                                    <th scope="col" className="px-3 py-2.5 font-semibold">From IEC</th>
-                                                    <th scope="col" className="px-3 py-2.5 font-semibold">To IEC</th>
-                                                    <th scope="col" className="px-3 py-2.5 font-semibold">Status</th>
-                                                </tr>
-                                            </thead>
-                                            <tbody>
+                                        <Table label="Ownership transfers">
+                                            <TableHeader className="uppercase tracking-wide">
+                                                <TableRow>
+                                                    <TableHead>Initiation Date</TableHead>
+                                                    <TableHead>Acceptance Date</TableHead>
+                                                    <TableHead>From IEC</TableHead>
+                                                    <TableHead>To IEC</TableHead>
+                                                    <TableHead>Status</TableHead>
+                                                </TableRow>
+                                            </TableHeader>
+                                            <TableBody>
                                                 {transfers.map((t, i) => {
                                                     const approved = (t.transfer_status || "").toLowerCase() === "approved";
                                                     return (
-                                                        <tr key={i} className="border-t border-border/60">
-                                                            <td className="px-3 py-2.5">{fmtDateTime(t.transfer_initiation_date)}</td>
-                                                            <td className="px-3 py-2.5">{fmtDateTime(t.transfer_acceptance_date)}</td>
-                                                            <td className="px-3 py-2.5"><CompanyLabel iec={t.from_iec} name={t.from_name} /></td>
-                                                            <td className="px-3 py-2.5"><CompanyLabel iec={t.to_iec} name={t.to_name} /></td>
-                                                            <td className="px-3 py-2.5">
+                                                        <TableRow key={i}>
+                                                            <TableCell>{fmtDateTime(t.transfer_initiation_date)}</TableCell>
+                                                            <TableCell>{fmtDateTime(t.transfer_acceptance_date)}</TableCell>
+                                                            <TableCell><CompanyLabel iec={t.from_iec} name={t.from_name} /></TableCell>
+                                                            <TableCell><CompanyLabel iec={t.to_iec} name={t.to_name} /></TableCell>
+                                                            <TableCell>
                                                                 <span className={`inline-block rounded px-2 py-0.5 text-xs font-semibold ${approved ? "bg-success/15 text-success" : "bg-warning/15 text-warning"}`}>
                                                                     {t.transfer_status || "—"}
                                                                 </span>
-                                                            </td>
-                                                        </tr>
+                                                            </TableCell>
+                                                        </TableRow>
                                                     );
                                                 })}
-                                            </tbody>
-                                        </table>
+                                            </TableBody>
+                                        </Table>
                                     )}
                                 </div>
                             </div>

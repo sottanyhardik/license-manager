@@ -22,6 +22,7 @@
  *   PATCH license-items/{id}/   { condition_type: "AU"|… } ← marking
  */
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useState, useCallback, useMemo } from "react";
 import AsyncSelect from "react-select/async";
 import Select from "react-select";
@@ -308,22 +309,21 @@ function BoeSection({ boes, openingCif }: { boes: BoeEntry[]; openingCif: number
                 </div>
             ) : (
                 /* Compact table for >10 rows */
-                <div className="overflow-x-auto rounded-xl border border-border/50">
-                    <table className="w-full text-xs">
-                        <thead className="bg-muted/50">
-                            <tr className="text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                <th scope="col" className="px-3 py-2">BOE No.</th>
-                                <th scope="col" className="px-3 py-2">Company</th>
-                                <th scope="col" className="px-3 py-2">Date</th>
-                                <th scope="col" className="px-3 py-2 text-right">Qty</th>
-                                <th scope="col" className="px-3 py-2 text-right">CIF ($)</th>
-                                <th scope="col" className="px-3 py-2 text-right">Balance</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border/30">
+                <Table label="Ledger balance after">
+                        <TableHeader className="uppercase tracking-wide">
+                            <TableRow>
+                                <TableHead>BOE No.</TableHead>
+                                <TableHead>Company</TableHead>
+                                <TableHead>Date</TableHead>
+                                <TableHead numeric>Qty</TableHead>
+                                <TableHead numeric>CIF ($)</TableHead>
+                                <TableHead numeric>Balance</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody className="divide-y divide-border/30">
                             {withBalance.map((b) => (
-                                <tr key={b.id} className="hover:bg-muted/20">
-                                    <td className="px-3 py-1.5">
+                                <TableRow key={b.id}>
+                                    <TableCell>
                                         <div className="flex items-center gap-1">
                                             <span className="font-mono text-xs">{b.bill_of_entry_number || "—"}</span>
                                             {b.bill_of_entry_number && (
@@ -333,17 +333,16 @@ function BoeSection({ boes, openingCif }: { boes: BoeEntry[]; openingCif: number
                                                 </button>
                                             )}
                                         </div>
-                                    </td>
-                                    <td className="px-3 py-1.5 text-xs">{b.company || "—"}</td>
-                                    <td className="px-3 py-1.5 text-xs text-muted-foreground">{b.date ? String(b.date) : "—"}</td>
-                                    <td className="px-3 py-1.5 text-right tabular-nums">{fmtQty(b.quantity)}</td>
-                                    <td className="px-3 py-1.5 text-right tabular-nums text-amber-700">{fmtUsd(b.cif_fc)}</td>
-                                    <td className="px-3 py-1.5 text-right tabular-nums text-emerald-700">{fmtUsd(b.running_balance)}</td>
-                                </tr>
+                                    </TableCell>
+                                    <TableCell className="text-xs">{b.company || "—"}</TableCell>
+                                    <TableCell className="text-xs text-muted-foreground">{b.date ? String(b.date) : "—"}</TableCell>
+                                    <TableCell numeric>{fmtQty(b.quantity)}</TableCell>
+                                    <TableCell numeric className="text-amber-700">{fmtUsd(b.cif_fc)}</TableCell>
+                                    <TableCell numeric className="text-emerald-700">{fmtUsd(b.running_balance)}</TableCell>
+                                </TableRow>
                             ))}
-                        </tbody>
-                    </table>
-                </div>
+                        </TableBody>
+                    </Table>
             )}
 
             {/* Section total */}
@@ -419,20 +418,19 @@ function AllotmentSection({ allotments }: { allotments: AllotmentEntry[] }) {
                     })}
                 </div>
             ) : (
-                <div className="overflow-x-auto rounded-xl border border-border/50">
-                    <table className="w-full text-xs">
-                        <thead className="bg-muted/50">
-                            <tr className="text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                <th scope="col" className="px-3 py-2">Allotment</th>
-                                <th scope="col" className="px-3 py-2">Company</th>
-                                <th scope="col" className="px-3 py-2 text-right">Qty</th>
-                                <th scope="col" className="px-3 py-2 text-right">CIF ($)</th>
-                            </tr>
-                        </thead>
-                        <tbody className="divide-y divide-border/30">
+                <Table label="Ledger CIF">
+                        <TableHeader className="uppercase tracking-wide">
+                            <TableRow>
+                                <TableHead>Allotment</TableHead>
+                                <TableHead>Company</TableHead>
+                                <TableHead numeric>Qty</TableHead>
+                                <TableHead numeric>CIF ($)</TableHead>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody className="divide-y divide-border/30">
                             {allotments.map((a) => (
-                                <tr key={a.id} className="hover:bg-muted/20">
-                                    <td className="px-3 py-1.5">
+                                <TableRow key={a.id}>
+                                    <TableCell>
                                         <div className="flex items-center gap-1">
                                             <span className="font-mono text-xs">{a.allotment_number || "—"}</span>
                                             {a.allotment_number && (
@@ -442,15 +440,14 @@ function AllotmentSection({ allotments }: { allotments: AllotmentEntry[] }) {
                                                 </button>
                                             )}
                                         </div>
-                                    </td>
-                                    <td className="px-3 py-1.5 text-xs">{a.company || "—"}</td>
-                                    <td className="px-3 py-1.5 text-right tabular-nums">{fmtQty(a.quantity)}</td>
-                                    <td className="px-3 py-1.5 text-right tabular-nums text-violet-700">{fmtUsd(a.cif_fc)}</td>
-                                </tr>
+                                    </TableCell>
+                                    <TableCell className="text-xs">{a.company || "—"}</TableCell>
+                                    <TableCell numeric>{fmtQty(a.quantity)}</TableCell>
+                                    <TableCell numeric className="text-violet-700">{fmtUsd(a.cif_fc)}</TableCell>
+                                </TableRow>
                             ))}
-                        </tbody>
-                    </table>
-                </div>
+                        </TableBody>
+                    </Table>
             )}
 
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-violet-50/60 px-4 py-2.5 ring-1 ring-violet-200/60">
@@ -691,25 +688,24 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                         Import Items — click a row to expand full details
                     </div>
                 </div>
-                <div className="overflow-x-auto">
-                    <table className="w-full text-sm">
-                        <thead className="sticky top-0 z-10 bg-muted/80 backdrop-blur-sm">
-                            <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                                <th scope="col" className="w-8 px-3 py-2.5">#</th>
-                                <th scope="col" className="px-3 py-2.5">Description</th>
-                                <th scope="col" className="hidden px-3 py-2.5 sm:table-cell">HS Code</th>
-                                <th scope="col" className="px-3 py-2.5 text-right">Qty</th>
-                                <th scope="col" className="px-3 py-2.5 text-right">CIF ($)</th>
-                                <th scope="col" className="px-3 py-2.5 text-right">BOE Used</th>
-                                <th scope="col" className="px-3 py-2.5 text-right" title="SALE trade billed without a linked BOE — these amounts deduct from your balance without a corresponding BOE">
+                <Table label="Import items ledger">
+                        <TableHeader className="uppercase tracking-wide">
+                            <TableRow>
+                                <TableHead className="w-8">#</TableHead>
+                                <TableHead>Description</TableHead>
+                                <TableHead className="hidden sm:table-cell">HS Code</TableHead>
+                                <TableHead numeric>Qty</TableHead>
+                                <TableHead numeric>CIF ($)</TableHead>
+                                <TableHead numeric>BOE Used</TableHead>
+                                <TableHead numeric title="SALE trade billed without a linked BOE — these amounts deduct from your balance without a corresponding BOE">
                                     Billed
-                                </th>
-                                <th scope="col" className="px-3 py-2.5 text-right">Allotted</th>
-                                {!commonBalance && <th scope="col" className="px-3 py-2.5 text-right">Balance ($)</th>}
-                                <th scope="col" className="w-7 px-3 py-2.5" aria-label="Expand" />
-                            </tr>
-                        </thead>
-                        <tbody>
+                                </TableHead>
+                                <TableHead numeric>Allotted</TableHead>
+                                {!commonBalance && <TableHead numeric>Balance ($)</TableHead>}
+                                <TableHead className="w-7" aria-label="Expand" />
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
                             {importItems.map((r) => {
                                 const isExpanded = expandedItemId === r.id;
                                 const balCif = Number(r.balance_cif_fc || 0);
@@ -723,7 +719,7 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                 return (
                                     <>
                                         {/* ── Collapsed row ─────────────────────────────────── */}
-                                        <tr key={r.id}
+                                        <TableRow key={r.id}
                                             onClick={() => handleRowClick(r)}
                                             className={cn(
                                                 "cursor-pointer border-b border-border/40 transition-colors",
@@ -731,21 +727,21 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                             )}
                                             aria-expanded={isExpanded}
                                         >
-                                            <td className="px-3 py-2.5 font-mono text-xs text-muted-foreground">{r.serial_number}</td>
-                                            <td className="px-3 py-2.5">
+                                            <TableCell className="font-mono text-xs text-muted-foreground">{r.serial_number}</TableCell>
+                                            <TableCell>
                                                 <div className="max-w-[200px] truncate text-sm font-medium" title={r.description}>{r.description || "—"}</div>
                                                 <div className="mt-0.5 text-xs text-muted-foreground">{r.unit}</div>
-                                            </td>
-                                            <td className="hidden px-3 py-2.5 font-mono text-xs text-muted-foreground sm:table-cell">{r.hs_code_label || "—"}</td>
-                                            <td className="px-3 py-2.5 text-right tabular-nums text-xs">{fmtQty(r.quantity)}</td>
-                                            <td className="px-3 py-2.5 text-right tabular-nums text-xs">{fmtUsd(r.cif_fc)}</td>
-                                            <td className="px-3 py-2.5 text-right tabular-nums text-xs">
+                                            </TableCell>
+                                            <TableCell className="hidden font-mono text-xs text-muted-foreground sm:table-cell">{r.hs_code_label || "—"}</TableCell>
+                                            <TableCell numeric className="text-xs">{fmtQty(r.quantity)}</TableCell>
+                                            <TableCell numeric className="text-xs">{fmtUsd(r.cif_fc)}</TableCell>
+                                            <TableCell numeric className="text-xs">
                                                 {r.debited_value != null && Number(r.debited_value) > 0
                                                     ? <span className="text-amber-700">{fmtUsd(r.debited_value)}</span>
                                                     : <span className="text-muted-foreground/40">—</span>}
-                                            </td>
+                                            </TableCell>
                                             {/* Billed (no BOE) — SALE trade CIF counted without a linked BOE */}
-                                            <td className="px-3 py-2.5 text-right tabular-nums text-xs">
+                                            <TableCell numeric className="text-xs">
                                                 {r.billed_no_boe != null && Number(r.billed_no_boe) > 0
                                                     ? (
                                                         <span
@@ -756,31 +752,31 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                                         </span>
                                                     )
                                                     : <span className="text-muted-foreground/40">—</span>}
-                                            </td>
-                                            <td className="px-3 py-2.5 text-right tabular-nums text-xs">
+                                            </TableCell>
+                                            <TableCell numeric className="text-xs">
                                                 {r.allotted_value != null && Number(r.allotted_value) > 0
                                                     ? <span className="text-violet-700">{fmtUsd(r.allotted_value)}</span>
                                                     : <span className="text-muted-foreground/40">—</span>}
-                                            </td>
+                                            </TableCell>
                                             {!commonBalance && (
-                                                <td className="px-3 py-2.5 text-right tabular-nums text-xs">
+                                                <TableCell numeric className="text-xs">
                                                     <span className={cn("font-semibold",
                                                         balPct > 50 ? "text-emerald-700" : balPct > 20 ? "text-amber-700" : "text-destructive"
                                                     )}>{fmtUsd(balCif)}</span>
-                                                </td>
+                                                </TableCell>
                                             )}
-                                            <td className="px-3 py-2.5 text-center">
+                                            <TableCell className="text-center">
                                                 <ChevronRight className={cn(
                                                     "size-3.5 text-muted-foreground/50 transition-transform duration-200",
                                                     isExpanded && "rotate-90"
                                                 )} aria-hidden="true" />
-                                            </td>
-                                        </tr>
+                                            </TableCell>
+                                        </TableRow>
 
                                         {/* ── Expanded detail panel ─────────────────────────── */}
                                         {isExpanded && (
-                                            <tr key={`${r.id}-detail`} className="border-b border-border/40">
-                                                <td colSpan={collapsedColCount} className="px-0 py-0">
+                                            <TableRow key={`${r.id}-detail`} className="border-b border-border/40">
+                                                <TableCell colSpan={collapsedColCount} className="px-0 py-0">
                                                     <div className="bg-muted/10 px-4 pb-5 pt-4">
                                                         {usageLoading ? (
                                                             <div className="space-y-3">
@@ -1080,32 +1076,31 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                                             </div>
                                                         )}
                                                     </div>
-                                                </td>
-                                            </tr>
+                                                </TableCell>
+                                            </TableRow>
                                         )}
                                     </>
                                 );
                             })}
-                        </tbody>
+                        </TableBody>
 
                         {/* Totals footer */}
                         <tfoot className="border-t-2 border-border bg-muted/40 text-sm font-semibold">
-                            <tr>
-                                <td colSpan={4} className="px-3 py-2.5 text-right text-xs uppercase tracking-wider text-muted-foreground">Totals</td>
-                                <td className="px-3 py-2.5 text-right tabular-nums text-xs">{fmtUsd(licenseValue)}</td>
-                                <td className="px-3 py-2.5 text-right tabular-nums text-xs text-amber-700">{fmtUsd(totalDebited)}</td>
-                                <td className="px-3 py-2.5 text-right tabular-nums text-xs">
+                            <TableRow>
+                                <TableCell colSpan={4} className="px-3 py-2.5 text-right text-xs uppercase tracking-wider text-muted-foreground">Totals</TableCell>
+                                <TableCell numeric className="text-xs">{fmtUsd(licenseValue)}</TableCell>
+                                <TableCell numeric className="text-xs text-amber-700">{fmtUsd(totalDebited)}</TableCell>
+                                <TableCell numeric className="text-xs">
                                     {totalBilledNoBoe > 0
                                         ? <span className="font-semibold text-orange-700">{fmtUsd(totalBilledNoBoe)}</span>
                                         : <span className="text-muted-foreground/40">—</span>}
-                                </td>
-                                <td className="px-3 py-2.5 text-right tabular-nums text-xs text-violet-700">{fmtUsd(totalAllotted)}</td>
-                                {!commonBalance && <td className="px-3 py-2.5 text-right tabular-nums text-xs text-primary">{fmtUsd(totalBalance)}</td>}
-                                <td />
-                            </tr>
+                                </TableCell>
+                                <TableCell numeric className="text-xs text-violet-700">{fmtUsd(totalAllotted)}</TableCell>
+                                {!commonBalance && <TableCell numeric className="text-xs text-primary">{fmtUsd(totalBalance)}</TableCell>}
+                                <TableCell />
+                            </TableRow>
                         </tfoot>
-                    </table>
-                </div>
+                    </Table>
             </div>
 
             {/* ── Balance Summary ────────────────────────────────────── */}

@@ -1,4 +1,5 @@
 import React, { useCallback, useContext, useState } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
@@ -551,22 +552,22 @@ export default function Dashboard() {
                         </div>
                     </CardHeader>
                     <CardContent className="max-h-[400px] overflow-auto p-0">
-                        <table className="w-full text-sm">
-                            <thead className="sticky top-0 z-10 bg-slate-50 backdrop-blur dark:bg-slate-900/50">
-                                <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-600 dark:border-slate-800 dark:text-slate-300">
-                                    <th className="px-4 py-2.5">License</th>
-                                    <th className="px-4 py-2.5">Import line</th>
-                                    <th className="px-4 py-2.5">Saved item</th>
-                                    <th className="px-4 py-2.5">Expected item</th>
-                                </tr>
-                            </thead>
-                            <tbody>
+                        <Table label="Licences needing attention" containerClassName="rounded-none border-0">
+                            <TableHeader className="uppercase tracking-wide">
+                                <TableRow>
+                                    <TableHead>License</TableHead>
+                                    <TableHead>Import line</TableHead>
+                                    <TableHead>Saved item</TableHead>
+                                    <TableHead>Expected item</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
                                 {c969Review.rows.map((row) => (
-                                    <tr
+                                    <TableRow
                                         key={row.import_item_id}
                                         className="border-t border-slate-200 hover:bg-slate-50 dark:border-slate-800 dark:hover:bg-slate-900/50"
                                     >
-                                        <td className="px-4 py-2.5 text-sm font-medium">
+                                        <TableCell className="text-sm font-medium">
                                             <Link
                                                 to={`/licenses/${row.licence_id}/edit`}
                                                 className="text-blue-600 hover:underline dark:text-blue-400"
@@ -574,20 +575,20 @@ export default function Dashboard() {
                                             >
                                                 {row.licence_number}
                                             </Link>
-                                        </td>
-                                        <td className="px-4 py-2.5 text-xs text-slate-900 dark:text-slate-100">
+                                        </TableCell>
+                                        <TableCell className="text-xs text-slate-900 dark:text-slate-100">
                                             {row.description || "—"}
-                                        </td>
-                                        <td className="px-4 py-2.5 text-xs text-slate-900 dark:text-slate-100">
+                                        </TableCell>
+                                        <TableCell className="text-xs text-slate-900 dark:text-slate-100">
                                             {row.saved_items.join(", ") || "—"}
-                                        </td>
-                                        <td className="px-4 py-2.5 text-xs font-medium text-slate-900 dark:text-slate-100">
+                                        </TableCell>
+                                        <TableCell className="text-xs font-medium text-slate-900 dark:text-slate-100">
                                             {row.expected_item}
-                                        </td>
-                                    </tr>
+                                        </TableCell>
+                                    </TableRow>
                                 ))}
-                            </tbody>
-                        </table>
+                            </TableBody>
+                        </Table>
                         {c969Review.count > c969Review.rows.length && (
                             <p className="px-4 py-2.5 text-xs text-slate-500 dark:text-slate-400">
                                 Showing {c969Review.rows.length} of {c969Review.count}.
@@ -623,21 +624,21 @@ export default function Dashboard() {
                         </div>
                     </CardHeader>
                     <CardContent className="max-h-[400px] overflow-auto p-0">
-                        <table className="w-full text-sm">
-                            <thead className="sticky top-0 z-10 bg-slate-50 backdrop-blur dark:bg-slate-900/50">
-                                <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-600 dark:border-slate-800 dark:text-slate-300">
-                                    <th className="px-4 py-2.5">License</th>
-                                    <th className="px-4 py-2.5">Expiry</th>
-                                    <th className="px-4 py-2.5 text-right">
+                        <Table label="Expiring soon" containerClassName="rounded-none border-0">
+                            <TableHeader className="uppercase tracking-wide">
+                                <TableRow>
+                                    <TableHead>License</TableHead>
+                                    <TableHead>Expiry</TableHead>
+                                    <TableHead numeric>
                                         Balance
-                                    </th>
-                                    <th className="px-4 py-2.5 text-right">
+                                    </TableHead>
+                                    <TableHead numeric>
                                         Days
-                                    </th>
-                                    <th className="px-4 py-2.5">Status</th>
-                                </tr>
-                            </thead>
-                            <tbody>
+                                    </TableHead>
+                                    <TableHead>Status</TableHead>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
                                 {expiringLicenses.map((lic) => {
                                     const days = getExpiryDays(
                                         lic.license_expiry_date,
@@ -646,7 +647,7 @@ export default function Dashboard() {
                                     const badgeVariant =
                                         getExpiryBadgeVariant(days);
                                     return (
-                                        <tr
+                                        <TableRow
                                             key={lic.license_number}
                                             className="border-t border-slate-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:bg-slate-100 dark:border-slate-800 dark:hover:bg-slate-900/50 dark:focus-visible:bg-slate-900"
                                             {...rowNav(() =>
@@ -655,23 +656,23 @@ export default function Dashboard() {
                                                 )
                                             )}
                                         >
-                                            <td className="px-4 py-2.5 text-sm font-medium text-blue-600 dark:text-blue-400">
+                                            <TableCell className="text-sm font-medium text-blue-600 dark:text-blue-400">
                                                 {lic.license_number}
-                                            </td>
-                                            <td className="px-4 py-2.5 text-xs text-slate-500 dark:text-slate-400">
+                                            </TableCell>
+                                            <TableCell className="text-xs text-slate-500 dark:text-slate-400">
                                                 {displayDate(
                                                     lic.license_expiry_date
                                                 )}
-                                            </td>
-                                            <td className="px-4 py-2.5 text-right text-xs tabular-nums text-slate-900 dark:text-slate-100">
+                                            </TableCell>
+                                            <TableCell numeric className="text-xs text-slate-900 dark:text-slate-100">
                                                 {displayMoney(lic.balance_cif)}
-                                            </td>
-                                            <td className="px-4 py-2.5 text-right text-xs tabular-nums text-slate-900 dark:text-slate-100">
+                                            </TableCell>
+                                            <TableCell numeric className="text-xs text-slate-900 dark:text-slate-100">
                                                 {days <= 0
                                                     ? "Expired"
                                                     : `${days}d`}
-                                            </td>
-                                            <td className="px-4 py-2.5">
+                                            </TableCell>
+                                            <TableCell>
                                                 <Badge
                                                     variant={badgeVariant}
                                                 >
@@ -679,12 +680,12 @@ export default function Dashboard() {
                                                         ? "Expired"
                                                         : `${days} days`}
                                                 </Badge>
-                                            </td>
-                                        </tr>
+                                            </TableCell>
+                                        </TableRow>
                                     );
                                 })}
-                            </tbody>
-                        </table>
+                            </TableBody>
+                        </Table>
                     </CardContent>
                 </Card>
             )}
@@ -721,23 +722,23 @@ export default function Dashboard() {
                             </CardHeader>
                             <CardContent className="max-h-[300px] overflow-auto p-0">
                                 {stats.boe.recent.length ? (
-                                    <table className="w-full text-sm">
-                                        <thead className="sticky top-0 z-10 bg-slate-50 backdrop-blur dark:bg-slate-900/50">
-                                            <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-600 dark:border-slate-800 dark:text-slate-300">
-                                                <th className="px-4 py-2.5">
+                                    <Table label="Recent BOE entries" containerClassName="rounded-none border-0">
+                                        <TableHeader className="uppercase tracking-wide">
+                                            <TableRow>
+                                                <TableHead>
                                                     BOE #
-                                                </th>
-                                                <th className="px-4 py-2.5">
+                                                </TableHead>
+                                                <TableHead>
                                                     Date
-                                                </th>
-                                                <th className="px-4 py-2.5">
+                                                </TableHead>
+                                                <TableHead>
                                                     Importer
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
+                                                </TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
                                             {stats.boe.recent.map((boe) => (
-                                                <tr
+                                                <TableRow
                                                     key={boe.id}
                                                     className="border-t border-slate-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:bg-slate-100 dark:border-slate-800 dark:hover:bg-slate-900/50 dark:focus-visible:bg-slate-900"
                                                     {...rowNav(() =>
@@ -746,17 +747,17 @@ export default function Dashboard() {
                                                         )
                                                     )}
                                                 >
-                                                    <td className="px-4 py-2.5 text-sm font-medium text-blue-600 dark:text-blue-400">
+                                                    <TableCell className="text-sm font-medium text-blue-600 dark:text-blue-400">
                                                         {boe.bill_of_entry_number ||
                                                             "—"}
-                                                    </td>
-                                                    <td className="px-4 py-2.5 text-xs text-slate-500 dark:text-slate-400">
+                                                    </TableCell>
+                                                    <TableCell className="text-xs text-slate-500 dark:text-slate-400">
                                                         {displayDate(
                                                             boe.bill_of_entry_date
                                                         )}
-                                                    </td>
-                                                    <td
-                                                        className="max-w-[170px] truncate px-4 py-2.5 text-xs text-slate-900 dark:text-slate-100"
+                                                    </TableCell>
+                                                    <TableCell
+                                                        className="max-w-[170px] truncate text-xs text-slate-900 dark:text-slate-100"
                                                         title={
                                                             boe.company_name ??
                                                             undefined
@@ -764,11 +765,11 @@ export default function Dashboard() {
                                                     >
                                                         {boe.company_name ||
                                                             "—"}
-                                                    </td>
-                                                </tr>
+                                                    </TableCell>
+                                                </TableRow>
                                             ))}
-                                        </tbody>
-                                    </table>
+                                        </TableBody>
+                                    </Table>
                                 ) : (
                                     <EmptyState
                                         icon={Inbox}
@@ -808,27 +809,27 @@ export default function Dashboard() {
                             </CardHeader>
                             <CardContent className="max-h-[300px] overflow-auto p-0">
                                 {stats.allotments.recent.length ? (
-                                    <table className="w-full text-sm">
-                                        <thead className="sticky top-0 z-10 bg-slate-50 backdrop-blur dark:bg-slate-900/50">
-                                            <tr className="border-b border-slate-200 text-left text-xs font-semibold uppercase tracking-wide text-slate-600 dark:border-slate-800 dark:text-slate-300">
-                                                <th className="px-4 py-2.5">
+                                    <Table label="Recent allotments" containerClassName="rounded-none border-0">
+                                        <TableHeader className="uppercase tracking-wide">
+                                            <TableRow>
+                                                <TableHead>
                                                     Date
-                                                </th>
-                                                <th className="px-4 py-2.5">
+                                                </TableHead>
+                                                <TableHead>
                                                     Item
-                                                </th>
-                                                <th className="px-4 py-2.5 text-right">
+                                                </TableHead>
+                                                <TableHead numeric>
                                                     Qty
-                                                </th>
-                                                <th className="px-4 py-2.5 text-right">
+                                                </TableHead>
+                                                <TableHead numeric>
                                                     Value
-                                                </th>
-                                            </tr>
-                                        </thead>
-                                        <tbody>
+                                                </TableHead>
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
                                             {stats.allotments.recent.map(
                                                 (allotment) => (
-                                                    <tr
+                                                    <TableRow
                                                         key={allotment.id}
                                                         className="border-t border-slate-200 hover:bg-slate-50 focus-visible:outline-none focus-visible:bg-slate-100 dark:border-slate-800 dark:hover:bg-slate-900/50 dark:focus-visible:bg-slate-900"
                                                         {...rowNav(() =>
@@ -837,14 +838,14 @@ export default function Dashboard() {
                                                             )
                                                         )}
                                                     >
-                                                        <td className="whitespace-nowrap px-4 py-2.5 text-xs text-slate-500 dark:text-slate-400">
+                                                        <TableCell className="whitespace-nowrap text-xs text-slate-500 dark:text-slate-400">
                                                             {displayDate(
                                                                 allotment.modified_on ||
                                                                     allotment.created_at
                                                             )}
-                                                        </td>
-                                                        <td
-                                                            className="max-w-[200px] truncate px-4 py-2.5 text-sm text-slate-900 dark:text-slate-100"
+                                                        </TableCell>
+                                                        <TableCell
+                                                            className="max-w-[200px] truncate text-sm text-slate-900 dark:text-slate-100"
                                                             title={
                                                                 allotment.item_name ??
                                                                 undefined
@@ -852,22 +853,22 @@ export default function Dashboard() {
                                                         >
                                                             {allotment.item_name ||
                                                                 "—"}
-                                                        </td>
-                                                        <td className="px-4 py-2.5 text-right text-sm tabular-nums text-slate-900 dark:text-slate-100">
+                                                        </TableCell>
+                                                        <TableCell numeric className="text-sm text-slate-900 dark:text-slate-100">
                                                             {displayQuantity(
                                                                 allotment.required_quantity
                                                             )}
-                                                        </td>
-                                                        <td className="px-4 py-2.5 text-right text-sm tabular-nums text-slate-900 dark:text-slate-100">
+                                                        </TableCell>
+                                                        <TableCell numeric className="text-sm text-slate-900 dark:text-slate-100">
                                                             {displayMoney(
                                                                 allotment.cif_fc
                                                             )}
-                                                        </td>
-                                                    </tr>
+                                                        </TableCell>
+                                                    </TableRow>
                                                 )
                                             )}
-                                        </tbody>
-                                    </table>
+                                        </TableBody>
+                                    </Table>
                                 ) : (
                                     <EmptyState
                                         icon={Inbox}

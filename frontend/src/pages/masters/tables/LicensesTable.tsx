@@ -10,6 +10,7 @@
  *  • Responsive: action panel moves below tabs on mobile
  */
 
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
     memo,
     useCallback,
@@ -495,40 +496,38 @@ function AllocationTab({ item: _item, detail, loading }: { item: LicenseListItem
     }
 
     return (
-        <div className="overflow-x-auto py-4">
-            <table className="w-full text-sm">
-                <thead>
-                    <tr className="border-b border-border/60 text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                        <th scope="col" className="pb-2 pr-4">Sl#</th>
-                        <th scope="col" className="pb-2 pr-4">HS Code</th>
-                        <th scope="col" className="pb-2 pr-4">Description</th>
-                        <th scope="col" className="pb-2 pr-4 text-right">Qty</th>
-                        <th scope="col" className="pb-2 pr-4 text-right">Allotted</th>
-                        <th scope="col" className="pb-2 text-right">Balance</th>
-                    </tr>
-                </thead>
-                <tbody className="divide-y divide-border/40">
+        <Table label="Import items">
+                <TableHeader className="uppercase tracking-wide">
+                    <TableRow>
+                        <TableHead className="pb-2 pr-4">Sl#</TableHead>
+                        <TableHead className="pb-2 pr-4">HS Code</TableHead>
+                        <TableHead className="pb-2 pr-4">Description</TableHead>
+                        <TableHead numeric className="pb-2 pr-4">Qty</TableHead>
+                        <TableHead numeric className="pb-2 pr-4">Allotted</TableHead>
+                        <TableHead numeric className="pb-2">Balance</TableHead>
+                    </TableRow>
+                </TableHeader>
+                <TableBody className="divide-y divide-border/40">
                     {rows.map((r) => {
                         const bal = (r.balanced_quantity ?? 0);
                         const balCls = bal > 0 ? "text-emerald-700 font-semibold" : "text-muted-foreground";
                         return (
-                            <tr key={r.id} className="hover:bg-muted/30 transition-colors">
-                                <td className="py-2 pr-4 font-mono text-xs text-muted-foreground">{r.serial_number}</td>
-                                <td className="py-2 pr-4 font-mono text-xs">{r.hs_code_label || "—"}</td>
-                                <td className="max-w-[200px] py-2 pr-4">
+                            <TableRow key={r.id}>
+                                <TableCell className="pr-4 font-mono text-xs text-muted-foreground">{r.serial_number}</TableCell>
+                                <TableCell className="pr-4 font-mono text-xs">{r.hs_code_label || "—"}</TableCell>
+                                <TableCell className="max-w-[200px] pr-4">
                                     <span className="line-clamp-2 text-xs leading-relaxed" title={r.description}>
                                         {r.description || "—"}
                                     </span>
-                                </td>
-                                <td className="py-2 pr-4 text-right tabular-nums">{r.quantity?.toFixed(3) ?? "—"}</td>
-                                <td className="py-2 pr-4 text-right tabular-nums">{(r.alloted_quantity ?? 0).toFixed ? Number(r.alloted_quantity ?? 0).toFixed(3) : "—"}</td>
-                                <td className={cn("py-2 text-right tabular-nums", balCls)}>{Number(bal).toFixed(3)}</td>
-                            </tr>
+                                </TableCell>
+                                <TableCell numeric className="pr-4">{r.quantity?.toFixed(3) ?? "—"}</TableCell>
+                                <TableCell numeric className="pr-4">{(r.alloted_quantity ?? 0).toFixed ? Number(r.alloted_quantity ?? 0).toFixed(3) : "—"}</TableCell>
+                                <TableCell className={cn("py-2 text-right tabular-nums", balCls)}>{Number(bal).toFixed(3)}</TableCell>
+                            </TableRow>
                         );
                     })}
-                </tbody>
-            </table>
-        </div>
+                </TableBody>
+            </Table>
     );
 }
 
@@ -598,69 +597,67 @@ function TransactionsTab({
             </div>
 
             {/* Ledger table */}
-            <div className="overflow-x-auto rounded-lg border border-border/50">
-                <table className="w-full text-sm">
-                    <thead className="sticky top-0 z-10 bg-muted/80 backdrop-blur-sm">
-                        <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            <th scope="col" className="px-3 py-2.5">Date</th>
-                            <th scope="col" className="px-3 py-2.5">Type</th>
-                            <th scope="col" className="px-3 py-2.5">Particular</th>
-                            <th scope="col" className="px-3 py-2.5">Reference</th>
-                            <th scope="col" className="px-3 py-2.5 text-right">Debit (CIF $)</th>
-                            <th scope="col" className="px-3 py-2.5 text-right">Credit (CIF $)</th>
-                            <th scope="col" className="px-3 py-2.5 text-right">Balance (CIF $)</th>
-                            <th scope="col" className="hidden px-3 py-2.5 text-right lg:table-cell">P/L (&#8377;)</th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/40">
+            <Table label="Transactions">
+                    <TableHeader className="uppercase tracking-wide">
+                        <TableRow>
+                            <TableHead>Date</TableHead>
+                            <TableHead>Type</TableHead>
+                            <TableHead>Particular</TableHead>
+                            <TableHead>Reference</TableHead>
+                            <TableHead numeric>Debit (CIF $)</TableHead>
+                            <TableHead numeric>Credit (CIF $)</TableHead>
+                            <TableHead numeric>Balance (CIF $)</TableHead>
+                            <TableHead numeric className="hidden lg:table-cell">P/L (&#8377;)</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody className="divide-y divide-border/40">
                         {displayRows.map(({ txn, isOpening }, idx) => {
                             const isDebit = txn.debit_cif > 0;
                             const isCredit = txn.credit_cif > 0;
                             return (
-                                <tr
+                                <TableRow
                                     key={`${txn.trade_id ?? idx}`}
                                     className={cn(
                                         "transition-colors hover:bg-muted/20",
                                         isOpening && "bg-muted/40 font-medium",
                                     )}
                                 >
-                                    <td className="whitespace-nowrap px-3 py-2 text-xs text-muted-foreground">
+                                    <TableCell className="whitespace-nowrap text-xs text-muted-foreground">
                                         {txn.date ? String(txn.date) : "—"}
-                                    </td>
-                                    <td className="px-3 py-2">
+                                    </TableCell>
+                                    <TableCell>
                                         <span className={cn("rounded-full px-2 py-0.5 text-xs font-semibold", typeBadge(txn.type))}>
                                             {txn.type}
                                         </span>
-                                    </td>
-                                    <td className="max-w-[200px] px-3 py-2">
+                                    </TableCell>
+                                    <TableCell className="max-w-[200px]">
                                         <div className="truncate text-xs" title={txn.particular}>{txn.particular || "—"}</div>
                                         {txn.items && <div className="truncate text-xs text-muted-foreground" title={txn.items}>{txn.items}</div>}
-                                    </td>
-                                    <td className="whitespace-nowrap px-3 py-2 font-mono text-xs text-muted-foreground">
+                                    </TableCell>
+                                    <TableCell className="whitespace-nowrap font-mono text-xs text-muted-foreground">
                                         {txn.invoice_number || "—"}
-                                    </td>
-                                    <td className="px-3 py-2 text-right tabular-nums text-xs">
+                                    </TableCell>
+                                    <TableCell numeric className="text-xs">
                                         {isDebit ? <span className="font-medium text-amber-700">{fmtNum(txn.debit_cif)}</span> : <span className="text-muted-foreground/40">—</span>}
-                                    </td>
-                                    <td className="px-3 py-2 text-right tabular-nums text-xs">
+                                    </TableCell>
+                                    <TableCell numeric className="text-xs">
                                         {isCredit ? <span className="font-medium text-emerald-700">{fmtNum(txn.credit_cif)}</span> : <span className="text-muted-foreground/40">—</span>}
-                                    </td>
-                                    <td className="px-3 py-2 text-right tabular-nums text-xs font-semibold text-foreground">
+                                    </TableCell>
+                                    <TableCell numeric className="text-xs font-semibold text-foreground">
                                         {fmtNum(txn.balance)}
-                                    </td>
-                                    <td className="hidden px-3 py-2 text-right tabular-nums text-xs lg:table-cell">
+                                    </TableCell>
+                                    <TableCell numeric className="hidden text-xs lg:table-cell">
                                         {txn.profit_loss !== 0 ? (
                                             <span className={txn.profit_loss > 0 ? "text-emerald-700" : "text-destructive"}>
                                                 {txn.profit_loss > 0 ? "+" : ""}{fmtNum(txn.profit_loss, 0)}
                                             </span>
                                         ) : <span className="text-muted-foreground/40">—</span>}
-                                    </td>
-                                </tr>
+                                    </TableCell>
+                                </TableRow>
                             );
                         })}
-                    </tbody>
-                </table>
-            </div>
+                    </TableBody>
+                </Table>
         </div>
     );
 }
@@ -698,32 +695,31 @@ function DocumentsTab({ item: _item, detail, loading }: { item: LicenseListItem;
 
     return (
         <div className="py-3">
-            <div className="overflow-hidden rounded-lg border border-border/50">
-                <table className="w-full text-sm">
-                    <thead className="bg-muted/50">
-                        <tr className="border-b border-border text-left text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            <th scope="col" className="px-4 py-2.5">Type</th>
-                            <th scope="col" className="px-4 py-2.5">File Name</th>
-                            <th scope="col" className="px-4 py-2.5 text-right">Actions</th>
-                        </tr>
-                    </thead>
-                    <tbody className="divide-y divide-border/40">
+            <Table label="Documents">
+                    <TableHeader className="uppercase tracking-wide">
+                        <TableRow>
+                            <TableHead>Type</TableHead>
+                            <TableHead>File Name</TableHead>
+                            <TableHead numeric>Actions</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody className="divide-y divide-border/40">
                         {docs.map((doc) => {
                             const fileName = getFileName(doc.file as string | undefined);
                             return (
-                                <tr key={doc.id} className="transition-colors hover:bg-muted/20">
-                                    <td className="px-4 py-3">
+                                <TableRow key={doc.id}>
+                                    <TableCell className="py-3">
                                         <span className={cn("rounded-full px-2.5 py-0.5 text-xs font-semibold", typeBadgeCls(doc.type as string))}>
                                             {doc.type as string || "OTHER"}
                                         </span>
-                                    </td>
-                                    <td className="max-w-[300px] px-4 py-3">
+                                    </TableCell>
+                                    <TableCell className="max-w-[300px] py-3">
                                         <div className="flex items-center gap-2">
                                             <FileText className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                                             <span className="truncate text-xs text-foreground" title={fileName}>{fileName}</span>
                                         </div>
-                                    </td>
-                                    <td className="px-4 py-3 text-right">
+                                    </TableCell>
+                                    <TableCell numeric className="py-3">
                                         {doc.file && (
                                             <button
                                                 type="button"
@@ -733,13 +729,12 @@ function DocumentsTab({ item: _item, detail, loading }: { item: LicenseListItem;
                                                 View
                                             </button>
                                         )}
-                                    </td>
-                                </tr>
+                                    </TableCell>
+                                </TableRow>
                             );
                         })}
-                    </tbody>
-                </table>
-            </div>
+                    </TableBody>
+                </Table>
         </div>
     );
 }

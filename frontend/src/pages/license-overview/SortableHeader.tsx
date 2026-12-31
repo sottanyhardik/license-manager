@@ -1,4 +1,5 @@
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { TableHead } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import type { SortDirection } from "./licenseOverviewHelpers";
 
@@ -30,7 +31,7 @@ export default function SortableHeader<K extends string>({
     const isActive = activeKey === sortKey;
     const Icon = isActive ? (direction === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
     return (
-        <th scope="col" className={cn("whitespace-nowrap px-3 py-2 font-semibold", align === "right" ? "text-right" : "text-left", className)}>
+        <TableHead numeric={align === "right"} aria-sort={isActive ? (direction === "asc" ? "ascending" : "descending") : "none"} className={cn("font-semibold", className)}>
             <button
                 type="button"
                 onClick={() => onSort(sortKey)}
@@ -43,6 +44,6 @@ export default function SortableHeader<K extends string>({
                 {label}
                 <Icon className={cn("size-3", isActive ? "opacity-100" : "opacity-40")} />
             </button>
-        </th>
+        </TableHead>
     );
 }

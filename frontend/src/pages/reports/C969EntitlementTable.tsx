@@ -1,4 +1,5 @@
 import { Card, CardHeader, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { cn } from "@/lib/utils";
 import { TOTAL_SUMMARY_TITLE } from "./itemPivotReportUtils";
 
@@ -66,31 +67,29 @@ function UnrecognisedTable({ items }: { items: UnrecognisedItem[] }) {
             </CardHeader>
             {items.length > 0 && (
                 <CardContent className="p-0">
-                    <div className="overflow-x-auto">
-                        <table className="w-full border-collapse text-xs">
-                            <thead className="bg-muted">
-                                <tr>
+                    <Table label="Unclassified C969 lines">
+                            <TableHeader className="uppercase tracking-wide">
+                                <TableRow>
                                     {["IMPORT ITEM ID", "SERIAL NO", "LICENCE", "ORIGINAL DESCRIPTION", "QUANTITY", "UNIT", "CURRENT CLASSIFIER", "SUGGESTED CLASSIFIER"].map((label) => (
-                                        <th key={label} className="whitespace-nowrap border p-2 text-left font-semibold">{label}</th>
+                                        <TableHead key={label} className="whitespace-nowrap border p-2 text-left font-semibold">{label}</TableHead>
                                     ))}
-                                </tr>
-                            </thead>
-                            <tbody>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
                                 {items.map((item) => (
-                                    <tr key={item.import_item_id} className="hover:bg-muted/30">
-                                        <td className="border p-2 tabular-nums">{item.import_item_id}</td>
-                                        <td className="border p-2 tabular-nums">{item.serial_number}</td>
-                                        <td className="border p-2">{item.licence_number}</td>
-                                        <td className="border p-2">{item.description || "—"}</td>
-                                        <td className="whitespace-nowrap border p-2 text-right tabular-nums">{formatValue(item.quantity, 3)}</td>
-                                        <td className="border p-2">{item.unit || "—"}</td>
-                                        <td className="border p-2">{item.current_classifiers.join(", ") || "—"}</td>
-                                        <td className="border p-2 text-muted-foreground">to be classified</td>
-                                    </tr>
+                                    <TableRow key={item.import_item_id}>
+                                        <TableCell className="border p-2 tabular-nums">{item.import_item_id}</TableCell>
+                                        <TableCell className="border p-2 tabular-nums">{item.serial_number}</TableCell>
+                                        <TableCell className="border p-2">{item.licence_number}</TableCell>
+                                        <TableCell className="border p-2">{item.description || "—"}</TableCell>
+                                        <TableCell numeric className="whitespace-nowrap border p-2">{formatValue(item.quantity, 3)}</TableCell>
+                                        <TableCell className="border p-2">{item.unit || "—"}</TableCell>
+                                        <TableCell className="border p-2">{item.current_classifiers.join(", ") || "—"}</TableCell>
+                                        <TableCell className="border p-2 text-muted-foreground">to be classified</TableCell>
+                                    </TableRow>
                                 ))}
-                            </tbody>
-                        </table>
-                    </div>
+                            </TableBody>
+                        </Table>
                 </CardContent>
             )}
         </Card>
@@ -108,46 +107,44 @@ export default function C969EntitlementTable({ data, licenceCount }: { data: C96
                     <p className="text-xs opacity-80">{licenceCount != null ? `${licenceCount} Licences · ` : ""}{rows.length} categories</p>
                 </CardHeader>
                 <CardContent className="p-0">
-                    <div className="overflow-x-auto">
-                        <table className="w-full border-collapse text-xs">
-                            <thead className="bg-muted">
-                                <tr>
+                    <Table label="C969 total summary">
+                            <TableHeader className="uppercase tracking-wide">
+                                <TableRow>
                                     {columns.map((column) => (
-                                        <th key={column.key} className="whitespace-nowrap border p-2 text-left font-semibold">
+                                        <TableHead key={column.key} className="whitespace-nowrap border p-2 text-left font-semibold">
                                             {column.label}
-                                        </th>
+                                        </TableHead>
                                     ))}
-                                </tr>
-                            </thead>
-                            <tbody>
+                                </TableRow>
+                            </TableHeader>
+                            <TableBody>
                                 {rows.map((row) => (
-                                    <tr key={row.category} className="hover:bg-muted/30">
+                                    <TableRow key={row.category}>
                                         {columns.map((column) => {
                                             const digits = NUMERIC_DIGITS[column.key];
                                             const value = (row as Record<string, unknown>)[column.key];
                                             if (digits === undefined) {
                                                 const isDescription = column.key === "description";
                                                 return (
-                                                    <td
+                                                    <TableCell
                                                         key={column.key}
                                                         className={cn("border p-2", isDescription && "font-semibold")}
                                                         title={isDescription ? row.source_descriptions.join("\n") || undefined : undefined}
                                                     >
                                                         {value == null || value === "" ? "—" : String(value)}
-                                                    </td>
+                                                    </TableCell>
                                                 );
                                             }
                                             return (
-                                                <td key={column.key} className="whitespace-nowrap border p-2 text-right tabular-nums">
+                                                <TableCell key={column.key} className="whitespace-nowrap border p-2 text-right tabular-nums">
                                                     {formatValue(value, digits)}
-                                                </td>
+                                                </TableCell>
                                             );
                                         })}
-                                    </tr>
+                                    </TableRow>
                                 ))}
-                            </tbody>
-                        </table>
-                    </div>
+                            </TableBody>
+                        </Table>
                 </CardContent>
             </Card>
             <UnrecognisedTable items={data.unrecognised_items ?? []} />
@@ -180,43 +177,41 @@ export function C969GroupSummary({ group }: { group: { c969_entitlement: C969Ent
     const licenseCount = rows.reduce((max, row) => Math.max(max, row.license_count), 0);
     return (
         <CardContent className="p-0">
-            <div className="overflow-x-auto">
-                <table className="w-full border-collapse text-xs">
-                    <thead className="bg-muted">
-                        <tr>
+            <Table label="C969 group summary">
+                    <TableHeader className="uppercase tracking-wide">
+                        <TableRow>
                             {GROUP_SUMMARY_COLUMNS.map((column) => (
-                                <th key={column.label} className={cn("whitespace-nowrap border p-2 font-semibold", column.align === "right" ? "text-right" : "text-left")}>
+                                <TableHead key={column.label} className={cn("whitespace-nowrap border p-2 font-semibold", column.align === "right" ? "text-right" : "text-left")}>
                                     {column.label}
-                                </th>
+                                </TableHead>
                             ))}
-                        </tr>
-                    </thead>
-                    <tbody>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
                         {rows.map((row) => (
-                            <tr key={row.category} className="hover:bg-muted/30">
-                                <td className="border p-2 font-semibold">{row.category}</td>
-                                <td className="border p-2">{row.hsn_code || "—"}</td>
-                                <td className="border p-2 text-right tabular-nums">{row.license_count}</td>
+                            <TableRow key={row.category}>
+                                <TableCell className="border p-2 font-semibold">{row.category}</TableCell>
+                                <TableCell className="border p-2">{row.hsn_code || "—"}</TableCell>
+                                <TableCell numeric className="border p-2">{row.license_count}</TableCell>
                                 {SUM_KEYS.map((key) => (
-                                    <td key={key} className="whitespace-nowrap border p-2 text-right tabular-nums">
+                                    <TableCell key={key} className="whitespace-nowrap border p-2 text-right tabular-nums">
                                         {formatValue(row[key], NUMERIC_DIGITS[key])}
-                                    </td>
+                                    </TableCell>
                                 ))}
-                            </tr>
+                            </TableRow>
                         ))}
-                        <tr className="bg-muted font-bold">
-                            <td className="border p-2">SUBTOTAL</td>
-                            <td className="border p-2">—</td>
-                            <td className="border p-2 text-right tabular-nums">{licenseCount}</td>
+                        <TableRow>
+                            <TableCell className="border p-2">SUBTOTAL</TableCell>
+                            <TableCell className="border p-2">—</TableCell>
+                            <TableCell numeric className="border p-2">{licenseCount}</TableCell>
                             {SUM_KEYS.map((key) => (
-                                <td key={key} className="whitespace-nowrap border p-2 text-right tabular-nums">
+                                <TableCell key={key} className="whitespace-nowrap border p-2 text-right tabular-nums">
                                     {formatValue(totals[key], NUMERIC_DIGITS[key])}
-                                </td>
+                                </TableCell>
                             ))}
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
+                        </TableRow>
+                    </TableBody>
+                </Table>
         </CardContent>
     );
 }

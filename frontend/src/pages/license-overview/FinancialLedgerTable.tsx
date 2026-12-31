@@ -1,4 +1,5 @@
 import { Fragment, useState } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertTriangle, ChevronDown, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
@@ -19,27 +20,27 @@ const HEADERS = [
  * `license-balance/types.ts`'s `FinancialLedgerChildRow` docstring). */
 function ChildRow({ child }: { child: FinancialLedgerChildRow }) {
     return (
-        <tr className="border-t border-border/40 bg-muted/40 text-muted-foreground">
-            <td className="px-3 py-1.5" />
-            <td className="px-3 py-1.5" />
-            <td className="whitespace-nowrap px-3 py-1.5 pl-6 italic">↳ {child.type}</td>
-            <td className="px-3 py-1.5" />
-            <td className="px-3 py-1.5">{child.boe_number ?? "—"}</td>
-            <td className="whitespace-nowrap px-3 py-1.5">{fmtDate(child.boe_date)}</td>
-            <td className="px-3 py-1.5">{child.company ?? "—"}</td>
-            <td className="px-3 py-1.5">{child.item_name ?? "—"}</td>
-            <td className="px-3 py-1.5">{fmtInvoiceNumbers(child.invoice_numbers)}</td>
-            <td className="px-3 py-1.5 text-right">{fmtNum(child.qty)}</td>
-            <td className="px-3 py-1.5 text-right">{fmtNum(child.cif_usd)}</td>
-            <td className="px-3 py-1.5 text-right">{fmtNum(child.cif_inr)}</td>
-            <td className="px-3 py-1.5 text-right">—</td>
-            <td className="px-3 py-1.5 text-right">—</td>
-            <td className="px-3 py-1.5 text-right">—</td>
-            <td className="px-3 py-1.5">
+        <TableRow>
+            <TableCell />
+            <TableCell />
+            <TableCell className="whitespace-nowrap pl-6 italic">↳ {child.type}</TableCell>
+            <TableCell />
+            <TableCell>{child.boe_number ?? "—"}</TableCell>
+            <TableCell className="whitespace-nowrap">{fmtDate(child.boe_date)}</TableCell>
+            <TableCell>{child.company ?? "—"}</TableCell>
+            <TableCell>{child.item_name ?? "—"}</TableCell>
+            <TableCell>{fmtInvoiceNumbers(child.invoice_numbers)}</TableCell>
+            <TableCell numeric>{fmtNum(child.qty)}</TableCell>
+            <TableCell numeric>{fmtNum(child.cif_usd)}</TableCell>
+            <TableCell numeric>{fmtNum(child.cif_inr)}</TableCell>
+            <TableCell numeric>—</TableCell>
+            <TableCell numeric>—</TableCell>
+            <TableCell numeric>—</TableCell>
+            <TableCell>
                 <span className="font-medium">{child.status}</span>
                 {child.remarks ? ` — ${child.remarks}` : ""}
-            </td>
-        </tr>
+            </TableCell>
+        </TableRow>
     );
 }
 
@@ -50,24 +51,24 @@ function ChildRow({ child }: { child: FinancialLedgerChildRow }) {
  * `license-balance/types.ts`'s `mismatch_warning` docstring. */
 function MismatchDetailRow({ warning }: { warning: NonNullable<FinancialLedgerRow["mismatch_warning"]> }) {
     return (
-        <tr className="border-t border-border/40 bg-warning/5 text-muted-foreground">
-            <td className="px-3 py-1.5" colSpan={2} />
-            <td className="whitespace-nowrap px-3 py-1.5 pl-6 italic" colSpan={2}>
+        <TableRow>
+            <TableCell colSpan={2} />
+            <TableCell className="whitespace-nowrap pl-6 italic" colSpan={2}>
                 ↳ {warning.status === "ambiguous" ? "Multiple BOEs Linked" : "CIF Mismatch"}
-            </td>
-            <td className="px-3 py-1.5" colSpan={2}>
+            </TableCell>
+            <TableCell colSpan={2}>
                 BOE CIF: <span className="font-medium text-foreground">{fmtNum(warning.boe_cif)}</span>
-            </td>
-            <td className="px-3 py-1.5" colSpan={2}>
+            </TableCell>
+            <TableCell colSpan={2}>
                 Invoice CIF: <span className="font-medium text-foreground">{fmtNum(warning.invoice_cif)}</span>
-            </td>
-            <td className="px-3 py-1.5" colSpan={2}>
+            </TableCell>
+            <TableCell colSpan={2}>
                 Difference: <span className="font-medium text-destructive">{fmtNum(warning.difference)}</span>
-            </td>
-            <td className="px-3 py-1.5" colSpan={6}>
+            </TableCell>
+            <TableCell colSpan={6}>
                 Requires manual review via the reconciliation workflow — this figure is not double-counted in the balance.
-            </td>
-        </tr>
+            </TableCell>
+        </TableRow>
     );
 }
 
@@ -80,7 +81,7 @@ function MismatchDetailRow({ warning }: { warning: NonNullable<FinancialLedgerRo
  *
  * "trade" (Licence Trade Sold) rows matched to a real allocation carry a
  * `children` array (one per underlying BOE allocation) — rendered as extra
- * `<tr>`s directly below their parent, expanded by default (mirrors the
+ * `<TableRow>`s directly below their parent, expanded by default (mirrors the
  * PDF, which has no interactive collapse) with an optional collapse toggle
  * since this view IS interactive.
  *
@@ -100,24 +101,23 @@ export default function FinancialLedgerTable({ rows }: FinancialLedgerTableProps
     };
 
     return (
-        <div className="max-h-[calc(100vh-18rem)] overflow-auto rounded-lg border border-border/70 bg-card">
-            <table className="w-full min-w-[1500px] text-sm">
-                <thead className="sticky top-0 z-[1] bg-muted/95 text-xs uppercase tracking-wide text-muted-foreground backdrop-blur">
-                    <tr>
+        <Table label="Financial ledger" maxHeight="calc(100vh - 18rem)" className="min-w-[1500px]">
+                <TableHeader className="uppercase tracking-wide">
+                    <TableRow>
                         {HEADERS.map((h) => (
-                            <th key={h} scope="col" className="whitespace-nowrap px-3 py-2 text-left font-semibold">
+                            <TableHead key={h} className="whitespace-nowrap">
                                 {h}
-                            </th>
+                            </TableHead>
                         ))}
-                    </tr>
-                </thead>
-                <tbody>
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
                     {rows.length === 0 && (
-                        <tr>
-                            <td colSpan={HEADERS.length} className="px-3 py-6 text-center text-muted-foreground">
+                        <TableRow>
+                            <TableCell colSpan={HEADERS.length} className="px-3 py-6 text-center text-muted-foreground">
                                 No ledger rows.
-                            </td>
-                        </tr>
+                            </TableCell>
+                        </TableRow>
                     )}
                     {rows.map((row) => {
                         const hasChildren = Boolean(row.children && row.children.length > 0);
@@ -126,10 +126,10 @@ export default function FinancialLedgerTable({ rows }: FinancialLedgerTableProps
                         const isCollapsed = collapsed.has(row.sr);
                         return (
                             <Fragment key={row.sr}>
-                                <tr className={cn("border-t border-border/60", financialLedgerRowClass(row.row_kind, row.mismatched))}>
-                                    <td className="px-3 py-1.5">{row.sr}</td>
-                                    <td className="whitespace-nowrap px-3 py-1.5">{fmtDate(row.date)}</td>
-                                    <td className="whitespace-nowrap px-3 py-1.5 font-medium">
+                                <TableRow className={cn("border-t border-border/60", financialLedgerRowClass(row.row_kind, row.mismatched))}>
+                                    <TableCell>{row.sr}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{fmtDate(row.date)}</TableCell>
+                                    <TableCell className="whitespace-nowrap font-medium">
                                         {isExpandable ? (
                                             <button
                                                 type="button"
@@ -158,25 +158,25 @@ export default function FinancialLedgerTable({ rows }: FinancialLedgerTableProps
                                                 {warning.status === "ambiguous" ? "Multiple BOEs" : "CIF Mismatch"}
                                             </Badge>
                                         )}
-                                    </td>
-                                    <td className="px-3 py-1.5">{row.document_number ?? "—"}</td>
-                                    <td className="px-3 py-1.5" title={row.linked_boe_numbers?.join(", ")}>
+                                    </TableCell>
+                                    <TableCell>{row.document_number ?? "—"}</TableCell>
+                                    <TableCell title={row.linked_boe_numbers?.join(", ")}>
                                         {row.boe_number ?? "—"}
-                                    </td>
-                                    <td className="whitespace-nowrap px-3 py-1.5">
+                                    </TableCell>
+                                    <TableCell className="whitespace-nowrap">
                                         {row.boe_date_display ?? fmtDate(row.boe_date)}
-                                    </td>
-                                    <td className="px-3 py-1.5">{row.company ?? "—"}</td>
-                                    <td className="px-3 py-1.5">{row.item_name ?? "—"}</td>
-                                    <td className="px-3 py-1.5">{fmtInvoiceNumbers(row.invoice_numbers)}</td>
-                                    <td className="px-3 py-1.5 text-right tabular-nums">{fmtNum(row.qty)}</td>
-                                    <td className="px-3 py-1.5 text-right tabular-nums">{fmtNum(row.cif_usd)}</td>
-                                    <td className="px-3 py-1.5 text-right tabular-nums">{fmtNum(row.cif_inr)}</td>
-                                    <td className="px-3 py-1.5 text-right tabular-nums">{fmtNum(row.credit)}</td>
-                                    <td className="px-3 py-1.5 text-right tabular-nums">{fmtNum(row.debit)}</td>
-                                    <td className="px-3 py-1.5 text-right font-medium tabular-nums">{fmtNum(row.running_balance)}</td>
-                                    <td className="px-3 py-1.5">{row.remarks ?? "—"}</td>
-                                </tr>
+                                    </TableCell>
+                                    <TableCell>{row.company ?? "—"}</TableCell>
+                                    <TableCell>{row.item_name ?? "—"}</TableCell>
+                                    <TableCell>{fmtInvoiceNumbers(row.invoice_numbers)}</TableCell>
+                                    <TableCell numeric>{fmtNum(row.qty)}</TableCell>
+                                    <TableCell numeric>{fmtNum(row.cif_usd)}</TableCell>
+                                    <TableCell numeric>{fmtNum(row.cif_inr)}</TableCell>
+                                    <TableCell numeric>{fmtNum(row.credit)}</TableCell>
+                                    <TableCell numeric>{fmtNum(row.debit)}</TableCell>
+                                    <TableCell numeric className="font-medium">{fmtNum(row.running_balance)}</TableCell>
+                                    <TableCell>{row.remarks ?? "—"}</TableCell>
+                                </TableRow>
                                 {!isCollapsed && hasChildren &&
                                     row.children!.map((child, idx) => (
                                         <ChildRow key={`${row.sr}-${child.allocation_id ?? idx}`} child={child} />
@@ -185,8 +185,7 @@ export default function FinancialLedgerTable({ rows }: FinancialLedgerTableProps
                             </Fragment>
                         );
                     })}
-                </tbody>
-            </table>
-        </div>
+                </TableBody>
+            </Table>
     );
 }

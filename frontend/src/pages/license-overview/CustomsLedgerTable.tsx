@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ArrowRight, EyeOff, RotateCcw } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
@@ -342,11 +343,10 @@ export default function CustomsLedgerTable({ rows, summary, licenseId, showHidde
                 </div>
             </div>
 
-            <div className="overflow-x-auto rounded-lg border border-border" tabIndex={0} aria-label="Customs ledger table; scroll horizontally to view all columns">
-                <table className="w-full text-sm">
-                    <thead className="bg-muted/60 text-xs uppercase tracking-wide text-muted-foreground">
-                        <tr>
-                            <th scope="col" className="w-8 px-3 py-2">
+            <Table label="Customs ledger">
+                    <TableHeader className="uppercase tracking-wide">
+                        <TableRow>
+                            <TableHead className="w-8">
                                 {selectableRows.length > 0 && (
                                     <Checkbox
                                         checked={allSelectableSelected}
@@ -354,37 +354,36 @@ export default function CustomsLedgerTable({ rows, summary, licenseId, showHidde
                                         aria-label="Select all BOEs"
                                     />
                                 )}
-                            </th>
+                            </TableHead>
                             {HEADERS.map((h) => (
-                                <th key={h} scope="col" className="whitespace-nowrap px-3 py-2 text-left font-semibold">
+                                <TableHead key={h} className="whitespace-nowrap">
                                     {h}
-                                </th>
+                                </TableHead>
                             ))}
-                        </tr>
-                    </thead>
-                    <tbody>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
                         {rows.length === 0 && (
-                            <tr>
-                                <td colSpan={HEADERS.length + 1} className="px-3 py-6 text-center text-muted-foreground">
+                            <TableRow>
+                                <TableCell colSpan={HEADERS.length + 1} className="px-3 py-6 text-center text-muted-foreground">
                                     No customs ledger rows.
-                                </td>
-                            </tr>
+                                </TableCell>
+                            </TableRow>
                         )}
                         {rows.map((row) => {
                             const isHideable = row.row_kind === "customs_boe" && Boolean(row.bill_of_entry_id);
                             const isSelectable = row.bill_of_entry_id !== undefined
                                 && (row.is_hidden ? showHidden : isHideable);
                             return (
-                                <tr
+                                <TableRow
                                     key={row.sr}
                                     className={cn(
-                                        "border-t border-border/60",
                                         row.is_hidden
                                             ? "bg-muted/30 text-muted-foreground [&_td]:text-muted-foreground [&_td]:line-through"
                                             : customsLedgerRowClass(row.row_kind, row.mismatched)
                                     )}
                                 >
-                                    <td className="px-3 py-2 align-top">
+                                    <TableCell className="align-top">
                                         {isSelectable && (
                                             <Checkbox
                                                 checked={row.bill_of_entry_id !== undefined && selected.has(row.bill_of_entry_id)}
@@ -392,10 +391,10 @@ export default function CustomsLedgerTable({ rows, summary, licenseId, showHidde
                                                 aria-label={`Select BOE ${row.boe_number ?? row.bill_of_entry_id}`}
                                             />
                                         )}
-                                    </td>
-                                    <td className="px-3 py-2">{row.sr}</td>
-                                    <td className="whitespace-nowrap px-3 py-2">{fmtDate(row.date)}</td>
-                                    <td className="whitespace-nowrap px-3 py-2 font-medium">
+                                    </TableCell>
+                                    <TableCell>{row.sr}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{fmtDate(row.date)}</TableCell>
+                                    <TableCell className="whitespace-nowrap font-medium">
                                         {row.type}
                                         {row.is_hidden && (
                                             <Tooltip>
@@ -410,23 +409,23 @@ export default function CustomsLedgerTable({ rows, summary, licenseId, showHidde
                                                 </TooltipContent>
                                             </Tooltip>
                                         )}
-                                    </td>
-                                    <td className="px-3 py-2">{row.document_number ?? "—"}</td>
-                                    <td className="px-3 py-2">{row.boe_number ?? "—"}</td>
-                                    <td className="whitespace-nowrap px-3 py-2">{fmtDate(row.boe_date)}</td>
-                                    <td className="px-3 py-2">{row.company ?? "—"}</td>
-                                    <td className="px-3 py-2">{row.item_name ?? "—"}</td>
-                                    <td className="px-3 py-2 text-right tabular-nums">{row.license_sr_no ?? "—"}</td>
-                                    <td className="px-3 py-2 text-right">{fmtNum(row.qty)}</td>
-                                    <td className="px-3 py-2 text-right">{fmtNum(row.cif_usd)}</td>
-                                    <td className="px-3 py-2 text-right">{fmtNum(row.credit)}</td>
-                                    <td className="px-3 py-2 text-right">{fmtNum(row.debit)}</td>
-                                    <td className="px-3 py-2 text-right font-medium">{fmtNum(row.running_balance)}</td>
-                                    <td className="px-3 py-2">
+                                    </TableCell>
+                                    <TableCell>{row.document_number ?? "—"}</TableCell>
+                                    <TableCell>{row.boe_number ?? "—"}</TableCell>
+                                    <TableCell className="whitespace-nowrap">{fmtDate(row.boe_date)}</TableCell>
+                                    <TableCell>{row.company ?? "—"}</TableCell>
+                                    <TableCell>{row.item_name ?? "—"}</TableCell>
+                                    <TableCell numeric>{row.license_sr_no ?? "—"}</TableCell>
+                                    <TableCell numeric>{fmtNum(row.qty)}</TableCell>
+                                    <TableCell numeric>{fmtNum(row.cif_usd)}</TableCell>
+                                    <TableCell numeric>{fmtNum(row.credit)}</TableCell>
+                                    <TableCell numeric>{fmtNum(row.debit)}</TableCell>
+                                    <TableCell numeric className="font-medium">{fmtNum(row.running_balance)}</TableCell>
+                                    <TableCell>
                                         <Badge variant={customsStatusVariant(row.status)}>{row.status}</Badge>
-                                    </td>
-                                    <td className="px-3 py-2">{row.remarks ?? "—"}</td>
-                                    <td className="px-3 py-2">
+                                    </TableCell>
+                                    <TableCell>{row.remarks ?? "—"}</TableCell>
+                                    <TableCell>
                                         {isHideable && !row.is_hidden && (
                                             <Button
                                                 size="icon"
@@ -451,13 +450,12 @@ export default function CustomsLedgerTable({ rows, summary, licenseId, showHidde
                                                 <RotateCcw className="size-3.5" aria-hidden="true" />
                                             </Button>
                                         )}
-                                    </td>
-                                </tr>
+                                    </TableCell>
+                                </TableRow>
                             );
                         })}
-                    </tbody>
-                </table>
-            </div>
+                    </TableBody>
+                </Table>
 
             {/* Single confirmation dialog, generalized over 1..N rows —
                 never one dialog per row, even for a bulk hide (per spec:

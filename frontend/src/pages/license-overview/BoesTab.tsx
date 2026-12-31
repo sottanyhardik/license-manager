@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { AlertTriangle, ClipboardCopy, Loader2, Receipt } from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
@@ -165,10 +166,9 @@ export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
                     ))}
                 </div>
             ) : (
-                <div className="max-h-[calc(100vh-19rem)] overflow-auto rounded-lg border border-border/70 bg-card">
-                    <table className="w-full min-w-[900px] text-sm">
-                        <thead className="sticky top-0 z-[1] bg-muted/95 text-xs uppercase tracking-wide text-muted-foreground backdrop-blur">
-                            <tr>
+                <Table label="Bills of entry" maxHeight="calc(100vh - 19rem)" className="min-w-[900px]">
+                        <TableHeader className="uppercase tracking-wide">
+                            <TableRow>
                                 <SortableHeader label="BOE No." sortKey="bill_of_entry_number" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                                 <SortableHeader label="Date" sortKey="bill_of_entry_date" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
                                 <SortableHeader label="Port" sortKey="port" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
@@ -179,28 +179,27 @@ export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
                                 <SortableHeader label="Qty" sortKey="qty" activeKey={sort.key} direction={sort.direction} onSort={handleSort} align="right" />
                                 <SortableHeader label="Unit Price" sortKey="unit_price" activeKey={sort.key} direction={sort.direction} onSort={handleSort} align="right" />
                                 <SortableHeader label="Status" sortKey="status" activeKey={sort.key} direction={sort.direction} onSort={handleSort} />
-                            </tr>
-                        </thead>
-                        <tbody>
+                            </TableRow>
+                        </TableHeader>
+                        <TableBody>
                             {rows.map((b, idx) => (
-                                <tr key={`${b.bill_of_entry_number}-${idx}`} className="border-t border-border/60 hover:bg-muted/30">
-                                    <td className="px-3 py-1.5 font-mono text-xs">{b.bill_of_entry_number || "—"}</td>
-                                    <td className="whitespace-nowrap px-3 py-1.5 text-xs">{fmtDate(b.bill_of_entry_date)}</td>
-                                    <td className="px-3 py-1.5 text-xs">{b.port || "—"}</td>
-                                    <td className="px-3 py-1.5 text-xs">{b.supplier || "—"}</td>
-                                    <td className="px-3 py-1.5 text-xs">{b.invoice_no || "—"}</td>
-                                    <td className="whitespace-nowrap px-3 py-1.5 text-xs">{fmtDate(b.invoice_date)}</td>
-                                    <td className="px-3 py-1.5 text-right tabular-nums text-xs">{fmtNum(b.cif_fc)}</td>
-                                    <td className="px-3 py-1.5 text-right tabular-nums text-xs">{fmtNum(b.qty)}</td>
-                                    <td className="px-3 py-1.5 text-right tabular-nums text-xs">{b.unit_price == null ? "—" : fmtNum(b.unit_price)}</td>
-                                    <td className="px-3 py-1.5">
+                                <TableRow key={`${b.bill_of_entry_number}-${idx}`}>
+                                    <TableCell className="font-mono text-xs">{b.bill_of_entry_number || "—"}</TableCell>
+                                    <TableCell className="whitespace-nowrap text-xs">{fmtDate(b.bill_of_entry_date)}</TableCell>
+                                    <TableCell className="text-xs">{b.port || "—"}</TableCell>
+                                    <TableCell className="text-xs">{b.supplier || "—"}</TableCell>
+                                    <TableCell className="text-xs">{b.invoice_no || "—"}</TableCell>
+                                    <TableCell className="whitespace-nowrap text-xs">{fmtDate(b.invoice_date)}</TableCell>
+                                    <TableCell numeric className="text-xs">{fmtNum(b.cif_fc)}</TableCell>
+                                    <TableCell numeric className="text-xs">{fmtNum(b.qty)}</TableCell>
+                                    <TableCell numeric className="text-xs">{b.unit_price == null ? "—" : fmtNum(b.unit_price)}</TableCell>
+                                    <TableCell>
                                         <Badge variant={overviewBoeStatusVariant(b.status)}>{b.status}</Badge>
-                                    </td>
-                                </tr>
+                                    </TableCell>
+                                </TableRow>
                             ))}
-                        </tbody>
-                    </table>
-                </div>
+                        </TableBody>
+                    </Table>
             )}
 
             {rows.length > 0 && (

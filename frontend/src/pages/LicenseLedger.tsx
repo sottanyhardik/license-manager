@@ -107,7 +107,7 @@ function TransactionLedger({ data, navigate }: { data: LicenseWiseData; navigate
                                         <TableCell numeric className="px-2.5 py-1 font-medium text-xs">{fmtInr(transaction.bill_amount)}</TableCell>
                                     </TableRow>;
                                 })}
-                                <TableRow>
+                                <TableRow className="border-t-2 border-primary bg-primary/5 font-bold">
                                     <TableCell colSpan={8} className="px-2.5 py-1.5 text-xs uppercase">License Total</TableCell>
                                     <TableCell className={cn("px-2.5 py-1.5 text-right tabular-nums text-xs", license.profit_loss >= 0 ? "text-success" : "text-destructive")}>
                                         {fmtInr(license.purchase_bill_total)} / {fmtInr(license.sale_bill_total)}
@@ -336,7 +336,7 @@ function LicenseWiseLedger({
                                     ))}
 
                                     {/* Company total row */}
-                                    <TableRow>
+                                    <TableRow className="bg-primary font-bold text-primary-foreground hover:bg-primary">
                                         <TableCell colSpan={3} className="px-2.5 py-1 text-right text-xs">
                                             Total
                                         </TableCell>

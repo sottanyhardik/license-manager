@@ -160,7 +160,7 @@ export default function ItemUtilizationMatrix({ headers, rows, totals, staticTot
                             ))}
                         </TableBody>
                         <tfoot className="sticky bottom-0 z-20">
-                            <TableRow>
+                            <TableRow className="border-t-2 border-border bg-muted font-bold">
                                 <TableCell colSpan={6} className="sticky left-0 z-10 bg-muted px-3 py-2 text-right">Grand Total</TableCell>
                                 <TableCell numeric className="whitespace-nowrap">{money(staticTotals.purchaseAmount)}</TableCell>
                                 <TableCell numeric className="whitespace-nowrap">{money(staticTotals.purchaseUsd)}</TableCell>

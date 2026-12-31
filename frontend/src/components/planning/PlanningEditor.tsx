@@ -1233,7 +1233,7 @@ export default function PlanningEditor({
 
                             {/* Totals follow the semantic planning-position columns. */}
                             {anyPlanExists && (
-                                <TableRow>
+                                <TableRow className="border-t-2 border-border bg-muted/40 font-semibold text-sm">
                                     <TableCell className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Totals</TableCell>
                                     <TableCell />
                                     <TableCell />

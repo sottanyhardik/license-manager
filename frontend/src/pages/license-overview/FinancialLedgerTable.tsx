@@ -20,7 +20,7 @@ const HEADERS = [
  * `license-balance/types.ts`'s `FinancialLedgerChildRow` docstring). */
 function ChildRow({ child }: { child: FinancialLedgerChildRow }) {
     return (
-        <TableRow>
+        <TableRow className="bg-muted/40 text-muted-foreground">
             <TableCell />
             <TableCell />
             <TableCell className="whitespace-nowrap pl-6 italic">↳ {child.type}</TableCell>
@@ -51,7 +51,7 @@ function ChildRow({ child }: { child: FinancialLedgerChildRow }) {
  * `license-balance/types.ts`'s `mismatch_warning` docstring. */
 function MismatchDetailRow({ warning }: { warning: NonNullable<FinancialLedgerRow["mismatch_warning"]> }) {
     return (
-        <TableRow>
+        <TableRow className="bg-warning/5 text-muted-foreground">
             <TableCell colSpan={2} />
             <TableCell className="whitespace-nowrap pl-6 italic" colSpan={2}>
                 ↳ {warning.status === "ambiguous" ? "Multiple BOEs Linked" : "CIF Mismatch"}

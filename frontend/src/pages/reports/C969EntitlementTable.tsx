@@ -200,7 +200,7 @@ export function C969GroupSummary({ group }: { group: { c969_entitlement: C969Ent
                                 ))}
                             </TableRow>
                         ))}
-                        <TableRow>
+                        <TableRow className="bg-muted font-bold">
                             <TableCell className="border p-2">SUBTOTAL</TableCell>
                             <TableCell className="border p-2">—</TableCell>
                             <TableCell numeric className="border p-2">{licenseCount}</TableCell>

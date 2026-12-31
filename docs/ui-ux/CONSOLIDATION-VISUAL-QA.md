@@ -32,3 +32,15 @@ Run: `THEME=dark npx playwright test e2e/consolidation.visual.spec.ts` (files ge
 - One run lost a test to a navigation race in the harness (users edit drawer, 390); it passed on rerun.
 - Fixed afterwards: at 390 px the users drawer's sticky footer wrapped to two rows (about 14% of the screen). Reset Password is now icon-only below 640 px (accessible name unchanged) and sits next to Cancel; the bar is one row (66 px) down to 320 px wide.
 - Axe only judges elements it can compute a background for; text over the drawer overlay and gradients can be reported as "incomplete" rather than failing, so a clean result is not proof of every pair passing.
+
+## Keyboard focus in the drawers
+Spec: `frontend/e2e/drawer-focus.spec.ts` (masters add/edit, users add/edit, trade view; shared mocks in `e2e/consolidationMocks.ts`). 20 checks: focus enters the drawer, Tab and Shift+Tab stay inside for 25 presses each way, tab order follows the visual order, Escape closes and returns focus to what opened it.
+
+Before the fix, 15 of 20 already passed; the trap and the order were right (title, fields top to bottom, switches, roles, Save, Cancel, Reset Password). Two real defects, both in `ui/sheet.tsx`:
+| Defect | Cause | Fix |
+|---|---|---|
+| After Escape or Close, focus fell to `<body>`, so a keyboard user lost their place in the list | Radix returns focus only to a `SheetTrigger`; every drawer here is opened by state or URL | `SheetContent` remembers the element focused at open and restores it on close |
+| Focus started on Close (or even the Create button) because the form renders after the drawer opens | Radix focuses the first tabbable that exists at open time | Focus starts on the drawer panel (title announced); first Tab reaches the first field |
+
+After the fix 20/20 pass; a unit test in `sheet.test.tsx` covers both behaviours (630 unit tests pass).
+Not covered: drawers opened by URL (deep links such as `/admin/users/create`) have no opener, so focus is not restored on close; the ledger statement and licence-overview drawers; mobile (390) key order; screen-reader output.

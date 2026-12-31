@@ -40,4 +40,35 @@ describe("Sheet", () => {
         await user.click(screen.getByRole("button", { name: "Close" }));
         await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
     });
+
+    it("starts focus on the drawer panel and returns it to a plain button that opened it by state, with no SheetTrigger", async () => {
+        function StateOpened() {
+            const [open, setOpen] = useState(false);
+            return (
+                <>
+                    <button type="button" onClick={() => setOpen(true)}>Open by state</button>
+                    <Sheet open={open} onOpenChange={setOpen}>
+                        <SheetContent>
+                            <SheetTitle>Edit user</SheetTitle>
+                            <SheetDescription>Details</SheetDescription>
+                            <input aria-label="Username" />
+                        </SheetContent>
+                    </Sheet>
+                </>
+            );
+        }
+        const user = userEvent.setup();
+        render(<StateOpened />);
+        const opener = screen.getByRole("button", { name: "Open by state" });
+
+        await user.click(opener);
+        const dialog = await screen.findByRole("dialog", { name: "Edit user" });
+        await waitFor(() => expect(dialog).toHaveFocus());
+        await user.tab();
+        expect(screen.getByLabelText("Username")).toHaveFocus();
+
+        await user.keyboard("{Escape}");
+        await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+        expect(opener).toHaveFocus();
+    });
 });

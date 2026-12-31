@@ -168,19 +168,15 @@ def add_active_dfia_report_action(viewset_class):
 
             # Helper to get item data by name (case-insensitive)
             def get_item_by_name(name):
-                """Get item quantity and CIF by matching item name"""
+                """Get item quantity by matching item name"""
                 item = license_obj.get_item_data(name)
                 # Use available_quantity_sum to show remaining/unused quantities
                 qty = item.get('available_quantity_sum', Decimal('0'))
                 # Get debited quantity (total - available = debited)
                 total_qty = item.get('available_quantity_sum', Decimal('0'))
                 debited_qty = total_qty - qty
-                # Calculate CIF based on quantity and unit price
-                unit_price = item.get('items__unit_price', Decimal('0'))
-                cif = qty * unit_price if qty and unit_price else Decimal('0')
                 return {
                     'qty': float(qty),
-                    'cif': float(cif),
                     'hs_code': item.get('hs_code__hs_code', ''),
                     'description': item.get('description', ''),
                     'debited_qty': float(debited_qty)
@@ -217,16 +213,12 @@ def add_active_dfia_report_action(viewset_class):
                 'total_qty': veg_oil_data['total_qty'],  # Use total_qty (allocated) not available
                 'total_debited_qty': veg_oil_data['debited_qty'],
                 'rbd_qty': rbd_data['qty'],
-                'rbd_cif': rbd_data['cif'],
                 'rbd_debited_qty': rbd_data['debited_qty'],
                 'pko_qty': pko_data['qty'],
-                'pko_cif': pko_data['cif'],
                 'pko_debited_qty': pko_data['debited_qty'],
                 'olive_qty': olive_data['qty'],
-                'olive_cif': olive_data['cif'],
                 'olive_debited_qty': olive_data['debited_qty'],
                 'pomace_qty': pomace_data['qty'],
-                'pomace_cif': pomace_data['cif'],
                 'pomace_debited_qty': pomace_data['debited_qty'],
             }
 
@@ -250,14 +242,11 @@ def add_active_dfia_report_action(viewset_class):
             juice_qty = biscuit_juice.get('available_quantity_sum', Decimal('0'))
             juice_total_qty = biscuit_juice.get('quantity_sum', Decimal('0'))
             juice_debited_qty = juice_total_qty - juice_qty
-            juice_unit_price = biscuit_juice.get('items__unit_price', Decimal('0'))
-            juice_cif = juice_qty * juice_unit_price if juice_qty and juice_unit_price else Decimal('0')
 
             license_data['juice'] = {
                 'hsn_code': food_flavour_head_data['hs_code'] or '08023100',
                 'description': food_flavour_head_data['description'] or 'RELEVANT FLAVOUR IMPROVERS - FRUIT FLAVOUR',
                 'qty': float(juice_qty),
-                'cif': float(juice_cif),
                 'debited_qty': float(juice_debited_qty),
             }
 
@@ -279,7 +268,6 @@ def add_active_dfia_report_action(viewset_class):
                 'hsn_code': fruit_data['hs_code'] or '',
                 'description': fruit_data['description'] or '',
                 'qty': fruit_data['qty'],
-                'cif': fruit_data['cif'],
                 'debited_qty': fruit_data['debited_qty'],
             }
 
@@ -298,7 +286,6 @@ def add_active_dfia_report_action(viewset_class):
                 'hsn_code': starch_1108_data['hs_code'] or '',
                 'description': starch_1108_data['description'] or '',
                 'qty': starch_1108_data['qty'],
-                'cif': starch_1108_data['cif'],
                 'debited_qty': starch_1108_data['debited_qty'],
             }
 
@@ -317,22 +304,16 @@ def add_active_dfia_report_action(viewset_class):
             swp_data = get_item_by_name('SWP')
             wpc_data = get_item_by_name('WPC')
 
-            # Use biscuits calculation for milk products CIF
-            biscuits_calc = license_obj.cif_value_balance_biscuits
-
             license_data['milk_and_milk'] = {
                 'hsn_code': mnm_data['hs_code'],
                 'description': mnm_data['description'] or 'Milk & Milk Products / Milk Solids',
                 'total_qty': mnm_data['total_qty'],  # Use total_qty (allocated) not available
                 'total_debited_qty': mnm_data['debited_qty'],
                 'cheese_qty': cheese_data['qty'],
-                'cheese_cif': float(biscuits_calc.get('cif_cheese', Decimal('0'))),
                 'cheese_debited_qty': cheese_data['debited_qty'],
                 'swp_qty': swp_data['qty'],
-                'swp_cif': float(biscuits_calc.get('cif_swp', Decimal('0'))),
                 'swp_debited_qty': swp_data['debited_qty'],
                 'wpc_qty': wpc_data['qty'],
-                'wpc_cif': float(biscuits_calc.get('cif_wpc', Decimal('0'))),
                 'wpc_debited_qty': wpc_data['debited_qty'],
             }
 
@@ -432,45 +413,35 @@ def add_active_dfia_report_action(viewset_class):
             'veg_oil_total_qty': sum(lic['vegetable_oil']['total_qty'] for lic in licenses_list),
             'veg_oil_total_debited_qty': sum(lic['vegetable_oil']['total_debited_qty'] for lic in licenses_list),
             'rbd_qty': sum(lic['vegetable_oil']['rbd_qty'] for lic in licenses_list),
-            'rbd_cif': sum(lic['vegetable_oil']['rbd_cif'] for lic in licenses_list),
             'rbd_debited_qty': sum(lic['vegetable_oil']['rbd_debited_qty'] for lic in licenses_list),
             'pko_qty': sum(lic['vegetable_oil']['pko_qty'] for lic in licenses_list),
-            'pko_cif': sum(lic['vegetable_oil']['pko_cif'] for lic in licenses_list),
             'pko_debited_qty': sum(lic['vegetable_oil']['pko_debited_qty'] for lic in licenses_list),
             'olive_qty': sum(lic['vegetable_oil']['olive_qty'] for lic in licenses_list),
-            'olive_cif': sum(lic['vegetable_oil']['olive_cif'] for lic in licenses_list),
             'olive_debited_qty': sum(lic['vegetable_oil']['olive_debited_qty'] for lic in licenses_list),
             'pomace_qty': sum(lic['vegetable_oil']['pomace_qty'] for lic in licenses_list),
-            'pomace_cif': sum(lic['vegetable_oil']['pomace_cif'] for lic in licenses_list),
             'pomace_debited_qty': sum(lic['vegetable_oil']['pomace_debited_qty'] for lic in licenses_list),
             'ten_percent_balance': sum(lic['ten_percent_balance'] for lic in licenses_list),
             'juice_qty': sum(lic['juice']['qty'] for lic in licenses_list),
-            'juice_cif': sum(lic['juice']['cif'] for lic in licenses_list),
             'juice_debited_qty': sum(lic['juice']['debited_qty'] for lic in licenses_list),
             'ff_qty': sum(lic['food_flavour']['ff_qty'] for lic in licenses_list),
             'ff_debited_qty': sum(lic['food_flavour']['ff_debited_qty'] for lic in licenses_list),
             'df_qty': sum(lic['food_flavour']['df_qty'] for lic in licenses_list),
             'df_debited_qty': sum(lic['food_flavour']['df_debited_qty'] for lic in licenses_list),
             'fruit_cocoa_qty': sum(lic['fruit_cocoa']['qty'] for lic in licenses_list),
-            'fruit_cocoa_cif': sum(lic['fruit_cocoa']['cif'] for lic in licenses_list),
             'fruit_cocoa_debited_qty': sum(lic['fruit_cocoa']['debited_qty'] for lic in licenses_list),
             'leavening_agent_qty': sum(lic['leavening_agent']['qty'] for lic in licenses_list),
             'leavening_agent_debited_qty': sum(lic['leavening_agent']['debited_qty'] for lic in licenses_list),
             'starch_1108_qty': sum(lic['starch_1108']['qty'] for lic in licenses_list),
-            'starch_1108_cif': sum(lic['starch_1108']['cif'] for lic in licenses_list),
             'starch_1108_debited_qty': sum(lic['starch_1108']['debited_qty'] for lic in licenses_list),
             'starch_3505_qty': sum(lic['starch_3505']['qty'] for lic in licenses_list),
             'starch_3505_debited_qty': sum(lic['starch_3505']['debited_qty'] for lic in licenses_list),
             'milk_total_qty': sum(lic['milk_and_milk']['total_qty'] for lic in licenses_list),
             'milk_total_debited_qty': sum(lic['milk_and_milk']['total_debited_qty'] for lic in licenses_list),
             'cheese_qty': sum(lic['milk_and_milk']['cheese_qty'] for lic in licenses_list),
-            'cheese_cif': sum(lic['milk_and_milk']['cheese_cif'] for lic in licenses_list),
             'cheese_debited_qty': sum(lic['milk_and_milk']['cheese_debited_qty'] for lic in licenses_list),
             'swp_qty': sum(lic['milk_and_milk']['swp_qty'] for lic in licenses_list),
-            'swp_cif': sum(lic['milk_and_milk']['swp_cif'] for lic in licenses_list),
             'swp_debited_qty': sum(lic['milk_and_milk']['swp_debited_qty'] for lic in licenses_list),
             'wpc_qty': sum(lic['milk_and_milk']['wpc_qty'] for lic in licenses_list),
-            'wpc_cif': sum(lic['milk_and_milk']['wpc_cif'] for lic in licenses_list),
             'wpc_debited_qty': sum(lic['milk_and_milk']['wpc_debited_qty'] for lic in licenses_list),
             'pp_qty': sum(lic['pp']['qty'] for lic in licenses_list),
             'pp_debited_qty': sum(lic['pp']['debited_qty'] for lic in licenses_list),

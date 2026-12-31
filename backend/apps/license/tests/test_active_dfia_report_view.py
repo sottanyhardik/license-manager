@@ -319,3 +319,41 @@ def test_active_dfia_report_query_count_stays_flat(license_viewer_client, dfia_m
         f"query count grew from {small_query_count} (5 licenses) to "
         f"{larger_query_count} (15 licenses): N+1 regression"
     )
+
+
+PRICE_BASED_KEYS = {
+    "vegetable_oil": {"rbd_cif", "pko_cif", "olive_cif", "pomace_cif"},
+    "juice": {"cif"},
+    "fruit_cocoa": {"cif"},
+    "starch_1108": {"cif"},
+    "milk_and_milk": {"cheese_cif", "swp_cif", "wpc_cif"},
+}
+PRICE_BASED_TOTALS = {
+    "rbd_cif", "pko_cif", "olive_cif", "pomace_cif", "juice_cif",
+    "fruit_cocoa_cif", "starch_1108_cif", "cheese_cif", "swp_cif", "wpc_cif",
+}
+
+
+@pytest.mark.django_db
+def test_active_dfia_report_has_no_price_based_cif_but_keeps_quantities(license_viewer_client, dfia_masters):
+    """DEF-003: ItemNameModel.unit_price is gone, so per-item CIF is removed (not faked as 0)."""
+    license_obj = _make_dfia_license("DFIA-NOPRICE-001", dfia_masters["parle"], export_cif=Decimal("151.00"))
+    response = license_viewer_client.get(
+        reverse(ACTIVE_DFIA_URL_NAME), {"exporter": dfia_masters["parle"].id, "is_null": "all"},
+    )
+    assert response.status_code == status.HTTP_200_OK
+    group = response.data["groups"][0]
+    row = next(r for r in group["notifications"][0]["licenses"] if r["id"] == license_obj.id)
+    for block, keys in PRICE_BASED_KEYS.items():
+        assert not keys & set(row[block]), (block, keys & set(row[block]))
+    totals = group["notifications"][0]["totals"]
+    assert not PRICE_BASED_TOTALS & set(totals)
+
+    # kept: quantities, debited quantities, hsn/description, balance-derived values
+    assert {"rbd_qty", "rbd_debited_qty", "total_qty", "hsn_code", "description"} <= set(row["vegetable_oil"])
+    assert {"qty", "debited_qty", "hsn_code", "description"} <= set(row["juice"])
+    assert {"ff_qty", "df_qty", "ff_debited_qty", "df_debited_qty"} <= set(row["food_flavour"])
+    assert {"cheese_qty", "swp_qty", "wpc_qty", "cheese_debited_qty"} <= set(row["milk_and_milk"])
+    assert {"qty", "debited_qty"} <= set(row["fruit_cocoa"]) and {"qty"} <= set(row["starch_1108"])
+    assert {"ten_percent_balance", "wastage_cif", "balance_cif", "total_cif", "total_debits"} <= set(row)
+    assert {"rbd_qty", "juice_qty", "swp_qty", "ten_percent_balance", "wastage_cif"} <= set(totals)

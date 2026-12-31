@@ -93,15 +93,15 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
                 <TableHead scope="col" rowSpan={2} className="min-w-[200px] align-middle">Exporter</TableHead>
                 <TableHead scope="col" rowSpan={2} className="min-w-[100px] align-middle">Total CIF</TableHead>
                 <TableHead scope="col" rowSpan={2} className="min-w-[100px] align-middle">Balance CIF</TableHead>
-                <TableHead scope="colgroup" colSpan={9} className="text-center">Vegetable Oil</TableHead>
+                <TableHead scope="colgroup" colSpan={6} className="text-center">Vegetable Oil</TableHead>
                 <TableHead scope="col" rowSpan={2} className="min-w-[80px] align-middle">10% Bal</TableHead>
-                <TableHead scope="colgroup" colSpan={4} className="text-center">Juice</TableHead>
+                <TableHead scope="colgroup" colSpan={3} className="text-center">Juice</TableHead>
                 <TableHead scope="colgroup" colSpan={4} className="text-center">Food Flavour</TableHead>
-                <TableHead scope="colgroup" colSpan={2} className="text-center">Fruit</TableHead>
+                <TableHead scope="colgroup" colSpan={1} className="text-center">Fruit</TableHead>
                 <TableHead scope="col" rowSpan={2} className="min-w-[60px] align-middle">Lvng Agt</TableHead>
-                <TableHead scope="colgroup" colSpan={2} className="text-center">Starch 1108</TableHead>
+                <TableHead scope="colgroup" colSpan={1} className="text-center">Starch 1108</TableHead>
                 <TableHead scope="col" rowSpan={2} className="min-w-[60px] align-middle">Strch 3505</TableHead>
-                <TableHead scope="colgroup" colSpan={8} className="text-center">Milk &amp; Milk</TableHead>
+                <TableHead scope="colgroup" colSpan={5} className="text-center">Milk &amp; Milk</TableHead>
                 <TableHead scope="colgroup" colSpan={3} className="text-center">PP</TableHead>
                 <TableHead scope="col" rowSpan={2} className="min-w-[60px] align-middle">Al Foil</TableHead>
                 <TableHead scope="col" rowSpan={2} className="min-w-[80px] align-middle">Wastage</TableHead>
@@ -111,31 +111,22 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
                 <TableHead scope="col" className="min-w-[120px]">PD</TableHead>
                 <TableHead scope="col" className="min-w-[70px]">Tot Qty</TableHead>
                 <TableHead scope="col" className="min-w-[70px]">RBD Qty</TableHead>
-                <TableHead scope="col" className="min-w-[80px]">RBD CIF</TableHead>
                 <TableHead scope="col" className="min-w-[70px]">PKO Qty</TableHead>
-                <TableHead scope="col" className="min-w-[80px]">PKO CIF</TableHead>
                 <TableHead scope="col" className="min-w-[70px]">Olv Qty</TableHead>
-                <TableHead scope="col" className="min-w-[80px]">Olv CIF</TableHead>
                 <TableHead scope="col" className="min-w-[80px]">HSN</TableHead>
                 <TableHead scope="col" className="min-w-[100px]">PD</TableHead>
                 <TableHead scope="col" className="min-w-[70px]">Qty</TableHead>
-                <TableHead scope="col" className="min-w-[80px]">CIF</TableHead>
                 <TableHead scope="col" className="min-w-[80px]">HSN</TableHead>
                 <TableHead scope="col" className="min-w-[100px]">PD</TableHead>
                 <TableHead scope="col" className="min-w-[60px]">FF Qty</TableHead>
                 <TableHead scope="col" className="min-w-[60px]">DF Qty</TableHead>
                 <TableHead scope="col" className="min-w-[60px]">Qty</TableHead>
-                <TableHead scope="col" className="min-w-[80px]">CIF</TableHead>
                 <TableHead scope="col" className="min-w-[60px]">Qty</TableHead>
-                <TableHead scope="col" className="min-w-[80px]">CIF</TableHead>
                 <TableHead scope="col" className="min-w-[120px]">PD</TableHead>
                 <TableHead scope="col" className="min-w-[70px]">Tot Qty</TableHead>
                 <TableHead scope="col" className="min-w-[60px]">Chz Qty</TableHead>
-                <TableHead scope="col" className="min-w-[80px]">Chz CIF</TableHead>
                 <TableHead scope="col" className="min-w-[60px]">SWP Qty</TableHead>
-                <TableHead scope="col" className="min-w-[80px]">SWP CIF</TableHead>
                 <TableHead scope="col" className="min-w-[60px]">WPC Qty</TableHead>
-                <TableHead scope="col" className="min-w-[80px]">WPC CIF</TableHead>
                 <TableHead scope="col" className="min-w-[80px]">HSN</TableHead>
                 <TableHead scope="col" className="min-w-[100px]">PD</TableHead>
                 <TableHead scope="col" className="min-w-[60px]">Qty</TableHead>
@@ -167,34 +158,25 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
             <TableCell style={{fontSize: '12px'}}>{license.vegetable_oil?.description}</TableCell>
             <TableCell className="text-end">{formatNumber(license.vegetable_oil?.total_qty, 2)}</TableCell>
             <TableCell className="text-end">{formatNumber(license.vegetable_oil?.rbd_qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(license.vegetable_oil?.rbd_cif)}</TableCell>
             <TableCell className="text-end">{formatNumber(license.vegetable_oil?.pko_qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(license.vegetable_oil?.pko_cif)}</TableCell>
             <TableCell className="text-end">{formatNumber(license.vegetable_oil?.olive_qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(license.vegetable_oil?.olive_cif)}</TableCell>
             <TableCell className="text-end">{formatNumber(license.ten_percent_balance)}</TableCell>
             <TableCell>{license.juice?.hsn_code}</TableCell>
             <TableCell style={{fontSize: '12px'}}>{license.juice?.description}</TableCell>
             <TableCell className="text-end">{formatNumber(license.juice?.qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(license.juice?.cif)}</TableCell>
             <TableCell>{license.food_flavour?.hsn_code}</TableCell>
             <TableCell style={{fontSize: '12px'}}>{license.food_flavour?.description}</TableCell>
             <TableCell className="text-end">{formatNumber(license.food_flavour?.ff_qty, 2)}</TableCell>
             <TableCell className="text-end">{formatNumber(license.food_flavour?.df_qty, 2)}</TableCell>
             <TableCell className="text-end">{formatNumber(license.fruit_cocoa?.qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(license.fruit_cocoa?.cif)}</TableCell>
             <TableCell className="text-end">{formatNumber(license.leavening_agent?.qty, 2)}</TableCell>
             <TableCell className="text-end">{formatNumber(license.starch_1108?.qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(license.starch_1108?.cif)}</TableCell>
             <TableCell className="text-end">{formatNumber(license.starch_3505?.qty, 2)}</TableCell>
             <TableCell style={{fontSize: '12px'}}>{license.milk_and_milk?.description}</TableCell>
             <TableCell className="text-end">{formatNumber(license.milk_and_milk?.total_qty, 2)}</TableCell>
             <TableCell className="text-end">{formatNumber(license.milk_and_milk?.cheese_qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(license.milk_and_milk?.cheese_cif)}</TableCell>
             <TableCell className="text-end">{formatNumber(license.milk_and_milk?.swp_qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(license.milk_and_milk?.swp_cif)}</TableCell>
             <TableCell className="text-end">{formatNumber(license.milk_and_milk?.wpc_qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(license.milk_and_milk?.wpc_cif)}</TableCell>
             <TableCell>{license.pp?.hsn_code}</TableCell>
             <TableCell style={{fontSize: '12px'}}>{license.pp?.description}</TableCell>
             <TableCell className="text-end">{formatNumber(license.pp?.qty, 2)}</TableCell>
@@ -212,32 +194,23 @@ export default function SionNormReport({ sionNorm, title }: SionNormReportProps)
             <TableCell colSpan={2}></TableCell>
             <TableCell className="text-end">{formatNumber(totals.veg_oil_total_qty, 2)}</TableCell>
             <TableCell className="text-end">{formatNumber(totals.rbd_qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(totals.rbd_cif)}</TableCell>
             <TableCell className="text-end">{formatNumber(totals.pko_qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(totals.pko_cif)}</TableCell>
             <TableCell className="text-end">{formatNumber(totals.olive_qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(totals.olive_cif)}</TableCell>
             <TableCell className="text-end">{formatNumber(totals.ten_percent_balance)}</TableCell>
             <TableCell colSpan={2}></TableCell>
             <TableCell className="text-end">{formatNumber(totals.juice_qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(totals.juice_cif)}</TableCell>
             <TableCell colSpan={2}></TableCell>
             <TableCell className="text-end">{formatNumber(totals.ff_qty, 2)}</TableCell>
             <TableCell className="text-end">{formatNumber(totals.df_qty, 2)}</TableCell>
             <TableCell className="text-end">{formatNumber(totals.fruit_cocoa_qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(totals.fruit_cocoa_cif)}</TableCell>
             <TableCell className="text-end">{formatNumber(totals.leavening_agent_qty, 2)}</TableCell>
             <TableCell className="text-end">{formatNumber(totals.starch_1108_qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(totals.starch_1108_cif)}</TableCell>
             <TableCell className="text-end">{formatNumber(totals.starch_3505_qty, 2)}</TableCell>
             <TableCell></TableCell>
             <TableCell className="text-end">{formatNumber(totals.milk_total_qty, 2)}</TableCell>
             <TableCell className="text-end">{formatNumber(totals.cheese_qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(totals.cheese_cif)}</TableCell>
             <TableCell className="text-end">{formatNumber(totals.swp_qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(totals.swp_cif)}</TableCell>
             <TableCell className="text-end">{formatNumber(totals.wpc_qty, 2)}</TableCell>
-            <TableCell className="text-end">{formatNumber(totals.wpc_cif)}</TableCell>
             <TableCell colSpan={2}></TableCell>
             <TableCell className="text-end">{formatNumber(totals.pp_qty, 2)}</TableCell>
             <TableCell className="text-end">{formatNumber(totals.aluminium_foil_qty, 2)}</TableCell>

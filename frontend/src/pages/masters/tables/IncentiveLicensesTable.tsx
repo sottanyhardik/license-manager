@@ -15,6 +15,8 @@ interface IncentiveLicensesTableProps {
     pageSize: number;
     navigate: (path: string) => void;
     onDelete: (item: any) => void;
+    /** Workspace details drawer; adds a Details button when set. */
+    onView?: (id: any) => void;
 }
 
 /**
@@ -31,6 +33,7 @@ export default function IncentiveLicensesTable({
     pageSize,
     navigate,
     onDelete,
+    onView,
 }: IncentiveLicensesTableProps) {
     if (loading) {
         return (
@@ -213,9 +216,10 @@ export default function IncentiveLicensesTable({
                             </div>
 
                             {/* Actions */}
-                            {canWrite && (
+                            {(canWrite || onView) && (
                                 <div className="flex shrink-0 gap-2 sm:ml-auto">
-                                    <Button
+                                    {onView && <Button variant="outline" size="sm" onClick={() => onView(item.id)}>Details</Button>}
+                                    {canWrite && <><Button
                                         variant="outline"
                                         size="sm"
                                         onClick={() => {
@@ -238,6 +242,7 @@ export default function IncentiveLicensesTable({
                                         <Trash2 className="size-3.5" />
                                         <span className="hidden sm:inline">Delete</span>
                                     </Button>
+                                    </>}
                                 </div>
                             )}
                         </div>

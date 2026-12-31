@@ -20,7 +20,7 @@ const singleTrade = {
   lines: [{ id: 4, sr_number: 1, description: "Item one", qty_kg: "0", cif_fc: "0", cif_inr: "0", amount_inr: "0" }],
 };
 
-function renderView(groups: TradeGroup[] = [{ type: "single", trade: singleTrade, pairKey: "single-9" }]) {
+function renderView(groups: TradeGroup[] = [{ type: "single", trade: singleTrade, pairKey: "single-9" }], onEdit?: (id: number) => void) {
   return render(<TradesListView
     loading={false}
     data={[singleTrade]}
@@ -31,6 +31,7 @@ function renderView(groups: TradeGroup[] = [{ type: "single", trade: singleTrade
     currentPage={1}
     pageSize={25}
     navigate={vi.fn()}
+    onEdit={onEdit}
     onDelete={vi.fn()}
     onOpenLink={vi.fn()} onViewTrade={vi.fn()}
     onCopyToCounterpart={vi.fn()}
@@ -43,6 +44,13 @@ function renderView(groups: TradeGroup[] = [{ type: "single", trade: singleTrade
 }
 
 describe("TradesListView", () => {
+  it("Edit uses the workspace onEdit (which keeps the list query string) when provided", () => {
+    const onEdit = vi.fn();
+    renderView(undefined, onEdit);
+    fireEvent.click(screen.getByTitle("Edit"));
+    expect(onEdit).toHaveBeenCalledWith(9);
+  });
+
   it("renders explicit zero values together with all trade identity, counterparty, BOE, amount, and action information", () => {
     renderView();
     expect(screen.getByText("INV-009")).toBeInTheDocument();

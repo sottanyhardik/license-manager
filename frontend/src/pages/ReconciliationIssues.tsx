@@ -128,7 +128,7 @@ const DIFF_ROW_STYLE = (row: ReconRow) =>
         ? { backgroundColor: "var(--tb-warning-soft)", boxShadow: "inset 3px 0 0 var(--tb-warning)" }
         : undefined;
 
-export default function ReconciliationIssues() {
+export default function ReconciliationIssues({ embedded = false }: { embedded?: boolean }) {
     const { hasAnyRole } = useContext(AuthContext);
     const canFix = hasAnyRole(RECONCILIATION_WRITE_ROLES);
     const [activeTab, setActiveTab] = useState<IssueTabValue>("missing-boe");
@@ -145,12 +145,14 @@ export default function ReconciliationIssues() {
 
     return (
         <>
-            <PageHeader
-                pretitle="Operations"
-                title="Reconciliation Issues"
-                description="Portfolio-wide view of licenses with reconciliation problems. Read-only — open a license's Balance workspace to fix any issue."
-                actions={canFix && <Link className="text-sm font-medium text-primary underline" to="/reconciliation">Open the reconciliation workspace</Link>}
-            />
+            {!embedded && (
+                <PageHeader
+                    pretitle="Operations"
+                    title="Reconciliation Issues"
+                    description="Portfolio-wide view of licenses with reconciliation problems. Read-only — open a license's Balance workspace to fix any issue."
+                    actions={canFix && <Link className="text-sm font-medium text-primary underline" to="/reconciliation">Open the reconciliation workspace</Link>}
+                />
+            )}
 
             <div className="mb-3 grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-4">
                 <StatCard label="Total BOE" value={val("total_boe") as ReactNode} icon={ReceiptText} tone="primary" loading={summaryLoading} />

@@ -17,15 +17,29 @@ import TransferLetterModal from "../components/TransferLetterModal";
 import {navigateToList} from "../utils/navigationUtils";
 import { openDocument } from "../utils/documentDownload";
 import {useBackButton} from "../hooks/useBackButton";
+import { useSubmitLock } from "../hooks/useSubmitLock";
+import { useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import TradeConfigCard from "./TradeConfigCard";
 import { buildTradeJsonPayload, cleanIncentiveLine, cleanTradeLine, cleanTradePayment, formatTradeDateForApi, getEntityId } from "./tradeFormHelpers";
 import { AlertCircle, ArrowLeft, ArrowLeftRight, Award, Building2, Calculator, CheckCircle, FileText, IndianRupee, Link, List, Package, Percent, Plus, ShoppingCart, SlidersHorizontal, Store, Trash2, TrendingUp, Wand2, Weight, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
-export default function TradeForm() {
+interface TradeFormProps {
+    /** Workspace mode: record id (instead of the route param) plus callbacks that replace the full-page navigations. */
+    recordId?: string;
+    onClose?: () => void;
+    onSaved?: () => void;
+    onOpenTrade?: (id: number | string) => void;
+    onDirtyChange?: (dirty: boolean) => void;
+}
+
+export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onDirtyChange }: TradeFormProps = {}) {
     const { showConfirm, confirmDialog } = useConfirmDialog();
-    const { id } = useParams();
+    const { id: routeId } = useParams();
+    const id = recordId ?? routeId;
     const navigate = useNavigate();
+    const submitLock = useSubmitLock();
+    const openTrade = (tradeId: number | string) => (onOpenTrade ? onOpenTrade(tradeId) : navigate(`/trades/${tradeId}/edit`));
     const isEdit = Boolean(id);
 
     const [formData, setFormData] = useState<Record<string, any>>({
@@ -71,7 +85,7 @@ export default function TradeForm() {
             const { data } = await api.post(`trades/${id}/${action}/`);
             toast.success(data.created ? `Linked ${target} created` : `Existing linked ${target} opened`);
             setFormData((current) => ({ ...current, counterpart_info: data.counterpart }));
-            navigate(`/trades/${data.counterpart.id}/edit`);
+            openTrade(data.counterpart.id);
         } catch (err: any) {
             toast.error(err?.response?.data?.error || `Unable to create linked ${target}`);
         } finally {
@@ -89,6 +103,10 @@ export default function TradeForm() {
             setHasUnsavedChanges(hasChanges);
         }
     }, [formData, initialFormData]);
+    useEffect(() => { onDirtyChange?.(hasUnsavedChanges); }, [hasUnsavedChanges, onDirtyChange]);
+    useUnsavedChanges(hasUnsavedChanges); // arms beforeunload; the drawer's requestClose does the discard prompt
+    useEffect(() => () => onDirtyChange?.(false), [onDirtyChange]);
+    const leaveForm = () => (onClose ? onClose() : navigateToList(navigate, 'trades', { preserveFilters: true }));
 
     // Warn user before leaving page with unsaved changes
     useEffect(() => {
@@ -590,8 +608,12 @@ export default function TradeForm() {
         return errors;
     };
 
-    const handleSubmit = async (e) => {
+    const handleSubmit = (e) => {
         e.preventDefault();
+        return submitLock.run(submitTrade);
+    };
+
+    const submitTrade = async () => {
         setSaving(true);
         setError("");
         setFieldErrors({});
@@ -719,7 +741,7 @@ export default function TradeForm() {
                     : "Trade created successfully";
             toast.success(successMsg);
             setHasUnsavedChanges(false); // Clear unsaved changes flag
-            navigate("/trades");
+            if (onSaved) onSaved(); else navigate("/trades");
         } catch (err) {
             console.error('Save error:', err.response?.data);
 
@@ -844,7 +866,7 @@ export default function TradeForm() {
     return (
         <main className="trade-form-page min-h-screen bg-background" >
             {confirmDialog}
-            <PageHeader
+            {!onClose && <PageHeader
                 pretitle="Trades"
                 title={<span className="flex items-center gap-2"><ArrowLeftRight className="size-5" aria-hidden="true" />{isEdit ? 'Edit Trade' : 'New Trade'}</span>}
                 description={<span className="flex items-center gap-1.5">
@@ -868,11 +890,11 @@ export default function TradeForm() {
                         </button>
                     )}
                     <button type="button" className="flex items-center gap-1.5 rounded border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground cursor-pointer hover:bg-muted"
-                        onClick={() => navigateToList(navigate, 'trades', { preserveFilters: true })}>
+                        onClick={leaveForm}>
                         <ArrowLeft className="size-4" aria-hidden="true" />Back to Trades
                     </button>
                 </>}
-            />
+            />}
 
             {error && (
                 <div className="flex items-start gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 mb-3">
@@ -1573,7 +1595,7 @@ export default function TradeForm() {
                     <button type="submit" className="flex items-center gap-1.5 rounded-xl bg-gradient-to-br from-primary to-primary/70 px-7 py-2.5 text-sm font-semibold text-primary-foreground cursor-pointer hover:opacity-90 disabled:opacity-50" disabled={saving}>
                         {saving ? <><span className="inline-block size-3.5 animate-spin rounded-full border-2 border-current border-t-transparent mr-2" aria-hidden="true" />Saving…</> : <><CheckCircle className="size-4" aria-hidden="true" />Save Trade</>}
                     </button>
-                    <button type="button" className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-5 py-2.5 text-sm font-medium text-muted-foreground cursor-pointer hover:bg-muted" onClick={() => navigateToList(navigate, 'trades', { preserveFilters: true })}>
+                    <button type="button" className="flex items-center gap-1.5 rounded-xl border border-border bg-card px-5 py-2.5 text-sm font-medium text-muted-foreground cursor-pointer hover:bg-muted" onClick={leaveForm}>
                         <X className="size-4" aria-hidden="true" />Cancel
                     </button>
                     {isEdit && (
@@ -1582,7 +1604,7 @@ export default function TradeForm() {
                                 <FileText className="size-4" aria-hidden="true" />Transfer Letter
                             </button>
                             {formData.counterpart_info ? (
-                                <button type="button" className="flex items-center gap-1.5 rounded-xl border border-success/30 bg-success/10 px-4 py-2.5 text-xs font-medium text-success cursor-pointer hover:bg-success/20" onClick={() => navigate(`/trades/${formData.counterpart_info.id}/edit`)}>
+                                <button type="button" className="flex items-center gap-1.5 rounded-xl border border-success/30 bg-success/10 px-4 py-2.5 text-xs font-medium text-success cursor-pointer hover:bg-success/20" onClick={() => openTrade(formData.counterpart_info.id)}>
                                     <Link className="size-4" aria-hidden="true" />Linked · View {formData.counterpart_info.type === 'purchase' ? 'Purchase' : 'Sale'}
                                 </button>
                             ) : (formData.direction === 'SALE' || formData.direction === 'PURCHASE') && (

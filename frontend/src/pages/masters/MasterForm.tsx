@@ -1,5 +1,5 @@
 import PageHeader from "@/components/PageHeader";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { toast } from "sonner";
 import api from "../../api/axios";
@@ -72,6 +72,8 @@ interface MasterFormProps {
     isModal?: boolean;
     onClose?: () => void;
     onSuccess?: (id: number | string) => void;
+    /** A workspace drawer hears true after the first user edit and false when the form goes away. */
+    onDirtyChange?: (dirty: boolean) => void;
 }
 
 export default function MasterForm({
@@ -79,7 +81,8 @@ export default function MasterForm({
     recordId: propRecordId,
     isModal = false,
     onClose,
-    onSuccess
+    onSuccess,
+    onDirtyChange
 }: MasterFormProps) {
     const { entity, id } = useParams();
     const location = useLocation();
@@ -159,13 +162,27 @@ export default function MasterForm({
     });
 
     // ---------- Hook 2: field change calculations ----------
-    const { handleChange, handleFetchImports } = useMasterFormCalculations({
+    const { handleChange: applyChange, handleFetchImports } = useMasterFormCalculations({
         entityName,
         formData,
         setFormData,
         setUpdatedFields,
         setFetchingAllotment,
     });
+
+    const dirtyRef = useRef(onDirtyChange);
+    dirtyRef.current = onDirtyChange;
+    // Fire once, after the whole input event: a parent setState on the first keystroke (even in a microtask, which runs
+    // between React's capture and bubble listeners) reverted the controlled input and dropped that character.
+    const dirtySent = useRef(false);
+    const mounted = useRef(true);
+    const markDirty = () => {
+        if (dirtySent.current) return;
+        dirtySent.current = true;
+        setTimeout(() => { if (mounted.current) dirtyRef.current?.(true); }, 0);
+    };
+    useEffect(() => { mounted.current = true; return () => { mounted.current = false; dirtyRef.current?.(false); }; }, []);
+    const handleChange: typeof applyChange = (...args) => { markDirty(); return applyChange(...args); };
 
     // applyLicenseParse — defined after hooks so it can close over hook setters
     const applyLicenseParse = (data: Record<string, any>, fileOverride?: File | null, opts: Record<string, any> = {}) => {
@@ -700,7 +717,7 @@ export default function MasterForm({
     }
 
     return (
-        <div className={cn(!isModal && "min-h-screen", "bg-background", isLicenseForm && "license-form-workspace")}>
+        <div onInputCapture={onDirtyChange ? markDirty : undefined} className={cn(!isModal && "min-h-screen", "bg-background", isLicenseForm && "license-form-workspace")}>
             {/* In a drawer the Sheet supplies the title and close button */}
             {!isModal && (
             <PageHeader

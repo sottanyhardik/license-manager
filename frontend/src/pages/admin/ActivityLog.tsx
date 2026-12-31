@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useRef, useState, useMemo } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useNavigate } from "react-router-dom";
 import { toast } from "sonner";
 import {
     RefreshCw, LogIn, LogOut, Eye, PlusCircle, Pencil, Trash2,
@@ -10,7 +11,8 @@ import ActiveFilters, { type ActiveFilterItem } from "@/components/ActiveFilters
 import api from "../../api/axios";
 import { AuthContext } from "../../context/AuthContext";
 import { getErrorMessage } from "../../utils/errorUtils";
-import PageHeader from "@/components/PageHeader";
+import { WorkspaceShell } from "@/components/workspace";
+import { ADMIN_TABS, goAdminTab } from "./adminTabs";
 import EmptyState from "@/components/EmptyState";
 import DateRangeFilter from "@/components/DateRangeFilter";
 import { Button } from "@/components/ui/button";
@@ -82,6 +84,7 @@ function fmtDate(ts: string | null | undefined): string {
 
 export default function ActivityLog() {
     const { user } = useContext(AuthContext);
+    const navigate = useNavigate();
     const [logs, setLogs] = useState<ActivityLogEntry[]>([]);
     const [loading, setLoading] = useState(false);
     const initialFilters: FilterState = {
@@ -130,19 +133,20 @@ export default function ActivityLog() {
 
 
     return (
-        <>
-            <PageHeader
-                pretitle="Admin"
-                title="Activity Log"
-                description={user?.is_superuser ? "All user actions across the system" : "Your recent activity"}
-                actions={
-                    <Button variant="outline" onClick={fetchLogs} disabled={loading}>
-                        <RefreshCw className={cn("size-4", loading && "animate-spin")} aria-hidden="true" />
-                        Refresh
-                    </Button>
-                }
-            />
-
+        <WorkspaceShell
+            breadcrumbs={[{ label: "Administration" }, { label: "Activity log" }]}
+            title="Activity Log"
+            description={user?.is_superuser ? "All user actions across the system" : "Your recent activity"}
+            primaryAction={
+                <Button variant="outline" onClick={fetchLogs} disabled={loading}>
+                    <RefreshCw className={cn("size-4", loading && "animate-spin")} aria-hidden="true" />
+                    Refresh
+                </Button>
+            }
+            tabs={ADMIN_TABS}
+            activeTab="activity"
+            onTabChange={goAdminTab(navigate)}
+        >
             {/* ── Filters ──────────────────────────────────────────── */}
             <Card className="mb-3">
                 <CardContent className="flex flex-wrap items-end gap-2 p-2">
@@ -370,7 +374,7 @@ export default function ActivityLog() {
                     </div>
                 )}
             </Card>
-        </>
+        </WorkspaceShell>
     );
 }
 

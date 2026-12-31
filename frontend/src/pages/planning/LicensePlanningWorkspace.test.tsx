@@ -31,6 +31,12 @@ describe("SION planning workspace", () => {
     vi.mocked(rulesApi.previewSavedSionRules).mockResolvedValue(preview);
   });
   it("preserves optional license context in the route", () => expect(planningPath(42, "/licenses")).toBe("/planning?license_id=42&origin=%2Flicenses"));
+  it("shows the shell header and Refresh re-fetches the rules", async () => {
+    renderWorkspace(); await ready(); expect(screen.getByRole("heading", { name: "SION Planning Workbench" })).toBeInTheDocument();
+    const calls = vi.mocked(rulesApi.fetchSionPlanningRules).mock.calls.length;
+    await userEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    await waitFor(() => expect(vi.mocked(rulesApi.fetchSionPlanningRules).mock.calls.length).toBe(calls + 1));
+  });
   it("uses accessible norm tabs and opens selected detail", async () => {
     renderWorkspace("/planning"); expect(await screen.findByText("Select a SION norm")).toBeInTheDocument();
     await userEvent.click(screen.getByRole("tab", { name: /E5/ }));

@@ -5,7 +5,7 @@ import { toast } from "sonner";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import api from "@/api/axios";
 import ActiveFilters, { type ActiveFilterItem } from "@/components/ActiveFilters";
-import PageHeader from "@/components/PageHeader";
+import { WorkspaceHeader } from "@/components/workspace";
 import { Button as UiButton } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -266,8 +266,9 @@ export default function LicensePlanningWorkspace() {
         return () => cleanups.forEach((cleanup) => cleanup());
     }, [filteredRules, busy, draggedRuleId, reorderByDrag]);
     return <>
-    <PageHeader
-        pretitle="Planning"
+    <WorkspaceHeader
+        breadcrumbs={[{ label: "Planning" }]}
+        onRefresh={() => { if (sion) fetchSionPlanningRules(sion).then((rows) => setRules([...rows].sort((a, b) => a.priority - b.priority))).catch(() => setError("Unable to load planning rules.")); }}
         title="SION Planning Workbench"
         description="Configure, validate, simulate and publish planning rules"
         actions={<Button variant="outline" size="sm" onClick={() => navigate(origin, { state: { fromPlanning: location.pathname + location.search } })}><ArrowLeft className="size-4" />Back</Button>}

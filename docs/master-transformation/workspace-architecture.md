@@ -178,3 +178,76 @@ Licenses and Ledger adaptation: they stay as is. The shell mounts around them: `
 - Reports: 11 heavy, deep-linked screens (ItemPivot 90 inline styles); do shell header only, never a single merged component.
 - Imports, Exports, Invoices, Mapping, UDIN: no module exists; require an owner decision, not a migration.
 - TradeForm extraction is the pilot's real risk (navigate calls and unsaved logic inside the form).
+
+## 6. Shell + Trades pilot (implemented 2026-12-31)
+
+**Shell** (`frontend/src/components/workspace/`, import from `@/components/workspace`): `useWorkspaceRoute(base)` (mode `list|create|edit|view`, `recordId`, `search`, `createHref`, `openCreate/openEdit/openView/close`; all URL-derived, query string carried on every transition), `RecordDrawer` (ui/sheet, `dirty` -> `useUnsavedChanges` guard on Esc/overlay/X; children may be a render-prop receiving the guarded `requestClose`), `WorkspaceHeader` (PageHeader + optional Refresh + `primaryAction` + KPI `StatCard` row), `WorkspaceShell` (header + contextual tabs + children, for screens mounted unchanged), `useWorkspaceMutation(keys)` (submit lock, toast only after 2xx, invalidate, then `onSuccess`), `workspaceKeys`. Tests: `workspace.test.tsx` (8).
+
+**Trades**: `/trades/*` is now one route -> `pages/trades/TradesWorkspace.tsx` (`/trades`, `/trades/create`, `/trades/:id/edit`, new `/trades/:id` -> `TradeViewDrawer`). `MasterList` takes an optional `workspace` prop (create link keeps filters; view/edit/copy-to-sale open via the workspace; header is now `WorkspaceHeader`, unchanged for other entities; Refresh + a Total KPI only when `workspace` is set). `TradeForm` gained optional props `recordId, onClose, onSaved, onOpenTrade, onDirtyChange` (no props = old full-page behaviour, so its 3 test suites are untouched); submit now runs under `useSubmitLock`; its page header is hidden when embedded. Create/edit/view requires write role check in the workspace (viewer -> `/403`).
+
+**Recipe for other modules**: (1) one splat route `/<base>/*` -> `<Module>Workspace` (keep `ProtectedRoute` for read roles); (2) `useWorkspaceRoute("/<base>")`; (3) render the list/page once, pass it the route object (create link = `route.createHref`, row open = `route.openView/openEdit`); (4) wrap the form in `RecordDrawer` with `dirty` from `onDirtyChange`, and give the form `onClose={requestClose}` / `onSaved` (invalidate via `useWorkspaceMutation(workspaceKeys.<module>)` then `route.close()`); (5) role check for create/edit -> `<Navigate to="/403" replace/>` before mounting; (6) add the module's keys to `workspaceKeys`; (7) add stub-based route-mapping tests like `workspace.test.tsx`. Screens that cannot be folded in use `WorkspaceShell` only.
+
+**Deviations/limits**: KPI is only the list `count` (no summary API exists for trades); in-app link navigation while dirty is still unguarded (BrowserRouter); `AdminLayout`/`PageHeader` untouched. `licenseLedgerPackageDownloads.test.ts` is intermittently flaky in the full run (passes alone and on rerun), unrelated.
+
+## Planning workspace
+- `/planning` already hosts rules, simulation, version history and audit tabs plus the inline rule editor in one screen; no drawer needed (editor stays inline, per section 6 row 8).
+- Done: `LicensePlanningWorkspace` header swapped from `PageHeader` to shell `WorkspaceHeader` (breadcrumb + Refresh). Deep links (`?sion=`, `?rule=`, `?view=`, `license_id`) and API calls untouched; no AppRoutes change.
+- Refresh re-fetches the selected norm's rules via its own `fetchSionPlanningRules` call (spec fallback); no `useQuery` wrap was needed, so no new query key.
+- Mapping: NOT folded in. No mapping screen/route exists (section 2); rule item mapping is already the rule editor. A mapping tab needs an owner-defined screen.
+- Test added in `LicensePlanningWorkspace.test.tsx`; no planning/replan API or DB write was called.
+
+### Licenses/Ledger/Reports shell headers (2026-12-31, header-only)
+- Audit result: all three modules already render the shared header pattern; no wrappers added (a wrapper would double the header).
+- Licenses list: `MasterList` always renders `WorkspaceHeader`; only Refresh + KPI row are gated on the `workspace` prop, so `/licenses`, `/licenses/create`, `/licenses/:id/edit` stay as-is (no route-level change; Refresh/KPI deferred).
+- Reports: hub, `SionNormReport` (E1/E5/E126/E132), `LicenseExportPanel` (Active/Expiring), Download, Item Pivot, Item, Planned and Profit pages all use `PageHeader` with a `Reports > title` breadcrumb.
+- License Ledger: `LicenseLedger.tsx` already renders `PageHeader` (pretitle "Ledger"); breadcrumb swap skipped (its tests render without a Router). `LicenseLedgerWorkspace.tsx` untouched (owner-dirty).
+- `LicenseOverviewPage` already renders its own `PageHeader` (pretitle "Licence"); not wrapped, not edited (owner-dirty).
+- `AppRoutes.tsx` not edited by this change.
+
+## Allotments workspace (implemented 2026-12-31)
+
+- `/allotments/*` -> `pages/allotments/AllotmentsWorkspace.tsx` (replaces `routes/AllotmentsRoute.tsx`, deleted; its test moved to `pages/allotments/AllotmentsWorkspace.test.tsx`, +1 test for the filter-preserving create link). State comes from `useWorkspaceRoute("/allotments")`; create/edit for non-managers -> `/403` before the list mounts (unchanged rule).
+- `MasterList` is passed the `workspace` prop, so the list gets the shared header (Refresh + Total KPI) with no `MasterList` edit. The existing in-list create/edit `Sheet` is kept (frozen file); the header create link now carries the query string only where MasterList uses `workspace.createHref` (it still hardcodes `/allotments/create` for allotments, so filters on create are a MasterList follow-up).
+- Bare `/allotments/:id` (new) opens the edit drawer via `openEdit`; there is no read-only allotment view.
+- `/allotments/:id/allocate` stays a separate route with `AllotmentAction` unchanged and no shell header (it has its own page header; wrapping would double it). Allocate-as-tab is deferred.
+- AppRoutes: only the import line and element for `/allotments/*` changed. No API or calculation changes.
+
+## BOE workspace
+`/bill-of-entries/*` is one route -> `pages/boe/BoeWorkspace.tsx` (`/bill-of-entries`, `/create`, `/:id/edit`); `/:id/generate-transfer-letter` stays its own, more specific route (BOETransferLetter unchanged). `MasterList` stays mounted (filters/pagination untouched); create/edit open `MasterForm isModal entityName="bill-of-entries"` in a `RecordDrawer`, save -> invalidate `["entity-list","bill-of-entries"]` -> close. Create/edit still need `BOE_MANAGER` (else `/403`). Tests: `pages/boe/BoeWorkspace.test.tsx` (4).
+Imports: the BOE list already is the imports view (un-invoiced BOEs by default, "Manage import entries"), so no separate tab was added; list filters are MasterList-internal (frozen).
+Skipped (frozen shared files): details drawer (MasterList has no BOE view hook; `/bill-of-entries/:id` just shows the list), unsaved-changes guard (MasterForm exposes no dirty callback), BOE keys in `workspaceKeys` (kept local in BoeWorkspace), create link does not carry the query string (hardcoded in MasterList).
+
+## Administration workspace
+- `UserList` and `ActivityLog` now render inside `WorkspaceShell` (breadcrumb, title, primary action, tabs Users / Activity log via `pages/admin/adminTabs.ts`); the tab switch navigates between `/admin/users` and `/admin/activity-log`, both URLs unchanged.
+- Users KPI strip (Users / Active / Super administrators) uses `WorkspaceHeader` kpis, computed from the already-fetched list (no new endpoint, no new API calls).
+- Create/edit stays the existing URL-driven `Sheet` in `UserList` (`/create`, `/:id/edit`); filters stay in `useSmoothListFilters`. No separate details view (no read-only user view exists).
+- `AppRoutes.tsx` untouched; role guards (`USER_ADMIN_ROLES`), `/settings` redirect and `/profile` unchanged. Added a shell-tab test in `UserList.test.tsx`.
+
+## Incentive workspace
+- `pages/incentive/IncentiveWorkspace.tsx` (+ test) serves `/incentive-licenses/*`: `/`, `/create`, `/:id/edit` (old URLs unchanged; bare `/:id` opens edit).
+- List = `MasterList workspace={...}` (shell header, KPI, Refresh already there, unedited); create/edit = `RecordDrawer` hosting `MasterForm isModal entityName="incentive-licenses"`. API calls and calculations untouched.
+- Viewers on create/edit go to `/403` inside the workspace; `ProtectedRoute` keeps INCENTIVE_LICENSE_ROLES for read. Save invalidates `['entity-list','incentive-licenses']`.
+- AppRoutes: the three incentive routes collapsed to one splat route (additive import + replace of that block only).
+- Exports: no export view exists, so nothing folded in. Known gaps: MasterForm has no dirty signal (unsaved guard not armed); MasterList's "Add New" for this entity still links to `/masters/incentive-licenses/create` (MasterList frozen; fix there in the shell step).
+
+## Master Data workspace
+- `/masters/:entity/*` is now one route -> `pages/masters/MasterWorkspace.tsx` (`/masters/:entity`, `/create`, `/:id/edit`; old URLs unchanged; bare `/:id` redirects to the list). Create/edit without USER_MANAGER -> `/403` (same guard as the old routes).
+- `MasterList`'s optional `workspace` prop gained `mode, recordId, close`; for generic masters (route param present) the existing drawer is now URL-driven, filters/page in the query string are preserved, Refresh + Total KPI show as in Trades. Without the prop (licences, allotments, BOE, incentive) nothing changed.
+- Entities with nested rows (`nested_field_defs`) still get the full-page `MasterForm` at the same URLs, rendered by `MasterList` after the first load (the drawer waits for metadata, so no flash).
+- No view drawer (generic masters have no read-only detail today). Tests: `MasterWorkspace.test.tsx`. Edited: `MasterList.tsx` (additive), `AppRoutes.tsx` (masters block only).
+
+## Reconciliation workspace
+- `/reconciliation` and `/reconciliation-issues` both render `pages/reconciliation/ReconciliationWorkspace.tsx` (tab derived from pathname; both URLs and their route guards kept). `WorkspaceShell` supplies header, Refresh (invalidates `["reconciliation"]`, spinner via `useIsFetching`) and tabs "Work queues" (WRITE roles) / "Issues (read-only)" (READ roles); a viewer sees no tab strip.
+- `ReconciliationPanel` and `ReconciliationIssues` got an optional `embedded` prop (hides their own PageHeader; the panel keeps its Recalculate button). The 8 inner queue tabs and clickable StatCards are unchanged and act as the Overview/KPI row; no shell KPI duplicate. Panel was already on `useQuery`, so Refresh and post-recalculate refresh needed no conversion. No API/logic change.
+- AppRoutes.tsx: two lazy imports replaced by one, two route elements swapped (additive-size edit).
+- Invoices: no invoice view exists (Trades covers it), so nothing folded; "Missing Invoice" stays a queue tab.
+- Role mismatch observed (NOT changed): backend `ReconciliationPermission` needs both TRADE_MANAGER and BOE_MANAGER, but `RECONCILIATION_WRITE_ROLES` lets any of BOE_MANAGER/TRADE_MANAGER/ACCOUNT_ACCESS open the panel, so single-role users see the page and may get 403 on actions.
+
+## MasterList workspace hooks (2026-12-31)
+One additive extension of `MasterList`'s optional `workspace` prop (`onOpenRecord?`) plus `MasterForm.onDirtyChange?`; with no `workspace` (licences, plain callers) behaviour is unchanged. Trades and Master Data are unaffected.
+- **Details**: when `onOpenRecord` is set, BOE cards, Allotment cards and Incentive cards get a Details action that calls it, and `mode === "view"` renders `RecordDetailsDrawer` (new, `pages/masters/`): a read-only key/value view of the already-loaded row (scalar fields only, no API call, Edit button for writers). `/bill-of-entries/:id`, `/allotments/:id`, `/incentive-licenses/:id` open it; edit stays at `/:id/edit`. Limit: a deep link to a record not on the current list page shows "not on the current page" (no fetch by design).
+- **Dirty**: `MasterForm` calls `onDirtyChange(true)` on the first user edit (field change or input event) and `false` on unmount. BOE/Incentive pass it to `RecordDrawer dirty`; the Allotments and Master Data drawers inside `MasterList` use `useUnsavedChanges` (Esc/overlay/Cancel ask "Discard unsaved changes?", reload arms `beforeunload`). After a successful save (onSuccess then onClose) no prompt is shown. Limit: nested-array/programmatic edits that fire neither event are not detected; in-app link navigation is still unguarded (BrowserRouter).
+- **Create link + filters**: header Add New uses `workspace.createHref` (carries the query string) for all workspace modules; the Allotments/Incentive/BOE row Edit, Copy and empty-state create go through `wsNavigate`, which appends the current query to `/create` and `/edit` paths. Closing a drawer returns to the base path with the same query, so filters and page survive.
+- **Refresh**: BOE now passes `workspace`, so it gets the shell Refresh + Total KPI like the others; Refresh and every post-save refresh invalidate `["entity-list", <entity>]` (`invalidateList`, `useWorkspaceMutation` in the BOE/Incentive workspaces).
+- Tests: `MasterList.workspace.test.tsx` (4), plus new cases in `BoeWorkspace`, `IncentiveWorkspace`, `AllotmentsWorkspace` tests.
+- Known limits (not fixed, review 2026-12-31): a deep link to a record that is not on the current list page cannot open its details drawer (no fetch by design); workspace tab strips/switching remount the tab content and have only basic tab a11y (no roving arrow-key focus).

@@ -129,4 +129,12 @@ describe("UserList", () => {
         renderList("/admin/users/create");
         expect(await screen.findByRole("dialog", { name: /create user/i })).toBeInTheDocument();
     });
+
+    it("renders shell tabs and KPI counts", async () => {
+        renderList();
+        await screen.findByText("manager");
+        expect(screen.getByRole("tab", { name: "Users" })).toBeInTheDocument();
+        expect(screen.getByRole("tab", { name: "Activity log" })).toBeInTheDocument();
+        expect(screen.getByText("Super administrators")).toBeInTheDocument();
+    });
 });

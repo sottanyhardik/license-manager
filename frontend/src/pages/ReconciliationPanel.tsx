@@ -39,7 +39,7 @@ type TabValue =
 const POLL_INTERVAL_MS = 2500;
 const MAX_POLL_ATTEMPTS = 80; // ~3.3 minutes
 
-export default function ReconciliationPanel() {
+export default function ReconciliationPanel({ embedded = false }: { embedded?: boolean }) {
     const queryClient = useQueryClient();
     const { confirmDangerousAction, confirmDialog } = useConfirmDialog();
     const [activeTab, setActiveTab] = useState<TabValue>("missing-boe");
@@ -124,8 +124,22 @@ export default function ReconciliationPanel() {
 
     const val = (key: string) => (summary ? pick(summary as Record<string, unknown>, key) : null);
 
+    const recalcButton = (
+        <Button onClick={handleRecalculate} disabled={recalculating}>
+            {recalculating
+                ? <Loader2 className="size-4 animate-spin" aria-hidden="true" />
+                : <RefreshCw className="size-4" aria-hidden="true" />}
+            {recalculating ? "Recalculating…" : "Recalculate Licence Balance"}
+        </Button>
+    );
+
     return (
         <div className="reconciliation-page space-y-3">
+            {embedded ? (
+                <div className="flex justify-end">
+                    {recalcButton}
+                </div>
+            ) : (
             <PageHeader
                 pretitle="Operations"
                 title="BOE / Invoice Reconciliation"
@@ -133,15 +147,11 @@ export default function ReconciliationPanel() {
                 actions={
                     <div className="flex flex-wrap items-center gap-3">
                     <Button variant="ghost" asChild><Link to="/reconciliation-issues">Read-only issues view</Link></Button>
-                    <Button onClick={handleRecalculate} disabled={recalculating}>
-                        {recalculating
-                            ? <Loader2 className="size-4 animate-spin" aria-hidden="true" />
-                            : <RefreshCw className="size-4" aria-hidden="true" />}
-                        {recalculating ? "Recalculating…" : "Recalculate Licence Balance"}
-                    </Button>
+                    {recalcButton}
                     </div>
                 }
             />
+            )}
 
             <div className="grid grid-cols-2 gap-2 md:grid-cols-4 2xl:grid-cols-7">
                 <StatCard label="Total BOE" value={val("total_boe") as ReactNode} icon={ReceiptText} tone="primary" loading={summaryLoading} />

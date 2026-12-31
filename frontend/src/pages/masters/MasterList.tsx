@@ -32,7 +32,9 @@ import TradesListView from "./TradesListView";
 import {getDefaultFilters} from "./masterListConfig";
 import LicensePlanningPanel from "../../components/planning/LicensePlanningPanel";
 import {useConfirmDialog} from "../../hooks/useConfirmDialog.jsx";
-import PageHeader from "@/components/PageHeader";
+import WorkspaceHeader from "@/components/workspace/WorkspaceHeader";
+import RecordDetailsDrawer from "./RecordDetailsDrawer";
+import { useUnsavedChanges } from "@/hooks/useUnsavedChanges";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { BookCheck, Building2, Calendar, CalendarX, CloudDownload, Eye, FileSpreadsheet, FileText, Fingerprint, Inbox, Layers, Loader2, MapPin, Network, Pencil, Plus, PlusCircle, Receipt, RefreshCw, Target, Trash2, TriangleAlert, X } from "lucide-react";
@@ -109,7 +111,20 @@ function singularTitle(title: string | undefined): string {
         .replace(/(?<![su])s$/i, '');
 }
 
-export default function MasterList() {
+/** Set by a workspace (e.g. TradesWorkspace) that owns create/edit/view via the URL; the list then links into it. */
+export interface MasterListWorkspace {
+    createHref: string;
+    openEdit: (id: string | number) => void;
+    openView: (id: string | number) => void;
+    // Generic masters (/masters/:entity): URL-driven drawer.
+    mode?: string;
+    recordId?: string;
+    close?: () => void;
+    // BOE / Allotments / Incentive: set to open a read-only details drawer for mode "view" (and a row "Details" action).
+    onOpenRecord?: (id: string | number) => void;
+}
+
+export default function MasterList({ workspace }: { workspace?: MasterListWorkspace } = {}) {
     const {entity} = useParams();
     const location = useLocation();
     const navigate = useNavigate();
@@ -703,11 +718,11 @@ export default function MasterList() {
             const response = await api.post(`trades/${item.id}/${endpoint}/`);
             toast.success(response.data.created ? `Linked ${destination} created` : `Linked ${destination} already exists`);
             invalidateList();
-            navigate(`/trades/${response.data.counterpart.id}/edit`);
+            if (workspace) workspace.openEdit(response.data.counterpart.id); else navigate(`/trades/${response.data.counterpart.id}/edit`);
         } catch (err) {
             toast.error(err.response?.data?.error || `Failed to copy to ${destination}`);
         }
-    }, [confirmDangerousAction, invalidateList, navigate]);
+    }, [confirmDangerousAction, invalidateList, navigate, workspace]);
 
     const canOpenBoeTransferLetter = hasAnyRole(BOE_DOCUMENT_ROLES);
     // BOE transfer letters are a page (not a modal) so they can be linked, bookmarked and printed from the browser.
@@ -876,12 +891,27 @@ export default function MasterList() {
     };
 
     const urlDrawer = allotmentCreate ? {} : allotmentEditId ? { id: allotmentEditId } : null;
-    const drawer: { id?: string | number } | null = entityName === 'allotments' ? (canWrite ? urlDrawer : null) : drawerRecord;
+    const mastersWs = Boolean(workspace && entity);
+    const wsDrawer = workspace?.mode === 'create' ? {} : workspace?.mode === 'edit' ? { id: workspace.recordId } : null;
+    const drawer: { id?: string | number } | null = mastersWs ? (canWrite && !loading ? wsDrawer : null)
+        : entityName === 'allotments' ? (canWrite ? urlDrawer : null) : drawerRecord;
     const closeDrawer = () => {
+        if (mastersWs) { workspace?.close?.(); return; }
         if (entityName !== 'allotments') { setDrawerRecord(null); return; }
         if (savedRef.current) { savedRef.current = false; return; } // onSuccess already moved on to the allocate page
         navigate('/allotments');
     };
+    // Workspace drawers: unsaved edits ask before closing. After a successful save the form calls onSuccess then onClose, so skip the prompt then.
+    const [formDirty, setFormDirty] = useState(false);
+    const savedOk = useRef(false);
+    const guardClose = useUnsavedChanges(Boolean(workspace) && formDirty);
+    const requestCloseDrawer = () => {
+        if (!workspace || savedOk.current) { savedOk.current = false; closeDrawer(); return; }
+        void guardClose(closeDrawer);
+    };
+    // Same filters/page on the way in: create/edit links and row actions keep the current query string.
+    const wsNavigate = (path: string) => navigate(workspace && /\/(create|edit)$/.test(path) ? `${path}${location.search}` : path);
+    const detailsOpen = Boolean(workspace?.onOpenRecord && workspace.mode === 'view');
     const drawerEligible = !['licenses', 'allotments', 'trades', 'bill-of-entries', 'incentive-licenses'].includes(entityName)
         && Object.keys(metadata.nested_field_defs || {}).length === 0;
     const entityTitle = entityName
@@ -899,10 +929,15 @@ export default function MasterList() {
         ? (entityDescriptions[entityName] || `Manage ${entityTitle?.toLowerCase()} records`)
         : "Manage records and operational data";
 
+    // Entities with nested rows keep the full-page form (same URLs as before the workspace).
+    if (mastersWs && canWrite && !loading && wsDrawer && !drawerEligible) {
+        return <MasterForm entityName={entityName} recordId={workspace?.recordId} />;
+    }
+
     return (
         <div className="min-h-screen bg-background">
             {/* Unified PageHeader for all master entities */}
-            <PageHeader
+            <WorkspaceHeader
                 breadcrumbs={[{ label: "Home", to: "/" }, { label: entityTitle }]}
                 title={entityTitle}
                 description={
@@ -962,9 +997,14 @@ export default function MasterList() {
                                 <span className="hidden sm:inline">Fetch All</span>
                             </Button>
                         )}
-                        {canWrite && (
+                    </>
+                }
+                onRefresh={workspace ? invalidateList : undefined}
+                refreshing={isRefreshing}
+                kpis={workspace ? [{ label: `Total ${entityTitle}`, value: totalRecords.toLocaleString("en-IN"), loading: loading }] : undefined}
+                primaryAction={canWrite ? (
                             drawerEligible ? (
-                            <Button size="sm" aria-label="Add New" onClick={() => setDrawerRecord({})}>
+                            <Button size="sm" aria-label="Add New" onClick={() => mastersWs ? navigate(workspace!.createHref) : setDrawerRecord({})}>
                                 <Plus className="size-3.5" />
                                 <span className="hidden sm:inline">Add New</span>
                             </Button>
@@ -973,9 +1013,9 @@ export default function MasterList() {
                                 <Link
                                     aria-label="Add New"
                                     to={entityName === 'licenses' ? '/licenses/create' :
-                                        entityName === 'allotments' ? '/allotments/create' :
-                                        entityName === 'trades' ? '/trades/create' :
-                                        `/masters/${entityName}/create`}
+                                        workspace?.createHref ??
+                                        (entityName === 'allotments' ? '/allotments/create' :
+                                        entityName === 'trades' ? '/trades/create' : `/masters/${entityName}/create`)}
                                     onClick={() => {
                                         saveFilterState(entityName, {
                                             filters: filterParams,
@@ -989,9 +1029,7 @@ export default function MasterList() {
                                 </Link>
                             </Button>
                             )
-                        )}
-                    </>
-                }
+                        ) : undefined}
             />
 
             {/* Error Display */}
@@ -1096,7 +1134,7 @@ export default function MasterList() {
                                         </button>
                                     ) : item.bill_of_entry_number ? (
                                         <Link
-                                            to={`/bill-of-entries/${item.id}/edit`}
+                                            to={`/bill-of-entries/${item.id}/edit${workspace ? location.search : ''}`}
                                             onClick={() => {
                                                 saveFilterState(entityName, { filters: filterParams, pagination: { currentPage, pageSize }, search: '' });
                                             }}
@@ -1163,8 +1201,10 @@ export default function MasterList() {
                                                         }
                                                     }
                                                 },
+                                                workspace?.onOpenRecord && { icon: 'Info', title: 'Details', tone: 'neutral',
+                                                    onClick: () => workspace.onOpenRecord!(item.id) },
                                                 canWrite && { icon: 'pencil', title: 'Edit', tone: 'primary',
-                                                    onClick: () => { saveFilterState(entityName, { filters: filterParams, pagination: { currentPage, pageSize }, search: '' }); navigate(`/bill-of-entries/${item.id}/edit`); } },
+                                                    onClick: () => { saveFilterState(entityName, { filters: filterParams, pagination: { currentPage, pageSize }, search: '' }); wsNavigate(`/bill-of-entries/${item.id}/edit`); } },
                                                 canWrite && { icon: 'trash', title: 'Delete', tone: 'danger', onClick: () => handleDelete(item) },
                                             ].filter(Boolean)}
                                             viewOpen={expandedBoeRows.has(item.id)}
@@ -1243,7 +1283,8 @@ export default function MasterList() {
                             filterParams={filterParams}
                             currentPage={currentPage}
                             pageSize={pageSize}
-                            navigate={navigate}
+                            navigate={wsNavigate}
+                            onView={workspace?.onOpenRecord}
                             onDelete={handleDelete}
                             expandedAllotments={expandedAllotments}
                             toggleAllotment={toggleAllotment}
@@ -1280,9 +1321,10 @@ export default function MasterList() {
                             currentPage={currentPage}
                             pageSize={pageSize}
                             navigate={navigate}
+                            onEdit={workspace?.openEdit}
                             onDelete={handleDelete}
                             onOpenLink={openLinkModal}
-                            onViewTrade={setViewTradeId}
+                            onViewTrade={workspace ? workspace.openView : setViewTradeId}
                             onCopyToCounterpart={handleCopyTradeToCounterpart}
                             onTransferLetter={handleTradeTransferLetter}
                             expandedTrades={expandedTrades}
@@ -1302,7 +1344,8 @@ export default function MasterList() {
                             filterParams={filterParams}
                             currentPage={currentPage}
                             pageSize={pageSize}
-                            navigate={navigate}
+                            navigate={wsNavigate}
+                            onView={workspace?.onOpenRecord}
                             onDelete={handleDelete}
                         />
                     )}
@@ -1458,7 +1501,7 @@ export default function MasterList() {
                                             });
 
                                             // Navigate to edit page of the new SALE trade
-                                            navigate(`/trades/${newResponse.data.id}/edit`);
+                                            if (workspace) workspace.openEdit(newResponse.data.id); else navigate(`/trades/${newResponse.data.id}/edit`);
                                         } catch (err) {
                                             console.error('Copy to sale error:', err.response?.data);
                                             // Show detailed error message
@@ -1642,7 +1685,7 @@ export default function MasterList() {
                             pageSize={pageSize}
                             navigate={navigate}
                             onDelete={handleDelete}
-                            onEdit={drawerEligible ? (item) => setDrawerRecord({ id: item.id }) : undefined}
+                            onEdit={drawerEligible ? (item) => (mastersWs ? workspace!.openEdit(item.id) : setDrawerRecord({ id: item.id })) : undefined}
                         />
                     ))}
 
@@ -1662,7 +1705,7 @@ export default function MasterList() {
             </div>
 
             {(drawerEligible || entityName === 'allotments') && (
-                <Sheet open={drawer !== null} onOpenChange={(open) => { if (!open) closeDrawer(); }}>
+                <Sheet open={drawer !== null} onOpenChange={(open) => { if (!open) requestCloseDrawer(); }}>
                     <SheetContent className={cn("w-full overflow-y-auto", entityName === 'allotments' ? "sm:max-w-2xl" : "sm:max-w-xl")}>
                         <SheetHeader>
                             <SheetTitle>{drawer?.id ? 'Edit' : 'New'} {singularTitle(entityTitle)}</SheetTitle>
@@ -1674,8 +1717,10 @@ export default function MasterList() {
                                 isModal
                                 entityName={entityName}
                                 recordId={drawer.id}
-                                onClose={closeDrawer}
+                                onClose={requestCloseDrawer}
+                                onDirtyChange={workspace ? (d) => { if (d) savedOk.current = false; setFormDirty(d); } : undefined}
                                 onSuccess={(savedId) => {
+                                    savedOk.current = true;
                                     invalidateList();
                                     // Saving an allotment continues to the allocation page, as the full-page form did.
                                     if (entityName === 'allotments') { savedRef.current = true; navigate(`/allotments/${savedId}/allocate`); }
@@ -1686,7 +1731,19 @@ export default function MasterList() {
                 </Sheet>
             )}
 
-            {entityName === 'trades' && (
+            {detailsOpen && (
+                <RecordDetailsDrawer
+                    open
+                    loading={loading}
+                    title={`${singularTitle(entityTitle)} details`}
+                    row={data.find((r) => String(r.id) === String(workspace!.recordId))}
+                    fields={Array.isArray(metadata.list_display) && metadata.list_display.length ? metadata.list_display.filter((k: unknown) => typeof k === 'string') : undefined}
+                    onClose={() => workspace!.close?.()}
+                    onEdit={canWrite ? () => workspace!.openEdit(workspace!.recordId!) : undefined}
+                />
+            )}
+
+            {entityName === 'trades' && !workspace && (
                 <TradeViewDrawer
                     tradeId={viewTradeId}
                     canWrite={canWrite}

@@ -47,6 +47,8 @@ type Props = {
     currentPage: number;
     pageSize: number;
     navigate: (path: string) => void;
+    /** Workspace edit (keeps the list query string); falls back to navigate. */
+    onEdit?: (id: number) => void;
     onDelete: (item: TradeListItem) => void;
     onOpenLink: (item: TradeListItem) => void;
     /** Opens the read-only trade drawer (used for the linked counterpart). */
@@ -97,6 +99,7 @@ export default function TradesListView({
     currentPage,
     pageSize,
     navigate,
+    onEdit,
     onDelete,
     onOpenLink,
     onViewTrade,
@@ -179,7 +182,7 @@ export default function TradesListView({
                         tone: "primary",
                         onClick: () => {
                             saveFilterState(entityName, { filters: filterParams, pagination: { currentPage, pageSize }, search: "" });
-                            navigate(`/trades/${item.id}/edit`);
+                            if (onEdit) onEdit(item.id); else navigate(`/trades/${item.id}/edit`);
                         },
                     },
                     canWrite && { icon: "trash", title: "Delete", tone: "danger", onClick: () => onDelete(item) },

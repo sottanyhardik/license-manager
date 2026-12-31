@@ -22,6 +22,8 @@ interface AllotmentsTableProps {
     onDelete: (item: any) => void;
     expandedAllotments: Set<any>;
     toggleAllotment: (id: any) => void;
+    /** Workspace details drawer; adds a Details action when set. */
+    onView?: (id: any) => void;
 }
 
 /**
@@ -30,7 +32,7 @@ interface AllotmentsTableProps {
  */
 export default function AllotmentsTable({
     showConfirm, loading, data, canWrite, entityName, filterParams, currentPage, pageSize,
-    navigate, onDelete, expandedAllotments, toggleAllotment,
+    navigate, onDelete, expandedAllotments, toggleAllotment, onView,
 }: AllotmentsTableProps) {
     return (
                         loading ? (
@@ -72,6 +74,7 @@ export default function AllotmentsTable({
                                                 { label: 'Allocated Licenses', value: item.allocated_licenses_count ?? 0 },
                                             ]}
                                             actions={[
+                                                onView && { icon: 'Info', title: 'Details', tone: 'neutral', onClick: () => onView(item.id) },
                                                 canWrite && { icon: 'pencil', title: 'Edit', tone: 'primary',
                                                     onClick: () => { saveFilterState(entityName, { filters: filterParams, pagination: { currentPage, pageSize }, search: '' }); navigate(`/allotments/${item.id}/edit`); } },
                                                 canWrite && { icon: 'copy', title: 'Copy', tone: 'info',

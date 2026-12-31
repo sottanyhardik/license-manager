@@ -1,7 +1,7 @@
 import { lazy, Suspense, type ReactElement } from "react";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 
-import AllotmentsRoute from "./AllotmentsRoute";
+const AllotmentsWorkspace = lazy(() => import("../pages/allotments/AllotmentsWorkspace"));
 import ProtectedRoute from "./ProtectedRoute";
 import AdminLayout from "../layout/AdminLayout";
 import { PageLoader } from "../components/LoadingFallback";
@@ -37,9 +37,11 @@ const ItemReport = lazyLoadWithRetry(() => import("../pages/reports/ItemReport")
 const PlannedReport = lazyLoadWithRetry(() => import("../pages/reports/PlannedReport"));
 const LicensePurchaseProfitReport = lazyLoadWithRetry(() => import("../pages/reports/LicensePurchaseProfitReport"));
 
-const TradeForm = lazy(() => import("../pages/TradeForm"));
-const ReconciliationPanel = lazyLoadWithRetry(() => import("../pages/ReconciliationPanel"));
-const ReconciliationIssues = lazyLoadWithRetry(() => import("../pages/ReconciliationIssues"));
+const BoeWorkspace = lazy(() => import("../pages/boe/BoeWorkspace"));
+const IncentiveWorkspace = lazy(() => import("../pages/incentive/IncentiveWorkspace"));
+const MasterWorkspace = lazy(() => import("../pages/masters/MasterWorkspace"));
+const TradesWorkspace = lazy(() => import("../pages/trades/TradesWorkspace"));
+const ReconciliationWorkspace = lazyLoadWithRetry(() => import("../pages/reconciliation/ReconciliationWorkspace"));
 const LedgerUpload = lazy(() => import("../pages/LedgerUpload"));
 const LicenseLedgerWorkspace = lazy(() => import("../pages/LicenseLedgerWorkspace"));
 const LicenseLedgerPackageReadiness = lazyLoadWithRetry(() => import("../pages/LicenseLedgerPackageReadiness"));
@@ -126,10 +128,10 @@ export default function AppRoutes() {
 
                 {/* Allotment CRUD */}
                 {/* One element for list + create/edit drawer, so opening the drawer doesn't remount the list. */}
-                {/* ALLOTMENT_MANAGER is enforced for create/edit inside AllotmentsRoute (viewers get /403). */}
+                {/* ALLOTMENT_MANAGER is enforced for create/edit inside AllotmentsWorkspace (viewers get /403). */}
                 <Route path="/allotments/*" element={
                     <ProtectedRoute requiredAnyRole={ALLOTMENT_ROLES}>
-                        <AdminLayout><AllotmentsRoute /></AdminLayout>
+                        <AdminLayout><AllotmentsWorkspace /></AdminLayout>
                     </ProtectedRoute>
                 } />
                 <Route path="/allotments/:id/allocate" element={
@@ -153,19 +155,9 @@ export default function AppRoutes() {
                 ))}
 
                 {/* Bill of Entry CRUD */}
-                <Route path="/bill-of-entries" element={
+                <Route path="/bill-of-entries/*" element={
                     <ProtectedRoute requiredAnyRole={BOE_ROLES}>
-                        <AdminLayout><MasterList /></AdminLayout>
-                    </ProtectedRoute>
-                } />
-                <Route path="/bill-of-entries/create" element={
-                    <ProtectedRoute requiredRole="BOE_MANAGER">
-                        <AdminLayout><MasterForm /></AdminLayout>
-                    </ProtectedRoute>
-                } />
-                <Route path="/bill-of-entries/:id/edit" element={
-                    <ProtectedRoute requiredRole="BOE_MANAGER">
-                        <AdminLayout><MasterForm /></AdminLayout>
+                        <AdminLayout><BoeWorkspace /></AdminLayout>
                     </ProtectedRoute>
                 } />
                 <Route path="/bill-of-entries/:id/generate-transfer-letter" element={
@@ -175,26 +167,16 @@ export default function AppRoutes() {
                 } />
 
                 {/* Trade CRUD */}
-                <Route path="/trades" element={
+                <Route path="/trades/*" element={
                     <ProtectedRoute requiredAnyRole={TRADE_ROLES}>
-                        <AdminLayout><MasterList /></AdminLayout>
-                    </ProtectedRoute>
-                } />
-                <Route path="/trades/create" element={
-                    <ProtectedRoute requiredRole="TRADE_MANAGER">
-                        <AdminLayout><TradeForm /></AdminLayout>
-                    </ProtectedRoute>
-                } />
-                <Route path="/trades/:id/edit" element={
-                    <ProtectedRoute requiredRole="TRADE_MANAGER">
-                        <AdminLayout><TradeForm /></AdminLayout>
+                        <AdminLayout><TradesWorkspace /></AdminLayout>
                     </ProtectedRoute>
                 } />
 
                 {/* Reconciliation */}
                 <Route path="/reconciliation" element={
                     <ProtectedRoute requiredAnyRole={RECONCILIATION_WRITE_ROLES}>
-                        <AdminLayout><ReconciliationPanel /></AdminLayout>
+                        <AdminLayout><ReconciliationWorkspace /></AdminLayout>
                     </ProtectedRoute>
                 } />
                 {/* Reconciliation Issues — read-only portfolio-wide discovery companion to
@@ -202,24 +184,14 @@ export default function AppRoutes() {
                     (backend/apps/accounts/permissions.py) since it only reads. */}
                 <Route path="/reconciliation-issues" element={
                     <ProtectedRoute requiredAnyRole={RECONCILIATION_READ_ROLES}>
-                        <AdminLayout><ReconciliationIssues /></AdminLayout>
+                        <AdminLayout><ReconciliationWorkspace /></AdminLayout>
                     </ProtectedRoute>
                 } />
 
-                {/* Incentive License CRUD */}
-                <Route path="/incentive-licenses" element={
+                {/* Incentive License workspace: list + create/edit drawer in one element; create/edit need INCENTIVE_LICENSE_MANAGER (enforced inside, viewers get /403). */}
+                <Route path="/incentive-licenses/*" element={
                     <ProtectedRoute requiredAnyRole={INCENTIVE_LICENSE_ROLES}>
-                        <AdminLayout><MasterList /></AdminLayout>
-                    </ProtectedRoute>
-                } />
-                <Route path="/incentive-licenses/create" element={
-                    <ProtectedRoute requiredRole="INCENTIVE_LICENSE_MANAGER">
-                        <AdminLayout><MasterForm /></AdminLayout>
-                    </ProtectedRoute>
-                } />
-                <Route path="/incentive-licenses/:id/edit" element={
-                    <ProtectedRoute requiredRole="INCENTIVE_LICENSE_MANAGER">
-                        <AdminLayout><MasterForm /></AdminLayout>
+                        <AdminLayout><IncentiveWorkspace /></AdminLayout>
                     </ProtectedRoute>
                 } />
 
@@ -280,19 +252,9 @@ export default function AppRoutes() {
                 } />
 
                 {/* Master CRUD */}
-                <Route path="/masters/:entity" element={
+                <Route path="/masters/:entity/*" element={
                     <ProtectedRoute>
-                        <AdminLayout><MasterList /></AdminLayout>
-                    </ProtectedRoute>
-                } />
-                <Route path="/masters/:entity/create" element={
-                    <ProtectedRoute requiredAnyRole={USER_ADMIN_ROLES}>
-                        <AdminLayout><MasterForm /></AdminLayout>
-                    </ProtectedRoute>
-                } />
-                <Route path="/masters/:entity/:id/edit" element={
-                    <ProtectedRoute requiredAnyRole={USER_ADMIN_ROLES}>
-                        <AdminLayout><MasterForm /></AdminLayout>
+                        <AdminLayout><MasterWorkspace /></AdminLayout>
                     </ProtectedRoute>
                 } />
 

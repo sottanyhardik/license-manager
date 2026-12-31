@@ -3,14 +3,15 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useMatch, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { Plus, Pencil, Trash2, Search, ShieldCheck, Users } from "lucide-react";
+import { Plus, Pencil, Trash2, Search, Users } from "lucide-react";
 
 import { deleteUser, listUsers } from "../../api/users";
 import { AuthContext } from "../../context/AuthContext";
 import { getErrorMessage } from "../../utils/errorUtils";
 import { ROLE_LABELS, ROLE_BADGE_COLOR, ROLE_BADGE_STYLE } from "../../utils/roleConstants";
 import EmptyState from "@/components/EmptyState";
-import PageHeader from "@/components/PageHeader";
+import { WorkspaceShell } from "@/components/workspace";
+import { ADMIN_TABS, goAdminTab } from "./adminTabs";
 import ActiveFilters, { type ActiveFilterItem } from "@/components/ActiveFilters";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -96,37 +97,25 @@ export default function UserList() {
     const ALL = "__all__";
 
     return (
-        <>
-            <PageHeader
-                pretitle="Admin"
-                title="User Management"
-                description="Manage users, roles and access"
-                actions={
-                    <Button onClick={() => navigate("/admin/users/create")}>
-                        <Plus className="size-4" />
-                        Add User
-                    </Button>
-                }
-            />
-
-            <section aria-label="User access summary" className="mb-3 grid grid-cols-2 overflow-hidden rounded-lg border border-border bg-card sm:grid-cols-3">
-                <div className="border-b border-r border-border px-3 py-2.5 sm:border-b-0">
-                    <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Users</p>
-                    <p className="mt-0.5 text-lg font-semibold tabular-nums text-foreground">{loading ? "—" : users.length}</p>
-                </div>
-                <div className="border-b border-border px-3 py-2.5 sm:border-b-0 sm:border-r">
-                    <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Active</p>
-                    <p className="mt-0.5 text-lg font-semibold tabular-nums text-success">{loading ? "—" : activeUsers}</p>
-                </div>
-                <div className="col-span-2 flex items-center gap-2 px-3 py-2.5 sm:col-span-1">
-                    <span className="flex size-7 items-center justify-center rounded-md bg-primary/10 text-primary"><ShieldCheck className="size-4" aria-hidden="true" /></span>
-                    <div>
-                        <p className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">Super administrators</p>
-                        <p className="text-sm font-semibold tabular-nums text-foreground">{loading ? "—" : superusers}</p>
-                    </div>
-                </div>
-            </section>
-
+        <WorkspaceShell
+            breadcrumbs={[{ label: "Administration" }, { label: "Users" }]}
+            title="User Management"
+            description="Manage users, roles and access"
+            primaryAction={
+                <Button onClick={() => navigate("/admin/users/create")}>
+                    <Plus className="size-4" />
+                    Add User
+                </Button>
+            }
+            kpis={[
+                { label: "Users", value: users.length, loading },
+                { label: "Active", value: activeUsers, loading },
+                { label: "Super administrators", value: superusers, loading },
+            ]}
+            tabs={ADMIN_TABS}
+            activeTab="users"
+            onTabChange={goAdminTab(navigate)}
+        >
             {/* Filters */}
             <Card className="mb-3">
                 <CardContent className="flex flex-wrap items-center gap-2 p-2">
@@ -307,7 +296,7 @@ export default function UserList() {
                     {drawerOpen && <UserForm key={editId ?? "new"} userId={editId} onDone={closeDrawer} />}
                 </SheetContent>
             </Sheet>
-        </>
+        </WorkspaceShell>
     );
 }
 

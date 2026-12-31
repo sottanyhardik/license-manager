@@ -17,6 +17,8 @@ one query to get right/optimize.
 from collections import defaultdict
 from decimal import Decimal
 
+from django.db.models import Q
+
 from apps.core.constants import DEBIT
 
 
@@ -117,6 +119,7 @@ def get_item_usage_for_items(item_ids):
     Returns:
         {item_id: {'boes': [...], 'allotments': [...]}} — values are lists
         (already evaluated), grouped by `sr_number_id` / `item_id`.
+        Allotment rows carry the OUTSTANDING qty/cif (see DEF-017 below).
     """
     from collections import defaultdict
 
@@ -141,11 +144,23 @@ def get_item_usage_for_items(item_ids):
     ):
         boes_by_item[row.sr_number_id].append(row)
 
+    # DEF-017: net a partially realised allotment exactly like the licence
+    # engine (`_annotate_allotment_contribution`): a row linked to a BOE
+    # contributes 0, otherwise qty/cif less the ACTIVE BOEAllotmentAllocation
+    # already counted as a BOE debit.  The in-memory (never saved) row.qty /
+    # row.cif_fc are overwritten with the outstanding remainder so callers
+    # keep summing `.qty` / `.cif_fc` unchanged.
+    from apps.license.services.balance_calculator import LicenseBalanceCalculator
+
     allotments_by_item = defaultdict(list)
     for row in (
-        AllotmentItems.objects.filter(item_id__in=ids, allotment__bill_of_entry__isnull=True)
+        LicenseBalanceCalculator._annotate_allotment_contribution(
+            AllotmentItems.objects.filter(item_id__in=ids)
+        )
+        .filter(Q(contributed_qty__gt=0) | Q(contributed__gt=0))
         .select_related('allotment__company', 'allotment__planning_target_item')
     ):
+        row.qty, row.cif_fc = row.contributed_qty, row.contributed
         allotments_by_item[row.item_id].append(row)
 
     for i in ids:

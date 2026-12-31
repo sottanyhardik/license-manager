@@ -10,8 +10,8 @@ from apps.license.models import LicenseItemPlan
 from apps.license.services.item_usage import (
     get_item_usage_for_items,
     billed_no_boe_bulk_map,
-    billed_no_boe_qty_bulk_map,
 )
+from apps.license.services.balance_calculator import ItemBalanceCalculator, LicenseBalanceCalculator
 from apps.license.services.c969_product_classifier import (
     C969_CATEGORY_ORDER,
     C969_CLASSIFIER_ORDER,
@@ -79,6 +79,28 @@ def _latest_transfer_text(license_obj):
     return "Data Not Found"
 
 
+def _source_item_row(item, hsn_code, totals):
+    """Per import item lineage row, LIVE from the same usage as the cells (DEF-015).
+
+    The stored `allotted/debited/available_quantity` columns are stale until the
+    balance refresh runs, so they are not read.  Available follows the Item
+    Report formula: quantity - BOE debits - outstanding allotments (AT+ARO,
+    partial allocations netted) - direct SALE qty, floored at 0.
+    """
+    quantity = _decimal(item.quantity)
+    return {
+        "import_item_id": item.id,
+        "serial_number": item.serial_number,
+        "hsn_code": hsn_code,
+        "description": item.description or "",
+        "quantity": _text(quantity),
+        "allotted_quantity": _text(totals["allot_qty"]),
+        "debited_quantity": _text(totals["boe_qty"]),
+        "billed_quantity": _text(totals["billed_qty"]),
+        "available_quantity": _text(max(quantity - totals["boe_qty"] - totals["allot_qty"] - totals["billed_qty"], ZERO_QTY)),
+    }
+
+
 def _merge_plan_cell(existing, candidate):
     """Coalesce plan lines targeting one canonical pivot identity.
 
@@ -105,6 +127,7 @@ def _merge_plan_cell(existing, candidate):
             "total_qty", "percentage_target_qty", "own_excess_qty",
             "excess_other_item_qty", "adjusted_total_qty", "allotted_qty",
             "debited_qty", "boe_used_cif", "allotted_cif", "balance_qty",
+            "billed_qty", "billed_cif",  # DEF-014: were dropped on merge, so available_qty ignored direct SALE
             "canonical_item_cif_capacity",
         ):
             existing[field] = _text(_decimal(existing.get(field)) + _decimal(candidate.get(field)))
@@ -198,7 +221,8 @@ class ItemPivotService:
         # fields: SALE trade lines with no BOE attached.
         all_import_item_ids = list(usage_totals.keys())
         billed_no_boe_cif_map = billed_no_boe_bulk_map(all_import_item_ids) if all_import_item_ids else {}
-        billed_no_boe_qty_map = billed_no_boe_qty_bulk_map(all_import_item_ids) if all_import_item_ids else {}
+        # DEF-013: the Item Report's direct-sale rule (paired transfers ignored, BOE/invoice-represented qty netted).
+        billed_no_boe_qty_map = ItemBalanceCalculator.calculate_direct_sale_quantity_for_items(all_import_item_ids)
         for item_id in all_import_item_ids:
             usage_totals[item_id]["billed_qty"] = _decimal(billed_no_boe_qty_map.get(item_id, 0))
             usage_totals[item_id]["billed_cif"] = _decimal(billed_no_boe_cif_map.get(item_id, 0))
@@ -236,6 +260,10 @@ class ItemPivotService:
             # (the rule-level restriction applies to all items matched by the rule)
             if rule.strategy == "STANDARD" and rule_pct is not None and not rule.import_item_id:
                 cif_restriction_by_sion_item[sion_norm]["__rule__"] = rule_pct
+        # DEF-012: the licence balance is the Financial balance (also subtracts
+        # SALE CIF), read verbatim from the batched calculator like Item
+        # Report / License List - never the Customs-style total - debited - allotted.
+        financial_balance = LicenseBalanceCalculator.calculate_financial_balance_for_licenses(ids)
         output_groups = defaultdict(lambda: {"licenses": [], "item_groups": {}})
 
         # Imported once for the complete projection rather than once per
@@ -383,16 +411,7 @@ class ItemPivotService:
                     # merging HSN/description strings or forcing consumers
                     # to reverse-engineer a source from a display label.
                     "source_items": [
-                        {
-                            "import_item_id": item.id,
-                            "serial_number": item.serial_number,
-                            "hsn_code": item.hs_code.hs_code if item.hs_code_id else "",
-                            "description": item.description or "",
-                            "quantity": _text(_decimal(item.quantity)),
-                            "allotted_quantity": _text(_decimal(item.allotted_quantity)),
-                            "debited_quantity": _text(_decimal(item.debited_quantity)),
-                            "available_quantity": _text(_decimal(item.available_quantity)),
-                        }
+                        _source_item_row(item, item.hs_code.hs_code if item.hs_code_id else "", usage_totals[item.id])
                         for item in source_items
                     ],
                     "percentage_target_qty": _text(percentage_target_qty), "own_excess_qty": _text(own_excess_qty),
@@ -468,18 +487,7 @@ class ItemPivotService:
                     "product_category": unplanned_product_category,
                     "hsn_code": hsn_str, "description": item_name_str,
                     "total_qty": _text(item_total_qty),
-                    "source_items": [
-                        {
-                            "import_item_id": item.id,
-                            "serial_number": item.serial_number,
-                            "hsn_code": hsn_str,
-                            "description": item.description or "",
-                            "quantity": _text(item_total_qty),
-                            "allotted_quantity": _text(_decimal(item.allotted_quantity)),
-                            "debited_quantity": _text(_decimal(item.debited_quantity)),
-                            "available_quantity": _text(_decimal(item.available_quantity)),
-                        }
-                    ],
+                    "source_items": [_source_item_row(item, hsn_str, usage_totals[item.id])],
                     "percentage_target_qty": _text(ZERO_QTY), "own_excess_qty": _text(ZERO_QTY),
                     "excess_other_item_qty": _text(ZERO_QTY), "adjusted_total_qty": _text(item_total_qty),
                     "allotted_qty": _text(max(item_usage_allot_qty, ZERO_QTY)),
@@ -586,7 +594,7 @@ class ItemPivotService:
                 "transfer_available": bool(latest_transfer),
                 "latest_transfer": str(latest_transfer or ""),
                 "total_cif": _text(total_cif), "debited_cif": _text(debited_cif), "allotted_cif": _text(allotted_cif),
-                "planned_cif": _text(planned_cif), "balance_cif": _text(max(total_cif - debited_cif - allotted_cif, ZERO_CIF)), "items": cells,
+                "planned_cif": _text(planned_cif), "balance_cif": _text(financial_balance.get(license_obj.id, ZERO_CIF)), "items": cells,
                 "issues": issues, "issue_count": len(issues),
                 "highest_issue": min(issues, key=lambda issue: 0 if issue["severity"] == "critical" else 1)["type"] if issues else None,
             })
@@ -659,7 +667,7 @@ class ItemPivotService:
         # overdraw and planning overage separate; neither is an item cap.
         summary["overdrawn_cif"] = max(summary["total_actual_used_cif"] - summary["total_cif"], ZERO_CIF)
         summary["over_planned_cif"] = max(summary["effective_planned_cif"] - summary["actual_balance_cif"], ZERO_CIF)
-        summary["planning_coverage_percent"] = (summary["effective_planned_cif"] * Decimal("100") / summary["actual_balance_cif"] if summary["actual_balance_cif"] else ZERO_CIF)
+        summary["planning_coverage_percent"] = (summary["effective_planned_cif"] * Decimal("100") / summary["actual_balance_cif"] if summary["actual_balance_cif"] > 0 else ZERO_CIF)
         item_summary = {}
         for group in groups:
             for item in group["item_groups"]:

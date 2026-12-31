@@ -16,7 +16,7 @@ from decimal import Decimal, ROUND_HALF_UP
 from django.db.models import Case, DecimalField, Exists, F, OuterRef, Q, Subquery, Sum, Value, When
 from django.db.models.functions import Coalesce, Least, Greatest
 
-from apps.core.constants import DEC_0, DEBIT
+from apps.core.constants import ARO, DEC_0, DEBIT
 from apps.core.utils.decimal_utils import to_decimal
 
 # Module-level imports so tests can patch via
@@ -893,7 +893,7 @@ class LicenseBalanceCalculator:
         )
 
     @staticmethod
-    def get_outstanding_allotment_totals(import_item) -> tuple[Decimal, Decimal]:
+    def get_outstanding_allotment_totals(import_item, types=('AT',)) -> tuple[Decimal, Decimal]:
         """
         `(outstanding_qty, outstanding_cif)` for ONE licence item — the
         single source of truth for "Allotted Quantity"/"Allotted CIF" in the
@@ -917,7 +917,7 @@ class LicenseBalanceCalculator:
         """
         row = (
             LicenseBalanceCalculator.get_allotment_rows(import_item.license)
-            .filter(item=import_item, allotment__type='AT')
+            .filter(item=import_item, allotment__type__in=types)
             .aggregate(
                 qty=Coalesce(Sum("contributed_qty"), Value(DEC_0), output_field=DecimalField()),
                 cif=Coalesce(Sum("contributed"), Value(DEC_0), output_field=DecimalField()),
@@ -926,7 +926,7 @@ class LicenseBalanceCalculator:
         return to_decimal(row["qty"], DEC_0), to_decimal(row["cif"], DEC_0)
 
     @staticmethod
-    def get_outstanding_allotment_totals_for_items(license_ids) -> dict:
+    def get_outstanding_allotment_totals_for_items(license_ids, types=('AT',)) -> dict:
         """
         Batched, license-spanning sibling of `get_outstanding_allotment_
         totals` — `{item_id: (outstanding_qty, outstanding_cif)}` for every
@@ -955,7 +955,7 @@ class LicenseBalanceCalculator:
             return {}
         rows = (
             LicenseBalanceCalculator.get_allotment_rows_bulk(ids)
-            .filter(allotment__type='AT')
+            .filter(allotment__type__in=types)
             .values('item_id')
             .annotate(
                 qty=Coalesce(Sum("contributed_qty"), Value(DEC_0), output_field=DecimalField()),
@@ -2004,7 +2004,8 @@ class ItemBalanceCalculator:
             DEC_0
         )
 
-        allotted, _allotted_cif = LicenseBalanceCalculator.get_outstanding_allotment_totals(import_item)
+        # AT + ARO: both are outstanding commitments against the item (DEF-016).
+        allotted, _allotted_cif = LicenseBalanceCalculator.get_outstanding_allotment_totals(import_item, types=('AT', ARO))
         direct_sale_qty = ItemBalanceCalculator.calculate_direct_sale_quantity(import_item)
 
         available = total_quantity - debited - allotted - direct_sale_qty
@@ -2078,7 +2079,7 @@ class ItemBalanceCalculator:
         debited_map = ItemBalanceCalculator.calculate_debited_quantity_for_items(item_ids)
         direct_sale_map = ItemBalanceCalculator.calculate_direct_sale_quantity_for_items(item_ids)
         outstanding_map = (
-            LicenseBalanceCalculator.get_outstanding_allotment_totals_for_items(license_ids)
+            LicenseBalanceCalculator.get_outstanding_allotment_totals_for_items(license_ids, types=('AT', ARO))
             if license_ids else {}
         )
 

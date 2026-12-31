@@ -1,6 +1,6 @@
 from django.db.models import Sum, Q
 
-from apps.core.constants import DEBIT
+from apps.core.constants import ARO, DEBIT
 from apps.core.utils.decimal_utils import round_decimal_down as round_down, to_float
 
 
@@ -21,9 +21,8 @@ def _get_aggregated_values(instance):
       .allotment` M2M, plus `BOEAllotmentAllocation` partial-allocation
       netting) the Financial/Customs Ledgers and Item Summary use, so this
       stored-field writer can never structurally drift from them. `aro_qty`/
-      `aro_value` (ARO-type, folded into "debited" rather than "allotted" —
-      unchanged business rule) stay a plain local aggregate; ARO allotments
-      aren't subject to BOE-linking exclusion.
+      `aro_value` (ARO-type, folded into "debited" rather than "allotted")
+      use the same netted rows, filtered on the real code constants.ARO ('AR').
     """
     from apps.license.services.balance_calculator import ItemBalanceCalculator, LicenseBalanceCalculator
 
@@ -51,10 +50,11 @@ def _get_aggregated_values(instance):
     # Engine helper — one extra query, but this function already runs
     # per-item (from a per-item save signal), so it's not a new N+1 pattern.
     # ------------------------------------------------------------------ #
-    aro_agg = instance.allotment_details.aggregate(
-        aro_qty=Sum('qty', filter=Q(allotment__type='ARO')),
-        aro_value=Sum('cif_fc', filter=Q(allotment__type='ARO')),
-    )
+    # Same Balance Engine rows as AT (BOE-link exclusion + partial-allocation
+    # netting): an AR already realised by a BOE debit must not count twice.
+    aro_agg = LicenseBalanceCalculator.get_allotment_rows(instance.license).filter(
+        item=instance, allotment__type=ARO,
+    ).aggregate(aro_qty=Sum('contributed_qty'), aro_value=Sum('contributed'))
     allotted_qty, allotted_value = LicenseBalanceCalculator.get_outstanding_allotment_totals(instance)
     direct_sale_qty = ItemBalanceCalculator.calculate_direct_sale_quantity(instance)
 

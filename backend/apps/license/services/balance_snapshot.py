@@ -23,7 +23,7 @@ from __future__ import annotations
 from decimal import Decimal
 from typing import Any, Dict
 
-from apps.core.constants import DEC_0
+from apps.core.constants import ARO, DEC_0
 from apps.core.utils.decimal_utils import to_decimal
 
 
@@ -185,7 +185,8 @@ def get_snapshot_bulk(license_ids) -> Dict[int, Dict[str, Any]]:
     value_map = available_value_bulk_map(items)
     plan_map = plan_map_for_import_items(item_ids)
     debited_qty_map = ItemBalanceCalculator.calculate_debited_quantity_for_items(item_ids)
-    outstanding_map = LicenseBalanceCalculator.get_outstanding_allotment_totals_for_items(ids)
+    # AT + ARO, like ItemBalanceCalculator.calculate_available_quantity_for_items (DEF-016).
+    outstanding_map = LicenseBalanceCalculator.get_outstanding_allotment_totals_for_items(ids, types=('AT', ARO))
 
     items_by_license: Dict[int, Dict[int, Dict[str, Any]]] = {lid: {} for lid in ids}
     for item in items:

@@ -10,6 +10,7 @@ Tool: `@axe-core/playwright`, WCAG 2.0/2.1/2.2 A+AA tags. Every figure below com
 | B | Seeded list pages, dark 1440 (licences, trades, allotments, bills of entry) | licences: `aria-required-children` + 4x `nested-interactive`; allotments: 8x `color-contrast` | allotments + trades re-scan: no contrast violations in light and dark; licences re-scan: no serious/critical |
 | C | Expanded licence row, tabs Overview/Planning/History, light 1440, dark 1440, light 390 | Planning (light): 1x `color-contrast` (`bg-amber-50`) | Planning tab re-scan: 0 violations in all three configs |
 | D | Dark pages with status data (dashboard, users, activity log, license ledger) | none (colour-contrast rule only) | n/a |
+| E | Full 93-capture re-scan (`ledger.screenshots.spec.ts`, 31 routes x light 1440 / dark 1440 / light 390, mocked empty data) | Committed baseline (a7b76908): 38 of 93 captures with a serious/critical violation | **3 of 93**, all `/nope` (404) `color-contrast` (the decorative "404" glyph, `text-border`, 1.3:1); fixed afterwards by `text-muted-foreground` in `ErrorScreen.tsx`, and a targeted re-scan of `/nope` shows no violations in light 1440, dark 1440, light 390 |
 
 Findings and fixes (all committed on `feature/fix-to-production`):
 
@@ -36,7 +37,7 @@ Dark-theme status tokens (computed, WCAG relative luminance, on the dark card `#
 
 ## 3. Not done / open (do not read this report as a pass)
 
-- The 93-capture baseline set was **not re-run in full** after the fixes. Baseline items that were not individually re-scanned and may still fail: `label` on `/trades/create` (13 controls), item-report / planned-report / profit report filters, `/licenses/create` file input, `/bill-of-entries/create`; `color-contrast` on `/404`; one `scrollable-region-focusable` region.
+- The 93-capture set was re-run in full (round E). The earlier `label` failures (`/trades/create` 13 controls, item-report / planned-report / profit report filters, `/licenses/create` and `/bill-of-entries/create` file inputs) were fixed by associating labels (commit message: "associate labels with controls"). Caveats: the capture harness swallows navigation errors, so some captures come out blank when the dev server reloads mid-run (the first two re-runs had 53 and 7 blank captures with false `document-title`/`html-has-lang` hits; the run counted here had 2 captures without a header, `/login` dark which has none by design and `/reports/item-report` at 390, which was in its loading state; that route passed in a separate scan); axe only reports serious/critical in this spec; the pages have empty tables.
 - Licence Documents tab: cannot be scanned. Its data (`detail` in `LicensesTable.tsx`) is never set in the app (pre-existing dead code from release commit `e8c84614`); left as is by decision.
 - Not audited: keyboard-only walk-through of any workflow, arrow-key behaviour of tabs and header menus, screen reader, reduced-motion in the running app, heading order, forms in error state, open menus, dialogs under axe (only unit-tested), widths 1920 / 1366 / 1024 / 768 / 430 / 360.
 - `LicenseBalanceModal` still carries its own react-select and table styling (another session's uncommitted file at the time).

@@ -1,10 +1,6 @@
 {
- "_planning-light-1440": [
-  "aria-required-children(1)"
- ],
- "_admin_users-light-1440": [
-  "button-name(2)"
- ],
+ "_planning-light-1440": [],
+ "_admin_users-light-1440": [],
  "_admin_users_create-light-1440": [],
  "_admin_activity_log-light-1440": [],
  "_settings-light-1440": [],
@@ -12,54 +8,32 @@
  "_license_ledger-light-1440": [],
  "_reconciliation-light-1440": [],
  "_reconciliation_issues-light-1440": [],
- "_trades_create-light-1440": [
-  "label(13)"
- ],
- "_bill_of_entries_create-light-1440": [
-  "label(1)"
- ],
+ "_trades_create-light-1440": [],
+ "_bill_of_entries_create-light-1440": [],
  "_allotments_create-light-1440": [],
  "_incentive_licenses-light-1440": [],
  "_masters_hs_codes-light-1440": [],
  "_reports_active_licenses-light-1440": [],
- "_reports_item_pivot-light-1440": [
-  "label(2)"
- ],
- "_reports_item_report-light-1440": [
-  "label(2)"
- ],
+ "_reports_item_pivot-light-1440": [],
+ "_reports_item_report-light-1440": [],
  "_reports_parle_sion_e1-light-1440": [],
- "_reports_planned_report-light-1440": [
-  "label(2)"
- ],
- "_reports_license_purchase_profit-light-1440": [
-  "label(1)"
- ],
+ "_reports_planned_report-light-1440": [],
+ "_reports_license_purchase_profit-light-1440": [],
  "_reports_download_license-light-1440": [],
  "_login-light-1440": [],
  "_dashboard-light-1440": [],
  "_licenses-light-1440": [],
- "_licenses_create-light-1440": [
-  "label(1)"
- ],
- "_allotments-light-1440": [
-  "color-contrast(1)"
- ],
- "_bill_of_entries-light-1440": [
-  "color-contrast(1)"
- ],
+ "_licenses_create-light-1440": [],
+ "_allotments-light-1440": [],
+ "_bill_of_entries-light-1440": [],
  "_trades-light-1440": [],
  "_reports_expiring_licenses-light-1440": [],
  "_profile-light-1440": [],
  "_nope-light-1440": [
   "color-contrast(1)"
  ],
- "_planning-light-390": [
-  "aria-required-children(1)"
- ],
- "_admin_users-light-390": [
-  "button-name(2)"
- ],
+ "_planning-light-390": [],
+ "_admin_users-light-390": [],
  "_admin_users_create-light-390": [],
  "_admin_activity_log-light-390": [],
  "_settings-light-390": [],
@@ -67,65 +41,32 @@
  "_license_ledger-light-390": [],
  "_reconciliation-light-390": [],
  "_reconciliation_issues-light-390": [],
- "_trades_create-light-390": [
-  "label(13)",
-  "scrollable-region-focusable(1)"
- ],
- "_bill_of_entries_create-light-390": [
-  "label(1)"
- ],
+ "_trades_create-light-390": [],
+ "_bill_of_entries_create-light-390": [],
  "_allotments_create-light-390": [],
- "_incentive_licenses-light-390": [
-  "link-name(1)"
- ],
- "_masters_hs_codes-light-390": [
-  "link-name(1)"
- ],
+ "_incentive_licenses-light-390": [],
+ "_masters_hs_codes-light-390": [],
  "_reports_active_licenses-light-390": [],
- "_reports_item_pivot-light-390": [
-  "label(2)"
- ],
- "_reports_item_report-light-390": [
-  "label(2)"
- ],
+ "_reports_item_pivot-light-390": [],
+ "_reports_item_report-light-390": [],
  "_reports_parle_sion_e1-light-390": [],
- "_reports_planned_report-light-390": [
-  "label(2)"
- ],
- "_reports_license_purchase_profit-light-390": [
-  "label(1)"
- ],
+ "_reports_planned_report-light-390": [],
+ "_reports_license_purchase_profit-light-390": [],
  "_reports_download_license-light-390": [],
  "_login-light-390": [],
  "_dashboard-light-390": [],
- "_licenses-light-390": [
-  "link-name(1)"
- ],
- "_licenses_create-light-390": [
-  "label(1)"
- ],
- "_allotments-light-390": [
-  "color-contrast(1)",
-  "link-name(1)"
- ],
- "_bill_of_entries-light-390": [
-  "color-contrast(1)",
-  "link-name(1)"
- ],
- "_trades-light-390": [
-  "link-name(1)"
- ],
+ "_licenses-light-390": [],
+ "_licenses_create-light-390": [],
+ "_allotments-light-390": [],
+ "_bill_of_entries-light-390": [],
+ "_trades-light-390": [],
  "_reports_expiring_licenses-light-390": [],
  "_profile-light-390": [],
  "_nope-light-390": [
   "color-contrast(1)"
  ],
- "_planning-dark-1440": [
-  "aria-required-children(1)"
- ],
- "_admin_users-dark-1440": [
-  "button-name(2)"
- ],
+ "_planning-dark-1440": [],
+ "_admin_users-dark-1440": [],
  "_admin_users_create-dark-1440": [],
  "_admin_activity_log-dark-1440": [],
  "_settings-dark-1440": [],
@@ -133,36 +74,22 @@
  "_license_ledger-dark-1440": [],
  "_reconciliation-dark-1440": [],
  "_reconciliation_issues-dark-1440": [],
- "_trades_create-dark-1440": [
-  "label(13)"
- ],
- "_bill_of_entries_create-dark-1440": [
-  "label(1)"
- ],
+ "_trades_create-dark-1440": [],
+ "_bill_of_entries_create-dark-1440": [],
  "_allotments_create-dark-1440": [],
  "_incentive_licenses-dark-1440": [],
  "_masters_hs_codes-dark-1440": [],
  "_reports_active_licenses-dark-1440": [],
- "_reports_item_pivot-dark-1440": [
-  "label(2)"
- ],
- "_reports_item_report-dark-1440": [
-  "label(2)"
- ],
+ "_reports_item_pivot-dark-1440": [],
+ "_reports_item_report-dark-1440": [],
  "_reports_parle_sion_e1-dark-1440": [],
- "_reports_planned_report-dark-1440": [
-  "label(2)"
- ],
- "_reports_license_purchase_profit-dark-1440": [
-  "label(1)"
- ],
+ "_reports_planned_report-dark-1440": [],
+ "_reports_license_purchase_profit-dark-1440": [],
  "_reports_download_license-dark-1440": [],
  "_login-dark-1440": [],
  "_dashboard-dark-1440": [],
  "_licenses-dark-1440": [],
- "_licenses_create-dark-1440": [
-  "label(1)"
- ],
+ "_licenses_create-dark-1440": [],
  "_allotments-dark-1440": [],
  "_bill_of_entries-dark-1440": [],
  "_trades-dark-1440": [],

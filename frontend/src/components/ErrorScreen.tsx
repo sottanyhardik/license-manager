@@ -52,7 +52,7 @@ export default function ErrorScreen({
                 </div>
 
                 {code && (
-                    <div className="mb-3 text-lg font-bold leading-none tracking-tighter text-border">
+                    <div className="mb-3 text-lg font-bold leading-none tracking-tighter text-muted-foreground">
                         {code}
                     </div>
                 )}

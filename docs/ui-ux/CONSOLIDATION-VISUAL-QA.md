@@ -22,5 +22,13 @@ allotments create drawer, trades list + linked-trade drawer, licence overview (t
 - Drawers show only what the mock supplies. The real allotment and user forms were not exercised (mock metadata has one field), so their full-size layout is unverified.
 - The licence overview "Replan pending" banner sits flush under the page header card (not touched by this work).
 - Mobile nav (390) is a separate panel, not the dropdowns; its Reports and Masters groups are below the fold and were not scrolled to.
-- Not covered: dark mode, keyboard focus order inside drawers, the ledger statement drawer (the mock returns no statement), the reconciliation-issues page.
+- Not covered: keyboard focus order inside drawers, the ledger statement drawer (the mock returns no statement), the reconciliation-issues page.
 - Axe was not run on these screens (the existing accessibility specs cover other routes).
+
+## Dark mode pass
+Run: `THEME=dark npx playwright test e2e/consolidation.visual.spec.ts` (files get a `-dark` suffix; `notes-<width>-dark.json` also holds an axe colour-contrast check per screen).
+- 31/31 captured, no console errors, no horizontal overflow at 1440 or 390, and axe `color-contrast` reported no violations on any screen.
+- Visually checked: reports hub, licence overview Items tab with usage drill-down, trade drawer, users edit drawer (390). Tokens, tables, drawers, select and switches all render correctly in dark.
+- One run lost a test to a navigation race in the harness (users edit drawer, 390); it passed on rerun.
+- Seen in both themes, not fixed: at 390 px the users drawer's sticky footer wraps to two rows (Save/Cancel, then Reset Password), using about 14% of the screen height.
+- Axe only judges elements it can compute a background for; text over the drawer overlay and gradients can be reported as "incomplete" rather than failing, so a clean result is not proof of every pair passing.

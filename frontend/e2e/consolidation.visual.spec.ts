@@ -1,11 +1,15 @@
 import { test, type Page } from "@playwright/test";
 import fs from "node:fs";
+import AxeBuilder from "@axe-core/playwright";
 
 /**
  * Visual pass over the consolidated screens (reports hub, header menus, drawers, licence overview).
  * Mocked API with small invented data: nothing here touches a real backend or real records.
  * Output: docs/ui-ux/screenshots/consolidation/*.png and notes.json (console errors, unmocked URLs).
  */
+// THEME=dark npx playwright test ... captures dark mode (files get a -dark suffix and a colour-contrast axe check is added).
+const THEME = process.env.THEME === "dark" ? "dark" : "light";
+const SUFFIX = THEME === "dark" ? "-dark" : "";
 const OUT = "../docs/ui-ux/screenshots/consolidation";
 
 const user = {
@@ -75,6 +79,7 @@ async function setup(page: Page, notes: Record<string, unknown>) {
   await page.addInitScript((u) => {
     localStorage.setItem("access", "t"); localStorage.setItem("refresh", "t"); localStorage.setItem("user", JSON.stringify(u));
   }, user);
+  await page.addInitScript((t) => localStorage.setItem("theme", t), THEME);
   await page.route((url) => url.pathname.startsWith("/api/"), async (route) => {
     const url = new URL(route.request().url());
     const method = route.request().method();
@@ -109,7 +114,7 @@ const shots: Array<{ name: string; path: string; prep?: (page: Page) => Promise<
 for (const vp of [{ tag: "1440", width: 1440, height: 900 }, { tag: "390", width: 390, height: 844 }]) {
   test.describe(`consolidation visual ${vp.tag}`, () => {
     const notes: Record<string, unknown> = {};
-    test.afterAll(() => { fs.writeFileSync(`${OUT}/notes-${vp.tag}.json`, JSON.stringify(notes, null, 2)); });
+    test.afterAll(() => { fs.writeFileSync(`${OUT}/notes-${vp.tag}${SUFFIX}.json`, JSON.stringify(notes, null, 2)); });
     for (const shot of shots.filter((x) => !x.only || x.only === vp.tag)) {
       test(shot.name, async ({ page }) => {
         const ctx = await setup(page, notes);
@@ -120,7 +125,11 @@ for (const vp of [{ tag: "1440", width: 1440, height: 900 }, { tag: "390", width
         catch (e) { (notes[`${shot.name}-prep-error`] as unknown) = String(e).slice(0, 300); }
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
         (notes[`${shot.name}-horizontal-overflow-px`] as unknown) = overflow;
-        await page.screenshot({ path: `${OUT}/${shot.name}-${vp.tag}.png`, fullPage: false });
+        if (THEME === "dark") {
+          const axe = await new AxeBuilder({ page }).withRules(["color-contrast"]).analyze();
+          (notes[`${shot.name}-contrast`] as unknown) = axe.violations.flatMap((v) => v.nodes.map((n) => `${n.target.join(" ")} :: ${(n.any[0]?.message ?? "").slice(0, 110)}`)).slice(0, 12);
+        }
+        await page.screenshot({ path: `${OUT}/${shot.name}-${vp.tag}${SUFFIX}.png`, fullPage: false });
         ctx.flush(shot.name);
       });
     }

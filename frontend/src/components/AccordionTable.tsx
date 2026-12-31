@@ -357,7 +357,7 @@ export default function AccordionTable({data, columns, loading, onDelete, basePa
     };
 
     return (
-        <UiTable label="Records">
+        <UiTable label="Records" containerClassName="rounded-none border-0">
                 <TableHeader className="uppercase tracking-wide">
                 <TableRow>
                     <TableHead className="w-10"></TableHead>
@@ -386,8 +386,10 @@ export default function AccordionTable({data, columns, loading, onDelete, basePa
                                         className="cursor-pointer border-0 bg-transparent p-0 text-primary hover:opacity-70"
                                         onClick={() => toggleRow(item.id, item)}
                                         title={isExpanded ? "Collapse" : "Expand"}
+                                        aria-label={`${isExpanded ? "Collapse" : "Expand"} ${String(item[columns[0]] ?? item.id)}`}
+                                        aria-expanded={isExpanded}
                                     >
-                                        <span className={`inline-block transition-transform ${isExpanded ? 'rotate-90' : 'rotate-0'}`}><ChevronRight className="size-4" /></span>
+                                        <span className={`inline-block transition-transform ${isExpanded ? 'rotate-90' : 'rotate-0'}`}><ChevronRight className="size-4" aria-hidden="true" /></span>
                                     </button>
                                 </TableCell>
                                 {columns.map((col) => {

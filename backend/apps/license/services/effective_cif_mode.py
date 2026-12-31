@@ -116,19 +116,27 @@ class EffectiveCifProjection:
         }
 
 
-def project_effective_item_cif(*, licence, item, legacy_row_balance: Decimal | Any | Callable[[], Any]) -> EffectiveCifProjection:
+def project_effective_item_cif(
+    *, licence, item, legacy_row_balance: Decimal | Any | Callable[[], Any],
+    individual_item_balance: Decimal | None = None, effective_mode: str | None = None,
+) -> EffectiveCifProjection:
     """Project an item's effective CIF balance without duplicating formulas.
 
     A callable may be passed for ``legacy_row_balance``; it is invoked only on
     the legacy branch, which makes the selector safe for costly legacy paths.
+
+    ``individual_item_balance`` / ``effective_mode`` let a list caller supply
+    values it already batched for many rows; omitted, each is read per row.
     """
-    mode = resolve_effective_cif_mode(licence)
+    mode = effective_mode or resolve_effective_cif_mode(licence)
     raw_override = getattr(licence, "individual_item_cif_override", None)
     # `balance_cif_fc` is the legacy/display availability alias and may be a
     # licence-wide shared pool.  Individual mode must instead use the live
     # debit/credit ledger for this *persisted import-row primary key*.
     # Never derive this from HSN, product/SION labels, serials, or UI order.
-    if getattr(item, "pk", None) is not None:
+    if individual_item_balance is not None:
+        individual = _decimal(individual_item_balance)
+    elif getattr(item, "pk", None) is not None:
         from apps.license.services.balance_calculator import ItemBalanceCalculator
         individual = _decimal(ItemBalanceCalculator.calculate_item_balance(item))
     else:
@@ -178,7 +186,10 @@ def project_effective_item_cif(*, licence, item, legacy_row_balance: Decimal | A
     )
 
 
-def effective_source_row_cif_available(*, licence, item, legacy_available: Decimal | Any | Callable[[], Any]) -> Decimal:
+def effective_source_row_cif_available(
+    *, licence, item, legacy_available: Decimal | Any | Callable[[], Any],
+    individual_item_balance: Decimal | None = None, effective_mode: str | None = None,
+) -> Decimal:
     """Return the executable CIF ceiling for one persisted import source row.
 
     This is the mutation/candidate entry point.  Callers provide their existing
@@ -191,5 +202,7 @@ def effective_source_row_cif_available(*, licence, item, legacy_available: Decim
         licence=licence,
         item=item,
         legacy_row_balance=legacy_available,
+        individual_item_balance=individual_item_balance,
+        effective_mode=effective_mode,
     )
     return max(projection.effective_row_balance, Decimal("0"))

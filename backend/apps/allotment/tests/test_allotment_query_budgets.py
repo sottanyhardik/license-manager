@@ -191,3 +191,45 @@ def test_available_licenses_legacy_cif_matches_licence_balance(api, company):
     held.license.refresh_from_db()
     expected = max(held.license.get_balance_cif, Decimal("0"))
     assert Decimal(row["raw_available_cif"]) == expected == Decimal("4900.00")
+
+
+def make_individual_item(company, *, item_cif="400.00"):
+    """An individual-CIF licence (override True) with its own CIF on the row."""
+    item = make_item(company)
+    LicenseDetailsModel.objects.filter(pk=item.license_id).update(individual_item_cif_override=True)
+    LicenseImportItemsModel.objects.filter(pk=item.pk).update(cif_fc=Decimal(item_cif))
+    return item
+
+
+def test_available_licenses_individual_cif_is_bounded_and_unchanged(api, company):
+    from apps.license.services.effective_cif_mode import effective_source_row_cif_available
+    a = make_allotment(company, 0)
+    held = make_individual_item(company)
+    # Part of this row's own CIF is already allotted elsewhere.
+    AllotmentItems.objects.create(
+        allotment=make_allotment(company, 0), item=held, qty=Decimal("10.000"),
+        cif_fc=Decimal("100.00"), cif_inr=Decimal("0"),
+    )
+    url = f"/api/allotment-actions/{a.id}/available-licenses/"
+    small = lambda: api.get(url, {"page_size": 1})
+    small()
+    r1, q1, t1 = measure(small)
+    items = [held] + [make_individual_item(company, item_cif=str(100 + i)) for i in range(19)]
+    zero_cif = make_individual_item(company, item_cif="0.00")  # no CIF of its own -> licence balance
+    items.append(zero_cif)
+    r2, q2, t2 = measure(lambda: api.get(url, {"page_size": 50}))
+    print(f"QBUDGET available-licenses INDIVIDUAL: 1 row -> {q1}q {t1:.0f}ms ; 21 rows -> {q2}q {t2:.0f}ms")
+
+    rows = {r["source_row_id"]: r for r in r2.data["available_items"]}
+    assert all(item.id in rows for item in items)
+    assert all(rows[item.id]["cif_mode"] == "INDIVIDUAL" for item in items)
+    # Batching must not change any value: compare with the per-row projection.
+    for item in items:
+        fresh = LicenseImportItemsModel.objects.select_related("license").get(pk=item.pk)
+        expected = effective_source_row_cif_available(
+            licence=fresh.license, item=fresh, legacy_available=lambda: Decimal("0"),
+        )
+        assert Decimal(rows[item.id]["raw_available_cif"]) == expected, item.id
+    assert Decimal(rows[held.id]["raw_available_cif"]) == Decimal("300.00")
+    assert Decimal(rows[zero_cif.id]["raw_available_cif"]) == Decimal("5000.00")
+    assert q2 <= q1 + 2, f"{q1} queries at 1 row but {q2} at 21 rows"

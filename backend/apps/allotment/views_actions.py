@@ -628,6 +628,9 @@ class AllotmentActionViewSet(ViewSet):
         licence_balance_map = _LBC_page.calculate_financial_balance_for_licenses(
             {i.license_id for i in paginated_items if i.license_id}
         )
+        # Own-CIF balance of every positive-CIF row on an individual licence,
+        # in a fixed number of queries (the per-row ledger read is the N+1).
+        attributed_map = _IBC.calculate_item_attributed_balances_for_items(paginated_items)
         for row, item in zip(available_items_data, paginated_items):
             live_qty = live_qty_map.get(item.id, item.available_quantity or Decimal('0.000'))
             status = plan_status_map.get(item.id)
@@ -647,6 +650,14 @@ class AllotmentActionViewSet(ViewSet):
                     licence=item.license,
                     item=item,
                     legacy_available=lambda item_id=item.id: available_value_map.get(item_id) or Decimal('0.00'),
+                    effective_mode='INDIVIDUAL_ITEM',
+                    # A row with no CIF of its own uses the licence balance, so its
+                    # own balance is unused; only a row with cif_fc NULL still
+                    # needs the per-row ledger read.
+                    individual_item_balance=(
+                        attributed_map.get(item.id) if item.id in attributed_map
+                        else Decimal('0') if item.cif_fc is not None else None
+                    ),
                 )
             else:
                 effective_actual_cif = max(licence_balance_map.get(item.license_id, Decimal('0.00')), Decimal('0'))

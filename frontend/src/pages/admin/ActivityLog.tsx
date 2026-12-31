@@ -54,11 +54,11 @@ type FilterState = {
 
 const ACTION_META: Record<string, { chipClass: string; Icon: typeof ScrollText }> = {
     LOGIN:    { chipClass: "bg-success/10 text-success",          Icon: LogIn },
-    LOGOUT:   { chipClass: "bg-destructive/10 text-destructive",  Icon: LogOut },
+    LOGOUT:   { chipClass: "bg-destructive/10 text-[var(--tb-danger-text)]",  Icon: LogOut },
     VIEW:     { chipClass: "bg-info/10 text-info",                Icon: Eye },
     CREATE:   { chipClass: "bg-success/10 text-success",          Icon: PlusCircle },
     UPDATE:   { chipClass: "bg-warning/10 text-warning",          Icon: Pencil },
-    DELETE:   { chipClass: "bg-destructive/10 text-destructive",  Icon: Trash2 },
+    DELETE:   { chipClass: "bg-destructive/10 text-[var(--tb-danger-text)]",  Icon: Trash2 },
     DOWNLOAD: { chipClass: "bg-muted text-muted-foreground",      Icon: Download },
     UPLOAD:   { chipClass: "bg-muted text-muted-foreground",      Icon: Upload },
     EXPORT:   { chipClass: "bg-success/10 text-success",          Icon: FileDown },
@@ -324,7 +324,7 @@ export default function ActivityLog() {
                                                 <TableCell className="text-xs text-muted-foreground">
                                                     {log.module || "—"}
                                                     {log.resource_id && (
-                                                        <span className="ml-1 text-muted-foreground/70">
+                                                        <span className="ml-1 text-muted-foreground">
                                                             #{log.resource_id}
                                                         </span>
                                                     )}
@@ -344,7 +344,7 @@ export default function ActivityLog() {
                                                         <span className={cn(
                                                             "rounded px-1.5 py-0.5 text-xs font-medium",
                                                             isError
-                                                                ? "bg-destructive/15 text-destructive"
+                                                                ? "bg-destructive/15 text-[var(--tb-danger-text)]"
                                                                 : "bg-success/15 text-success",
                                                         )}>
                                                             {log.status_code}

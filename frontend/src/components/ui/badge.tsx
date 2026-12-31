@@ -14,7 +14,7 @@ const badgeVariants = cva(
                 secondary:
                     "border-transparent bg-secondary text-secondary-foreground",
                 destructive:
-                    "border-transparent bg-destructive/10 text-destructive",
+                    "border-transparent bg-destructive/10 text-[var(--tb-danger-text)]",
                 success:
                     "border-transparent bg-success/10 text-success",
                 warning:

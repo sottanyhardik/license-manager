@@ -961,6 +961,7 @@ export default function MasterList() {
                             </Button>
                         )}
                     </>
+                                    aria-label="Add New"
                 }
             />
 

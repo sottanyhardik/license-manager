@@ -298,7 +298,7 @@
 
     --tb-danger:         #F85149;
     --tb-danger-soft:    rgba(248, 81, 73, 0.12);
-    --tb-danger-text:    #F85149;
+    --tb-danger-text:    #FF8A84;
     --tb-danger-border:  rgba(248, 81, 73, 0.2);
 
     --tb-warning:        #D29922;
@@ -906,7 +906,7 @@ main > .container-fluid {
 }
 .empty-state .empty-sub {
     font-size: var(--tb-fs-sm);
-    color: var(--tb-text-tertiary);
+    color: var(--tb-text-secondary);
     max-width: 300px;
     margin: 0 auto;
     line-height: 1.6;

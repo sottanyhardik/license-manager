@@ -632,9 +632,6 @@ export default function Dashboard() {
                                     <TableHead numeric>
                                         Balance
                                     </TableHead>
-                                    <TableHead numeric>
-                                        Days
-                                    </TableHead>
                                     <TableHead>Status</TableHead>
                                 </TableRow>
                             </TableHeader>
@@ -666,11 +663,6 @@ export default function Dashboard() {
                                             </TableCell>
                                             <TableCell numeric className="text-xs text-foreground">
                                                 {displayMoney(lic.balance_cif)}
-                                            </TableCell>
-                                            <TableCell numeric className="text-xs text-foreground">
-                                                {days <= 0
-                                                    ? "Expired"
-                                                    : `${days}d`}
                                             </TableCell>
                                             <TableCell>
                                                 <Badge

@@ -83,48 +83,48 @@ export default function Login() {
             <main className="mx-auto flex min-h-screen max-w-[1440px] overflow-hidden bg-background lg:min-h-[calc(100vh-2rem)] lg:rounded-xl lg:border lg:border-border/80 lg:shadow-sm">
             {/* Operations panel — hidden below lg */}
             <aside
-                className="relative hidden w-[470px] shrink-0 flex-col overflow-hidden border-r border-primary-foreground/10 bg-primary text-primary-foreground lg:flex"
+                className="relative hidden w-[470px] shrink-0 flex-col overflow-hidden border-r border-primary-foreground/10 bg-primary dark:border-border text-primary-foreground dark:bg-card dark:text-foreground lg:flex"
                 aria-hidden="true"
             >
                 <div
-                    className="pointer-events-none absolute inset-0 opacity-[0.08]"
+                    className="pointer-events-none absolute inset-0 text-current opacity-[0.08]"
                     style={{
                         backgroundImage:
-                            "linear-gradient(rgba(255,255,255,0.4) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.4) 1px, transparent 1px)",
+                            "linear-gradient(currentColor 1px, transparent 1px), linear-gradient(90deg, currentColor 1px, transparent 1px)",
                         backgroundSize: "28px 28px",
                     }}
                 />
 
                 <div className="relative z-10 flex-shrink-0 p-9 pb-0">
                     <div className="flex items-center gap-3">
-                        <span className="flex size-9 items-center justify-center rounded-lg border border-primary-foreground/25 bg-primary-foreground/10">
-                            <ShieldCheck className="size-4.5 text-white" />
+                        <span className="flex size-9 items-center justify-center rounded-lg border border-current/25 bg-current/10">
+                            <ShieldCheck className="size-4.5 text-current" />
                         </span>
-                        <span className="text-base font-semibold tracking-tight text-white">
+                        <span className="text-base font-semibold tracking-tight text-current">
                             License Manager
                         </span>
                     </div>
                 </div>
 
                 <div className="relative z-10 flex flex-1 flex-col justify-center px-9">
-                    <div className="mb-2 inline-flex w-fit items-center gap-2 rounded-full border border-primary-foreground/20 bg-primary-foreground/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-primary-foreground/75">
-                        <span className="size-1.5 rounded-full bg-emerald-400" />
+                    <div className="mb-2 inline-flex w-fit items-center gap-2 rounded-full border border-current/20 bg-current/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-current/75">
+                        <span className="size-1.5 rounded-full bg-brass" />
                         Trade Operations Platform
                     </div>
-                    <h2 className="mt-4 text-lg font-bold leading-[1.18] tracking-tight text-white">
+                    <h2 className="mt-4 text-lg font-bold leading-[1.18] tracking-tight text-current">
                         Your operational<br />
-                        <span className="text-primary-foreground/70">control centre.</span>
+                        <span className="text-current/70">control centre.</span>
                     </h2>
-                    <p className="mt-4 max-w-[310px] text-sm leading-relaxed text-primary-foreground/70">
+                    <p className="mt-4 max-w-[310px] text-sm leading-relaxed text-current/70">
                         Work confidently across licences, BOE records, allotments,
                         utilization, and SION compliance from one secure workspace.
                     </p>
 
                     <ul className="mt-8 flex flex-col gap-2.5">
                         {FEATURES.map((f) => (
-                            <li key={f} className="flex items-center gap-3 text-sm text-white/80">
-                                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-primary-foreground/15">
-                                    <svg className="size-2.5 text-white" viewBox="0 0 10 8" fill="none">
+                            <li key={f} className="flex items-center gap-3 text-sm text-current/80">
+                                <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-current/15">
+                                    <svg className="size-2.5 text-current" viewBox="0 0 10 8" fill="none">
                                         <path d="M1 4l2.5 2.5L9 1" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
                                     </svg>
                                 </span>
@@ -134,8 +134,8 @@ export default function Login() {
                     </ul>
                 </div>
 
-                <div className="relative z-10 flex-shrink-0 border-t border-primary-foreground/10 px-9 py-5">
-                    <p className="text-xs text-white/40">
+                <div className="relative z-10 flex-shrink-0 border-t border-current/10 px-9 py-5">
+                    <p className="text-xs text-current/60">
                         Secure access · Role-based permissions enabled
                     </p>
                 </div>
@@ -173,7 +173,7 @@ export default function Login() {
                     {error && (
                         <div role="alert" className="mb-4 flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
                             <AlertCircle className="mt-0.5 size-4 shrink-0" />
-                            <span>{error}</span>
+                            <span>{error.charAt(0).toUpperCase() + error.slice(1)}</span>
                         </div>
                     )}
 

@@ -24,6 +24,8 @@ from rest_framework.viewsets import ViewSet
 from apps.accounts.permissions import AllotmentPermission
 from apps.allotment.models import AllotmentModel, AllotmentItems
 from apps.core.utils.exceptions import api_error, _safe_int
+from apps.allotment.models import AuditEvent
+from apps.allotment.services import ledger
 from apps.allotment.serializers import AllotmentSerializer, detail_rows_prefetch
 from apps.license.models import LicenseImportItemsModel
 from apps.license.serializers import LicenseImportItemSerializer
@@ -1612,6 +1614,9 @@ class AllotmentActionViewSet(ViewSet):
                     # licence balance: compute it once, not once per handler.
                     with transaction.atomic(), financial_balance_memo():
                         existing.save()
+                        ledger.record(AuditEvent.ALLOCATION, existing, request.user, qty_before=existing.qty - qty,
+                                      qty_after=existing.qty, cif_before=existing.cif_fc - cif_fc,
+                                      cif_after=existing.cif_fc, reason="amended")
                     allotment_item = existing
                 else:
                     # Create new allotment item
@@ -1631,6 +1636,8 @@ class AllotmentActionViewSet(ViewSet):
                         )
                         allotment_item._inline_allocation_replan = True
                         allotment_item.save()
+                        ledger.record(AuditEvent.ALLOCATION, allotment_item, request.user, qty_before=0,
+                                      qty_after=qty, cif_before=0, cif_after=cif_fc, reason="created")
 
                 created_items.append({
                     'id': allotment_item.id,
@@ -1773,6 +1780,8 @@ class AllotmentActionViewSet(ViewSet):
             # The explicit inline replan below owns this mutation's planning
             # lifecycle; suppress the generic asynchronous signal publication.
             allotment_item._inline_allocation_replan = True
+            ledger.record(AuditEvent.RELEASE, allotment_item, request.user, qty_before=allotment_item.qty,
+                          qty_after=0, cif_before=allotment_item.cif_fc, cif_after=0, reason="deleted")
             allotment_item.delete()
 
             if source_item is not None:

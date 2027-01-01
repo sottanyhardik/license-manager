@@ -134,3 +134,40 @@ test("390px: licence plan + mapping have no horizontal overflow", async ({ brows
   }
   await ctx.close();
 });
+
+test("allotted balances: a real allotment shows as allotted/remaining in the Planning tab and matches the API", async ({ page }) => {
+  // Relies on the serial auto-plan test above having saved a plan for the licence.
+  const ov = () => api(page, "GET", `licenses/${LIC_ID}/plan-overview/`).then(j);
+  const sumAllotted = (o: any) => o.sions.flatMap((s: any) => s.import_items.flatMap((i: any) => i.saved_plan))
+    .reduce((a: number, l: any) => a + Number(l.allotted_quantity), 0);
+  const before = await ov();
+  const planned = before.sions.flatMap((s: any) => s.import_items.filter((i: any) => i.saved_plan.length).map((i: any) => i.id));
+  expect(planned.length, "a saved plan exists").toBeGreaterThan(0);
+  const licence = j(await api(page, "GET", `licenses/${LIC_ID}/`));
+  const imp = licence.import_license.find((i: any) => planned.includes(i.id));
+  const b0 = sumAllotted(before);
+
+  // Fresh allotment aimed at the plan's item: seeded allotment 1 is attached to a BOE, so it is a debit, not an allotment.
+  const target = before.sions.flatMap((s: any) => s.import_items.filter((i: any) => i.id === imp.id).flatMap((i: any) => i.saved_plan))[0];
+  const itemName = j(await api(page, "GET", "masters/item-names/?search=E2E ALUMINIUM"));
+  const targetId = (itemName.results ?? itemName).find((i: any) => i.name === target.target_item).id;
+  const al = await api(page, "POST", "allotments/", { company: licence.exporter_id ?? j(await api(page, "GET", "allotments/1/")).company,
+    item_name: target.target_item, planning_target_item: targetId, required_quantity: 10, unit_value_per_unit: "8.821", exchange_rate: "1.000000", invoice: `E2E-AB-${Date.now()}` });
+  expect(al.status, al.text).toBeLessThan(300);
+  const allotmentId = j(al).id;
+  const r = await api(page, "POST", `allotment-actions/${allotmentId}/allocate-items/`, { allocations: [{
+    item_id: imp.id, qty: 1, cif_fc: 8.83, cif_inr: 8.83, debit_based_on: "ACTUAL", search_mode: "ACTUAL",
+    allocation_basis: "ACTUAL", actual_item_id: imp.items[0] }] });
+  expect(r.status, r.text).toBe(201);
+
+  const after = await ov();
+  expect(sumAllotted(after) - b0).toBeCloseTo(1, 3); // untargeted allotment is shared over the plan lines, sums exactly
+  await page.goto(`/sion/planning?licence=${LIC_ID}`, { waitUntil: "networkidle" });
+  const line = after.sions.flatMap((s: any) => s.import_items.flatMap((i: any) => i.saved_plan))
+    .find((l: any) => Number(l.allotted_quantity) > 0);
+  await expect(page.getByText(new RegExp(`\\(allotted ${line.allotted_quantity}, remaining ${line.remaining_quantity}\\)`)).first()).toBeVisible();
+  const views = j(await api(page, "GET", `license-item-plans/views/?group_by=licence&license_number=${encodeURIComponent(after.license.license_number)}`));
+  await page.getByRole("button", { name: "Licence", exact: true }).click();
+  await expect(page.getByText(new RegExp(`allotted ${views.summary.allotted_quantity}, remaining ${views.summary.remaining_quantity}`)).first()).toBeVisible();
+  await page.screenshot({ path: `${SHOTS}/16-allotted-balances.png`, fullPage: true });
+});

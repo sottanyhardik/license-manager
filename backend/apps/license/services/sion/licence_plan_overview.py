@@ -100,10 +100,14 @@ def build_overview(license_obj) -> dict:
             eng_by_item.setdefault(ln["import_item_id"], []).append({
                 "target_item": names.get(ln.get("item_name_id"), ""), "quantity": q3(qty),
                 "cif": q2(qty * price), "rule_id": ln.get("planning_rule_id")})
+        from apps.license.services.sion.plan_views import status_with_unlinked
+        line_status = status_with_unlinked([p for v in saved_by_item.values() for p in v])
         items_out = []
         for it in imports:
             saved = [{"plan_id": p.pk, "target_item": p.item_name.name if p.item_name_id else "",
-                      "quantity": q3(p.planned_quantity), "cif": q2(p.planned_cif_fc), "stage": "PLANNED"}
+                      "quantity": q3(p.planned_quantity), "cif": q2(p.planned_cif_fc), "stage": "PLANNED",
+                      "allotted_quantity": q3(line_status[p.pk]["used_quantity"]),
+                      "remaining_quantity": q3(line_status[p.pk]["remaining_quantity"])}
                      for p in saved_by_item.get(it.pk, [])]
             items_out.append({
                 "id": it.pk, "hs_code": it.hs_code.hs_code if it.hs_code_id else "",

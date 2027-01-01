@@ -141,3 +141,11 @@ def test_allotment_planning_pivot_report_flow_propagates_every_change(flow):
     # 4. Re-allocating after a reversal propagates again (no stale balance left behind).
     _allocate(flow, "10", "50")
     _assert_modules_agree(_snapshot(flow), D("10"), D("50"))
+
+
+def test_plan_views_allotted_matches_pivot_for_untargeted_allotment(flow):
+    _allocate(flow, "40", "200")
+    s = flow["api"].get("/api/license-item-plans/views/", {"group_by": "licence"}).json()["summary"]
+    assert (D(s["allotted_quantity"]), D(s["allotted_cif_fc"])) == (D("40"), D("200"))
+    assert (D(s["remaining_quantity"]), D(s["remaining_cif_fc"])) == (PLAN_QTY - 40, PLAN_CIF - 200)
+    assert D(s["allotted_quantity"]) == _snapshot(flow)["pivot_allotted_qty"]

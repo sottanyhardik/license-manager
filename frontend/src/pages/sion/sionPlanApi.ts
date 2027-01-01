@@ -22,7 +22,7 @@ export type PlanOverview = {
             id: number; hs_code: string; description: string; quantity: string; available_quantity: string;
             mapping: MappingInfo;
             engine_plan: (PlanLine & { rule_id: number | null })[];
-            saved_plan: (PlanLine & { plan_id: number; stage: string })[];
+            saved_plan: (PlanLine & { plan_id: number; stage: string; allotted_quantity: string; remaining_quantity: string })[];
         }[];
     }[];
 };
@@ -33,7 +33,7 @@ export type PlanViewsParams = {
 };
 export type PlanViews = {
     group_by: PlanGroupBy | null; stage: string;
-    summary: { lines: number; planned_quantity: string; planned_cif_fc: string };
+    summary: { lines: number; planned_quantity: string; planned_cif_fc: string; allotted_quantity: string; remaining_quantity: string };
     results: Record<string, unknown>[];
 };
 

@@ -26,9 +26,10 @@ const WARNINGS: Record<string, string> = {
 const CMP_LABEL = { SAME: "Saved plan matches engine", DIFFERENT: "Saved plan differs from engine", NOT_SAVED: "No saved plan" } as const;
 
 // Values are server strings; this component only displays them.
-function Lines({ rows, empty }: { rows: PlanLine[]; empty: string }) {
+type Balanced = PlanLine & { allotted_quantity?: string; remaining_quantity?: string };
+function Lines({ rows, empty }: { rows: Balanced[]; empty: string }) {
     if (!rows.length) return <span className="text-muted-foreground">{empty}</span>;
-    return <ul className="space-y-0.5">{rows.map((r, i) => <li key={i}>{r.target_item || "Unassigned"}: {r.quantity} / {r.cif}</li>)}</ul>;
+    return <ul className="space-y-0.5">{rows.map((r, i) => <li key={i}>{r.target_item || "Unassigned"}: {r.quantity} / {r.cif}{r.allotted_quantity !== undefined && ` (allotted ${r.allotted_quantity}, remaining ${r.remaining_quantity})`}</li>)}</ul>;
 }
 
 const errText = (e: unknown, fallback: string) =>
@@ -141,9 +142,9 @@ export default function PlanningTab() {
                         {GROUPS.map((g) => <Button key={g.key} size="sm" variant={groupBy === g.key ? "default" : "outline"} aria-pressed={groupBy === g.key} onClick={() => setGroupBy(g.key)}>{g.label}</Button>)}
                     </div>
                     {views && <>
-                        <p className="text-xs text-muted-foreground">Saved plan total: {views.summary.lines} lines, qty {views.summary.planned_quantity}, CIF {views.summary.planned_cif_fc}</p>
+                        <p className="text-xs text-muted-foreground">Saved plan total: {views.summary.lines} lines, qty {views.summary.planned_quantity}, allotted {views.summary.allotted_quantity}, remaining {views.summary.remaining_quantity}, CIF {views.summary.planned_cif_fc}</p>
                         <ul className="space-y-0.5 text-xs">{views.results.map((r, i) => <li key={i}>
-                            {String(r.license_number ?? r.name ?? r.description ?? r.sion_id ?? `Group ${i + 1}`)}: {String(r.lines)} lines, qty {String(r.planned_quantity)}, CIF {String(r.planned_cif_fc)}</li>)}</ul>
+                            {String(r.license_number ?? r.name ?? r.description ?? r.sion_id ?? `Group ${i + 1}`)}: {String(r.lines)} lines, qty {String(r.planned_quantity)}, allotted {String(r.allotted_quantity)}, remaining {String(r.remaining_quantity)}, CIF {String(r.planned_cif_fc)}</li>)}</ul>
                     </>}
                 </section>
             </>}

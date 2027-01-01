@@ -26,18 +26,89 @@ def _plans(f):
     return qs.order_by("license_id", "pk")
 
 
-def _add(bucket, p):
+def _unlinked_shares(plans) -> dict:
+    """Allotments the plan-cap status does not count (anything but a PLAN debit that names its target), attributed
+    like the Item Pivot does: by the parent allotment's target. Target with a plan line in the source group -> that
+    line(s); target without a plan line -> not attributed (owner D2); no target -> every line of the group
+    (owner D1: proportional by planned CIF). The last line takes the rounding residue so parts sum exactly."""
+    from django.db.models import Q, Sum
+
+    from apps.allotment.models import AllotmentItems
+    from apps.license.models import LicenseImportItemsModel
+    from apps.license.services.plan_enforcement import _ALLOTTED_FILTER
+    from apps.license.services.plan_grouping import plan_group_key
+
+    if not plans:
+        return {}
+    sources = LicenseImportItemsModel.objects.filter(license_id__in={p.license_id for p in plans}) \
+        .select_related("hs_code").prefetch_related("items")
+    gkey = {s.id: (s.license_id, plan_group_key(s)) for s in sources}
+    counted = Q(allocation_basis="PLAN", planning_target_item__isnull=False)
+    used: dict = {}  # (group, target or None) -> [qty, cif]
+    for r in AllotmentItems.objects.filter(_ALLOTTED_FILTER, item_id__in=gkey).exclude(counted) \
+            .values("item_id", "allotment__planning_target_item_id").annotate(q=Sum("qty"), c=Sum("cif_fc")):
+        u = used.setdefault((gkey[r["item_id"]], r["allotment__planning_target_item_id"]), [Decimal("0"), Decimal("0")])
+        u[0] += r["q"] or 0
+        u[1] += r["c"] or 0
+    by_group: dict = {}
+    for p in plans:
+        if p.import_item_id in gkey:
+            by_group.setdefault(gkey[p.import_item_id], []).append(p)
+    out: dict = {}
+
+    def add(pk, q, c):
+        o = out.get(pk, (Decimal("0"), Decimal("0")))
+        out[pk] = (o[0] + q, o[1] + c)
+
+    for (g, target), (uq, uc) in used.items():
+        ps = [p for p in by_group.get(g, []) if target is None or p.item_name_id == target]
+        if not ps:
+            continue  # D2: names a target that has no plan line here
+        weight = sum((p.planned_cif_fc for p in ps), Decimal("0"))
+        left_q, left_c = uq, uc
+        for i, p in enumerate(ps):
+            w = (p.planned_cif_fc / weight) if weight else Decimal(1) / len(ps)
+            last = i == len(ps) - 1
+            q = left_q if last else (uq * w).quantize(Decimal("0.001"))
+            c = left_c if last else (uc * w).quantize(Decimal("0.01"))
+            add(p.pk, q, c)
+            left_q, left_c = left_q - q, left_c - c
+    return out
+
+
+def status_with_unlinked(plans) -> dict:
+    """plan_line_status_for_many plus each line's share of untargeted allotments (display only; the cap is unchanged)."""
+    from apps.license.services.plan_enforcement import plan_line_status_for_many
+
+    status = plan_line_status_for_many(plans)
+    for pk, (q, c) in _unlinked_shares(plans).items():
+        st = status[pk]
+        st["used_quantity"] += q
+        st["used_cif_fc"] += c
+        st["remaining_quantity"] = max(Decimal("0"), st["original_quantity"] - st["used_quantity"])
+        st["remaining_cif_fc"] = max(Decimal("0"), st["original_cif_fc"] - st["used_cif_fc"])
+    return status
+
+
+def _add(bucket, p, st):
     bucket["lines"] += 1
     bucket["quantity"] += p.planned_quantity
     bucket["cif"] += p.planned_cif_fc
+    # Allotted/remaining come from the allotment ledger (plan_line_status_for_many), never stored columns.
+    bucket["aq"] += st["used_quantity"]
+    bucket["rq"] += st["remaining_quantity"]
+    bucket["ac"] += st["used_cif_fc"]
+    bucket["rc"] += st["remaining_cif_fc"]
 
 
 def _fmt(key_fields, b):
-    return {**key_fields, "lines": b["lines"], "planned_quantity": q3(b["quantity"]), "planned_cif_fc": q2(b["cif"])}
+    return {**key_fields, "lines": b["lines"], "planned_quantity": q3(b["quantity"]), "planned_cif_fc": q2(b["cif"]),
+            "allotted_quantity": q3(b["aq"]), "remaining_quantity": q3(b["rq"]),
+            "allotted_cif_fc": q2(b["ac"]), "remaining_cif_fc": q2(b["rc"])}
 
 
 def _zero():
-    return {"lines": 0, "quantity": Decimal("0"), "cif": Decimal("0")}
+    return {k: Decimal("0") for k in ("quantity", "cif", "aq", "rq", "ac", "rc")} | {"lines": 0}
 
 
 def plan_views(group_by=None, filters=None) -> dict:
@@ -45,10 +116,11 @@ def plan_views(group_by=None, filters=None) -> dict:
 
     f = filters or {}
     plans = list(_plans(f))
+    status = status_with_unlinked(plans)
     total = _zero()
     groups: dict = {}
     for p in plans:
-        _add(total, p)
+        _add(total, p, status[p.pk])
         if group_by == "licence":
             key, kf = p.license_id, {"license_id": p.license_id, "license_number": p.license.license_number}
         elif group_by == "import_item":
@@ -65,7 +137,7 @@ def plan_views(group_by=None, filters=None) -> dict:
         else:
             continue
         b = groups.setdefault(key, (kf, _zero()))
-        _add(b[1], p)
+        _add(b[1], p, status[p.pk])
     if group_by == "export_item":
         # One query for every group's export items (was two per group), bucketed by (licence, SION).
         wanted = {k for k in groups if k[1]}

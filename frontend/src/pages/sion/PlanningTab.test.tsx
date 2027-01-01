@@ -20,7 +20,7 @@ const OVERVIEW = {
             id: 1, hs_code: "0406", description: "CHEESE", quantity: "10.000", available_quantity: "10.000",
             mapping: { status: "NOT_VERIFIED", items: [], reason: "" },
             engine_plan: [{ target_item: "CHEESE", quantity: "10.000", cif: "5.00", rule_id: 1 }],
-            saved_plan: [{ target_item: "CHEESE", quantity: "4.000", cif: "2.00", plan_id: 1, stage: "PLANNED" }],
+            saved_plan: [{ target_item: "CHEESE", quantity: "4.000", cif: "2.00", plan_id: 1, stage: "PLANNED", allotted_quantity: "1.000", remaining_quantity: "3.000" }],
         }],
     }],
 };
@@ -34,14 +34,14 @@ describe("PlanningTab", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         m.overview.mockResolvedValue(OVERVIEW);
-        m.views.mockResolvedValue({ group_by: "licence", stage: "PLANNED", summary: { lines: 1, planned_quantity: "4.000", planned_cif_fc: "2.00" }, results: [] });
+        m.views.mockResolvedValue({ group_by: "licence", stage: "PLANNED", summary: { lines: 1, planned_quantity: "4.000", planned_cif_fc: "2.00", allotted_quantity: "1.000", remaining_quantity: "3.000" }, results: [] });
         m.auto.mockResolvedValue({ message: "done" });
     });
 
     it("shows engine and saved plan side by side with server strings and warnings", async () => {
         renderTab(["LICENSE_MANAGER"]);
         expect(await screen.findByText("CHEESE: 10.000 / 5.00")).toBeTruthy();
-        expect(screen.getByText("CHEESE: 4.000 / 2.00")).toBeTruthy();
+        expect(screen.getByText(/CHEESE: 4.000 \/ 2.00 \(allotted 1.000, remaining 3.000\)/)).toBeTruthy();
         expect(screen.getByText("Saved plan differs from engine")).toBeTruthy();
         expect(screen.getByText(/more than one SION/)).toBeTruthy();
         expect(screen.getByText("NOT VERIFIED")).toBeTruthy();
@@ -49,7 +49,7 @@ describe("PlanningTab", () => {
 
     it("group-by switch calls plan views", async () => {
         renderTab(["LICENSE_MANAGER"]);
-        await screen.findByText("Saved plan total: 1 lines, qty 4.000, CIF 2.00");
+        await screen.findByText("Saved plan total: 1 lines, qty 4.000, allotted 1.000, remaining 3.000, CIF 2.00");
         fireEvent.click(screen.getByRole("button", { name: "Rule" }));
         await waitFor(() => expect(m.views).toHaveBeenLastCalledWith({ group_by: "rule", license_number: "LIC7" }));
     });

@@ -106,3 +106,57 @@ def test_export_item_group_query_count_does_not_grow_with_groups(setup_planning_
         lic = _lic(env, number=f"Q-{n}")
         _plan(lic, _imp(lic, with_item=[a]), a, "1", "1", rule=rule)
     assert count() == one
+
+
+def test_allotted_and_remaining_come_from_the_allotment_ledger(setup_planning_env):
+    from apps.allotment.models import AllotmentItems, AllotmentModel
+
+    env = setup_planning_env
+    lic = _lic(env)
+    (a,) = _names("A-ITEM")
+    it = _imp(lic, with_item=[a])
+    _plan(lic, it, a, "10", "100.00")
+    al = AllotmentModel.objects.create(company=lic.exporter, required_quantity=Decimal("100"))
+    AllotmentItems.objects.create(allotment=al, item=it, allocation_basis="PLAN", search_mode="PLAN",
+                                  planning_target_item=a, qty=Decimal("4.000"), cif_fc=Decimal("40.00"))
+    s = env["client"].get(reverse(URL), {"group_by": "licence"}).data["summary"]
+    assert (s["allotted_quantity"], s["remaining_quantity"]) == ("4.000", "6.000")
+    assert (s["allotted_cif_fc"], s["remaining_cif_fc"]) == ("40.00", "60.00")
+
+
+def test_untargeted_allotment_is_shared_over_plan_lines_by_planned_cif(setup_planning_env):
+    from apps.allotment.models import AllotmentItems, AllotmentModel
+
+    env = setup_planning_env
+    lic = _lic(env)
+    a, b = _names("A-ITEM", "B-ITEM")
+    it = _imp(lic, with_item=[a])
+    _plan(lic, it, a, "10", "100.00")
+    _plan(lic, it, b, "10", "200.00")
+    al = AllotmentModel.objects.create(company=lic.exporter, required_quantity=Decimal("100"))
+    AllotmentItems.objects.create(allotment=al, item=it, allocation_basis="ACTUAL", search_mode="ACTUAL",
+                                  qty=Decimal("10.000"), cif_fc=Decimal("100.00"))
+    rows = env["client"].get(reverse(URL), {"group_by": "import_item"}).data
+    s = rows["summary"]
+    assert (s["allotted_quantity"], s["allotted_cif_fc"]) == ("10.000", "100.00")  # sums exactly, no drift
+    assert (s["remaining_quantity"], s["remaining_cif_fc"]) == ("10.000", "200.00")
+
+
+def test_allotment_with_a_parent_target_goes_to_that_plan_line_only(setup_planning_env):
+    from apps.allotment.models import AllotmentItems, AllotmentModel
+
+    env = setup_planning_env
+    lic = _lic(env)
+    a, b = _names("A-ITEM", "B-ITEM")
+    it = _imp(lic, with_item=[a])
+    pa, pb = _plan(lic, it, a, "10", "100.00"), _plan(lic, it, b, "10", "200.00")
+    al = AllotmentModel.objects.create(company=lic.exporter, required_quantity=Decimal("100"), planning_target_item=b)
+    AllotmentItems.objects.create(allotment=al, item=it, allocation_basis="ACTUAL", search_mode="ACTUAL",
+                                  qty=Decimal("3.000"), cif_fc=Decimal("30.00"))
+    from apps.license.services.sion.plan_views import status_with_unlinked
+    st = status_with_unlinked([pa, pb])
+    assert (st[pa.pk]["used_quantity"], st[pb.pk]["used_quantity"]) == (Decimal("0"), Decimal("3.000"))
+    al.planning_target_item = _names("C-UNPLANNED")[0]  # D2: target without a plan line -> not attributed
+    al.save(update_fields=["planning_target_item"])
+    st = status_with_unlinked([pa, pb])
+    assert (st[pa.pk]["used_quantity"], st[pb.pk]["used_quantity"]) == (Decimal("0"), Decimal("0"))

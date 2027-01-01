@@ -19,3 +19,9 @@ describe("trade line amount preview (decimal math, mirrors server)", () => {
         expect(computeIncentiveAmount("", undefined)).toBe("0.00");
     });
 });
+
+describe("NestedFieldArray amount parity (audit 3.1)", () => {
+    it("uses the same half-up result as the backend for 10.05 x 10%", () => {
+        expect(computeLineAmount({ mode: "CIF_INR", cif_inr: 10.05, pct: 10 })).toBe("1.01");
+    });
+});

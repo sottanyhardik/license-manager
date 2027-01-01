@@ -10,6 +10,7 @@ import api from "../../api/axios";
 import {formatDateForInput, parseDate as parseDateUtil} from "../../utils/dateFormatter";
 import { AlertCircle, Calculator, Hash, Inbox, Lock, Plus, Table, Trash2, Wand2 } from "lucide-react";
 import { formatInr } from "./masterDisplayFormatters";
+import { computeIncentiveAmount, computeLineAmount } from "../tradeFormHelpers"; // exact Decimal-equivalent, same rule as the backend
 import { openDocument } from "../../utils/documentDownload";
 
 /**
@@ -143,15 +144,15 @@ export default function NestedFieldArray({
             if (mode === 'QTY') {
                 const qty = parseFloat(cur.qty_kg);
                 const rate = parseFloat(cur.rate_inr_per_kg);
-                if (!isNaN(qty) && !isNaN(rate)) updates.amount_inr = (qty * rate).toFixed(2);
+                if (!isNaN(qty) && !isNaN(rate)) updates.amount_inr = computeLineAmount(cur);
             } else if (mode === 'CIF_INR') {
                 const cif = parseFloat(cur.cif_inr);
                 const pct = parseFloat(cur.pct);
-                if (!isNaN(cif) && !isNaN(pct)) updates.amount_inr = (cif * pct / 100).toFixed(2);
+                if (!isNaN(cif) && !isNaN(pct)) updates.amount_inr = computeLineAmount(cur);
             } else if (mode === 'FOB_INR') {
                 const fob = parseFloat(cur.fob_inr);
                 const pct = parseFloat(cur.pct);
-                if (!isNaN(fob) && !isNaN(pct)) updates.amount_inr = (fob * pct / 100).toFixed(2);
+                if (!isNaN(fob) && !isNaN(pct)) updates.amount_inr = computeLineAmount(cur);
             }
         }
 
@@ -160,7 +161,7 @@ export default function NestedFieldArray({
             const cur = {...newArray[index], ...updates};
             const lv = parseFloat(cur.license_value);
             const rp = parseFloat(cur.rate_pct);
-            if (!isNaN(lv) && !isNaN(rp)) updates.amount_inr = (lv * rp / 100).toFixed(2);
+            if (!isNaN(lv) && !isNaN(rp)) updates.amount_inr = computeIncentiveAmount(cur.license_value, cur.rate_pct);
         }
 
         newArray[index] = {

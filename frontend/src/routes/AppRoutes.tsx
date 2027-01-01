@@ -25,6 +25,7 @@ const MasterForm = lazyLoadWithRetry(() => import("../pages/masters/MasterForm")
 const AllotmentAction = lazyLoadWithRetry(() => import("../pages/AllotmentAction"));
 const BOETransferLetter = lazyLoadWithRetry(() => import("../pages/BOETransferLetter"));
 
+const ReportsNav = lazy(() => import("../pages/reports/ReportsNav"));
 const ReportsHub = lazy(() => import("../pages/reports/ReportsHub"));
 const SionE1 = lazy(() => import("../pages/reports/SionE1"));
 const SionE5 = lazy(() => import("../pages/reports/SionE5"));
@@ -156,7 +157,7 @@ export default function AppRoutes() {
                 {REPORT_ROUTES.map(([path, element]) => (
                     <Route key={path} path={path} element={
                         <ProtectedRoute requiredAnyRole={REPORT_ROLES}>
-                            <AdminLayout>{element}</AdminLayout>
+                            <AdminLayout><ReportsNav />{element}</AdminLayout>
                         </ProtectedRoute>
                     } />
                 ))}

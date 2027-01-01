@@ -26,15 +26,17 @@ def test_configuration_has_stable_unique_ordered_identity(norm):
         assert all(row["stable_key"].startswith(f"{norm}:") for row in rows)
 
 
-def test_e126_exact_split_and_rebalance_contract():
+def test_e126_fixed_50_50_split_has_no_rebalance():
+    # Owner decision 2027-01-01: E126 has no REBALANCE; surplus CIF stays unplanned.
+    assert not any(a["action_type"] == "REBALANCE" for a in LEGACY_PLANNER_CONFIGURATIONS["E126"]["actions"])
     case = GOLDEN_CASES["E126"][1]
     result = plan_e126(case["records"], Decimal(case["balance_cif"]))
     rows = {row["planning_item_name"]: row for row in result["items"]}
-    assert rows["PALM KERNEL OIL - E126"]["total_quantity"] == Decimal("31.25")
-    assert rows["PALM KERNEL OIL - E126"]["planning_value"] == Decimal("56.2500")
-    assert rows["OLIVE OIL - E126"]["total_quantity"] == Decimal("68.75")
-    assert rows["OLIVE OIL - E126"]["planning_value"] == Decimal("343.7500")
-    assert result["wastage"] == Decimal("0")
+    assert rows["PALM KERNEL OIL - E126"]["total_quantity"] == Decimal("50")
+    assert rows["PALM KERNEL OIL - E126"]["planning_value"] == Decimal("90.00")
+    assert rows["OLIVE OIL - E126"]["total_quantity"] == Decimal("50")
+    assert rows["OLIVE OIL - E126"]["planning_value"] == Decimal("250.00")
+    assert result["wastage"] == Decimal("60")
 
 
 def test_e132_exact_split_and_rebalance_contract():
@@ -44,7 +46,7 @@ def test_e132_exact_split_and_rebalance_contract():
     assert rows["PKO - E132"]["total_quantity"] == Decimal("30")
     assert rows["PKO - E132"]["planning_value"] == Decimal("54.00")
     assert rows["CHEESE CREAM BUTTER AND FATS - E132"]["total_quantity"] == Decimal("70")
-    assert rows["CHEESE CREAM BUTTER AND FATS - E132"]["planning_value"] == Decimal("385.00")
+    assert rows["CHEESE CREAM BUTTER AND FATS - E132"]["planning_value"] == Decimal("490.00")
     assert result["wastage"] == Decimal("0")
 
 

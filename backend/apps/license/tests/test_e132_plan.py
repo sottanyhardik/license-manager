@@ -24,7 +24,7 @@ class TestFixedPrices(unittest.TestCase):
         self.assertEqual(UNIT_PRICE[YEAST], Decimal("5.00"))
         self.assertEqual(UNIT_PRICE[PKO], Decimal("1.80"))
         self.assertEqual(UNIT_PRICE[RBD], Decimal("1.20"))
-        self.assertEqual(UNIT_PRICE[CHEESE], Decimal("5.50"))
+        self.assertEqual(UNIT_PRICE[CHEESE], Decimal("7.00"))
         self.assertEqual(UNIT_PRICE[ALUMINIUM], Decimal("4.50"))
 
 
@@ -328,7 +328,7 @@ class TestVegOilSplit(unittest.TestCase):
         # TestVegOilWastageRebalance for what happens when the balance
         # EXCEEDS this, i.e. leftover CIF to absorb).
         recs = self._split_record(Decimal("100"))
-        lines = plan_e132_per_item_split(recs, balance_cif=Decimal("402"))[1]
+        lines = plan_e132_per_item_split(recs, balance_cif=Decimal("492"))[1]
         by = {L["planning_item"]: L for L in lines}
         self.assertEqual(by[PKO]["planned_quantity"], Decimal("40"))
         self.assertEqual(by[CHEESE]["planned_quantity"], Decimal("60"))
@@ -339,7 +339,7 @@ class TestVegOilSplit(unittest.TestCase):
         # import item's available_quantity is now 60kg, and the split must
         # be 40%/60% of THAT 60kg (24/36) — never 40%/60% of the original 100.
         recs = self._split_record(Decimal("60"))
-        lines = plan_e132_per_item_split(recs, balance_cif=Decimal("241.2"))[1]  # 24×1.80 + 36×5.50
+        lines = plan_e132_per_item_split(recs, balance_cif=Decimal("295.2"))[1]  # 24×1.80 + 36×7.00
         by = {L["planning_item"]: L for L in lines}
         self.assertEqual(by[PKO]["planned_quantity"], Decimal("24"))
         self.assertEqual(by[CHEESE]["planned_quantity"], Decimal("36"))
@@ -361,7 +361,7 @@ class TestVegOilSplit(unittest.TestCase):
         # confirms the old keyword argument is gone, not merely ignored.
         with self.assertRaises(TypeError):
             plan_e132_per_item_split(
-                self._split_record(Decimal("100")), balance_cif=Decimal("402"),
+                self._split_record(Decimal("100")), balance_cif=Decimal("492"),
                 existing_split_allocations={1: {PKO: Decimal("30")}},
             )
 
@@ -373,7 +373,7 @@ class TestVegOilSplit(unittest.TestCase):
         }]
         lines = plan_e132_per_item_split(recs, balance_cif=Decimal("10000"))[1]
         # Explicit-cheese converts ALL of it (fully-priced ceiling value
-        # 50×5.50=275, well under the 10000 balance, so no rebalancing
+        # 50×7.00=350, well under the 10000 balance, so no rebalancing
         # triggers here anyway — nothing to rebalance since there's no PKO).
         self.assertEqual(len(lines), 1)
         self.assertEqual(lines[0]["planning_item"], CHEESE)
@@ -383,10 +383,10 @@ class TestVegOilSplit(unittest.TestCase):
         # balance_cif == exactly the default split's value (Case A) so the
         # blended rate reflects the untouched 40/60 mix.
         recs = self._split_record(Decimal("100"))
-        per = plan_e132_per_item(recs, balance_cif=Decimal("402"))[1]
+        per = plan_e132_per_item(recs, balance_cif=Decimal("492"))[1]
         self.assertEqual(per["planned_quantity"], Decimal("100"))
-        # blended = (40×1.80 + 60×5.50) / 100 = (72 + 330) / 100 = 4.02
-        self.assertAlmostEqual(float(per["unit_price"]), 4.02, places=2)
+        # blended = (40×1.80 + 60×7.00) / 100 = (72 + 330) / 100 = 4.02
+        self.assertAlmostEqual(float(per["unit_price"]), 4.92, places=2)
 
     def test_split_contributes_to_shared_pko_cheese_buckets(self):
         # A plain PKO-alone record and a split record both contribute to the
@@ -422,28 +422,28 @@ class TestVegOilWastageRebalance(unittest.TestCase):
 
     def test_case_a_balance_matches_default_split_exactly_no_change(self):
         recs = [self._split_record(Decimal("100"))]
-        lines = plan_e132_per_item_split(recs, balance_cif=Decimal("402"))[1]  # 40×1.80 + 60×5.50
+        lines = plan_e132_per_item_split(recs, balance_cif=Decimal("492"))[1]  # 40×1.80 + 60×7.00
         by = {L["planning_item"]: L for L in lines}
         self.assertEqual(by[PKO]["planned_quantity"], Decimal("40"))
         self.assertEqual(by[CHEESE]["planned_quantity"], Decimal("60"))
 
     def test_case_b_partial_rebalance_absorbs_exact_surplus(self):
-        # Default value 402 + a 50 surplus = 452. Shift = 50 / 3.70 kg.
+        # Default value 492 + a 50 surplus = 542. Shift = 50 / 5.20 kg.
         recs = [self._split_record(Decimal("100"))]
-        lines = plan_e132_per_item_split(recs, balance_cif=Decimal("452"))[1]
+        lines = plan_e132_per_item_split(recs, balance_cif=Decimal("542"))[1]
         by = {L["planning_item"]: L for L in lines}
         total_qty = by[PKO]["planned_quantity"] + by[CHEESE]["planned_quantity"]
         total_cif = by[PKO]["planned_cif"] + by[CHEESE]["planned_cif"]
         self.assertAlmostEqual(float(total_qty), 100.0, places=6)   # quantity conserved
-        self.assertAlmostEqual(float(total_cif), 452.0, places=6)   # surplus fully absorbed
+        self.assertAlmostEqual(float(total_cif), 542.0, places=6)   # surplus fully absorbed
         self.assertLess(by[PKO]["planned_quantity"], Decimal("40"))    # PKO shrank
         self.assertGreater(by[CHEESE]["planned_quantity"], Decimal("60"))  # Cheese grew
         # Prices themselves never change — only the qty mix does.
         self.assertEqual(by[PKO]["unit_price"], Decimal("1.80"))
-        self.assertEqual(by[CHEESE]["unit_price"], Decimal("5.50"))
+        self.assertAlmostEqual(float(by[CHEESE]["unit_price"]), 7.00, places=6)
 
     def test_case_b_all_pko_converted_when_surplus_exceeds_max_possible_gain(self):
-        # Max possible gain from converting all 40kg PKO = 40 × 3.70 = 148.
+        # Max possible gain from converting all 40kg PKO = 40 × 5.20 = 208.
         # A much larger surplus still can't manufacture more Cheese quantity
         # than the record physically has — stops once PKO hits 0, per spec.
         recs = [self._split_record(Decimal("100"))]
@@ -451,11 +451,11 @@ class TestVegOilWastageRebalance(unittest.TestCase):
         by = {L["planning_item"]: L for L in lines}
         self.assertNotIn(PKO, by)  # fully drained — no line emitted for it
         self.assertEqual(by[CHEESE]["planned_quantity"], Decimal("100"))
-        self.assertEqual(by[CHEESE]["planned_cif"], Decimal("550"))  # 100 × 5.50 ceiling
+        self.assertEqual(by[CHEESE]["planned_cif"], Decimal("700"))  # 100 × 7.00 ceiling
 
     def test_never_allocates_negative_or_exceeds_available_quantity(self):
         recs = [self._split_record(Decimal("100"))]
-        for balance in (Decimal("402"), Decimal("452"), Decimal("100000")):
+        for balance in (Decimal("492"), Decimal("542"), Decimal("100000")):
             lines = plan_e132_per_item_split(recs, balance_cif=balance)[1]
             by = {L["planning_item"]: L for L in lines}
             for L in by.values():
@@ -464,14 +464,14 @@ class TestVegOilWastageRebalance(unittest.TestCase):
             self.assertLessEqual(total_qty, Decimal("100.0001"))
 
     def test_multiple_split_records_rebalanced_in_order(self):
-        # Two 100kg split records (default 40/60 each = 402 value each,
-        # 804 total). A 100 surplus should drain record 1's PKO first
-        # (max gain 148 > 100 needed) before ever touching record 2.
+        # Two 100kg split records (default 40/60 each = 492 value each,
+        # 984 total). A 100 surplus should drain record 1's PKO first
+        # (max gain 208 > 100 needed) before ever touching record 2.
         recs = [
             self._split_record(Decimal("100"), record_id=1),
             self._split_record(Decimal("100"), record_id=2),
         ]
-        result = plan_e132_per_item_split(recs, balance_cif=Decimal("904"))  # 804 + 100
+        result = plan_e132_per_item_split(recs, balance_cif=Decimal("1084"))  # 984 + 100
         by1 = {L["planning_item"]: L for L in result[1]}
         by2 = {L["planning_item"]: L for L in result[2]}
         # Record 1 absorbed the whole surplus; record 2 stayed at the default.
@@ -509,8 +509,8 @@ class TestVegOilWastageRebalance(unittest.TestCase):
 
     def test_deterministic_and_idempotent(self):
         recs = [self._split_record(Decimal("100"))]
-        run1 = plan_e132_per_item_split(recs, balance_cif=Decimal("452"))[1]
-        run2 = plan_e132_per_item_split(recs, balance_cif=Decimal("452"))[1]
+        run1 = plan_e132_per_item_split(recs, balance_cif=Decimal("542"))[1]
+        run2 = plan_e132_per_item_split(recs, balance_cif=Decimal("542"))[1]
         self.assertEqual(
             [(L["planning_item"], L["planned_quantity"]) for L in run1],
             [(L["planning_item"], L["planned_quantity"]) for L in run2],

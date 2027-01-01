@@ -98,7 +98,13 @@ def _source_item_row(item, hsn_code, totals):
     }
 
 
-def _merge_plan_cell(existing, candidate):
+# Usage a plan row carries from a persisted target mapping (not the whole-source fallback).  Two mapped rows on one
+# source each hold a different slice, so a merge must add both (DEF-018).
+_MAPPED_USAGE_QTY_FIELDS = ("debited_qty", "allotted_qty")
+_MAPPED_USAGE_CIF_FIELDS = ("boe_used_cif", "allotted_cif")
+
+
+def _merge_plan_cell(existing, candidate, add_mapped_usage=False):
     """Coalesce plan lines targeting one canonical pivot identity.
 
     A split plan can legitimately contain several persisted rows for the
@@ -130,6 +136,16 @@ def _merge_plan_cell(existing, candidate):
             existing[field] = _text(_decimal(existing.get(field)) + _decimal(candidate.get(field)))
         if existing.get("available_cif") is not None and candidate.get("available_cif") is not None:
             existing["available_cif"] = _text(_decimal(existing["available_cif"]) + _decimal(candidate["available_cif"]))
+    elif add_mapped_usage:
+        # DEF-018: same source, different target.  The entitlement is already in the cell (once); this row's mapped usage is
+        # a different slice of it and is added, and the balance it consumes comes off the cell's balance.
+        used_qty = sum((_decimal(candidate.get(field)) for field in _MAPPED_USAGE_QTY_FIELDS), ZERO_QTY)
+        used_cif = sum((_decimal(candidate.get(field)) for field in _MAPPED_USAGE_CIF_FIELDS), ZERO_CIF)
+        for field in _MAPPED_USAGE_QTY_FIELDS + _MAPPED_USAGE_CIF_FIELDS:
+            existing[field] = _text(_decimal(existing.get(field)) + _decimal(candidate.get(field)))
+        existing["balance_qty"] = _text(max(_decimal(existing.get("balance_qty")) - used_qty, ZERO_QTY))
+        if existing.get("available_cif") is not None:
+            existing["available_cif"] = _text(max(_decimal(existing["available_cif"]) - used_cif, ZERO_CIF))
 
     hsn_codes = [row.get("hsn_code") for row in existing["source_items"] if row.get("hsn_code")]
     descriptions = [row.get("description") for row in existing["source_items"] if row.get("description")]
@@ -285,6 +301,8 @@ class ItemPivotService:
             debited_cif = sum((usage_totals[item.id]["boe_cif"] for item in import_items), ZERO_CIF)
             allotted_cif = sum((usage_totals[item.id]["allot_cif"] for item in import_items), ZERO_CIF)
             cells = {}
+            mapped_usage_keys = set()  # cells whose usage came from persisted target mappings, not the whole-source fallback
+            counted_slices = set()  # (cell, target, sources) mapped slices already in a cell
             planned_cif = ZERO_CIF
 
             # Look up CIF restriction map for this license's SION norm
@@ -341,6 +359,7 @@ class ItemPivotService:
                 boe_cif = sum((_decimal(mapped_usage.get((source_id, plan.item_name_id), {}).get("boe_used_cif", 0)) for source_id in source_ids), ZERO_CIF)
                 allot_qty = sum((_decimal(mapped_usage.get((source_id, plan.item_name_id), {}).get("unlinked_allotment_quantity", 0)) for source_id in source_ids), ZERO_QTY)
                 allot_cif = sum((_decimal(mapped_usage.get((source_id, plan.item_name_id), {}).get("unlinked_allotment_cif", 0)) for source_id in source_ids), ZERO_CIF)
+                usage_is_mapped = bool(boe_qty or allot_qty or boe_cif or allot_cif)  # before the whole-source fallback below
                 total_qty = _decimal(provenance.get("theoretical_target_qty" if is_percentage else "total_quantity", 0))
                 if is_percentage and not total_qty:
                     total_qty = _decimal(provenance.get("percentage_base_qty", 0)) * _decimal(provenance.get("percentage", 0)) / Decimal("100")
@@ -430,10 +449,21 @@ class ItemPivotService:
                     "priority_item_order": priority_item_order,
                     "priority_source": "active_sion_rule" if rule and rule.is_active else "unmatched",
                 }
-                cells[key] = (
-                    _merge_plan_cell(cells[key], candidate_cell)
-                    if key in cells else candidate_cell
-                )
+                # A mapped slice is identified by its (target, sources).  Repeated persisted rows of one split plan repeat the same
+                # slice, so it is added once; a different target on the same source is a different slice and is added.
+                slice_id = (key, plan.item_name_id, frozenset(source_ids))
+                if key in cells:
+                    # Mapped usage is added only when the cell also holds mapped usage; a cell holding the whole-source fallback
+                    # already contains every slice.
+                    add_slice = usage_is_mapped and key in mapped_usage_keys and slice_id not in counted_slices
+                    _merge_plan_cell(cells[key], candidate_cell, add_mapped_usage=add_slice)
+                    if add_slice:
+                        counted_slices.add(slice_id)
+                else:
+                    cells[key] = candidate_cell
+                    if usage_is_mapped:
+                        mapped_usage_keys.add(key)
+                        counted_slices.add(slice_id)
                 # Add the column to the licence's notification/company group
                 # after its identity is known below.
 

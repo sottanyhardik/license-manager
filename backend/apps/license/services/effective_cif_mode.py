@@ -206,3 +206,33 @@ def effective_source_row_cif_available(
         effective_mode=effective_mode,
     )
     return max(projection.effective_row_balance, Decimal("0"))
+
+
+def live_source_row_ceiling(*, licence, item, addback: Decimal = Decimal("0")) -> Decimal:
+    """Executable CIF ceiling for a source row read from live data, plus ``addback`` (the row's own persisted debit).
+
+    ``project_effective_item_cif`` memoises the licence balance on the instance; an instance loaded before a lock
+    would then defeat a re-check made under it, so the memo is dropped first. Use this for every check-then-write.
+    """
+    licence.__dict__.pop("_effective_cif_license_balance", None)
+    return effective_source_row_cif_available(
+        licence=licence, item=item,
+        legacy_available=lambda: Decimal(str(item.available_value_calculated or 0)),
+    ) + addback
+
+
+def lock_licences_then_sources(source_ids) -> None:
+    """Row-lock the licences of the given import items (by pk), then the items (by id).
+
+    Global lock order for anything that locks both: LICENCE first, then its import items. Planning, replan,
+    auto-plan, ``item_plan`` and licence edits already work that way; BOE, trade and allotment ``allocate_items``
+    follow it so they cannot deadlock against them. Must run inside ``transaction.atomic``.
+    """
+    from apps.license.models import LicenseDetailsModel, LicenseImportItemsModel
+    ids = sorted({i for i in source_ids if isinstance(i, int)})
+    if not ids:
+        return
+    # The licence ids come from an unlocked read: an item never changes licence, so it is stable until the locks are held.
+    licence_ids = set(LicenseImportItemsModel.objects.filter(pk__in=ids).values_list("license_id", flat=True))
+    list(LicenseDetailsModel.objects.select_for_update().filter(pk__in=licence_ids).order_by("pk"))
+    list(LicenseImportItemsModel.objects.select_for_update(of=("self",)).filter(pk__in=ids).order_by("pk"))

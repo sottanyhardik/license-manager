@@ -306,85 +306,12 @@ def _classify_records(records: Iterable[dict], balance_cif) -> list:
     return recs
 
 
-# PKO -> Olive Oil wastage-reduction rebalance (mirrors e132_plan.py's PKO ->
-# Cheese rebalance). Olive Oil is priced higher than PKO, so shifting
-# quantity from PKO to Olive Oil raises total planned value without raising
-# total planned quantity — used ONLY to close out leftover Remaining Balance
-# CIF after the full waterfall has already run.
-_PKO_TO_OLIVE_VALUE_GAIN: Decimal = UNIT_PRICE[OLIVE_OIL] - UNIT_PRICE[PKO]  # $3.20/unit
-
-
-def _rebalance_pko_olive_wastage(recs: list, alloc: dict, balance_cif) -> None:
-    """
-    Wastage-reduction pass: the 50%/50% PKO/Olive-Oil split is the DEFAULT
-    allocation, but if the full waterfall still leaves Remaining Balance CIF
-    unused, shift quantity from PKO to Olive Oil on the split records to
-    close that gap — Olive Oil ($5.00) is priced higher than PKO ($1.80), so
-    moving quantity from one to the other increases total planned value
-    WITHOUT increasing total planned quantity for that record.
-
-    Mutates `recs`' `split` dicts and `alloc`'s PKO/OLIVE_OIL entries in
-    place; every other bucket (Nuts) is left exactly as the waterfall
-    computed it.
-
-    No-op when:
-      * `balance_cif` is None — classification-only/report mode has no
-        balance target; OR
-      * there is no leftover balance.
-
-    Otherwise, each split record is visited ONCE, in the given `recs` order,
-    and its shift is a single CLOSED-FORM calculation (`min(this record's
-    PKO qty, remaining_balance / price_gain)`) — deterministic and
-    idempotent, same as e132_plan.py's `_rebalance_veg_oil_wastage`.
-    """
-    if balance_cif is None:
-        return
-    if _PKO_TO_OLIVE_VALUE_GAIN <= 0:
-        return  # defensive — rebalancing only helps when Olive Oil > PKO price
-
-    total_planned = sum(
-        (a["value"] for a in alloc.values() if a.get("value") is not None), Decimal("0"),
-    )
-    remaining = _d(balance_cif) - total_planned
-    if remaining <= 0:
-        return  # default split already correct, or waterfall already capped
-
-    pko_bucket = alloc.get(PKO)
-    olive_bucket = alloc.get(OLIVE_OIL)
-    if pko_bucket is None or olive_bucket is None:
-        return
-
-    for r in recs:
-        if remaining <= 0:
-            break
-        if r["item"] != _PKO_OLIVE_SPLIT:
-            continue
-        pko_qty = r["split"].get(PKO, Decimal("0"))
-        if pko_qty <= 0:
-            continue
-
-        shift = min(pko_qty, remaining / _PKO_TO_OLIVE_VALUE_GAIN)
-        if shift <= 0:
-            continue
-
-        r["split"][PKO] = pko_qty - shift
-        r["split"][OLIVE_OIL] = r["split"].get(OLIVE_OIL, Decimal("0")) + shift
-
-        pko_bucket["qty"] -= shift
-        pko_bucket["value"] -= shift * UNIT_PRICE[PKO]
-        olive_bucket["qty"] += shift
-        olive_bucket["value"] += shift * UNIT_PRICE[OLIVE_OIL]
-        remaining -= shift * _PKO_TO_OLIVE_VALUE_GAIN
-
-
 def _classify_and_allocate(records: Iterable[dict], balance_cif) -> tuple[list, dict]:
     """Shared pipeline for every public ``plan_e126*`` function: classify →
-    aggregate → waterfall-allocate → wastage-reduction rebalance (see
-    `_rebalance_pko_olive_wastage`). Kept in one place so the rebalance pass
-    can never be forgotten in one of the three call sites."""
+    aggregate → waterfall-allocate. The PKO/Olive split is a FIXED 50:50 (owner decision 2027-01-01:
+    E126 has no REBALANCE). Kept in one place for the three public call sites."""
     recs = _classify_records(records, balance_cif)
     alloc = _allocate_buckets(_agg_from(recs), balance_cif)
-    _rebalance_pko_olive_wastage(recs, alloc, balance_cif)
     return recs, alloc
 
 

@@ -1,4 +1,5 @@
 # bill_of_entry/views/boe.py
+from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from rest_framework.decorators import action
@@ -251,6 +252,16 @@ class BillOfEntryViewSet(BaseBillOfEntryViewSet):
         """Clear is_dispute flag on all RowDetails of a BOE."""
         boe = get_object_or_404(BillOfEntryModel, id=pk)
         return Response(boe_service.resolve_dispute(boe))
+
+    def perform_destroy(self, instance):
+        """The cascade deletes RowDetails; their post_delete signals lock/UPDATE each row's licence and items, so take
+        those locks first (licence, then items) instead of in whatever order the cascade reaches them."""
+        from apps.license.services.effective_cif_mode import lock_licences_then_sources
+        with transaction.atomic():
+            # BOE row first: BillOfEntrySerializer.update takes BOE row -> licence -> items.
+            list(BillOfEntryModel.objects.select_for_update(of=('self',)).filter(pk=instance.pk).order_by('pk'))
+            lock_licences_then_sources(set(instance.item_details.values_list('sr_number_id', flat=True)))
+            super().perform_destroy(instance)
 
     @action(detail=True, methods=['post'], url_path='merge')
     def merge_boe(self, request, pk=None):

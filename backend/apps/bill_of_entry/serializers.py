@@ -10,28 +10,69 @@ from apps.license.services.effective_cif_mode import (
     INDIVIDUAL_ITEM,
     LEGACY,
     effective_source_row_cif_available,
+    live_source_row_ceiling,
+    lock_licences_then_sources,
     individual_licence_ids,
     resolve_effective_cif_mode,
 )
 
 
-def assert_individual_cif_ceiling(item, requested_cif, addback=Decimal('0')):
+def assert_individual_cif_ceiling(item, requested_cif, addback=Decimal('0'), transaction_type=DEBIT):
     """Individual-mode guard (opt-in: legacy licences keep the historical path).
 
     The ceiling is the live ledger balance of this exact source row plus ``addback`` (the row's own persisted debit).
     Called at validation and again under the licence lock at save, so concurrent requests cannot both pass.
     """
-    if item is None or requested_cif is None or resolve_effective_cif_mode(item.license) != INDIVIDUAL_ITEM:
+    # Only a debit consumes balance; a credit/return raises it and is never capped. ``addback=None`` means skip (frozen row).
+    if item is None or requested_cif is None or addback is None or transaction_type != DEBIT:
         return
-    ceiling = effective_source_row_cif_available(
-        licence=item.license,
-        item=item,
-        legacy_available=lambda: Decimal(str(item.available_value_calculated or 0)),
-    ) + addback
+    if resolve_effective_cif_mode(item.license) != INDIVIDUAL_ITEM:
+        return
+    ceiling = live_source_row_ceiling(licence=item.license, item=item, addback=addback)
     if requested_cif > ceiling:
         raise serializers.ValidationError({
             'cif_fc': f'CIF {requested_cif} exceeds the available CIF {ceiling} for import source row {item.pk}.'
         })
+
+
+def persisted_row(boe, item_id, sr_number_id, transaction_type):
+    """The row an edit would overwrite (same lookup ``update()`` uses), or None."""
+    if boe is None:
+        return None
+    rows = RowDetails.objects.filter(bill_of_entry=boe)
+    return (rows.filter(pk=item_id) if item_id else rows.filter(sr_number_id=sr_number_id, transaction_type=transaction_type)).first()
+
+
+def persisted_debit_addback(boe, item_id, sr_number_id, transaction_type):
+    """CIF of the debit an edit would overwrite, if on the same source row (already inside the ledger balance); None = frozen, skip."""
+    existing = persisted_row(boe, item_id, sr_number_id, transaction_type)
+    if existing is not None and existing.is_frozen:
+        return None  # frozen rows are skipped on save; do not re-check them
+    if existing is None or existing.sr_number_id != sr_number_id or existing.transaction_type != DEBIT:
+        return Decimal('0')
+    return Decimal(str(existing.cif_fc or 0))
+
+
+def assert_boe_target_legitimate(boe, target):
+    """A chosen planning target must be one of the configured targets of every debit source row that HAS configured targets.
+
+    Only a real conflict blocks: a source with no configured targets (no rules / no SION) cannot be judged, so it does not
+    block (HSN/SION "Not verified" policy). Clearing the target (None) is always allowed.
+    """
+    if target is None:
+        return
+    from apps.license.services.planning_actual_target_mapping import resolve_targets_for_source
+    seen = set()
+    for row in RowDetails.objects.filter(bill_of_entry=boe, transaction_type=DEBIT).select_related("sr_number__hs_code"):
+        source = row.sr_number
+        if source is None or source.pk in seen:
+            continue
+        seen.add(source.pk)
+        resolved = resolve_targets_for_source(source).target_ids
+        if resolved and target.pk not in resolved:
+            raise serializers.ValidationError({
+                'planning_target_item': f'"{target.name}" is not a configured planning target for import item {source.pk}.'
+            })
 
 
 class RowDetailsSerializer(serializers.ModelSerializer):
@@ -165,9 +206,20 @@ class RowDetailsSerializer(serializers.ModelSerializer):
         # stopped storing these fields in migration 0009; adding them to this
         # nested payload makes Django reject a PDF-imported BOE at save time.
         item = attrs.get('sr_number') or getattr(self.instance, 'sr_number', None)
-        # An edit gets its currently persisted debit back before comparing.
-        addback = Decimal(str(self.instance.cif_fc or 0)) if self.instance is not None else Decimal('0')
-        assert_individual_cif_ceiling(item, attrs.get('cif_fc'), addback)
+        # An edit gets its currently persisted debit back before comparing. Nested rows have no instance of their own:
+        # reach the parent BOE (row -> ListSerializer -> BillOfEntrySerializer).
+        ttype = attrs.get('transaction_type') or getattr(self.instance, 'transaction_type', None) or DEBIT
+        if self.instance is not None:
+            addback = None if self.instance.is_frozen else (
+                Decimal(str(self.instance.cif_fc or 0)) if self.instance.transaction_type == DEBIT else Decimal('0'))
+        else:
+            boe = getattr(getattr(self.parent, 'parent', None), 'instance', None)
+            persisted = persisted_row(boe, attrs.get('id'), getattr(item, 'pk', None), ttype)
+            if persisted is not None:
+                ttype = persisted.transaction_type  # the type is not a serializer field: an edit keeps the row's own
+            addback = persisted_debit_addback(
+                boe, attrs.get('id'), getattr(item, 'pk', None), attrs.get('transaction_type', DEBIT))
+        assert_individual_cif_ceiling(item, attrs.get('cif_fc'), addback, ttype)
         return attrs
 
     class Meta:
@@ -351,43 +403,33 @@ class BillOfEntrySerializer(serializers.ModelSerializer):
                 allotment.save()
 
         # Serialise debits per licence, then re-check the ceiling: validation ran before any lock (check-then-act race).
-        lic_ids = sorted({d['sr_number'].license_id for d in item_details_data if d.get('sr_number')})
-        if lic_ids:
-            list(LicenseDetailsModel.objects.select_for_update().filter(pk__in=lic_ids).order_by('pk'))
+        lock_licences_then_sources({d['sr_number'].pk for d in item_details_data if d.get('sr_number')})
+        # Check then write row by row, so each check sees the debits written before it (cumulative per licence).
         for item_data in item_details_data:
-            existing = RowDetails.objects.filter(
-                bill_of_entry=boe, sr_number=item_data['sr_number'],
-                transaction_type=item_data.get('transaction_type', DEBIT)).first()  # replay: its own debit is already in the ledger
-            assert_individual_cif_ceiling(item_data['sr_number'], item_data.get('cif_fc'), existing.cif_fc if existing else Decimal('0'))
-
-        # Create nested item details
-        for item_data in item_details_data:
-            # Keyed on the DB unique key (boe, sr_number, transaction_type): a replayed create cannot double-debit.
             item_data = dict(item_data)
+            item = item_data.pop('sr_number')
+            ttype = item_data.pop('transaction_type', DEBIT)
+            # replay: its own debit is already in the ledger; None = frozen row, leave it alone
+            addback = persisted_debit_addback(boe, None, item.pk, ttype)
+            assert_individual_cif_ceiling(item, item_data.get('cif_fc'), addback, ttype)
+            # Keyed on the DB unique key (boe, sr_number, transaction_type): a replayed create cannot double-debit.
             RowDetails.objects.update_or_create(
-                bill_of_entry=boe,
-                sr_number=item_data.pop('sr_number'),
-                transaction_type=item_data.pop('transaction_type', DEBIT),
-                defaults=item_data,
-            )
+                bill_of_entry=boe, sr_number=item, transaction_type=ttype, defaults=item_data)
 
         return boe
 
     @staticmethod
     def _recheck_ceiling_under_lock(boe, sr_number, sr_number_id, transaction_type, item_id, item_data):
-        """Lock the licence, then re-check the individual-mode CIF ceiling (validation ran before any lock)."""
+        """Re-check the individual-mode CIF ceiling from live data. update() already holds the item/licence locks (validation ran before them)."""
         from apps.license.models import LicenseImportItemsModel
         item = sr_number if hasattr(sr_number, 'license_id') else LicenseImportItemsModel.objects.select_related('license').filter(pk=sr_number_id).first()
         if item is None or item_data.get('cif_fc') is None:
             return
-        list(LicenseDetailsModel.objects.select_for_update().filter(pk=item.license_id))
-        rows = RowDetails.objects.filter(bill_of_entry=boe)
-        existing = (rows.filter(pk=item_id) if item_id else rows.filter(sr_number_id=sr_number_id, transaction_type=transaction_type)).first()
-        if existing is not None and existing.is_frozen:
-            return
-        # Only a debit on the same source row is already inside the ledger balance being compared against.
-        addback = existing.cif_fc if existing is not None and existing.sr_number_id == sr_number_id else Decimal('0')
-        assert_individual_cif_ceiling(item, item_data['cif_fc'], Decimal(str(addback or 0)))
+        persisted = persisted_row(boe, item_id, sr_number_id, transaction_type)
+        if persisted is not None:
+            transaction_type = persisted.transaction_type
+        addback = persisted_debit_addback(boe, item_id, sr_number_id, transaction_type)
+        assert_individual_cif_ceiling(item, item_data['cif_fc'], addback, transaction_type)
 
     @transaction.atomic
     def update(self, instance, validated_data):
@@ -404,6 +446,9 @@ class BillOfEntrySerializer(serializers.ModelSerializer):
         # Update BOE fields
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
+        if planning_target_item is not serializers.empty:
+            # Was popped and never stored: the status flipped to MAPPED_EXPLICIT while the chosen target was discarded.
+            instance.planning_target_item = planning_target_item
         instance.save()
 
         if planning_target_item is not serializers.empty:
@@ -441,6 +486,13 @@ class BillOfEntrySerializer(serializers.ModelSerializer):
 
         # Update nested item details if provided
         if item_details_data is not None:
+            # Lock every touched licence once, in pk order (same order as create()), so concurrent edits cannot deadlock.
+            # Rows omitted from the payload are deleted at the end and their post_delete signals lock/UPDATE THEIR
+            # licence and items too, so the lock set is the payload's items plus this BOE's existing rows' items.
+            lock_licences_then_sources(
+                {(d['sr_number'].pk if hasattr(d.get('sr_number'), 'pk') else d.get('sr_number')) for d in item_details_data}
+                | set(RowDetails.objects.filter(bill_of_entry=instance).values_list('sr_number_id', flat=True))
+            )
             # Track IDs of items that should exist after update
             updated_item_ids = []
 
@@ -535,5 +587,8 @@ class BillOfEntrySerializer(serializers.ModelSerializer):
                 delattr(instance, 'item_details_cached')
             if hasattr(instance, 'get_licenses'):
                 delattr(instance, 'get_licenses')
+
+        if planning_target_item is not serializers.empty:
+            assert_boe_target_legitimate(instance, planning_target_item)  # raises inside the atomic -> whole save rolls back
 
         return instance

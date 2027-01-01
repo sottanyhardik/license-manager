@@ -11,6 +11,11 @@ from apps.license.services.product_norm_guard import is_olive_oil_allowed
 
 logger = logging.getLogger(__name__)
 
+# Owner decision (2027-01-01, also settled on feature/v5): rule-based Item Name auto-linking is OFF. The licence/import-item
+# save signals no longer attach ItemNameModel rows from these rules; explicit mapping (the review/approve UI and the
+# bulk/management actions that call the matcher on purpose) is unchanged. Flip to True only on an owner decision.
+RULE_AUTO_LINK = False
+
 
 def _description_hsn_prefix_q(codes):
     """Description match for HSN-style codes: a code must start a number.
@@ -1097,6 +1102,17 @@ def bulk_auto_link_license_items(license_instance):
         Through.objects.bulk_create(rows, ignore_conflicts=True)
 
     return len(item_to_basenames)
+
+
+def auto_link_license_items_on_save(license_instance):
+    """The AUTOMATIC on-save linker (licence API create/update). Off by owner decision (``RULE_AUTO_LINK``).
+
+    ``bulk_auto_link_license_items`` itself stays an explicit tool (``link_packaging_items`` and operator scripts call it
+    on purpose); only the implicit call made on every licence save goes through this switch.
+    """
+    if not RULE_AUTO_LINK:
+        return 0
+    return bulk_auto_link_license_items(license_instance)
 
 
 def match_import_item_to_items(import_item, license_norm_classes):

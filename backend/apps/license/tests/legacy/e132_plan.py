@@ -75,7 +75,7 @@ UNIT_PRICE: dict[str, Decimal | None] = {
     YEAST: Decimal("5.00"),
     PKO: Decimal("1.80"),
     RBD: Decimal("1.20"),
-    CHEESE: Decimal("5.50"),
+    CHEESE: Decimal("7.00"),
     ALUMINIUM: Decimal("4.50"),
 }
 
@@ -368,7 +368,7 @@ def _rebalance_veg_oil_wastage(recs: list, alloc: dict, balance_cif) -> None:
     Wastage-reduction pass: the 40%/60% PKO/Cheese split is the DEFAULT
     allocation, but if the full waterfall still leaves Remaining Balance CIF
     unused, shift quantity from PKO to Cheese on the Vegetable Oil split
-    records to close that gap — Cheese ($5.50) is priced higher than PKO
+    records to close that gap — Cheese ($7.00) is priced higher than PKO
     ($1.80), so moving quantity from one to the other increases total
     planned value WITHOUT increasing total planned quantity for that record
     (its PKO + Cheese quantity is unchanged, only the mix shifts).

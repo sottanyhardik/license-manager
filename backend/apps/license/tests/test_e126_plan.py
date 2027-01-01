@@ -306,11 +306,9 @@ class TestPkoOliveSplit(unittest.TestCase):
         self.assertEqual(by[OLIVE_OIL]["total_quantity"], Decimal("50"))
 
 
-class TestPkoOliveWastageRebalance(unittest.TestCase):
-    """The 50/50 split is the INITIAL allocation; if the full waterfall
-    still leaves Remaining Balance CIF > 0, quantity shifts from PKO to
-    Olive Oil (higher-priced) to close that gap — see
-    `_rebalance_pko_olive_wastage`."""
+class TestPkoOliveFixedSplitNoRebalance(unittest.TestCase):
+    """Owner decision 2027-01-01: E126 is a FIXED 50:50 PKO/Olive split with NO REBALANCE. Surplus balance CIF stays
+    unplanned (wastage); quantity is never shifted from PKO to Olive Oil (E132 is unchanged and still rebalances)."""
 
     def _split_record(self, available_qty, record_id=1):
         return {
@@ -320,92 +318,41 @@ class TestPkoOliveWastageRebalance(unittest.TestCase):
             "quantity": available_qty,
         }
 
-    def test_case_a_balance_matches_default_split_exactly_no_change(self):
-        recs = [self._split_record(Decimal("100"))]
-        lines = plan_e126_per_item_split(recs, balance_cif=Decimal("340"))[1]  # 50×1.80 + 50×5.00
-        by = {L["planning_item"]: L for L in lines}
+    def _by(self, balance, records=None):
+        recs = records or [self._split_record(Decimal("100"))]
+        return {L["planning_item"]: L for L in plan_e126_per_item_split(recs, balance_cif=balance)[1]}
+
+    def test_balance_equal_to_default_split_plans_exactly_50_50(self):
+        by = self._by(Decimal("340"))  # 50x1.80 + 50x5.00
         self.assertEqual(by[PKO]["planned_quantity"], Decimal("50"))
         self.assertEqual(by[OLIVE_OIL]["planned_quantity"], Decimal("50"))
 
-    def test_case_b_partial_rebalance_absorbs_exact_surplus(self):
-        # Default value 340 + a 50 surplus = 390. Shift = 50 / 3.20 kg.
-        recs = [self._split_record(Decimal("100"))]
-        lines = plan_e126_per_item_split(recs, balance_cif=Decimal("390"))[1]
-        by = {L["planning_item"]: L for L in lines}
-        total_qty = by[PKO]["planned_quantity"] + by[OLIVE_OIL]["planned_quantity"]
-        total_cif = by[PKO]["planned_cif"] + by[OLIVE_OIL]["planned_cif"]
-        self.assertAlmostEqual(float(total_qty), 100.0, places=6)   # quantity conserved
-        self.assertAlmostEqual(float(total_cif), 390.0, places=6)   # surplus fully absorbed
-        self.assertLess(by[PKO]["planned_quantity"], Decimal("50"))       # PKO shrank
-        self.assertGreater(by[OLIVE_OIL]["planned_quantity"], Decimal("50"))  # Olive Oil grew
-        # Prices themselves never change — only the qty mix does.
-        self.assertEqual(by[PKO]["unit_price"], Decimal("1.80"))
-        self.assertEqual(by[OLIVE_OIL]["unit_price"], Decimal("5.00"))
+    def test_surplus_balance_is_not_absorbed_by_shifting_quantity(self):
+        for balance in (Decimal("390"), Decimal("100000")):
+            by = self._by(balance)
+            self.assertEqual(by[PKO]["planned_quantity"], Decimal("50"), balance)
+            self.assertEqual(by[OLIVE_OIL]["planned_quantity"], Decimal("50"), balance)
+            self.assertEqual(by[PKO]["planned_cif"] + by[OLIVE_OIL]["planned_cif"], Decimal("340"), balance)
 
-    def test_case_b_all_pko_converted_when_surplus_exceeds_max_possible_gain(self):
-        # Max possible gain from converting all 50kg PKO = 50 × 3.20 = 160.
-        recs = [self._split_record(Decimal("100"))]
-        lines = plan_e126_per_item_split(recs, balance_cif=Decimal("100000"))[1]
-        by = {L["planning_item"]: L for L in lines}
-        self.assertNotIn(PKO, by)  # fully drained — no line emitted for it
-        self.assertEqual(by[OLIVE_OIL]["planned_quantity"], Decimal("100"))
-        self.assertEqual(by[OLIVE_OIL]["planned_cif"], Decimal("500"))  # 100 × 5.00 ceiling
+    def test_multiple_split_records_each_stay_50_50(self):
+        recs = [self._split_record(Decimal("100"), record_id=1), self._split_record(Decimal("100"), record_id=2)]
+        result = plan_e126_per_item_split(recs, balance_cif=Decimal("780"))
+        for rid in (1, 2):
+            by = {L["planning_item"]: L for L in result[rid]}
+            self.assertEqual(by[PKO]["planned_quantity"], Decimal("50"))
+            self.assertEqual(by[OLIVE_OIL]["planned_quantity"], Decimal("50"))
 
-    def test_never_allocates_negative_or_exceeds_available_quantity(self):
-        recs = [self._split_record(Decimal("100"))]
-        for balance in (Decimal("340"), Decimal("390"), Decimal("100000")):
-            lines = plan_e126_per_item_split(recs, balance_cif=balance)[1]
-            by = {L["planning_item"]: L for L in lines}
-            for L in by.values():
-                self.assertGreaterEqual(L["planned_quantity"], Decimal("0"))
-            total_qty = sum((L["planned_quantity"] for L in by.values()), Decimal("0"))
-            self.assertLessEqual(total_qty, Decimal("100.0001"))
-
-    def test_multiple_split_records_rebalanced_in_order(self):
-        # Two 100kg split records (default 50/50 each = 340 value each,
-        # 680 total). A 100 surplus should drain record 1's PKO first
-        # (max gain 160 > 100 needed) before ever touching record 2.
-        recs = [
-            self._split_record(Decimal("100"), record_id=1),
-            self._split_record(Decimal("100"), record_id=2),
-        ]
-        result = plan_e126_per_item_split(recs, balance_cif=Decimal("780"))  # 680 + 100
-        by1 = {L["planning_item"]: L for L in result[1]}
-        by2 = {L["planning_item"]: L for L in result[2]}
-        # Record 1 absorbed the whole surplus; record 2 stayed at the default.
-        self.assertLess(by1[PKO]["planned_quantity"], Decimal("50"))
-        self.assertEqual(by2[PKO]["planned_quantity"], Decimal("50"))
-        self.assertEqual(by2[OLIVE_OIL]["planned_quantity"], Decimal("50"))
-
-    def test_does_not_touch_other_buckets(self):
-        recs = [
-            {"record_id": 1, "hs_code": "08021100", "description": "cashew nuts", "quantity": Decimal("10")},
-            self._split_record(Decimal("100"), record_id=2),
-        ]
-        # Huge balance so Nuts is fully, uncapped allocated AND there's
-        # still leftover to trigger PKO/Olive-Oil rebalance.
-        result = plan_e126(recs, balance_cif=Decimal("1000000"))
+    def test_aggregate_plan_leaves_surplus_as_wastage(self):
+        result = plan_e126([self._split_record(Decimal("100"))], balance_cif=Decimal("1000000"))
         by = {i["planning_item_name"]: i for i in result["items"]}
-        self.assertEqual(by[NUT_NUTS]["planning_value"], Decimal("10") * Decimal("3.00"))
-        # ...while the split record's PKO/Olive-Oil mix WAS rebalanced.
-        self.assertEqual(by[PKO]["total_quantity"], Decimal("0"))
-        self.assertEqual(by[OLIVE_OIL]["total_quantity"], Decimal("100"))
+        self.assertEqual(by[PKO]["total_quantity"], Decimal("50"))
+        self.assertEqual(by[OLIVE_OIL]["total_quantity"], Decimal("50"))
+        self.assertEqual(result["wastage"], Decimal("1000000") - Decimal("340"))
 
-    def test_no_op_when_balance_cif_is_none(self):
-        recs = [self._split_record(Decimal("100"))]
-        lines = plan_e126_per_item_split(recs, balance_cif=None)[1]
-        by = {L["planning_item"]: L for L in lines}
+    def test_no_balance_gives_the_same_split(self):
+        by = self._by(None)
         self.assertEqual(by[PKO]["planned_quantity"], Decimal("50"))
         self.assertEqual(by[OLIVE_OIL]["planned_quantity"], Decimal("50"))
-
-    def test_deterministic_and_idempotent(self):
-        recs = [self._split_record(Decimal("100"))]
-        run1 = plan_e126_per_item_split(recs, balance_cif=Decimal("390"))[1]
-        run2 = plan_e126_per_item_split(recs, balance_cif=Decimal("390"))[1]
-        self.assertEqual(
-            [(L["planning_item"], L["planned_quantity"]) for L in run1],
-            [(L["planning_item"], L["planned_quantity"]) for L in run2],
-        )
 
 
 if __name__ == "__main__":

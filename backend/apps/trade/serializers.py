@@ -11,6 +11,8 @@ from .models import (
 from apps.license.services.effective_cif_mode import (
     INDIVIDUAL_ITEM,
     effective_source_row_cif_available,
+    live_source_row_ceiling,
+    lock_licences_then_sources,
     resolve_effective_cif_mode,
 )
 
@@ -452,6 +454,33 @@ class LicenseTradeSerializer(serializers.ModelSerializer):
 
         return data
 
+    def _line_ceiling_checks_apply(self, instance=None):
+        """Same opt-outs as LicenseTradeLineSerializer.validate: force-save, paired counterpart, auto-paired create."""
+        initial = getattr(self, 'initial_data', None) or {}
+        if initial.get('_force_save') or (instance is not None and getattr(instance, 'counterpart_id', None)):
+            return False
+        raw = initial.get('auto_create_paired', False)
+        return not (raw is True or str(raw).strip().lower() in {'1', 'true', 'yes', 'on'})
+
+    @staticmethod
+    def _lock_boe_rows(boe_ids):
+        """Lock the BOE header rows this save will UPDATE (invoice_no stamp / un-stamp), pk asc, BEFORE any licence or
+        item lock: BOE update/merge/destroy take BOE row -> licence -> items, so a trade that locks licence first and
+        stamps a BOE afterwards would deadlock against them."""
+        from apps.bill_of_entry.models import BillOfEntryModel
+        ids = sorted({i for i in boe_ids if i})
+        if ids:
+            list(BillOfEntryModel.objects.select_for_update(of=('self',)).filter(pk__in=ids).order_by('pk'))
+
+    @staticmethod
+    def _assert_line_ceiling(item, requested_cif, addback=Decimal('0')):
+        """Re-check the individual-mode source-row CIF ceiling from live data (call under the item/licence locks)."""
+        if item is None or requested_cif is None or resolve_effective_cif_mode(item.license) != INDIVIDUAL_ITEM:
+            return
+        ceiling = live_source_row_ceiling(licence=item.license, item=item, addback=addback)
+        if requested_cif > ceiling:
+            raise serializers.ValidationError({'lines': f'CIF {requested_cif} exceeds available source-row CIF {ceiling} for import item {item.pk}.'})
+
     @transaction.atomic
     def create(self, validated_data):
         """Create trade with nested lines and payments.
@@ -470,6 +499,9 @@ class LicenseTradeSerializer(serializers.ModelSerializer):
         # M2M fields can't be passed to .objects.create() (no PK yet) - set them
         # once the trade instance exists.
         boes_data = validated_data.pop('boes', [])
+        self._lock_boe_rows(b.pk for b in boes_data)
+        # One global lock order (licence, then items) shared with planning, BOE and allotment writers.
+        lock_licences_then_sources({l['sr_number'].pk for l in lines_data if l.get('sr_number')})
 
         # A BOE represents the physical quantity when one is attached.  In
         # the approved bypass workflow, however, a SALE line with no BOE is
@@ -509,8 +541,11 @@ class LicenseTradeSerializer(serializers.ModelSerializer):
         trade.snapshot_parties()
 
         # Create lines (DFIA)
+        check_ceilings = self._line_ceiling_checks_apply()
         for line_data in lines_data:
             line_data.pop('id', None)  # Remove temp ID
+            if check_ceilings:  # check then write, so each line sees the lines written before it (cumulative)
+                self._assert_line_ceiling(line_data.get('sr_number'), line_data.get('cif_fc'))
             LicenseTradeLine.objects.create(trade=trade, **line_data)
 
         # Create incentive lines (RODTEP/ROSTL/MEIS)
@@ -573,6 +608,16 @@ class LicenseTradeSerializer(serializers.ModelSerializer):
         _BOES_NOT_PROVIDED = object()
         new_boes = validated_data.pop('boes', _BOES_NOT_PROVIDED)
 
+        # Take licence then item locks BEFORE anything writes: boes.set() fires an m2m signal that UPDATEs the items of
+        # this trade's existing lines (an item lock), and the lines sync below writes the payload's items.
+        self._lock_boe_rows(
+            set(old_boe_ids) | {b.pk for b in (new_boes if new_boes is not _BOES_NOT_PROVIDED else [])}
+        )
+        lock_licences_then_sources(
+            set(instance.lines.values_list('sr_number_id', flat=True))
+            | {l['sr_number'].pk for l in (lines_data or []) if getattr(l.get('sr_number'), 'pk', None)}
+        )
+
         # Update header fields
         for attr, value in validated_data.items():
             setattr(instance, attr, value)
@@ -598,6 +643,15 @@ class LicenseTradeSerializer(serializers.ModelSerializer):
             force_save = True
 
         if lines_data is not None:
+            if not force_save and self._line_ceiling_checks_apply(instance):
+                # shortcut: each line is checked against the live ledger on its own (not cumulative across the
+                # request's own lines, unlike create()); upgrade if multi-line same-item edits become common.
+                persisted = {ln.pk: ln for ln in instance.lines.all()}
+                for line_data in lines_data:
+                    item = line_data.get('sr_number')
+                    prior = persisted.get(line_data.get('id'))
+                    addback = Decimal(str(prior.cif_fc or 0)) if prior is not None and getattr(item, 'pk', None) == prior.sr_number_id else Decimal('0')
+                    self._assert_line_ceiling(item, line_data.get('cif_fc'), addback)
             try:
                 _sync_nested(
                     instance,

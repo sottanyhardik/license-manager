@@ -198,7 +198,7 @@ class LicenseWriteMixin:
     def create(self, validated_data):
         from django.db import transaction
         from apps.license.signals import suspend_license_flag_recalc, update_license_flags
-        from apps.license.utils.item_matcher import bulk_auto_link_license_items
+        from apps.license.utils.item_matcher import auto_link_license_items_on_save
         from apps.core.models import PurchaseStatus
 
         exports = validated_data.pop("export_license", [])
@@ -287,7 +287,7 @@ class LicenseWriteMixin:
                 LicensePurchase.objects.create(license=instance, **p)
 
         # Bulk auto-link ItemNames in O(M) queries instead of O(N×M).
-        bulk_auto_link_license_items(instance)
+        auto_link_license_items_on_save(instance)
         # For a fresh licence, available_quantity = quantity (no debits yet).
         # Bulk-set in one query instead of letting the on_commit hook fire
         # update_balance_values 38× post-commit.
@@ -303,7 +303,7 @@ class LicenseWriteMixin:
     def update(self, instance, validated_data):
         from django.db import transaction
         from apps.license.signals import suspend_license_flag_recalc, update_license_flags
-        from apps.license.utils.item_matcher import bulk_auto_link_license_items
+        from apps.license.utils.item_matcher import auto_link_license_items_on_save
         import logging
         logger = logging.getLogger(__name__)
 
@@ -890,6 +890,6 @@ class LicenseWriteMixin:
                         item.delete()
 
         # Bulk auto-link ItemNames + single recalc pass.
-        bulk_auto_link_license_items(instance)
+        auto_link_license_items_on_save(instance)
         update_license_flags(instance)
         return instance

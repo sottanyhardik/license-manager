@@ -532,7 +532,7 @@ def test_l5_pivot_debit_and_allotment_figures_match_hand_ledger(l5):
 #   allotment AU (AT) 50/200 is UNMAPPED.
 # Conservation rule (hand): across all cells the source's usage appears exactly once: BOE 200/800 and allotted 150/600.
 # ======================================================================================
-def _build_l6(boe_target, allot_targets, tag="L6"):
+def _build_l6(boe_target, allot_targets, tag="L6", split_n1_rows=False):
     """boe_target / allot_targets are "n1", "n2" or None. Returns the api client."""
     from apps.allotment.models import AllotmentItems
     from apps.license.models import LicenseItemPlan
@@ -548,7 +548,11 @@ def _build_l6(boe_target, allot_targets, tag="L6"):
     LicenseExportItemModel.objects.create(license=lic, cif_fc=D("10000.00"))
     i1 = LicenseImportItemsModel.objects.create(license=lic, serial_number=1, description="SUGAR", hs_code=hs, quantity=D("1000"), available_quantity=D("1000"), cif_fc=D("4000"))
     i1.items.add(names["n1"], names["n2"])
-    LicenseItemPlan.objects.create(license=lic, import_item=i1, item_name=names["n1"], planned_quantity=D("600"), planned_cif_fc=D("2400"))
+    if split_n1_rows:   # a split plan can persist several rows for one target/source; N1's 600 as 300 + 300
+        for _ in range(2):
+            LicenseItemPlan.objects.create(license=lic, import_item=i1, item_name=names["n1"], planned_quantity=D("300"), planned_cif_fc=D("1200"))
+    else:
+        LicenseItemPlan.objects.create(license=lic, import_item=i1, item_name=names["n1"], planned_quantity=D("600"), planned_cif_fc=D("2400"))
     LicenseItemPlan.objects.create(license=lic, import_item=i1, item_name=names["n2"], planned_quantity=D("400"), planned_cif_fc=D("1600"))
     b = BillOfEntryModel.objects.create(company=company, bill_of_entry_number=f"{tag}-BOE-1", bill_of_entry_date=date.today(), exchange_rate=D("1"),
                                         planning_target_item=names[boe_target], planning_mapping_status="MAPPED" if boe_target else "UNMAPPED_AMBIGUOUS")
@@ -560,8 +564,8 @@ def _build_l6(boe_target, allot_targets, tag="L6"):
     return api
 
 
-def _l6_check(tag, boe, allot):
-    api = _build_l6(boe, allot, tag=tag)
+def _l6_check(tag, boe, allot, split_n1_rows=False):
+    api = _build_l6(boe, allot, tag=tag, split_n1_rows=split_n1_rows)
     p = api.get(PIVOT_URL, PARAMS).json()
     row, _ = _cell(p, f"{tag}-LIC")
     totals = {k: sum(D(c[k]) for c in row["items"].values()) for k in ("debited_qty", "boe_used_cif", "allotted_qty", "allotted_cif", "balance_qty")}
@@ -581,14 +585,37 @@ def test_l6_unmapped_or_single_target_usage_is_conserved(tag, boe, allot, db):
 
 
 @pytest.mark.parametrize("tag,boe,allot", [
-    pytest.param("M1", "n1", ("n2", None), id="boe->N1, allot->N2 + unmapped"),
     pytest.param("M2", "n1", ("n2", "n2"), id="boe->N1, both allotments->N2"),
     pytest.param("M3", "n2", ("n1", "n1"), id="boe->N2, both allotments->N1"),
+    pytest.param("M4", None, ("n2", "n2"), id="boe unmapped, both allotments->N2"),
 ])
-@pytest.mark.xfail(strict=True, reason="DEF-018 reproduced: _merge_plan_cell keeps only the FIRST plan row's usage when two plan rows share a source item; usage mapped to the other target is dropped (allotted 0 instead of 150/600, balance 800 instead of 650)")
 def test_l6_usage_mapped_to_the_second_target_is_not_dropped(tag, boe, allot, db):
+    """DEF-018 (fixed, option B): each mapped slice is added once; the whole-source fallback is never added on top of it."""
     totals, report_qty, _ = _l6_check(tag, boe, allot)
     assert totals == L6_EXPECTED
+    assert report_qty == L6_EXPECTED["balance_qty"]
+
+
+@pytest.mark.parametrize("tag,boe,allot,lost", [
+    pytest.param("M1", "n1", ("n2", None), "allotted 100/400 instead of 150/600, balance 700", id="boe->N1, allot->N2 + unmapped"),
+    pytest.param("M5", "n1", (None, None), "allotted 0 instead of 150/600, balance 800", id="boe->N1, both allotments unmapped"),
+])
+@pytest.mark.xfail(strict=True, reason="OPEN, owner rule needed (DEF-018 option C / D1-D2): unmapped usage sitting next to mapped usage on the same source is carried by no cell, so it is missing from the totals. Mapped usage itself is conserved (fixed, option B)")
+def test_l6_unmapped_usage_next_to_mapped_usage_is_carried_by_some_cell(tag, boe, allot, lost, db):
+    totals, _, _ = _l6_check(tag, boe, allot)
+    assert totals == L6_EXPECTED, lost
+
+
+@pytest.mark.parametrize("tag,boe,allot", [
+    pytest.param("S1", "n1", ("n1", "n1"), id="all usage -> N1"),
+    pytest.param("S2", "n1", ("n2", "n2"), id="boe->N1, both allotments->N2"),
+    pytest.param("S3", "n2", ("n1", "n1"), id="boe->N2, both allotments->N1"),
+])
+def test_l6_repeated_plan_rows_for_one_target_count_mapped_usage_once(tag, boe, allot, db):
+    """N1's plan is persisted as two rows on the same source; the merge must not add that source's mapped usage twice."""
+    totals, report_qty, _ = _l6_check(tag, boe, allot, split_n1_rows=True)
+    assert totals == L6_EXPECTED
+    assert report_qty == L6_EXPECTED["balance_qty"]
 
 
 def test_l6_licence_row_and_cells_tell_the_same_story_for_unmapped_usage(db):
@@ -596,7 +623,6 @@ def test_l6_licence_row_and_cells_tell_the_same_story_for_unmapped_usage(db):
     assert totals["allotted_cif"] == row_allotted_cif == D("600")
 
 
-@pytest.mark.xfail(strict=True, reason="DEF-018 reproduced: licence row allotted_cif (600) disagrees with the sum of its cells (0) when usage is mapped to the second target")
 def test_l6_licence_row_and_cells_tell_the_same_story_for_mapped_usage(db):
     totals, _, row_allotted_cif = _l6_check("C4", "n1", ("n2", "n2"))
     assert totals["allotted_cif"] == row_allotted_cif

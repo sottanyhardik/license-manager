@@ -197,6 +197,34 @@ def enqueue_replan_for_boe_change(sender, instance, **kwargs):
     _enqueue_replan(getattr(instance, "_replan_deleted_license_id", None) or (import_item.license_id if import_item else None), "boe_changed", source_model=source, source_pk=instance.pk)
 
 
+@receiver(pre_save, sender='bill_of_entry.BillOfEntryModel')
+def snapshot_boe_planning_target(sender, instance, **kwargs):
+    """Remember the stored planning target so post_save can tell whether the debit mapping really changed."""
+    update_fields = kwargs.get("update_fields")
+    if not instance.pk or kwargs.get("raw", False) or (update_fields is not None and "planning_target_item" not in update_fields):
+        instance._replan_target_snapshotted = False
+        return
+    instance._replan_old_target_id = sender.objects.filter(pk=instance.pk).values_list("planning_target_item_id", flat=True).first()
+    instance._replan_target_snapshotted = True
+
+
+@receiver(post_save, sender='bill_of_entry.BillOfEntryModel')
+def enqueue_replan_for_boe_target_change(sender, instance, created, **kwargs):
+    """Owner decision 2026-11-19: choosing/changing a BOE's planning target re-plans the affected licences automatically.
+
+    New BOEs are covered by their RowDetails signal; header saves that do not touch the target are ignored.
+    """
+    if created or kwargs.get("raw", False) or not getattr(instance, "_replan_target_snapshotted", False):
+        return
+    if getattr(instance, "_replan_old_target_id", None) == instance.planning_target_item_id:
+        return
+    license_ids = set(
+        RowDetails.objects.filter(bill_of_entry=instance).values_list("sr_number__license_id", flat=True)
+    )
+    for license_id in sorted(i for i in license_ids if i):
+        _enqueue_replan(license_id, "boe_target_changed", source_model=sender._meta.label, source_pk=instance.pk)
+
+
 @receiver(m2m_changed, sender=LicenseImportItemsModel.items.through)
 def enqueue_replan_for_import_item_mapping_change(sender, instance, action, **kwargs):
     """Item-name mappings affect SION classification and plan eligibility."""
@@ -354,6 +382,11 @@ def auto_fetch_import_items(sender, instance, created, **kwargs):
     # Update license flags
     update_license_flags(instance)
 
+    # Rule-based Item Name auto-linking is off by owner decision (item_matcher.RULE_AUTO_LINK).
+    from apps.license.utils import item_matcher
+    if not item_matcher.RULE_AUTO_LINK:
+        return
+
     # Only auto-link items if import items exist
     if not instance.import_license.exists():
         return
@@ -446,6 +479,11 @@ def update_license_on_import_item_change(sender, instance, created, **kwargs):
 
     if instance.license:
         update_license_flags(instance.license)
+
+        # Rule-based Item Name auto-linking is off by owner decision (item_matcher.RULE_AUTO_LINK).
+        from apps.license.utils import item_matcher
+        if not item_matcher.RULE_AUTO_LINK:
+            return
 
         # Only auto-link items if no items are currently linked (items field is empty)
         if instance.items.exists():

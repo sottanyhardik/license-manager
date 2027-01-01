@@ -242,6 +242,15 @@ def merge_boe(target_boe, source_boe_id: int) -> dict[str, Any]:
         raise ValueError("Cannot merge a BOE with itself")
 
     with db_transaction.atomic():
+        # Moving rows and cascade-deleting the source fire RowDetails signals that lock/UPDATE every touched
+        # licence and its items: take them all up front, licence first (same order as every other writer).
+        from apps.license.services.effective_cif_mode import lock_licences_then_sources
+        # BOE header rows first (pk asc): BillOfEntrySerializer.update takes BOE row -> licence -> items, so must we.
+        list(BillOfEntryModel.objects.select_for_update(of=("self",)).filter(pk__in=[target_boe.pk, source_boe.pk]).order_by("pk"))
+        lock_licences_then_sources(
+            set(target_boe.item_details.values_list("sr_number_id", flat=True))
+            | set(source_boe.item_details.values_list("sr_number_id", flat=True))
+        )
         # Find combos already in target to avoid unique-constraint violations
         existing_combos = set(
             target_boe.item_details.values_list("sr_number_id", "transaction_type")

@@ -29,7 +29,7 @@ from apps.allotment.services import ledger
 from apps.allotment.serializers import AllotmentSerializer, detail_rows_prefetch
 from apps.license.models import LicenseImportItemsModel
 from apps.license.serializers import LicenseImportItemSerializer
-from apps.license.services.effective_cif_mode import effective_source_row_cif_available
+from apps.license.services.effective_cif_mode import effective_source_row_cif_available, lock_licences_then_sources
 
 logger = logging.getLogger(__name__)
 
@@ -1215,7 +1215,8 @@ class AllotmentActionViewSet(ViewSet):
 
         # Lock and read everything the per-row checks need ONCE for the whole
         # request (fixed query count) instead of once per row.  Locks are taken
-        # items-then-licences in id order, as each row did before, and the
+        # licences-then-items, each in id order (the global order, see
+        # lock_licences_then_sources), and the
         # balances are read only after the licences are locked.  A row that is
         # written invalidates just its own licence's entries (see below), so a
         # later row for the same licence recomputes exactly as before.
@@ -1231,13 +1232,16 @@ class AllotmentActionViewSet(ViewSet):
                 requested_item_ids.add(int(_alloc.get('item_id')))
             except (AttributeError, TypeError, ValueError):
                 pass
+        # Lock order shared with planning/BOE/trade: LICENCES (pk) first, then import items (id).
+        # The licence ids come from an unlocked read; an item never changes licence.
+        locked_licences = {
+            lic.pk: lic for lic in _LDM.objects.select_for_update()
+            .filter(pk__in=set(LicenseImportItemsModel.objects.filter(id__in=requested_item_ids).values_list('license_id', flat=True)))
+            .order_by('pk')
+        }
         prefetched_items = {
             i.id: i for i in LicenseImportItemsModel.objects.select_for_update(of=('self',))
             .select_related('license').filter(id__in=requested_item_ids).order_by('id')
-        }
-        locked_licences = {
-            lic.pk: lic for lic in _LDM.objects.select_for_update()
-            .filter(pk__in={i.license_id for i in prefetched_items.values()}).order_by('pk')
         }
         live_balance_by_license = _LBC.calculate_financial_balance_for_licenses(list(locked_licences))
         live_qty_by_item = _IBC.calculate_available_quantity_for_items(prefetched_items.values())
@@ -1774,6 +1778,8 @@ class AllotmentActionViewSet(ViewSet):
             # that's mid-way through its own plan-cap check on the same item.
             source_item = None
             if allotment_item.item_id:
+                # Licence first (the replan below locks it, and planning locks licence -> items), then the item.
+                lock_licences_then_sources({allotment_item.item_id})
                 source_item = LicenseImportItemsModel.objects.select_for_update().get(id=allotment_item.item_id)
 
             # Delete the allotment item (signals will handle updating available quantity)

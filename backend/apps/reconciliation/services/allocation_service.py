@@ -221,6 +221,18 @@ def _validate_fits(*, qty, cif_fc, cif_inr, remaining, side_label: str) -> None:
 # Invoice-side (InvoiceBOEAllocation)
 # ---------------------------------------------------------------------------
 
+def _lock_licences_first(*item_ids):
+    """Take the licence (then item) locks BEFORE this function's row locks.
+
+    The allocation/link saves fire signals that UPDATE the source import item and write licence-level rows
+    (license/signals.py -> update_balance_values); BOE, trade and allotment writers lock licence -> items first, so
+    locking trade-line / RowDetails / allotment-item rows first here would invert that order (deadlock).
+    Call inside ``transaction.atomic`` before the first ``select_for_update``.
+    """
+    from apps.license.services.effective_cif_mode import lock_licences_then_sources
+    lock_licences_then_sources({i for i in item_ids if i})
+
+
 def create_invoice_boe_allocation(trade_line, row_details, qty, cif_fc, cif_inr, user, notes=""):
     """
     Create a new ACTIVE `InvoiceBOEAllocation` linking `trade_line` (a SALE
@@ -255,6 +267,7 @@ def create_invoice_boe_allocation(trade_line, row_details, qty, cif_fc, cif_inr,
         )
 
     with transaction.atomic():
+        _lock_licences_first(trade_line.sr_number_id, row_details.sr_number_id)
         # Lock both sides for the duration of the check-then-write to close
         # the race window between reading "remaining" and creating the row.
         trade_line = type(trade_line).objects.select_for_update().get(pk=trade_line.pk)
@@ -328,6 +341,7 @@ def edit_invoice_boe_allocation(allocation, qty, cif_fc, cif_inr, user, notes=""
     _validate_non_negative(qty, cif_fc, cif_inr)
 
     with transaction.atomic():
+        _lock_licences_first(allocation.trade_line.sr_number_id, allocation.row_details.sr_number_id)
         allocation = InvoiceBOEAllocation.objects.select_for_update().get(pk=allocation.pk)
         if not allocation.is_current or allocation.status != InvoiceBOEAllocation.STATUS_ACTIVE:
             raise ValidationError(
@@ -395,6 +409,7 @@ def reverse_invoice_boe_allocation(allocation, user, reason):
     from apps.reconciliation.models import InvoiceBOEAllocation, ReconciliationLog
 
     with transaction.atomic():
+        _lock_licences_first(allocation.trade_line.sr_number_id, allocation.row_details.sr_number_id)
         allocation = InvoiceBOEAllocation.objects.select_for_update().get(pk=allocation.pk)
         before = _invoice_allocation_snapshot(allocation)
 
@@ -468,6 +483,7 @@ def create_boe_allotment_allocation(row_details, allotment_item, qty, cif_fc, ci
         )
 
     with transaction.atomic():
+        _lock_licences_first(row_details.sr_number_id, allotment_item.item_id)
         row_details = type(row_details).objects.select_for_update().get(pk=row_details.pk)
         allotment_item = type(allotment_item).objects.select_for_update().get(pk=allotment_item.pk)
 
@@ -529,6 +545,7 @@ def edit_boe_allotment_allocation(allocation, qty, cif_fc, cif_inr, user, notes=
     _validate_non_negative(qty, cif_fc, cif_inr)
 
     with transaction.atomic():
+        _lock_licences_first(allocation.row_details.sr_number_id, allocation.allotment_item.item_id)
         allocation = BOEAllotmentAllocation.objects.select_for_update().get(pk=allocation.pk)
         if not allocation.is_current or allocation.status != BOEAllotmentAllocation.STATUS_ACTIVE:
             raise ValidationError(
@@ -590,6 +607,7 @@ def reverse_boe_allotment_allocation(allocation, user, reason):
     from apps.reconciliation.models import BOEAllotmentAllocation, ReconciliationLog
 
     with transaction.atomic():
+        _lock_licences_first(allocation.row_details.sr_number_id, allocation.allotment_item.item_id)
         allocation = BOEAllotmentAllocation.objects.select_for_update().get(pk=allocation.pk)
         before = _allotment_allocation_snapshot(allocation)
 
@@ -680,6 +698,7 @@ def mark_boe_as_external_invoice(row_details, invoice_number, qty, cif_fc, cif_i
     _validate_non_negative(qty, cif_fc, cif_inr)
 
     with transaction.atomic():
+        _lock_licences_first(row_details.sr_number_id)
         row_details = type(row_details).objects.select_for_update().get(pk=row_details.pk)
 
         _validate_fits(
@@ -723,6 +742,7 @@ def reverse_external_invoice_link(link, user, reason):
     from apps.reconciliation.models import ExternalInvoiceLink, ReconciliationLog
 
     with transaction.atomic():
+        _lock_licences_first(link.row_details.sr_number_id)
         link = ExternalInvoiceLink.objects.select_for_update().get(pk=link.pk)
         before = _external_invoice_link_snapshot(link)
 

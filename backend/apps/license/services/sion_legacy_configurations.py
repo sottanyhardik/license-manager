@@ -95,10 +95,8 @@ E126 = {
          "config": {"mode": "PHYSICAL_PRODUCT", "identity": "HSN_DESCRIPTION_UNIT_WITH_ITEM_NAME_FALLBACK", "representative": "LOWEST_SERIAL_NUMBER", "quantity": "SUM_AVAILABLE_QUANTITY", "output_order": ["NUTS", "PKO", "OLIVE"]}},
         {"stable_key": "E126:ACTION:004:ALLOCATE", "priority": 4, "action_type": "ALLOCATE",
          "config": {"mode": "SEQUENTIAL_CIF_WATERFALL", "consume_remaining": True, "partial_mode": "REDUCE_EFFECTIVE_RATE", "order": ["NUTS", "PKO", "OLIVE"]}},
-        {"stable_key": "E126:ACTION:005:REBALANCE", "priority": 5, "action_type": "REBALANCE",
-         "config": {"mode": "VALUE_GAIN_SHIFT", "source": "PKO", "target": "OLIVE", "eligible_source": "PKO_OLIVE_SPLIT", "record_order": "INPUT", "stop_at_balance": True}},
-        {"stable_key": "E126:ACTION:006:ROUND", "priority": 6, "action_type": "ROUND", "config": {"quantity": {"precision": 0, "rounding": "FLOOR"}, "planned_cif": {"precision": 2, "rounding": "ROUND_HALF_EVEN"}, "recompute_value_after_quantity_rounding": True}},
-        {"stable_key": "E126:ACTION:007:MAP", "priority": 7, "action_type": "MAP_OUTPUT", "config": {"omit_zero_value": True, "existing_split_policy": "PRESERVE_GROUP_WIDE_ONCE_GENERATED"}},
+        {"stable_key": "E126:ACTION:005:ROUND", "priority": 5, "action_type": "ROUND", "config": {"quantity": {"precision": 0, "rounding": "FLOOR"}, "planned_cif": {"precision": 2, "rounding": "ROUND_HALF_EVEN"}, "recompute_value_after_quantity_rounding": True}},
+        {"stable_key": "E126:ACTION:006:MAP", "priority": 6, "action_type": "MAP_OUTPUT", "config": {"omit_zero_value": True, "existing_split_policy": "PRESERVE_GROUP_WIDE_ONCE_GENERATED"}},
     ],
     "mappings": [
         {"stable_key": "E126:OUTPUT:001:NUTS", "priority": 1, "source_key": "NUTS", "output_name": "NUTS - E126", "rate": "3.00", "conversion_factor": "1", "unit": "KG"},
@@ -117,7 +115,7 @@ E132 = {
          "expression": group("AND", group("OR", leaf("HSN", "STARTS_WITH", "2106"), leaf("PRODUCT_DESCRIPTION", "WORD_CONTAINS", "2106")), leaf("PRODUCT_DESCRIPTION", "CONTAINS", "yeast")), "max_unit_price": "5.00", "unit": "KG", "output_key": "YEAST"},
         # Explicit cheese precedes RBD and split exactly as the legacy priority-3 subgroup.
         {"stable_key": "E132:RULE:003:EXPLICIT_CHEESE", "name": "Explicit Cheese", "priority": 3,
-         "expression": group("AND", leaf("PRODUCT_DESCRIPTION", "CONTAINS", "cheese"), leaf("PRODUCT_DESCRIPTION", "CONTAINS", "vegetable"), leaf("PRODUCT_DESCRIPTION", "CONTAINS", "oil")), "max_unit_price": "5.50", "unit": "KG", "output_key": "CHEESE"},
+         "expression": group("AND", leaf("PRODUCT_DESCRIPTION", "CONTAINS", "cheese"), leaf("PRODUCT_DESCRIPTION", "CONTAINS", "vegetable"), leaf("PRODUCT_DESCRIPTION", "CONTAINS", "oil")), "max_unit_price": "7.00", "unit": "KG", "output_key": "CHEESE"},
         {"stable_key": "E132:RULE:004:RBD", "name": "RBD", "priority": 4,
          "expression": group("OR", leaf("HSN", "STARTS_WITH", "1510"), leaf("PRODUCT_DESCRIPTION", "WORD_CONTAINS", "1510")), "max_unit_price": "1.20", "unit": "KG", "output_key": "RBD"},
         {"stable_key": "E132:RULE:005:VEG_OIL_SPLIT", "name": "PKO / Cheese split", "priority": 5,
@@ -125,7 +123,7 @@ E132 = {
         {"stable_key": "E132:RULE:006:PKO", "name": "PKO", "priority": 6,
          "expression": group("OR", leaf("HSN", "STARTS_WITH", "1513"), leaf("PRODUCT_DESCRIPTION", "WORD_CONTAINS", "1513")), "max_unit_price": "1.80", "unit": "KG", "output_key": "PKO"},
         {"stable_key": "E132:RULE:007:STRICT_CHEESE", "name": "Strict Cheese", "priority": 7,
-         "expression": group("AND", group("OR", leaf("HSN", "STARTS_WITH", "0401"), leaf("HSN", "STARTS_WITH", "0405"), leaf("HSN", "STARTS_WITH", "0406"), leaf("PRODUCT_DESCRIPTION", "WORD_CONTAINS", "0401"), leaf("PRODUCT_DESCRIPTION", "WORD_CONTAINS", "0405"), leaf("PRODUCT_DESCRIPTION", "WORD_CONTAINS", "0406")), leaf("PRODUCT_DESCRIPTION", "CONTAINS", "vegetable"), leaf("PRODUCT_DESCRIPTION", "CONTAINS", "oil")), "max_unit_price": "5.50", "unit": "KG", "output_key": "CHEESE"},
+         "expression": group("AND", group("OR", leaf("HSN", "STARTS_WITH", "0401"), leaf("HSN", "STARTS_WITH", "0405"), leaf("HSN", "STARTS_WITH", "0406"), leaf("PRODUCT_DESCRIPTION", "WORD_CONTAINS", "0401"), leaf("PRODUCT_DESCRIPTION", "WORD_CONTAINS", "0405"), leaf("PRODUCT_DESCRIPTION", "WORD_CONTAINS", "0406")), leaf("PRODUCT_DESCRIPTION", "CONTAINS", "vegetable"), leaf("PRODUCT_DESCRIPTION", "CONTAINS", "oil")), "max_unit_price": "7.00", "unit": "KG", "output_key": "CHEESE"},
         {"stable_key": "E132:RULE:008:ALUMINIUM", "name": "Aluminium Foil", "priority": 8,
          "expression": group("OR", leaf("HSN", "STARTS_WITH", "7607"), leaf("PRODUCT_DESCRIPTION", "WORD_CONTAINS", "7607"), leaf("PRODUCT_DESCRIPTION", "CONTAINS", "aluminium foil"), leaf("PRODUCT_DESCRIPTION", "CONTAINS", "aluminum foil")), "max_unit_price": "4.50", "unit": "KG", "output_key": "ALUMINIUM"},
     ],
@@ -143,7 +141,7 @@ E132 = {
         for index, (key, name, rate) in enumerate((
             ("NUTS", "NUT & NUTS - E132", "3.00"), ("YEAST", "Yeast - E132", "5.00"),
             ("PKO", "PKO - E132", "1.80"), ("RBD", "RBD - E132", "1.20"),
-            ("CHEESE", "CHEESE CREAM BUTTER AND FATS - E132", "5.50"),
+            ("CHEESE", "CHEESE CREAM BUTTER AND FATS - E132", "7.00"),
             ("ALUMINIUM", "Aluminium Foil - E132", "4.50")), 1)
     ],
 }
@@ -187,11 +185,11 @@ GOLDEN_CASES = {
             {"record_id": "nuts", "hs_code": "08021100", "description": "cashew nuts", "quantity": "10"},
             {"record_id": "olive", "hs_code": "1509", "description": "olive oil", "quantity": "10"}],
          "expected": {"rows": [{"output_key": "NUTS", "quantity": "10", "unit_price": "3.00", "value": "30.00"}, {"output_key": "OLIVE", "quantity": "10", "unit_price": "2", "value": "20"}], "remaining_cif": "0"}},
-        {"name": "split_rebalance_exact", "balance_cif": "400", "records": [{"record_id": "split", "hs_code": "15132900", "description": "olive 1509 blend", "quantity": "100"}], "expected": {"rows": [{"output_key": "PKO", "quantity": "31.25", "unit_price": "1.80", "value": "56.2500"}, {"output_key": "OLIVE", "quantity": "68.75", "unit_price": "5.00", "value": "343.7500"}], "remaining_cif": "0"}},
+        {"name": "split_fixed_50_50", "balance_cif": "400", "records": [{"record_id": "split", "hs_code": "15132900", "description": "olive 1509 blend", "quantity": "100"}], "expected": {"rows": [{"output_key": "PKO", "quantity": "50", "unit_price": "1.80", "value": "90.00"}, {"output_key": "OLIVE", "quantity": "50", "unit_price": "5.00", "value": "250.00"}], "remaining_cif": "60"}},
     ],
     "E132": [
         {"name": "ordered_classification", "balance_cif": "1000", "records": [{"record_id": "nuts", "hs_code": "08021100", "description": "Cheese Vegetable Oil Nut Blend", "quantity": "2"}, {"record_id": "rbd", "hs_code": "1510", "description": "oil", "quantity": "3"}], "expected": {"rows": [{"output_key": "NUTS", "quantity": "2", "unit_price": "3.00", "value": "6.00"}, {"output_key": "RBD", "quantity": "3", "unit_price": "1.20", "value": "3.60"}], "remaining_cif": "990.40"}},
-        {"name": "split_rebalance_exact", "balance_cif": "439", "records": [{"record_id": "split", "hs_code": "15132900", "description": "Vegetable Oil Dairy 0406", "quantity": "100"}], "expected": {"rows": [{"output_key": "PKO", "quantity": "30", "unit_price": "1.80", "value": "54.00"}, {"output_key": "CHEESE", "quantity": "70", "unit_price": "5.50", "value": "385.00"}], "remaining_cif": "0"}},
+        {"name": "split_rebalance_exact", "balance_cif": "544", "records": [{"record_id": "split", "hs_code": "15132900", "description": "Vegetable Oil Dairy 0406", "quantity": "100"}], "expected": {"rows": [{"output_key": "PKO", "quantity": "30", "unit_price": "1.80", "value": "54.00"}, {"output_key": "CHEESE", "quantity": "70", "unit_price": "7.00", "value": "490.00"}], "remaining_cif": "0"}},
     ],
     "A3627": [
         {"name": "weighted_price_waterfall_and_floor", "balance_cif": "1000", "records": [{"record_id": "rutile", "serial_number": 1, "hs_code": "32061010", "description": "Rutile Glass Formers with Borax", "quantity": "100", "available_quantity": "100", "cif_fc": "285"}, {"record_id": "titanium", "serial_number": 2, "description": "Titanium Dioxide other than grade", "quantity": "50", "available_quantity": "50"}, {"record_id": "soda", "serial_number": 3, "description": "Soda Ash", "quantity": "200", "available_quantity": "200"}, {"record_id": "pp", "serial_number": 4, "hs_code": "39023000", "description": "Polypropylene Granules", "quantity": "1000", "available_quantity": "1000"}], "expected": {"rows": [{"output_key": "RUTILE", "quantity": "100", "unit_price": "2.50", "value": "250.00"}, {"output_key": "TITANIUM", "quantity": "50", "unit_price": "2.00", "value": "100.00"}, {"output_key": "SODA_ASH", "quantity": "200", "unit_price": "0.70", "value": "140.00"}, {"output_key": "PP", "quantity": "425", "unit_price": "1.20", "value": "510.00"}], "remaining_cif": "0.00"}},

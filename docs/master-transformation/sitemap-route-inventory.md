@@ -19,29 +19,41 @@ Update: commit c734b942 (after this inventory was first drafted from a partial r
 
 Note: `routes/config.js` `routes[]` is a second, older nav list (7 entries, all `protected:false`) — confirm whether it is still consumed before relying on it.
 
-## 2. Frontend routes (all registered in AppRoutes.tsx)
-| Route | Component | Guard |
-|---|---|---|
-| `/login`, `/forgot-password`, `/401`, `/403`, `*` | Login, PasswordReset, Unauthorized, Forbidden, NotFound | public |
-| `/`, `/dashboard` | Dashboard | auth |
-| `/licenses`, `/licenses/create`, `/licenses/:id/edit` | MasterList / MasterForm (licenses entity) | LICENSE_ROLES |
-| `/licenses/:id/overview` | LicenseOverviewPage (tabs: overview, boes-allotments, planning, items, invoice-ledger, **ledger** (new, LEDGER_ROLES)) | LICENSE_OVERVIEW_ROLES |
-| `/licenses/:id/balance` | redirect → overview | – |
-| `/planning` | LicensePlanningWorkspace | LICENSE_MANAGER |
-| `/allotments/*`, `/allotments/:id/allocate` | AllotmentsRoute, AllotmentAction | ALLOTMENT_ROLES |
-| `/bill-of-entries`, `/create`, `/:id/edit`, `/:id/generate-transfer-letter` | MasterList, MasterForm, BOETransferLetter | BOE_ROLES / BOE_DOCUMENT_ROLES |
-| `/trades`, `/create`, `/:id/edit` | MasterList, TradeForm | TRADE_ROLES |
-| `/incentive-licenses`, `/create`, `/:id/edit` | MasterList, MasterForm | INCENTIVE_LICENSE_ROLES |
-| `/reconciliation`, `/reconciliation-issues` | ReconciliationWorkspace (WorkspaceShell; tabs "Work queues" = ReconciliationPanel, "Issues (read-only)" = ReconciliationIssues; audit log inside the panel). Both URLs are real routes that preselect the tab (commit c734b942) | RECON_WRITE / RECON_READ |
-| `/ledger-upload` | LedgerUpload | LEDGER_UPLOAD_ROLES |
-| `/license-ledger/*` | LicenseLedgerWorkspace (list + drawer; `/:id[/:company]` now redirects to overview Ledger tab for users with LEDGER_ROLES + LICENSE_OVERVIEW_ROLES) | LEDGER_ROLES |
-| `/license-ledger/download-requests[/:requestId]`, `/package-readiness/:jobId` | LicenseDownloadRequests(+Detail), LicenseLedgerPackageReadiness | LEDGER_ROLES / LEDGER_MANAGE_ROLES |
-| `/reports` | ReportsHub | REPORT_ROLES |
-| `/reports/parle/sion-e1,e5,e126,e132`, `/reports/expiring-licenses`, `/active-licenses`, `/download-license`, `/item-pivot`, `/item-report`, `/planned-report`, `/license-purchase-profit` | SionE1…LicensePurchaseProfitReport | REPORT_ROLES |
-| `/masters/:entity[/create, /:id/edit]` | MasterList / MasterForm | per-entity (see AppRoutes) |
-| `/admin/users/*`, `/admin/activity-log` | UserList, ActivityLog | USER_ADMIN_ROLES |
-| `/settings` | redirect → `/admin/users` | – |
-| `/profile`, `/pdf-viewer` | Profile, PDFViewer | auth |
+## 2. Frontend routes — re-audited 2027-01-01 against `AppRoutes.tsx` at HEAD (after c734b942)
+Workspace kinds: **Shell** = `WorkspaceShell` (header + tabs; only Reconciliation, Users, Activity log use it today).
+**Drawer** = list + create/edit/view in a `RecordDrawer`/`Sheet`, URL-driven via `useWorkspaceRoute` (no tabs).
+**Page** = standalone screen.
+
+| Route | Component | Kind | Guard |
+|---|---|---|---|
+| `/login`, `/forgot-password`, `/401`, `/403`, `*` | Login, PasswordReset, Unauthorized, Forbidden, NotFound | Page | public |
+| `/`, `/dashboard` | Dashboard | Page | auth |
+| `/licenses`, `/licenses/create`, `/licenses/:id/edit` | MasterList / MasterForm | Page (**not yet a workspace**) | LICENSE_ROLES / LICENSE_MANAGER |
+| `/licenses/:id/overview` | LicenseOverviewPage, tabs overview · boes-allotments · planning · items · invoice-ledger · ledger (LEDGER_ROLES) | Page with tabs | LICENSE_OVERVIEW_ROLES |
+| `/licenses/:id/balance` | redirect → overview | – | – |
+| `/planning` | LicensePlanningWorkspace, tabs rules · simulation · versions · audit | Page with tabs | LICENSE_MANAGER |
+| `/reports/item-pivot/rules` | PivotRulesPage (new since first inventory) | Page | LICENSE_MANAGER |
+| `/allotments/*`, `/allotments/:id/allocate` | AllotmentsWorkspace; AllotmentAction | Drawer; Page | ALLOTMENT_ROLES; ALLOTMENT_MANAGER |
+| `/bill-of-entries/*` | BoeWorkspace (create/edit drawer) | Drawer | BOE_ROLES |
+| `/bill-of-entries/:id/generate-transfer-letter` | BOETransferLetter | Page | BOE_DOCUMENT_ROLES |
+| `/trades/*` | TradesWorkspace (writers only for create/edit; view drawer) | Drawer | TRADE_ROLES |
+| `/incentive-licenses/*` | IncentiveWorkspace | Drawer | INCENTIVE_LICENSE_ROLES (writes inside) |
+| `/reconciliation`, `/reconciliation-issues` | ReconciliationWorkspace: tabs Work queues · Issues (read-only); audit log inside the queues panel | **Shell** | RECON_WRITE / RECON_READ |
+| `/ledger-upload` | LedgerUpload | Page | LEDGER_UPLOAD_ROLES |
+| `/license-ledger/*` | LicenseLedgerWorkspace (list + drawer; `/:id[/:company]` redirects to overview Ledger tab when the user holds LEDGER_ROLES + LICENSE_OVERVIEW_ROLES) | Drawer (+redirect) | LEDGER_ROLES |
+| `/license-ledger/download-requests[/:requestId]`, `/package-readiness/:jobId` | LicenseDownloadRequests(+Detail), LicenseLedgerPackageReadiness | Page | LEDGER_ROLES / LEDGER_MANAGE_ROLES |
+| `/reports` | ReportsHub | Page | REPORT_ROLES |
+| `/reports/parle/sion-e1,e5,e126,e132`, `/reports/expiring-licenses`, `/active-licenses`, `/download-license`, `/item-pivot`, `/item-report`, `/planned-report`, `/license-purchase-profit` | SionE1…LicensePurchaseProfitReport | Page each | REPORT_ROLES |
+| `/masters/:entity/*` | MasterWorkspace (list + drawer) | Drawer | MASTER_READ_ROLES (`routes/masterRoles.ts`; was "any user") |
+| `/admin/users/*`, `/admin/activity-log` | UserList (+drawer), ActivityLog, tabs via `adminTabs.ts` (Users · Activity log) | **Shell** | USER_ADMIN_ROLES |
+| `/settings` | redirect → `/admin/users` | – | – |
+| `/profile`, `/pdf-viewer` | Profile, PDFViewer | Page | auth |
+
+### What changed vs the first inventory
+- `/bill-of-entries`, `/trades`, `/incentive-licenses`, `/allotments`, `/masters/:entity` are now splat routes to Drawer workspaces; create/edit are drawer states, so the separate `/…/create` and `/…/:id/edit` routes for those no longer exist (URLs still resolve inside the splat). **Licenses are the exception**: still separate create/edit pages.
+- Masters list is now gated (MASTER_READ_ROLES); BOE write actions gated on BOE_MANAGER (a6124654).
+- Tabbed Shell is adopted by 3 screens only; the others have no tabs, so the target "workspace tabs" (Import, Reporting, Master Data Centre) are still not realised.
+- Design doc for all of this: `workspace-architecture.md` (written by another session, design-only at the time).
 
 ## 3. Target sitemap → reality
 Status key: **Existing** · **Partial** (exists inside another screen) · **Missing** (no route and no API found) · **Out of scope** (owner decision).
@@ -58,7 +70,7 @@ Status key: **Existing** · **Partial** (exists inside another screen) · **Miss
 | | Expiry & Renewal | `/reports/expiring-licenses` | Partial | link from workspace |
 | | Documents | overview header doc actions | Partial | Documents tab |
 | | Audit | none per licence | Missing | `/masters/activity-logs/` exists globally |
-| 03 Imports | BOE register/details | `/bill-of-entries[/…]` | Existing | – |
+| 03 Imports | BOE register/details | `/bill-of-entries/*` BoeWorkspace (drawer) | Existing | tabs (Overview / Documents) not built |
 | | Import transactions / item-wise | none distinct | Missing/Partial | overview Items tab per licence |
 | | CIF reconciliation | ReconciliationPanel ComparisonTab (`cif-comparison/`) | Partial | move under Reconciliation |
 | 04 Exports | Shipping bills, FOB, export docs | no route, no API (only a `shipping_bill_fileuploaddetails` field name) | **Out of scope** (owner: no shipping-bill scope) | drop module |

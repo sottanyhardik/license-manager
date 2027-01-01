@@ -912,6 +912,14 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
     // Same filters/page on the way in: create/edit links and row actions keep the current query string.
     const wsNavigate = (path: string) => navigate(workspace && /\/(create|edit)$/.test(path) ? `${path}${location.search}` : path);
     const detailsOpen = Boolean(workspace?.onOpenRecord && workspace.mode === 'view');
+    const detailsRowInList = detailsOpen ? data.find((r) => String(r.id) === String(workspace!.recordId)) : undefined;
+    // Deep link to a record outside the loaded page: fetch it directly instead of showing an empty drawer.
+    const detailsFetchQ = useQuery({
+        queryKey: ['entity-record', entityName, workspace?.recordId],
+        queryFn: async () => (await api.get(`${['licenses', 'allotments', 'trades', 'bill-of-entries', 'incentive-licenses'].includes(entityName) ? '' : 'masters/'}${entityName}/${workspace!.recordId}/`)).data,
+        enabled: detailsOpen && !loading && !detailsRowInList,
+        retry: false,
+    });
     const drawerEligible = !['licenses', 'allotments', 'trades', 'bill-of-entries', 'incentive-licenses'].includes(entityName)
         && Object.keys(metadata.nested_field_defs || {}).length === 0;
     const entityTitle = entityName
@@ -1736,9 +1744,9 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
             {detailsOpen && (
                 <RecordDetailsDrawer
                     open
-                    loading={loading}
+                    loading={loading || detailsFetchQ.isFetching}
                     title={`${singularTitle(entityTitle)} details`}
-                    row={data.find((r) => String(r.id) === String(workspace!.recordId))}
+                    row={detailsRowInList ?? detailsFetchQ.data}
                     fields={Array.isArray(metadata.list_display) && metadata.list_display.length ? metadata.list_display.filter((k: unknown) => typeof k === 'string') : undefined}
                     onClose={() => workspace!.close?.()}
                     onEdit={canWrite ? () => workspace!.openEdit(workspace!.recordId!) : undefined}

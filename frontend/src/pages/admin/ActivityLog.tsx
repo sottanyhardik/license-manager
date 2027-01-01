@@ -69,6 +69,7 @@ const ACTION_META: Record<string, { chipClass: string; Icon: typeof ScrollText }
 
 const ACTIONS = Object.keys(ACTION_META);
 const ALL = "__all__";
+const PAGE_ROWS = 50; // rows in the DOM at once (PERF-004); "Show more" reveals the next page
 
 // ─── Utilities ────────────────────────────────────────────────────────────────
 
@@ -87,6 +88,7 @@ export default function ActivityLog() {
     const navigate = useNavigate();
     const [logs, setLogs] = useState<ActivityLogEntry[]>([]);
     const [loading, setLoading] = useState(false);
+    const [visibleRows, setVisibleRows] = useState(PAGE_ROWS);
     const initialFilters: FilterState = {
         username: "", action: "", module: "", date_from: "", date_to: "", search: "", limit: "200",
     };
@@ -108,6 +110,7 @@ export default function ActivityLog() {
                 signal: abortRef.current.signal,
             });
             setLogs(Array.isArray(data) ? data : data.results ?? []);
+            setVisibleRows(PAGE_ROWS);
         } catch (err: unknown) {
             const e = err as { name?: string };
             if (e.name !== "CanceledError" && e.name !== "AbortError") {
@@ -284,7 +287,7 @@ export default function ActivityLog() {
                                     </TableRow>
                                 </TableHeader>
                                 <TableBody>
-                                    {logs.map(log => {
+                                    {logs.slice(0, visibleRows).map(log => {
                                         const m = ACTION_META[log.action] ?? { chipClass: "bg-muted text-muted-foreground", Icon: ScrollText };
                                         const Icon = m.Icon;
                                         const isError = log.status_code != null && log.status_code >= 400;
@@ -368,9 +371,13 @@ export default function ActivityLog() {
                 </CardContent>
 
                 {!loading && logs.length > 0 && (
-                    <div className="flex justify-between border-t border-border/60 px-4 py-2 text-xs text-muted-foreground">
-                        <span>Showing {logs.length} records</span>
-                        <span>Most recent first</span>
+                    <div className="flex items-center justify-between border-t border-border/60 px-4 py-2 text-xs text-muted-foreground">
+                        <span>Showing {Math.min(visibleRows, logs.length)} of {logs.length} records · most recent first</span>
+                        {visibleRows < logs.length && (
+                            <Button type="button" variant="outline" size="sm" onClick={() => setVisibleRows(v => v + PAGE_ROWS)}>
+                                Show more
+                            </Button>
+                        )}
                     </div>
                 )}
             </Card>

@@ -1,3 +1,4 @@
+import { selectAriaLabel } from "./selectA11y";
 import {useCallback, useMemo, useState, useEffect} from "react";
 import { selectTheme, skin } from "@/components/reactSelectSkin";
 import AsyncSelect from "react-select/async";
@@ -389,7 +390,7 @@ export default function AsyncSelectField({
                 menuPortalTarget={typeof document !== 'undefined' ? document.body : undefined}
                 onMenuOpen={onMenuOpen}
                 onMenuClose={onMenuClose}
-                aria-label={ariaLabel}
+                aria-label={selectAriaLabel(ariaLabel, placeholder)}
                 inputId={inputId}
                 name={name}
                 theme={selectTheme} styles={skin({

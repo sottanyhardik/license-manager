@@ -252,6 +252,7 @@ export default function TransferLetterForm({
                                 )}
                                 <div className="min-w-[200px] flex-[2]">
                                     <CreatableSelect
+                                        aria-label={`Party ${idx + 1} company`}
                                         value={party.company}
                                         onChange={(val, action) => handlePartyCompanyChange(party.id, val, action)}
                                         onInputChange={(v) => { if (v.length >= 2) loadCompanyOptions(v).then(setCompanyOptions); }}
@@ -272,6 +273,7 @@ export default function TransferLetterForm({
                                     placeholder="Address line 2" disabled={disabled} />
                                 <div className="min-w-[180px] flex-[1.5]">
                                     <AsyncSelect
+                                        aria-label={`Party ${idx + 1} letter template`}
                                         value={party.template}
                                         onChange={(val) => updateParty(party.id, { template: val })}
                                         loadOptions={loadTransferLetterOptions}

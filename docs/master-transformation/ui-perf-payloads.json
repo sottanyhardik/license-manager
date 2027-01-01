@@ -1,0 +1,38 @@
+[
+ {
+  "url": "/api/reports/item-report/?min_balance=200",
+  "status": 200,
+  "mb": 53.7,
+  "downloadMs": 3612,
+  "parseMs": 126,
+  "heapGrowthMB": 0,
+  "topLevel": 3
+ },
+ {
+  "url": "/api/reports/item-pivot/?format=json&days=30&min_balance=200&license_status=active",
+  "status": 200,
+  "mb": 13.7,
+  "downloadMs": 16448,
+  "parseMs": 27,
+  "heapGrowthMB": 0,
+  "topLevel": 8
+ },
+ {
+  "url": "/api/reports/active-licenses/",
+  "status": 200,
+  "mb": 3.4,
+  "downloadMs": 9821,
+  "parseMs": 8,
+  "heapGrowthMB": 0,
+  "topLevel": 3
+ },
+ {
+  "url": "/api/reports/planned-report/",
+  "status": 502,
+  "mb": 0,
+  "downloadMs": 2,
+  "parseMs": 0,
+  "heapGrowthMB": 0,
+  "topLevel": 1
+ }
+]

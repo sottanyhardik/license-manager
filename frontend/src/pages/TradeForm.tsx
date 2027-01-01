@@ -853,7 +853,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
     };
 
     return (
-        <main className="trade-form-page min-h-screen bg-background" >
+        <div className="trade-form-page min-h-screen bg-background">
             {confirmDialog}
             {!onClose && <PageHeader
                 pretitle="Trades"
@@ -1195,6 +1195,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                         <div key={index} className="flex items-center gap-2">
                                             <div className="flex-1">
                                                 <HybridSelect
+                                                    ariaLabel={`BOE ${index + 1}`}
                                                     fieldMeta={{
                                                         endpoint,
                                                         label_field: "bill_of_entry_number"
@@ -1209,6 +1210,8 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                                 type="button"
                                                 className="flex items-center gap-1.5 rounded bg-destructive px-2.5 py-1.5 text-xs font-medium text-destructive-foreground cursor-pointer hover:bg-destructive/90"
                                                 onClick={() => handleRemoveBoe(index)}
+                                                aria-label={`Remove BOE ${index + 1}`}
+                                                title="Remove BOE"
                                             >
                                                 <Trash2 className="size-4" aria-hidden="true" />
                                             </button>
@@ -1289,7 +1292,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                     <Plus className="size-4" aria-hidden="true" />Add Row
                                 </button>
                             </div>
-                            <div className="p-0 overflow-x-auto">
+                            <div className="p-0 overflow-x-auto focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40" tabIndex={0} role="region" aria-label="Trade lines (scrollable)">
                     <Table label="Trade line items" className="min-w-[1000px]" containerClassName="overflow-visible rounded-none border-0" focusable={false}>
                         <TableHeader className="bg-muted/40 border-b-2 border-border">
                             <TableRow>
@@ -1326,6 +1329,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                     </TableCell>
                                     <TableCell>
                                         <HybridSelect
+                                            ariaLabel={`Line ${index + 1} licence item`}
                                             fieldMeta={{
                                                 endpoint: "/license-items/",
                                                 label_field: "label"
@@ -1348,6 +1352,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                         <input
                                             type="text"
                                             className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring "
+                                            aria-label={`Line ${index + 1} HSN code`}
                                             value="49070000"
                                             readOnly
                                         />
@@ -1356,6 +1361,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                         <input
                                             type="number"
                                             className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
+                                            aria-label={`Line ${index + 1} CIF FC`}
                                             value={line.cif_fc || ""}
                                             onChange={(e) => handleLineChange(index, 'cif_fc', parseFloat(e.target.value) || 0)}
                                             step="0.01"
@@ -1367,6 +1373,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                                 <input
                                                     type="number"
                                                     className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
+                                                    aria-label={`Line ${index + 1} exchange rate`}
                                                     value={line.exc_rate || ""}
                                                     onChange={(e) => handleLineChange(index, 'exc_rate', parseFloat(e.target.value) || 0)}
                                                     step="0.01"
@@ -1376,6 +1383,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                                 <input
                                                     type="number"
                                                     className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
+                                                    aria-label={`Line ${index + 1} CIF INR`}
                                                     value={line.cif_inr || ""}
                                                     onChange={(e) => handleLineChange(index, 'cif_inr', parseFloat(e.target.value) || 0)}
                                                     step="0.01"
@@ -1388,6 +1396,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                             <input
                                                 type="number"
                                                 className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
+                                                aria-label={`Line ${index + 1} FOB INR`}
                                                 value={line.fob_inr || ""}
                                                 onChange={(e) => handleLineChange(index, 'fob_inr', parseFloat(e.target.value) || 0)}
                                                 step="0.01"
@@ -1400,6 +1409,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                                 <input
                                                     type="number"
                                                     className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
+                                                    aria-label={`Line ${index + 1} quantity kg`}
                                                     value={line.qty_kg || ""}
                                                     onChange={(e) => handleLineChange(index, 'qty_kg', parseFloat(e.target.value) || 0)}
                                                     step="0.0001"
@@ -1409,6 +1419,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                                 <input
                                                     type="number"
                                                     className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
+                                                    aria-label={`Line ${index + 1} rate INR per kg`}
                                                     value={line.rate_inr_per_kg || ""}
                                                     onChange={(e) => handleLineChange(index, 'rate_inr_per_kg', parseFloat(e.target.value) || 0)}
                                                     step="0.001"
@@ -1421,6 +1432,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                             <input
                                                 type="number"
                                                 className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
+                                                aria-label={`Line ${index + 1} percentage`}
                                                 value={line.pct || ""}
                                                 onChange={(e) => handleLineChange(index, 'pct', parseFloat(e.target.value) || 0)}
                                                 step="0.001"
@@ -1433,6 +1445,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                             type="number"
                                             step="0.01"
                                             className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-right text-sm font-bold outline-none focus-visible:border-ring "
+                                            aria-label={`Line ${index + 1} amount INR (computed)`}
                                             value={line.amount_inr || ""}
                                             readOnly
                                             title="Computed from the mode formula"
@@ -1441,7 +1454,8 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                     </TableCell>
                                     <TableCell className="text-center px-2">
                                         <button type="button" className="inline-flex items-center justify-center rounded border border-destructive/30 bg-destructive/10 px-2 py-0.5 text-xs font-medium text-destructive cursor-pointer hover:bg-destructive/20"
-                                            onClick={() => handleRemoveLine(index)}>
+                                            onClick={() => handleRemoveLine(index)}
+                                            aria-label={`Remove trade line ${index + 1}`} title="Remove trade line">
                                             <Trash2 className="size-4" aria-hidden="true" />
                                         </button>
                                     </TableCell>
@@ -1486,7 +1500,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                     <Plus className="size-4" aria-hidden="true" />Add Row
                                 </button>
                             </div>
-                            <div className="p-0 overflow-x-auto">
+                            <div className="p-0 overflow-x-auto focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40" tabIndex={0} role="region" aria-label="Incentive lines (scrollable)">
                         <div>
                             <Table label="Trade line items">
                                 <TableHeader className="bg-muted/40 border-b-2 border-border">
@@ -1505,6 +1519,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                             <TableCell className="text-center">{index + 1}</TableCell>
                                             <TableCell>
                                                 <HybridSelect
+                                                    ariaLabel={`Incentive line ${index + 1} licence`}
                                                     fieldMeta={{
                                                         endpoint: "/incentive-licenses/",
                                                         label_field: "license_number"
@@ -1522,6 +1537,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                                 <input
                                                     type="number"
                                                     className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
+                                                    aria-label={`Incentive line ${index + 1} licence value`}
                                                     value={line.license_value || ""}
                                                     onChange={(e) => handleIncentiveLineChange(index, 'license_value', parseFloat(e.target.value) || 0)}
                                                     step="0.01"
@@ -1532,6 +1548,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                                 <input
                                                     type="number"
                                                     className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-sm outline-none transition-[color,box-shadow] placeholder:text-muted-foreground focus-visible:border-ring  text-right"
+                                                    aria-label={`Incentive line ${index + 1} rate percent`}
                                                     value={line.rate_pct || ""}
                                                     onChange={(e) => handleIncentiveLineChange(index, 'rate_pct', parseFloat(e.target.value) || 0)}
                                                     step="0.001"
@@ -1543,6 +1560,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                                     type="number"
                                                     step="0.01"
                                                     className="flex h-8 w-full rounded-md border border-input bg-card px-2 py-1 text-right text-sm font-bold outline-none focus-visible:border-ring "
+                                                    aria-label={`Incentive line ${index + 1} amount INR (computed)`}
                                                     value={line.amount_inr || ""}
                                                     readOnly
                                                     title="Computed from the mode formula"
@@ -1554,6 +1572,8 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                                                     type="button"
                                                     className="flex items-center gap-1.5 rounded bg-destructive px-2.5 py-1.5 text-xs font-medium text-destructive-foreground cursor-pointer hover:bg-destructive/90"
                                                     onClick={() => handleRemoveIncentiveLine(index)}
+                                                    aria-label={`Remove incentive line ${index + 1}`}
+                                                    title="Remove incentive line"
                                                 >
                                                     <Trash2 className="size-4" aria-hidden="true" />
                                                 </button>
@@ -1648,6 +1668,6 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                     entityId={id}
                 />
             )}
-        </main>
+        </div>
     );
 }

@@ -99,7 +99,7 @@ export default function AllotmentSummaryCard({ allotment }: { allotment: Record<
                     </span>
                     <span className={cn("mt-1 text-xs font-semibold", balanceQty <= 0 ? "text-success" : "text-primary")}>
                         ${balanceValue.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
-                        <span className="ml-1 font-normal opacity-50">+$20 buf</span>
+                        <span className="ml-1 font-normal text-muted-foreground">+$20 buf</span>
                     </span>
                 </div>
             </div>

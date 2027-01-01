@@ -124,6 +124,15 @@ export interface MasterListWorkspace {
     onOpenRecord?: (id: string | number) => void;
 }
 
+// Measured height of the AdvancedFilter block (search + panel) per breakpoint, used as the placeholder while it loads.
+const FILTER_SPACE: Record<string, string> = {
+    licenses: "min-h-[1390px] sm:min-h-[664px] xl:min-h-[518px]",
+    allotments: "min-h-[1062px] sm:min-h-[491px] xl:min-h-[372px]",
+    "bill-of-entries": "min-h-[748px] sm:min-h-[413px] xl:min-h-[276px]",
+    trades: "min-h-[752px] sm:min-h-[431px] xl:min-h-[276px]",
+    "incentive-licenses": "min-h-[671px] sm:min-h-[353px] xl:min-h-[276px]",
+};
+
 export default function MasterList({ workspace }: { workspace?: MasterListWorkspace } = {}) {
     const {entity} = useParams();
     const location = useLocation();
@@ -589,13 +598,13 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
     // Helper to invalidate the current entity's list — used after mutations
     const invalidateList = useCallback(() => {
         qc.invalidateQueries({ queryKey: ['entity-list', entityName] });
+        qc.invalidateQueries({ queryKey: ['entity-record', entityName] }); // deep-linked drawer record
     }, [qc, entityName]);
 
     // Fetch DGFT ownership for a single license — extracted from inline card
     const handleFetchOwnership = useCallback(async (item: { id: number; license_number?: string }) => {
         setFetchingOwnershipIds(prev => { const n = new Set(prev); n.add(item.id); return n; });
         try {
-        qc.invalidateQueries({ queryKey: ['entity-record', entityName] }); // deep-linked drawer record
             const r = await api.post(`license-actions/${item.id}/fetch-ownership/`);
             const owner = r.data?.current_owner?.name || '—';
             toast.success(`Ownership updated: ${owner} (${r.data?.transfers_count ?? 0} transfers)`);
@@ -894,6 +903,8 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
     const urlDrawer = allotmentCreate ? {} : allotmentEditId ? { id: allotmentEditId } : null;
     const mastersWs = Boolean(workspace && entity);
     const wsDrawer = workspace?.mode === 'create' ? {} : workspace?.mode === 'edit' ? { id: workspace.recordId } : null;
+    const filterSpaceClass = FILTER_SPACE[entityName];
+    const holdFilterSpace = !!filterSpaceClass && (!filtersReady || (loading && !metadata.filter_config));
     const drawer: { id?: string | number } | null = mastersWs ? (canWrite && !loading ? wsDrawer : null)
         : entityName === 'allotments' ? (canWrite ? urlDrawer : null) : drawerRecord;
     const closeDrawer = () => {
@@ -1052,7 +1063,10 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
             )}
 
             {/* Filters */}
-            <AdvancedFilter
+            {/* The panel needs the first list response (filter_config) and the licence default filters (Purchase Status chips
+                make a row ~150px taller; compact chips now cap that). Heights are measured at 390/800/1440px.. Mount it only when both are in and hold its space until then, so the table does not jump (CLS, PERF-004). */}
+            {holdFilterSpace && <div aria-hidden="true" className={`mb-4 ${filterSpaceClass}`} />}
+            {!holdFilterSpace && <AdvancedFilter
                 key={entityName} // Force remount when entity changes to clear search and filters
                 filterConfig={metadata.filter_config || {}}
                 searchFields={metadata.search_fields || []}
@@ -1061,7 +1075,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                 defaultFilters={entityName === 'allotments' ? getDefaultFilters(entityName) : (metadata.default_filters || {})}
                 resetToDefaults={entityName === 'allotments'}
                 isUpdating={isRefreshing}
-            />
+            />}
 
             {/* Active Filters Display */}
             <MasterListActiveFiltersDisplay
@@ -1696,6 +1710,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                             navigate={navigate}
                             onDelete={handleDelete}
                             canWrite={canWrite}
+                            onView={workspace?.onOpenRecord}
                             onEdit={drawerEligible ? (item) => (mastersWs ? workspace!.openEdit(item.id) : setDrawerRecord({ id: item.id })) : undefined}
                         />
                     ))}
@@ -1707,7 +1722,6 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                             totalPages={totalPages}
                             pageSize={pageSize}
                             hasNext={hasNext}
-                            onView={workspace?.onOpenRecord}
                             hasPrevious={hasPrevious}
                             onPageChange={handlePageChange}
                             onPageSizeChange={handlePageSizeChange}
@@ -1747,6 +1761,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                 <RecordDetailsDrawer
                     open
                     loading={loading || detailsFetchQ.isFetching}
+                    error={detailsFetchQ.isError}
                     title={`${singularTitle(entityTitle)} details`}
                     row={detailsRowInList ?? detailsFetchQ.data}
                     fields={Array.isArray(metadata.list_display) && metadata.list_display.length ? metadata.list_display.filter((k: unknown) => typeof k === 'string') : undefined}
@@ -1759,7 +1774,6 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                 <TradeViewDrawer
                     tradeId={viewTradeId}
                     canWrite={canWrite}
-                    error={detailsFetchQ.isError}
                     onClose={() => setViewTradeId(null)}
                     onEdit={(id) => {
                         saveFilterState(entityName, { filters: filterParams, pagination: { currentPage, pageSize }, search: '' });

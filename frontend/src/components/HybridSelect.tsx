@@ -1,3 +1,4 @@
+import { selectAriaLabel } from "./selectA11y";
 import Select from "react-select";
 import { selectTheme, skin } from "@/components/reactSelectSkin";
 import AsyncSelectField from "./AsyncSelectField";
@@ -119,7 +120,7 @@ export default function HybridSelect({
                 placeholder={placeholder}
                 className={className}
                 classNamePrefix="react-select"
-                aria-label={ariaLabel}
+                aria-label={selectAriaLabel(ariaLabel, placeholder)}
                 inputId={inputId}
                 theme={selectTheme} styles={skin({
                     control: (base) => ({

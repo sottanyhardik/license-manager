@@ -156,3 +156,42 @@ def test_export_filename_follows_standard_convention(report_viewer_client, al_ma
     disposition = response["Content-Disposition"]
     assert disposition.startswith('attachment; filename="active-licenses_')
     assert disposition.endswith('.xlsx"')
+
+
+@pytest.mark.django_db
+def test_query_count_does_not_grow_with_licence_count_and_values_match_live_balance(report_viewer_client, al_masters):
+    """PERF-002: the report used ~40 queries per licence. Count must stay flat as licences grow."""
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+    from apps.license.services.balance_calculator import LicenseBalanceCalculator
+
+    def build(n):
+        made = []
+        for i in range(n):
+            lic = _make_license(f"ACT-PERF-{n}-{i}", al_masters["exporter"], al_masters["ge_status"])
+            _make_export_item(lic, al_masters["e1_norm"], Decimal("50000.00") + i)
+            _make_import_item(lic, al_masters["hs_code"], [al_masters["item_a"]], serial=1)
+            _make_import_item(lic, al_masters["hs_code"], [al_masters["item_a"]], serial=2)
+            made.append(lic)
+        return made
+
+    def count():
+        with CaptureQueriesContext(connection) as ctx:
+            resp = report_viewer_client.get(REPORT_URL, {"days": 30})
+        assert resp.status_code == 200
+        return len(ctx), resp.json()
+
+    build(2)
+    small, _ = count()
+    made = build(8)
+    large, data = count()
+    assert large <= small + 2, (small, large)
+
+    by_number = {row["license_number"]: row for row in data["licenses"]}
+    for lic in made:
+        row = by_number[lic.license_number]
+        assert row["balance_cif"] == float(LicenseBalanceCalculator.calculate_financial_balance(lic))
+        assert row["sion_norms"] == ["E1"]
+        assert row["export_summary"]["total_cif_fc"] == float(lic.export_license.first().cif_fc)
+        assert len(row["items"]) == 1 and row["items"][0]["serial_numbers"] == "1, 2"
+        assert row["items"][0]["item_name"] == "Active Licenses Item A"

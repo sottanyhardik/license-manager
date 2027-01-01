@@ -139,6 +139,13 @@ class Command(BaseCommand):
         user.set_password(password)
         user.save()
 
+        # Role groups are normally created out-of-band (migrate_auth); the disposable DB has none, so role-based
+        # browser specs need them or the user API silently assigns no roles.
+        from django.contrib.auth.models import Group
+        from apps.accounts.views.user_management import ROLE_CODES
+        for role in ROLE_CODES:
+            Group.objects.get_or_create(name=role)
+
         company = _get_or_report_conflict(
             CompanyModel, {"iec": "2509000000"}, {"name": "E2E Browser Exporter"}, "company",
         )

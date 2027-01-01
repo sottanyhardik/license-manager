@@ -281,26 +281,29 @@ class BillOfEntryModel(AuditModel):
     def item_details_cached(self):
         return self.item_details.all()
 
+    def _item_details_total(self, field: str, zero: Decimal) -> Decimal:
+        """Sum one RowDetails column. List views prefetch `item_details`; `.aggregate()` ignores that prefetch and costs
+        one query per BOE per total (PERF-001), so sum the already loaded rows. Exact Decimal addition equals SQL SUM.
+        Without a prefetch keep the single aggregate query, whose freshness callers may rely on."""
+        if "item_details" in getattr(self, "_prefetched_objects_cache", {}):
+            total = sum((getattr(row, field) or zero for row in self.item_details_cached), zero)
+        else:
+            total = self.item_details_cached.aggregate(
+                total=Coalesce(Sum(field), Value(zero), output_field=DecimalField())
+            )["total"]
+        return _to_decimal(total, zero).quantize(zero)
+
     @cached_property
     def get_total_inr(self) -> Decimal:
-        total = self.item_details_cached.aggregate(
-            total=Coalesce(Sum("cif_inr"), Value(DEC_0), output_field=DecimalField())
-        )["total"]
-        return _to_decimal(total, DEC_0).quantize(DEC_0)
+        return self._item_details_total("cif_inr", DEC_0)
 
     @cached_property
     def get_total_fc(self) -> Decimal:
-        total = self.item_details_cached.aggregate(
-            total=Coalesce(Sum("cif_fc"), Value(DEC_0), output_field=DecimalField())
-        )["total"]
-        return _to_decimal(total, DEC_0).quantize(DEC_0)
+        return self._item_details_total("cif_fc", DEC_0)
 
     @cached_property
     def get_total_quantity(self) -> Decimal:
-        total = self.item_details_cached.aggregate(
-            total=Coalesce(Sum("qty"), Value(DEC_000), output_field=DecimalField())
-        )["total"]
-        return _to_decimal(total, DEC_000).quantize(DEC_000)
+        return self._item_details_total("qty", DEC_000)
 
     @cached_property
     def get_licenses(self) -> str:

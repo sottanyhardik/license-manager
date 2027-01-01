@@ -16,10 +16,10 @@ export default function AllotmentPageHeader({ id, allotment, onCopy, onShowTrans
     return (
         <div className="mb-2 flex shrink-0 flex-wrap items-center justify-between gap-2 rounded-xl border border-border/70 bg-card/80 px-3 py-2 shadow-sm backdrop-blur-sm">
             <div>
-                <h4 className="font-bold text-foreground flex items-center gap-1.5">
+                <h1 className="text-base font-bold text-foreground flex items-center gap-1.5">
                     <Network className="size-4" aria-hidden="true" />
                     Allocate License Items
-                </h4>
+                </h1>
                 {allotment && (
                     <small className="text-muted-foreground">
                         {allotment.item_name}

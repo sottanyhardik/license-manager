@@ -32,3 +32,65 @@ See database-audit.md D1. They are not wired in, so there is no request-path cos
 
 ## Not checked
 No bundle analysis run (`vite build` not executed). No profiler run. Excel/PDF export streaming not reviewed. Celery task fan-out not reviewed.
+
+## Measured run (2026-12-31)
+Supersedes the "not measured" caveat above. Three measurements; all GET-only.
+
+**1. Backend at real scale** (`scripts/qa/api_perf.py`, in-process, local DB: 2.3k licences, 170k BOE rows; raw `api-perf-results.json`). `q=0` on a row means the response came from the shared cache (so "cold" is not truly cold there; the cache is shared with the running dev app, so I did not clear it).
+
+| Endpoint | Time | SQL queries | Size | Verdict |
+|---|---|---|---|---|
+| `bill-of-entries/?page_size=25` | 1.3 s (cold and warm) | **1,120** (about 45 per row) | 43 KB | N+1 on the list |
+| `reports/active-licenses/` | **6.6 s** | **6,071** | 3.5 MB | N+1, unpaginated (audit P2) |
+| `reports/item-report/?min_balance=200` | 1.7 s (cached) | 0 | **55 MB** | unpaginated payload |
+| `reports/item-pivot/` all norms | 1.2 s cold, 47 ms warm | cached | **14 MB** (E1 only: 6.9 MB) | cache works; payload large |
+| `reconciliation/duplicate-boes/` | 2.9 s (cold and warm) | not captured | 9 KB | slow, uncached |
+| `licenses/?page_size=25` | 0.19 s | 135 (5.4 per row) | 42 KB | acceptable |
+| `allotments/?page_size=25` | 0.19 s | 55 | 71 KB | acceptable |
+| `dashboard/` | 0.41 s cold, 2 ms warm | 19 | 2 KB | good |
+| `licenses/active-dfia-report/` | 72 ms | cached | 15 KB | good (peer's DEF-002/004 work) |
+| masters, users, trades, incentive, ledger summary | 2-35 ms | 0-2 | <30 KB | good |
+`reports/license-purchase-profit/` returned 400 without parameters (expected, not timed).
+
+**2. Production build** (`vite build` to a temp dir): initial load 925 kB raw / **255 kB gzip** (index + app-shell + vendor-react + css); 137 JS files, 2.08 MB raw / 633 kB gzip in total; largest chunk app-shell 143 kB gzip; route splitting works (ItemPivotReport 20 kB gzip, MasterList 35 kB). No bundle problem.
+
+**3. Real-scale UI timings** (`frontend/perf/ui-perf.spec.ts`, production build via `vite preview`, Chromium 1440x900, unthrottled; raw `ui-perf-results.json`, `ui-perf-payloads.json`):
+
+| Route | Ready (network idle) | LCP | CLS | Notes |
+|---|---|---|---|---|
+| /dashboard | 1.0 s | 0.58 s | 0 | good |
+| /licenses | 1.5 s | 0.98 s | **0.206** | CLS over the 0.1 "good" limit |
+| /allotments | 1.5 s | 1.05 s | 0 | 102 KB list response |
+| /bill-of-entries | **4.5 s** | **4.08 s** | 0 | LCP over the 2.5 s limit; matches the 1,120-query list |
+| /trades, /license-ledger, /masters/hs-codes | 0.9-1.5 s | 0.5-0.7 s | <=0.075 | good |
+| /admin/activity-log | 1.0 s | 0.56 s | 0 | 200 rows, 3,649 DOM nodes (no pagination or virtualization) |
+| /reports/item-pivot (norm E1) | **5.1 s** | 0.6 s | 0 | 8.3 MB payload |
+| /reports/active-licenses, /reports/item-report | 0.9-1.4 s | <0.6 s | <=0.009 | shells only: data loads after a user action |
+Main-thread long tasks: 0 ms on every page; no failed API calls.
+Payload cost in the browser: item-report 53.7 MB downloaded in 3.6 s locally (parse 126 ms); full pivot 13.7 MB in 16.4 s; active-licenses 3.4 MB in 9.8 s. Parse time is negligible; the cost is server compute plus transfer, and would be far worse over a real network. One `planned-report` call returned a 502 from the preview proxy while the shared backend was likely reloading; not reproduced, not counted.
+
+Not measured: slow-network or CPU-throttled runs, memory over a long session, Excel/PDF export generation, Celery task throughput, concurrent users, and the item-report / active-licenses pages after the user triggers their data load (only the raw payloads were timed).
+
+## PERF-001 fixed: BOE list (2026-12-31)
+`GET /api/bill-of-entries/`: the list ran about 45 queries per BOE. Causes, each verified: three `.aggregate()` calls per BOE (they ignore the prefetch cache), an unprefetched `sr_number -> license -> purchase_status / hs_code` walk, lazy `planning_target_item` and `allotment.company`, and a ledger calculation per item row for `authoritative_available_cif`.
+Fix: totals are summed from the prefetched rows when `item_details` is prefetched (else the original aggregate is kept); the list prefetches what the serializer reads; `authoritative_available_cif` is computed from batched licence balances and effective CIF modes, using the helper's own `effective_mode` / `_effective_cif_license_balance` / `individual_item_balance` hooks. The informational legacy balance, which never affects the returned ceiling, is no longer evaluated per row. Individual-mode rows with their own CIF use the batched attributed balance; zero or NULL-CIF rows keep the exact per-row path.
+
+| Real data (local DB) | Before | After |
+|---|---|---|
+| 25 BOEs | 1,120 queries, 1.3 s | **24 queries, 65 ms** |
+| 100 BOEs | not measured | 24 queries, 111 ms |
+| Parity with the per-row reference | n/a | 60 real BOEs, 118 item rows, **0 mismatches** |
+Tests: `apps/bill_of_entry/tests/test_boe_list_query_budget.py` (5): parity against the per-row reference on a hard fixture (outstanding and BOE-linked allotments, a hidden BOE, a zero-CIF row, default and individual modes), query count constant as BOEs grow, an absolute budget for a full page, and list/detail agreement. Suites touched: bill_of_entry, allotment, trade, reconciliation pass except two allotment tests that are stale against the peer's replan commit (OBS-003).
+Not done: PERF-002 (active-licenses report, 6,071 queries), PERF-003 (unpaginated item-report/pivot payloads), PERF-004 (duplicate-boes 2.9 s, `/licenses` CLS 0.206, activity-log virtualization).
+
+## PERF-002 fixed (uncommitted)
+`/api/reports/active-licenses/`: 6,492 queries / 6.6 s -> 15 queries / 0.44 s on the local DB (152 licences, 1,429 item rows); JSON output byte-identical to the old code. Test: `test_active_licenses_report.py::test_query_count_does_not_grow...`. Still unpaginated (3.5 MB).
+
+## PERF-004 partly fixed (uncommitted)
+`reconciliation_queries.duplicate_boes`: per-BOE total aggregate replaced by a prefetch: 6,573 -> 3 queries, 3.0 s -> 0.96 s, output identical (2,905 pairs). No cache added: invalidation after BOE edit/merge would risk stale reconciliation results. Activity log: 50 rows in the DOM at a time (fetch still up to the 200 limit). Not done: `/licenses` CLS 0.206.
+
+## PERF-004 `/licenses` CLS fixed (uncommitted)
+Layout-shift sources (PerformanceObserver, production build, real data): the filter panel mounted after the first response and pushed the table down ~410px, then the Purchase Status multi-select resolved its default chips (labels fetched by id) and grew the panel another 147px. Fix: `MasterList` holds the panel's space until the list response and licence defaults are in; `DebouncedAsyncSelect` gained `maxVisibleChips` (used by the filter selects) so the control stays one row. CLS 0.206 -> 0.008 at 1440px; LCP 0.84 s. Not re-measured at 390px or on other list pages (allotments, BOE, trades use the same panel but no placeholder).
+
+## Filter-panel layout shift on allotments, BOE, trades (uncommitted)
+Measured CLS (production build, real data, 1440/800/390px): before, allotments 0.078 @1440 and 0.122 @390, BOE 0.219 @390 (intermittent, 1 run in 4), licenses 0.108 @390; trades 0. After: every page/width 0.000-0.013. Fix: `MasterList` FILTER_SPACE placeholder heights (measured per breakpoint) now cover licenses, allotments, BOE and trades. Incentive licenses added afterwards: 0.088 at 1440px in 1 of 3 runs (same race), now 0.000 in 6 runs at 1440px and 0.000 at 800/390px. Heights are measured constants: if filters are added or removed, re-measure.

@@ -169,7 +169,7 @@ export default function AdvancedFilter({
                     return (
                         <Col key={fieldName}>
                             <Label className="mb-2">{label}</Label>
-                            <Select options={opts} value={selected} onChange={(s) => handleFilterChange(fieldName, s ? s.value : "", true)} isClearable placeholder={`Select ${label.toLowerCase()}`} theme={selectTheme} styles={skin({ control: rsControl })} classNamePrefix="react-select" />
+                            <Select options={opts} value={selected} onChange={(s) => handleFilterChange(fieldName, s ? s.value : "", true)} isClearable aria-label={label} placeholder={`Select ${label.toLowerCase()}`} theme={selectTheme} styles={skin({ control: rsControl })} classNamePrefix="react-select" />
                         </Col>
                     );
                 }
@@ -216,7 +216,7 @@ export default function AdvancedFilter({
                 return (
                     <Col key={fieldName}>
                         <Label className="mb-2">{label}</Label>
-                        <DebouncedAsyncSelect endpoint={config.fk_endpoint || config.endpoint} labelField={config.label_field || "name"} value={filterValues[fieldName] || ""} onChange={(val) => handleFilterChange(fieldName, val)} placeholder={`Select ${label.toLowerCase()}`} isClearable isMulti debounceDelay={300} />
+                        <DebouncedAsyncSelect endpoint={config.fk_endpoint || config.endpoint} labelField={config.label_field || "name"} value={filterValues[fieldName] || ""} onChange={(val) => handleFilterChange(fieldName, val)} ariaLabel={label} placeholder={`Select ${label.toLowerCase()}`} isClearable isMulti maxVisibleChips={1} debounceDelay={300} />
                     </Col>
                 );
 
@@ -255,6 +255,7 @@ export default function AdvancedFilter({
                             value={selectedChoices}
                             onChange={(selected) => handleFilterChange(fieldName, selected ? selected.map((s) => s.value).join(",") : "", true)}
                             isClearable isMulti
+                            aria-label={label}
                             placeholder={`Select ${label.toLowerCase()}`}
                             classNamePrefix="react-select"
                             theme={selectTheme} styles={skin({ control: rsControl, valueContainer: (b) => ({ ...b, flexWrap: "wrap" }), multiValue: (b) => ({ ...b, maxWidth: "100%" }), multiValueLabel: (b) => ({ ...b, whiteSpace: "normal", wordBreak: "break-word" }), menu: (b) => ({ ...b, zIndex: 9999 }) })}
@@ -267,7 +268,7 @@ export default function AdvancedFilter({
                 return (
                     <Col key={fieldName}>
                         <Label className="mb-2">{label}</Label>
-                        <DebouncedAsyncSelect endpoint={config.fk_endpoint || config.endpoint} labelField={config.label_field || "name"} value={filterValues[fieldName] || ""} onChange={(val) => handleFilterChange(fieldName, val)} placeholder={`Exclude ${label.toLowerCase()}`} isClearable isMulti debounceDelay={300} />
+                        <DebouncedAsyncSelect endpoint={config.fk_endpoint || config.endpoint} labelField={config.label_field || "name"} value={filterValues[fieldName] || ""} onChange={(val) => handleFilterChange(fieldName, val)} ariaLabel={`Exclude ${label}`} placeholder={`Exclude ${label.toLowerCase()}`} isClearable isMulti maxVisibleChips={1} debounceDelay={300} />
                     </Col>
                 );
 

@@ -116,3 +116,14 @@ Verified:
 Found: DEF-006 (USER_MANAGER takeover of superuser accounts, P1), DEF-007 (task creator scoping, P2).
 
 Still NOT verified: detail routes with no seeded fixture (most nested/export/ledger routes), custom detail actions beyond tasks and reset-password, per-role valid-payload writes on every writable route, superuser behaviour under rate limiting, and the browser UI.
+
+## Role-permission matrix (2026-12-31)
+Backend: `backend/apps/accounts/tests/test_role_permission_matrix.py` (96 tests in the file; `apps/accounts` overall 114 pass + 1 strict xfail). 15 role profiles x 21 endpoints (read), x writable endpoints (POST empty body; DELETE on 7 CRUD collections), so the matrix never creates or removes data.
+- Read and write access matches the permission classes for every role. Anonymous -> 401 everywhere. `is_staff` or no roles grants nothing. Superuser passes every gate.
+- Reconciliation writes need TRADE_MANAGER **and** BOE_MANAGER (verified: either alone, or both viewers, is denied).
+- Escalation: a USER_MANAGER cannot list/read/edit/delete/reset-password of superuser or staff (404), cannot mint a superuser/staff, cannot promote self; `/auth/me` cannot change `is_superuser`/`is_staff`/roles; throttle admin endpoints deny role users; a deactivated user's live token stops working; removing a role takes effect immediately on an existing token.
+- Company PAN/GST/bank fields are masked for all but USER/LICENSE/TRADE/BOE managers and ACCOUNT_ACCESS.
+- Masters writes denied to all viewer roles.
+Browser: `frontend/e2e/role-ui.real.spec.ts` (15 pass): 5 profiles x 22 routes redirect to /403 correctly; header menus (opened) offer only links the role can open; viewers see no create/edit links.
+Findings: DEF-010 (BOE roles on licence overview), DEF-011 (unknown roles silently dropped), OBS-001 (masters list unguarded by design).
+Not covered: object-level/tenant isolation (single-org by owner decision), media/protected-file access per role, role changes mid-session in the SPA, UI hiding of per-row action buttons beyond the licence list.

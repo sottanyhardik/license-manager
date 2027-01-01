@@ -11,6 +11,15 @@ function formatEntityName(entity) {
 const PATH_TITLES = [
     { pattern: '/dashboard',                                    title: 'Dashboard' },
     // Licenses
+    { pattern: '/licenses/:id/overview',                       title: 'License Overview' },
+    { pattern: '/planning',                                     title: 'Auto Plan' },
+    { pattern: '/reconciliation-issues',                        title: 'Reconciliation Issues' },
+    { pattern: '/reconciliation',                               title: 'Reconciliation' },
+    { pattern: '/reports/license-purchase-profit',              title: 'Purchase & Profit Report' },
+    { pattern: '/reports',                                      title: 'Reports' },
+    { pattern: '/admin/users/create',                           title: 'Create User' },
+    { pattern: '/admin/users/*',                                title: 'Users & Roles' },
+    { pattern: '/admin/activity-log',                           title: 'Activity Log' },
     { pattern: '/licenses/create',                              title: 'Create License' },
     { pattern: '/licenses/:id/edit',                            title: 'Edit License' },
     { pattern: '/licenses',                                     title: 'Licenses' },

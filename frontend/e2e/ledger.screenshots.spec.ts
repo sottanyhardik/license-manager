@@ -34,15 +34,31 @@ test("capture ledger screenshots", async ({ browser }) => {
   fs.mkdirSync(OUT, { recursive: true });
   const summary: Record<string, string[]> = {};
   const metrics: Record<string, unknown> = {};
+  const blank: string[] = [];
   for (const theme of ["light", "dark"]) {
     for (const vp of VIEWPORTS) {
       if (theme === "dark" && vp.n === "390") continue;
       const ctx = await browser.newContext({ viewport: { width: vp.w, height: vp.h } });
-      const page = await ctx.newPage();
+      let page = await ctx.newPage();
       await setup(page, theme);
       for (const r of ROUTES) {
         const name = `${r.replace(/\W+/g, "_") || "root"}-${theme}-${vp.n}`;
-        await page.goto(r, { waitUntil: "networkidle" }).catch(() => {});
+        // A blank document (dev server reloading mid-run, failed navigation) would silently score "no violations"
+        // and a blank PNG, so retry, and fail the run if a capture is still blank.
+        let ok = false;
+        for (let attempt = 0; attempt < 5 && !ok; attempt++) {
+          if (attempt) {
+            // The dev server dropped the connection and the tab is stuck on a chrome-error page: back off, then use a fresh tab.
+            await page.waitForTimeout(2_000);
+            if (page.url().startsWith("chrome-error:")) { await page.close(); page = await ctx.newPage(); await setup(page, theme); }
+          }
+          await page.goto(r, { waitUntil: "networkidle" }).catch(() => {});
+          ok = await page.waitForFunction(() => document.body.innerText.trim().length > 0 && document.title.length > 0, undefined, { timeout: 10_000 }).then(() => true, () => false);
+        }
+        if (!ok) {
+          const st = await page.evaluate(() => ({ title: document.title, text: document.body.innerText.trim().length, html: document.body.innerHTML.length })).catch(() => null);
+          blank.push(`${name} [url=${page.url()} state=${JSON.stringify(st)}]`);
+        }
         await page.waitForTimeout(400);
         await page.screenshot({ path: path.join(OUT, `${name}.png`), fullPage: false });
         const res = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag22aa"]).analyze();
@@ -65,4 +81,5 @@ test("capture ledger screenshots", async ({ browser }) => {
   }
   fs.writeFileSync(path.join(OUT, "axe-summary.json"), JSON.stringify(summary, null, 1));
   fs.writeFileSync(path.join(OUT, "metrics.json"), JSON.stringify(metrics, null, 1));
+  if (blank.length) throw new Error(`Blank captures (results above are not trustworthy): ${blank.join(", ")}`);
 });

@@ -179,4 +179,41 @@ describe("MasterForm smoke", () => {
     const list = await screen.findByText("Companies list");
     expect(within(list.parentElement as HTMLElement).getByText("Companies list")).toBeInTheDocument();
   });
+
+  it("renders the licence nested sections as a real ARIA tablist wired to a tabpanel (axe aria-required-parent / list)", async () => {
+    const user = userEvent.setup();
+    (api.get as ReturnType<typeof vi.fn>).mockResolvedValue({
+      data: {
+        form_fields: ["license_number"],
+        fields: ["license_number"],
+        nested_field_defs: { export_license: [{ name: "description" }], import_license: [{ name: "description" }] },
+        field_meta: { license_number: { label: "Licence number" } },
+      },
+    });
+
+    renderAt("/masters/licenses/create");
+
+    const tablist = await screen.findByRole("tablist");
+    expect(tablist.tagName).not.toBe("UL");
+    const tabs = within(tablist).getAllByRole("tab");
+    expect(tabs.map((t) => t.textContent?.replace(/\d+$/, "").trim())).toEqual(["Export Items", "Import Items"]);
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+    expect(tabs[0]).toHaveAttribute("tabindex", "0");
+    expect(tabs[1]).toHaveAttribute("tabindex", "-1");
+
+    const panel = document.getElementById(tabs[0].getAttribute("aria-controls") as string);
+    expect(panel, "aria-controls must resolve to an element").not.toBeNull();
+    expect(panel).toHaveAttribute("role", "tabpanel");
+    expect(panel).toHaveAttribute("aria-labelledby", tabs[0].id);
+    expect(tablist.querySelector("li")).toBeNull();
+
+    tabs[0].focus();
+    await user.keyboard("{ArrowRight}");
+    expect(tabs[1]).toHaveAttribute("aria-selected", "true");
+    expect(tabs[1]).toHaveFocus();
+    await user.keyboard("{Home}");
+    expect(tabs[0]).toHaveAttribute("aria-selected", "true");
+    await user.keyboard("{End}");
+    expect(tabs[1]).toHaveAttribute("aria-selected", "true");
+  });
 });

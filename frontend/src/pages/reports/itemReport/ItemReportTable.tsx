@@ -213,6 +213,7 @@ export default function ItemReportTable({
                                                 <Select
                                                     isMulti
                                                     isClearable
+                                                    aria-label={`Item names for licence ${item.license_number ?? ""} serial ${item.serial_number ?? ""}`.trim()}
                                                     value={(item.item_names || []).map((i: any) => ({
                                                         value: i.id,
                                                         label: i.name

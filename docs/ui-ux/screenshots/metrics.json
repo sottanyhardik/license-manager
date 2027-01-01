@@ -682,10 +682,16 @@
   "overflowX": false
  },
  "_reports_item_report-light-390": {
-  "navH": null,
-  "h1": null,
+  "navH": 60,
+  "h1": {
+   "x": 31,
+   "y": 122,
+   "fs": "20px"
+  },
   "sizes": {
-   "14px": 1
+   "12px": 21,
+   "20px": 1,
+   "14px": 9
   },
   "overflowX": false
  },
@@ -1196,10 +1202,17 @@
   "overflowX": false
  },
  "_login-dark-1440": {
-  "navH": null,
-  "h1": null,
+  "navH": 60,
+  "h1": {
+   "x": 54,
+   "y": 125,
+   "fs": "20px"
+  },
   "sizes": {
-   "14px": 1
+   "14px": 10,
+   "12px": 25,
+   "20px": 8,
+   "16px": 9
   },
   "overflowX": false
  },

@@ -1,0 +1,626 @@
+[
+ {
+  "route": "/dashboard",
+  "rendered": true,
+  "finalPath": "/dashboard",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Dashboard | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/licenses",
+  "rendered": true,
+  "finalPath": "/licenses",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Licenses | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 4,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/licenses/create",
+  "rendered": true,
+  "finalPath": "/licenses/create",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Create License | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/licenses/2509/overview",
+  "rendered": true,
+  "finalPath": "/licenses/2509/overview",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/planning",
+  "rendered": true,
+  "finalPath": "/planning",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 2,
+   "nav": 4,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/allotments",
+  "rendered": true,
+  "finalPath": "/allotments",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Allotments | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 4,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/allotments/create",
+  "rendered": true,
+  "finalPath": "/allotments/create",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Create Allotment | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 4,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/allotments/1/allocate",
+  "rendered": true,
+  "finalPath": "/allotments/1/allocate",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Allocate Allotment | License Manager",
+   "lang": "en",
+   "h1": 0,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/bill-of-entries",
+  "rendered": true,
+  "finalPath": "/bill-of-entries",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Bill of Entry | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/bill-of-entries/create",
+  "rendered": true,
+  "finalPath": "/bill-of-entries/create",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Create Bill of Entry | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/trades",
+  "rendered": true,
+  "finalPath": "/trades",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Trade In & Out | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 4,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/trades/create",
+  "rendered": true,
+  "finalPath": "/trades/create",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Create Trade | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 2,
+   "nav": 4,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/trades/2/edit",
+  "rendered": true,
+  "finalPath": "/trades/2/edit",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Edit Trade | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 2,
+   "nav": 4,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/incentive-licenses",
+  "rendered": true,
+  "finalPath": "/incentive-licenses",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Incentive Licenses | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/incentive-licenses/create",
+  "rendered": true,
+  "finalPath": "/incentive-licenses/create",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Create Incentive License | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/license-ledger",
+  "rendered": true,
+  "finalPath": "/license-ledger",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Ledger | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/license-ledger/download-requests",
+  "rendered": true,
+  "finalPath": "/license-ledger/download-requests",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Ledger Detail | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/ledger-upload",
+  "rendered": true,
+  "finalPath": "/ledger-upload",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Ledger Upload | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reconciliation",
+  "rendered": true,
+  "finalPath": "/reconciliation",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reconciliation-issues",
+  "rendered": true,
+  "finalPath": "/reconciliation-issues",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports",
+  "rendered": true,
+  "finalPath": "/reports",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/active-licenses",
+  "rendered": true,
+  "finalPath": "/reports/active-licenses",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Active Licenses | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/expiring-licenses",
+  "rendered": true,
+  "finalPath": "/reports/expiring-licenses",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Expiring Licenses | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/item-pivot",
+  "rendered": true,
+  "finalPath": "/reports/item-pivot",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Item Pivot Report | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/item-report",
+  "rendered": true,
+  "finalPath": "/reports/item-report",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Item Report | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/license-purchase-profit",
+  "rendered": true,
+  "finalPath": "/reports/license-purchase-profit",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/planned-report",
+  "rendered": true,
+  "finalPath": "/reports/planned-report",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Planned Report | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/parle/sion-e1",
+  "rendered": true,
+  "finalPath": "/reports/parle/sion-e1",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "SION E1 Report | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/parle/sion-e5",
+  "rendered": true,
+  "finalPath": "/reports/parle/sion-e5",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "SION E5 Report | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/parle/sion-e126",
+  "rendered": true,
+  "finalPath": "/reports/parle/sion-e126",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "SION E126 Report | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/parle/sion-e132",
+  "rendered": true,
+  "finalPath": "/reports/parle/sion-e132",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "SION E132 Report | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/masters/companies",
+  "rendered": true,
+  "finalPath": "/masters/companies",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Companies | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 4,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/masters/hs-codes",
+  "rendered": true,
+  "finalPath": "/masters/hs-codes",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Hs Codes | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/masters/item-names",
+  "rendered": true,
+  "finalPath": "/masters/item-names",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Item Names | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 4,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/masters/sion-classes",
+  "rendered": true,
+  "finalPath": "/masters/sion-classes",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Sion Classes | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 4,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/admin/users",
+  "rendered": true,
+  "finalPath": "/admin/users",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/admin/users/create",
+  "rendered": true,
+  "finalPath": "/admin/users/create",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/admin/activity-log",
+  "rendered": true,
+  "finalPath": "/admin/activity-log",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/profile",
+  "rendered": true,
+  "finalPath": "/profile",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Profile | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ }
+]

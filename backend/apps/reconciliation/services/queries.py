@@ -299,7 +299,8 @@ def duplicate_boes() -> list[dict]:
 
     totals = {
         boe.id: boe.get_total_fc
-        for boe in BillOfEntryModel.objects.filter(id__in=candidate_ids)
+        # prefetch so get_total_fc sums loaded rows instead of one aggregate query per BOE (PERF-004)
+        for boe in BillOfEntryModel.objects.filter(id__in=candidate_ids).prefetch_related('item_details')
     }
 
     results = []

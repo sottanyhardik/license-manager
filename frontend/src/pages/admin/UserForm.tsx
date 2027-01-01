@@ -213,7 +213,7 @@ export default function UserForm({ userId: id, onDone }: { userId?: string; onDo
                                         checked ? "border-primary/50 bg-primary/10 text-foreground" : "border-border text-muted-foreground hover:bg-accent/50"
                                     )}
                                 >
-                                    <Checkbox checked={checked} onCheckedChange={() => toggleRole(code)} />
+                                    <Checkbox className="size-6" checked={checked} onCheckedChange={() => toggleRole(code)} />
                                     {ROLE_LABELS[code] ?? code}
                                 </label>
                             );

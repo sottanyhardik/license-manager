@@ -17,6 +17,8 @@ interface SionImportItemAsyncSelectProps {
   disabled?: boolean;
   error?: string;
   placeholder?: string;
+  /** Accessible name for the search input; defaults to "Import item". */
+  ariaLabel?: string;
   excludeIds?: number[];
 }
 
@@ -36,6 +38,7 @@ export function SionImportItemAsyncSelect({
   disabled = false,
   error,
   placeholder = "Search import item...",
+  ariaLabel = "Import item",
   excludeIds = [],
 }: SionImportItemAsyncSelectProps) {
   const [search, setSearch] = useState("");
@@ -121,6 +124,7 @@ export function SionImportItemAsyncSelect({
         if (meta.action === "input-change") setSearch(next);
         if (meta.action === "set-value" || meta.action === "menu-close") setSearch("");
       }}
+      aria-label={ariaLabel}
       placeholder={!sionId ? "Select a SION first" : placeholder}
       value={selectedOption}
       options={options}

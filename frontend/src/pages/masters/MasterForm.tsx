@@ -1004,19 +1004,35 @@ export default function MasterForm({
                                         incentive_lines: 'Incentive Lines',
                                         payments: 'Payments',
                                     };
+                                    const tabKeys = nestedEntries.map(([k]) => k);
+                                    // WAI-ARIA tabs: roving tabindex + arrow/Home/End keys, each tab wired to its panel.
+                                    const onNestedTabKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+                                        const i = tabKeys.indexOf(activeTab as string);
+                                        const next = e.key === "ArrowRight" ? (i + 1) % tabKeys.length
+                                            : e.key === "ArrowLeft" ? (i - 1 + tabKeys.length) % tabKeys.length
+                                            : e.key === "Home" ? 0
+                                            : e.key === "End" ? tabKeys.length - 1 : -1;
+                                        if (next < 0 || i < 0) return;
+                                        e.preventDefault();
+                                        setActiveNestedTab(tabKeys[next]);
+                                        document.getElementById(`nested-tab-${tabKeys[next]}`)?.focus(); // exists already (tabindex -1 is still focusable)
+                                    };
                                     return (
                                         <>
-                                            <ul className="mb-0 flex gap-1 border-b border-border">
+                                            <div role="tablist" aria-label="Record sections" className="mb-0 flex gap-1 border-b border-border" onKeyDown={onNestedTabKeyDown}>
                                                 {nestedEntries.map(([nestedKey]) => {
                                                     const count = (formData[nestedKey] || []).length;
                                                     const isActive = activeTab === nestedKey;
                                                     const hasErrors = Array.isArray(fieldErrors[nestedKey]) && fieldErrors[nestedKey].some(Boolean);
                                                     const label = tabLabels[nestedKey] || nestedKey.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase());
                                                     return (
-                                                        <li key={nestedKey} role="presentation">
                                                             <button
+                                                                key={nestedKey}
+                                                                id={`nested-tab-${nestedKey}`}
                                                                 role="tab"
                                                                 aria-selected={isActive}
+                                                                aria-controls={`nested-panel-${nestedKey}`}
+                                                                tabIndex={isActive ? 0 : -1}
                                                                 type="button"
                                                                 className={cn(
                                                                     "flex cursor-pointer items-center gap-2 rounded-t-md border border-b-0 px-4 py-2 text-sm font-medium transition-colors",
@@ -1039,11 +1055,10 @@ export default function MasterForm({
                                                                 )}
                                                                 {hasErrors && <AlertCircle className="size-4 text-destructive" aria-hidden="true" />}
                                                             </button>
-                                                        </li>
                                                     );
                                                 })}
-                                            </ul>
-                                            <div className="rounded-b-xl border border-t-0 border-border/60 bg-card p-4">
+                                            </div>
+                                            <div role="tabpanel" id={`nested-panel-${activeTab}`} aria-labelledby={`nested-tab-${activeTab}`} className="rounded-b-xl border border-t-0 border-border/60 bg-card p-4">
                                                 {nestedEntries.map(([nestedKey, nestedDef]) => activeTab === nestedKey ? (
                                                     <NestedFieldArray
                                                         key={nestedKey}

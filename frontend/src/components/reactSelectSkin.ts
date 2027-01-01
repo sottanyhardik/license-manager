@@ -36,6 +36,8 @@ const base: Styles = {
     // Above Radix dialogs (z-1050/1061) and the app's own popovers.
     menuPortal: (b) => ({ ...b, zIndex: 1070 }),
     menu: (b) => ({ ...b, zIndex: 1070 }),
+    // The empty search input collapses to ~2px; give it a 24px target (axe target-size, WCAG 2.5.8).
+    input: (b) => ({ ...b, gridTemplateColumns: "0 minmax(24px, min-content)" }),
 };
 
 /** Base skin plus per-instance overrides; an override receives the skinned style as its `base`. */

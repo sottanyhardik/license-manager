@@ -29,9 +29,7 @@
  "_trades-light-1440": [],
  "_reports_expiring_licenses-light-1440": [],
  "_profile-light-1440": [],
- "_nope-light-1440": [
-  "color-contrast(1)"
- ],
+ "_nope-light-1440": [],
  "_planning-light-390": [],
  "_admin_users-light-390": [],
  "_admin_users_create-light-390": [],
@@ -41,7 +39,9 @@
  "_license_ledger-light-390": [],
  "_reconciliation-light-390": [],
  "_reconciliation_issues-light-390": [],
- "_trades_create-light-390": [],
+ "_trades_create-light-390": [
+  "scrollable-region-focusable(1)"
+ ],
  "_bill_of_entries_create-light-390": [],
  "_allotments_create-light-390": [],
  "_incentive_licenses-light-390": [],
@@ -62,9 +62,7 @@
  "_trades-light-390": [],
  "_reports_expiring_licenses-light-390": [],
  "_profile-light-390": [],
- "_nope-light-390": [
-  "color-contrast(1)"
- ],
+ "_nope-light-390": [],
  "_planning-dark-1440": [],
  "_admin_users-dark-1440": [],
  "_admin_users_create-dark-1440": [],
@@ -95,7 +93,5 @@
  "_trades-dark-1440": [],
  "_reports_expiring_licenses-dark-1440": [],
  "_profile-dark-1440": [],
- "_nope-dark-1440": [
-  "color-contrast(1)"
- ]
+ "_nope-dark-1440": []
 }

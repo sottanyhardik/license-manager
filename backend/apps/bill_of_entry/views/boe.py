@@ -153,8 +153,17 @@ class BillOfEntryViewSet(BaseBillOfEntryViewSet):
             )
             return queryset
 
-        # Light prefetch for list view only
-        queryset = queryset.prefetch_related('item_details', 'allotment')
+        # List view: prefetch everything the serializer reads per row, in a fixed number of queries (PERF-001).
+        # (Detail views above prefetch the same relations; the heavy per-row CIF ceiling is batched in the serializer.)
+        queryset = queryset.select_related('planning_target_item').prefetch_related(
+            'item_details',
+            'item_details__sr_number',
+            'item_details__sr_number__hs_code',
+            'item_details__sr_number__license',
+            'item_details__sr_number__license__purchase_status',
+            'allotment',
+            'allotment__company',
+        )
 
         # Handle available_for_trade filtering
         if self.request.query_params.get('available_for_trade') == 'true':

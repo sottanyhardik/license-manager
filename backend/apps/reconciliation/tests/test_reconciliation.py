@@ -1,3 +1,5 @@
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 # reconciliation/tests/test_reconciliation.py
 """
 Tests for the BOE / Invoice Reconciliation panel (Phase 1):
@@ -328,6 +330,28 @@ class DuplicateBoesQueryTests(ReconciliationFixtureMixin, TestCase):
             (r["boe_id_b"], r["boe_id_a"]) for r in rows
         }
         self.assertNotIn((boe_a.id, boe_b.id), pair_ids)
+
+    def test_query_count_is_constant_in_number_of_candidate_boes(self):
+        """PERF-004: the totals were one aggregate query per candidate BOE."""
+        company = self.make_company()
+        port = self.make_port()
+        same_date = datetime.now().date()
+        item_license = self.make_license(company)
+        item = self.make_item(item_license, 1)
+
+        def add(n):
+            for _ in range(n):
+                boe = self.make_boe(company, port=port, boe_date=same_date)
+                self.make_debit_row(boe, item, cif_fc=Decimal("1000.00"))
+
+        add(2)
+        with CaptureQueriesContext(connection) as small:
+            reconciliation_queries.duplicate_boes()
+        add(6)
+        with CaptureQueriesContext(connection) as large:
+            rows = reconciliation_queries.duplicate_boes()
+        self.assertEqual(len(rows), 28)  # C(8,2) pairs, all within tolerance
+        self.assertEqual(len(large), len(small))
 
 
 class SummaryQueryTests(ReconciliationFixtureMixin, TestCase):

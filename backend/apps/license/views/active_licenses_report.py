@@ -10,8 +10,6 @@ from decimal import Decimal
 from typing import Dict, List, Any
 
 from django.conf import settings
-from django.db.models import Sum, DecimalField, Value
-from django.db.models.functions import Coalesce
 from django.http import JsonResponse, HttpResponse
 from rest_framework import viewsets
 from rest_framework.decorators import action
@@ -24,6 +22,7 @@ from apps.core.reports.envelope import validate_envelope
 from apps.core.reports.export_naming import build_export_filename
 from apps.core.reports.renderers import ExcelPassthroughRenderer
 from apps.license.models import LicenseDetailsModel
+from apps.license.services.balance_calculator import LicenseBalanceCalculator
 
 def _safe_int(value, default):
     try:
@@ -88,7 +87,7 @@ class ActiveLicensesReportView(APIView):
             license_expiry_date__gte=start_date,
             flags__is_active=True,
             purchase_status__code__in=[GE, MI, IP, SM]
-        ).select_related('exporter', 'port').prefetch_related(
+        ).select_related('exporter', 'port', 'notification_number', 'balance', 'notes').prefetch_related(
             'export_license__norm_class',
             'import_license__items',
             'import_license__hs_code'
@@ -100,7 +99,13 @@ class ActiveLicensesReportView(APIView):
                 export_license__norm_class__norm_class=sion_norm
             ).distinct()
 
-        licenses = licenses_query.order_by('license_expiry_date', 'license_date')
+        licenses = list(licenses_query.order_by('license_expiry_date', 'license_date'))
+
+        # One batched pass for every candidate licence's live balance (PERF-002); it is the same
+        # figure `get_balance_cif` computes per licence, preloaded so the property reads it back.
+        balances = LicenseBalanceCalculator.calculate_financial_balance_for_licenses([l.id for l in licenses])
+        for license_obj in licenses:
+            license_obj._preloaded_balance_cif = balances.get(license_obj.id, DEC_0)
 
         # Build report data
         licenses_data = []
@@ -156,18 +161,14 @@ class ActiveLicensesReportView(APIView):
         days_until_expiry = (license_obj.license_expiry_date - date.today()).days
 
         # Get SION norms
-        sion_norms = list(
-            license_obj.export_license.filter(
-                norm_class__isnull=False
-            ).values_list('norm_class__norm_class', flat=True).distinct()
-        )
-
-        # Get export items summary
-        export_items = license_obj.export_license.aggregate(
-            total_quantity=Coalesce(Sum('net_quantity'), Value(DEC_0), output_field=DecimalField()),
-            total_cif_fc=Coalesce(Sum('cif_fc'), Value(DEC_0), output_field=DecimalField()),
-            total_fob_fc=Coalesce(Sum('fob_fc'), Value(DEC_0), output_field=DecimalField()),
-        )
+        # Export rows are prefetched by generate_report; aggregate in Python instead of 2 queries/licence.
+        export_rows = list(license_obj.export_license.all())
+        sion_norms = sorted({r.norm_class.norm_class for r in export_rows if r.norm_class_id})
+        export_items = {
+            'total_quantity': sum((r.net_quantity or DEC_0 for r in export_rows), DEC_0),
+            'total_cif_fc': sum((r.cif_fc or DEC_0 for r in export_rows), DEC_0),
+            'total_fob_fc': sum((r.fob_fc or DEC_0 for r in export_rows), DEC_0),
+        }
 
         # Get import items with balances
         items_data = self._get_items_with_balances(license_obj)
@@ -222,7 +223,7 @@ class ActiveLicensesReportView(APIView):
 
         for import_item in import_items:
             # Get all linked items (M2M) with their IDs
-            linked_items = list(import_item.items.values('id', 'name'))
+            linked_items = [{'id': i.id, 'name': i.name} for i in import_item.items.all()]
 
             # If no FK items, use description as fallback
             if not linked_items:

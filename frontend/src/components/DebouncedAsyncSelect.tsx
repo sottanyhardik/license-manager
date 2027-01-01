@@ -1,6 +1,8 @@
+import { selectAriaLabel } from "./selectA11y";
 import {useState, useEffect, useCallback, useMemo} from "react";
 import { selectTheme, skin } from "@/components/reactSelectSkin";
 import AsyncSelect from "react-select/async";
+import { components as rsComponents, type ValueContainerProps } from "react-select";
 import api from "../api/axios";
 import { _fkDetailCache, _fkInFlight } from "./fkDetailCache";
 import { useDebouncedCallback } from "../hooks/useDebounce";
@@ -33,6 +35,22 @@ import { useDebouncedCallback } from "../hooks/useDebounce";
  *   placeholder="Search companies..."
  * />
  */
+/** Multi-select value container that shows at most `maxVisibleChips` chips plus "+N", so the control keeps one row
+ *  whatever the selection (and whether or not the labels have resolved yet) instead of reflowing the page (CLS). */
+function CompactValueContainer({ children, ...props }: ValueContainerProps) {
+    const max = (props.selectProps as { maxVisibleChips?: number }).maxVisibleChips ?? Infinity;
+    const [chips, input] = Array.isArray(children) ? children : [children, null];
+    const list = Array.isArray(chips) ? chips : [];
+    const extra = Math.max(0, list.length - max);
+    return (
+        <rsComponents.ValueContainer {...props}>
+            {extra > 0 ? list.slice(0, max) : chips}
+            {extra > 0 && <span className="shrink-0 px-1 text-xs text-muted-foreground" title={`${list.length} selected`}>+{extra} more</span>}
+            {input}
+        </rsComponents.ValueContainer>
+    );
+}
+
 export default function DebouncedAsyncSelect({
     endpoint,
     labelField = "name",
@@ -46,7 +64,10 @@ export default function DebouncedAsyncSelect({
     formatLabel = null,
     className = "",
     loadOnMount = false,
-    debounceDelay = 300
+    debounceDelay = 300,
+    ariaLabel = undefined,
+    inputId = undefined,
+    maxVisibleChips = undefined,
 }) {
     // Strip /api/ prefix if it exists to avoid double /api/api/
     let cleanEndpoint = endpoint?.startsWith('/api/') ? endpoint.substring(5) : endpoint;
@@ -209,9 +230,16 @@ export default function DebouncedAsyncSelect({
                 isClearable={isClearable}
                 isDisabled={isDisabled}
                 placeholder={placeholder}
+                aria-label={selectAriaLabel(ariaLabel, placeholder)}
+                inputId={inputId}
                 className={className}
                 classNamePrefix="react-select"
+                {...(maxVisibleChips ? { components: { ValueContainer: CompactValueContainer }, maxVisibleChips } : {})}
                 theme={selectTheme} styles={skin({
+                    ...(maxVisibleChips ? {
+                        valueContainer: (base) => ({ ...base, flexWrap: "nowrap", overflow: "hidden" }),
+                        multiValue: (base) => ({ ...base, minWidth: 0, maxWidth: "80%" }),
+                    } : {}),
                     control: (base) => ({
                         ...base,
                         minHeight: "38px",

@@ -1,0 +1,444 @@
+[
+ {
+  "path": "dashboard/",
+  "cold": {
+   "status": 200,
+   "ms": 412,
+   "queries": 19,
+   "db_ms": 129,
+   "kb": 2
+  },
+  "warm": {
+   "status": 200,
+   "ms": 2,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 2
+  }
+ },
+ {
+  "path": "licenses/?page_size=25",
+  "cold": {
+   "status": 200,
+   "ms": 186,
+   "queries": 135,
+   "db_ms": 125,
+   "kb": 42
+  },
+  "warm": {
+   "status": 200,
+   "ms": 158,
+   "queries": 135,
+   "db_ms": 96,
+   "kb": 42
+  }
+ },
+ {
+  "path": "licenses/?page_size=25&search=3411",
+  "cold": {
+   "status": 200,
+   "ms": 148,
+   "queries": 138,
+   "db_ms": 85,
+   "kb": 49
+  },
+  "warm": {
+   "status": 200,
+   "ms": 135,
+   "queries": 138,
+   "db_ms": 76,
+   "kb": 49
+  }
+ },
+ {
+  "path": "allotments/?page_size=25",
+  "cold": {
+   "status": 200,
+   "ms": 187,
+   "queries": 55,
+   "db_ms": 89,
+   "kb": 71
+  },
+  "warm": {
+   "status": 200,
+   "ms": 165,
+   "queries": 55,
+   "db_ms": 73,
+   "kb": 71
+  }
+ },
+ {
+  "path": "bill-of-entries/?page_size=25",
+  "cold": {
+   "status": 200,
+   "ms": 1307,
+   "queries": 1120,
+   "db_ms": 617,
+   "kb": 43
+  },
+  "warm": {
+   "status": 200,
+   "ms": 1382,
+   "queries": 1120,
+   "db_ms": 657,
+   "kb": 43
+  }
+ },
+ {
+  "path": "trades/?page_size=25",
+  "cold": {
+   "status": 200,
+   "ms": 6,
+   "queries": 1,
+   "db_ms": 1,
+   "kb": 4
+  },
+  "warm": {
+   "status": 200,
+   "ms": 4,
+   "queries": 1,
+   "db_ms": 1,
+   "kb": 4
+  }
+ },
+ {
+  "path": "incentive-licenses/?page_size=25",
+  "cold": {
+   "status": 200,
+   "ms": 7,
+   "queries": 2,
+   "db_ms": 4,
+   "kb": 2
+  },
+  "warm": {
+   "status": 200,
+   "ms": 4,
+   "queries": 2,
+   "db_ms": 1,
+   "kb": 2
+  }
+ },
+ {
+  "path": "license-ledger/summary/",
+  "cold": {
+   "status": 200,
+   "ms": 9,
+   "queries": 2,
+   "db_ms": 4,
+   "kb": 0
+  },
+  "warm": {
+   "status": 200,
+   "ms": 3,
+   "queries": 2,
+   "db_ms": 1,
+   "kb": 0
+  }
+ },
+ {
+  "path": "license-ledger/?page_size=25",
+  "cold": {
+   "status": 200,
+   "ms": 3,
+   "queries": 2,
+   "db_ms": 1,
+   "kb": 0
+  },
+  "warm": {
+   "status": 200,
+   "ms": 3,
+   "queries": 2,
+   "db_ms": 1,
+   "kb": 0
+  }
+ },
+ {
+  "path": "reports/active-licenses/",
+  "cold": {
+   "status": 200,
+   "ms": 6636,
+   "queries": 6071,
+   "db_ms": 2278,
+   "kb": 3490
+  },
+  "warm": {
+   "status": 200,
+   "ms": 6544,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 3490
+  }
+ },
+ {
+  "path": "reports/expiring-licenses/",
+  "cold": {
+   "status": 200,
+   "ms": 360,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 144
+  },
+  "warm": {
+   "status": 200,
+   "ms": 358,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 144
+  }
+ },
+ {
+  "path": "reports/item-pivot/?format=json&days=30&min_balance=200&license_status=active",
+  "cold": {
+   "status": 200,
+   "ms": 1235,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 14071
+  },
+  "warm": {
+   "status": 200,
+   "ms": 47,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 14071
+  }
+ },
+ {
+  "path": "reports/item-pivot/?format=json&days=30&sion_norm=E1&min_balance=200&license_status=active",
+  "cold": {
+   "status": 200,
+   "ms": 688,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 6914
+  },
+  "warm": {
+   "status": 200,
+   "ms": 24,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 6914
+  }
+ },
+ {
+  "path": "reports/item-report/?min_balance=200",
+  "cold": {
+   "status": 200,
+   "ms": 1744,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 55012
+  },
+  "warm": {
+   "status": 200,
+   "ms": 1702,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 55012
+  }
+ },
+ {
+  "path": "reports/planned-report/",
+  "cold": {
+   "status": 200,
+   "ms": 271,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 8482
+  },
+  "warm": {
+   "status": 200,
+   "ms": 259,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 8482
+  }
+ },
+ {
+  "path": "reports/license-purchase-profit/",
+  "cold": {
+   "status": 400,
+   "ms": 2,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 0
+  },
+  "warm": {
+   "status": 400,
+   "ms": 1,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 0
+  }
+ },
+ {
+  "path": "licenses/active-dfia-report/",
+  "cold": {
+   "status": 200,
+   "ms": 72,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 15
+  },
+  "warm": {
+   "status": 200,
+   "ms": 72,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 15
+  }
+ },
+ {
+  "path": "inventory-balance/summary/",
+  "cold": {
+   "status": 200,
+   "ms": 16,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 0
+  },
+  "warm": {
+   "status": 200,
+   "ms": 14,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 0
+  }
+ },
+ {
+  "path": "item-pivot/available-norms/",
+  "cold": {
+   "status": 200,
+   "ms": 2,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 0
+  },
+  "warm": {
+   "status": 200,
+   "ms": 2,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 0
+  }
+ },
+ {
+  "path": "reconciliation/missing-boe/",
+  "cold": {
+   "status": 200,
+   "ms": 7,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 0
+  },
+  "warm": {
+   "status": 200,
+   "ms": 4,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 0
+  }
+ },
+ {
+  "path": "reconciliation/duplicate-boes/",
+  "cold": {
+   "status": 200,
+   "ms": 2877,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 9
+  },
+  "warm": {
+   "status": 200,
+   "ms": 2864,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 9
+  }
+ },
+ {
+  "path": "masters/companies/?page_size=25",
+  "cold": {
+   "status": 200,
+   "ms": 9,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 15
+  },
+  "warm": {
+   "status": 200,
+   "ms": 7,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 15
+  }
+ },
+ {
+  "path": "masters/hs-codes/?page_size=25",
+  "cold": {
+   "status": 200,
+   "ms": 21,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 10
+  },
+  "warm": {
+   "status": 200,
+   "ms": 17,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 10
+  }
+ },
+ {
+  "path": "masters/item-names/?page_size=25",
+  "cold": {
+   "status": 200,
+   "ms": 35,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 13
+  },
+  "warm": {
+   "status": 200,
+   "ms": 32,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 13
+  }
+ },
+ {
+  "path": "masters/activity-logs/?limit=100",
+  "cold": {
+   "status": 200,
+   "ms": 14,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 25
+  },
+  "warm": {
+   "status": 200,
+   "ms": 11,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 25
+  }
+ },
+ {
+  "path": "auth/users/",
+  "cold": {
+   "status": 200,
+   "ms": 12,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 4
+  },
+  "warm": {
+   "status": 200,
+   "ms": 9,
+   "queries": 0,
+   "db_ms": 0,
+   "kb": 4
+  }
+ }
+]

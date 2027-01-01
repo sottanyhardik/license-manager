@@ -881,7 +881,7 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
 
                                                                         {editingItemId === r.id ? (
                                                                             <div className="space-y-2">
-                                                                                <AsyncSelect isMulti cacheOptions
+                                                                                <AsyncSelect isMulti cacheOptions aria-label="Item names"
                                                                                     loadOptions={loadItemOptions}
                                                                                     value={editingTags}
                                                                                     onChange={(v) => setEditingTags(v as typeof editingTags)}
@@ -928,7 +928,7 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                                                                 <div className="mt-3 flex items-center gap-2">
                                                                                     {addingItemId === r.id ? (
                                                                                         <div className="w-full min-w-[200px]">
-                                                                                            <AsyncSelect autoFocus cacheOptions defaultOptions
+                                                                                            <AsyncSelect autoFocus cacheOptions defaultOptions aria-label="Add item name"
                                                                                                 loadOptions={loadItemOptions}
                                                                                                 onChange={(opt) => handleAddItemTag(r.id, opt as { value: number; label: string } | null)}
                                                                                                 onBlur={() => setAddingItemId(null)}
@@ -980,6 +980,7 @@ export default function LedgerTab({ item, detail, loading }: LedgerTabProps) {
                                                                         {markingEditingId === r.id ? (
                                                                             <div className="space-y-2">
                                                                                 <Select
+                                                                                    aria-label="Marking"
                                                                                     options={MARKING_OPTIONS}
                                                                                     value={MARKING_OPTIONS.find((o) => o.value === currentMarking) ?? MARKING_OPTIONS[0]}
                                                                                     onChange={(sel) => handleConditionTypeChange(r.id, sel?.value ?? "")}

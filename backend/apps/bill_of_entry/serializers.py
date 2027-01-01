@@ -7,7 +7,9 @@ from apps.bill_of_entry.models import BillOfEntryModel, RowDetails
 from apps.core.constants import DEBIT
 from apps.license.services.effective_cif_mode import (
     INDIVIDUAL_ITEM,
+    LEGACY,
     effective_source_row_cif_available,
+    individual_licence_ids,
     resolve_effective_cif_mode,
 )
 
@@ -21,6 +23,7 @@ class RowDetailsSerializer(serializers.ModelSerializer):
     cif_inr = serializers.DecimalField(
         max_digits=15,
         decimal_places=2,
+        min_value=Decimal('0'),  # a negative debit would credit the licence
         coerce_to_string=False,
     )
 
@@ -28,6 +31,7 @@ class RowDetailsSerializer(serializers.ModelSerializer):
     cif_fc = serializers.DecimalField(
         max_digits=15,
         decimal_places=2,
+        min_value=Decimal('0'),
         coerce_to_string=False,
     )
 
@@ -35,6 +39,7 @@ class RowDetailsSerializer(serializers.ModelSerializer):
     qty = serializers.DecimalField(
         max_digits=15,
         decimal_places=3,
+        min_value=Decimal('0'),
         coerce_to_string=False,
     )
 
@@ -48,12 +53,67 @@ class RowDetailsSerializer(serializers.ModelSerializer):
     source_row_id = serializers.IntegerField(source='sr_number_id', read_only=True)
     authoritative_available_cif = serializers.SerializerMethodField()
 
+    def _source_rows_in_scope(self):
+        """Every import row the response is about to serialise: the whole page for a list, one BOE otherwise."""
+        instance = getattr(self.root, "instance", None)
+        parents = instance if isinstance(instance, (list, tuple)) else (list(instance) if hasattr(instance, "__iter__") and not hasattr(instance, "item_details") else [instance])
+        rows = {}
+        for parent in parents:
+            if hasattr(parent, "item_details"):
+                for detail in parent.item_details.all():
+                    if detail.sr_number_id:
+                        rows[detail.sr_number_id] = detail.sr_number
+            elif getattr(parent, "sr_number_id", None):
+                rows[parent.sr_number_id] = parent.sr_number
+        return rows
+
+    def _cif_batch(self):
+        """Licence balances and CIF modes for every licence on the page, in a fixed number of queries (PERF-001).
+
+        The helper below already supports this: it reads a licence's balance from `_effective_cif_license_balance`
+        when present, and takes `effective_mode` from the caller. Values are the same as the per-row path."""
+        batch = self.context.get("_boe_cif_batch")
+        if batch is None:
+            from apps.license.services.balance_calculator import LicenseBalanceCalculator
+
+            licences = {it.license_id: it.license for it in self._source_rows_in_scope().values() if it.license_id}
+            balances = LicenseBalanceCalculator.calculate_financial_balance_for_licenses(list(licences))
+            for lid, licence in licences.items():
+                licence._effective_cif_license_balance = Decimal(str(balances.get(lid, 0) or 0))
+            individual = individual_licence_ids(licences)
+            # Individual-mode rows with their own CIF: `item CIF - non-hidden BOE debits - outstanding unlinked allotments`,
+            # the same primitives as the per-row `calculate_item_balance`, batched. Zero/NULL-CIF rows are not returned here
+            # (their credit is the licence's export CIF), so they stay on the exact per-row path.
+            from apps.license.services.balance_calculator import ItemBalanceCalculator
+
+            attributed = ItemBalanceCalculator.calculate_item_attributed_balances_for_items(
+                [it for it in self._source_rows_in_scope().values() if it.license_id in individual])
+            batch = {"modes": {lid: INDIVIDUAL_ITEM if lid in individual else LEGACY for lid in licences}, "attributed": attributed}
+            self.context["_boe_cif_batch"] = batch
+        return batch
+
     def get_authoritative_available_cif(self, obj):
         item = obj.sr_number
+        mode = self._cif_batch()["modes"].get(item.license_id)
+        kwargs = {}
+        if mode is not None:
+            kwargs["effective_mode"] = mode
+            if mode != INDIVIDUAL_ITEM:
+                # Outside individual mode the ceiling is the licence balance; the per-row ledger balance is not used.
+                kwargs["individual_item_balance"] = Decimal("0")
+            elif item.id in self._cif_batch()["attributed"]:
+                kwargs["individual_item_balance"] = self._cif_batch()["attributed"][item.id]
+            elif item.cif_fc is not None and item.cif_fc <= 0:
+                # Zero-CIF row: the helper uses the live licence balance and ignores the item balance.
+                kwargs["individual_item_balance"] = Decimal("0")
+            # else (NULL CIF): leave it to the helper's exact per-row calculation.
         return str(effective_source_row_cif_available(
             licence=item.license,
             item=item,
-            legacy_available=lambda: Decimal(str(item.available_value_calculated or 0)),
+            # Only feeds the projection's informational `legacy_row_balance`; the returned ceiling never depends on it,
+            # and evaluating `available_value_calculated` per row was the bulk of the cost.
+            legacy_available=Decimal("0"),
+            **kwargs,
         ))
 
     def get_purchase_status(self, obj):

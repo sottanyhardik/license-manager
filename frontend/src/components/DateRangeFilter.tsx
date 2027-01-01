@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import { useId, type ComponentType } from "react";
 import { XCircle } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -44,6 +44,10 @@ export default function DateRangeFilter({
     presets, onClear, fromId, toId, className,
 }: DateRangeFilterProps) {
     const hasValue = Boolean(fromValue || toValue);
+    // Ids are optional for callers; without them the visible From/To labels linked to nothing (axe `label`, critical).
+    const autoId = useId();
+    const fromInputId = fromId ?? `${autoId}-from`;
+    const toInputId = toId ?? `${autoId}-to`;
 
     return (
         <div className={cn("space-y-3", className)}>
@@ -91,16 +95,16 @@ export default function DateRangeFilter({
             </div>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                 <div>
-                    <Label htmlFor={fromId} className="mb-2 block text-xs font-medium text-muted-foreground">
+                    <Label htmlFor={fromInputId} className="mb-2 block text-xs font-medium text-muted-foreground">
                         From
                     </Label>
-                    <Input id={fromId} type="date" value={fromValue} onChange={(e) => onFromChange(e.target.value)} />
+                    <Input id={fromInputId} aria-label={`${label} from`} type="date" value={fromValue} onChange={(e) => onFromChange(e.target.value)} />
                 </div>
                 <div>
-                    <Label htmlFor={toId} className="mb-2 block text-xs font-medium text-muted-foreground">
+                    <Label htmlFor={toInputId} className="mb-2 block text-xs font-medium text-muted-foreground">
                         To
                     </Label>
-                    <Input id={toId} type="date" value={toValue} onChange={(e) => onToChange(e.target.value)} />
+                    <Input id={toInputId} aria-label={`${label} to`} type="date" value={toValue} onChange={(e) => onToChange(e.target.value)} />
                 </div>
             </div>
         </div>

@@ -1,0 +1,790 @@
+[
+ {
+  "route": "/dashboard",
+  "rendered": true,
+  "finalPath": "/dashboard",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Dashboard | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 1,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/licenses",
+  "rendered": true,
+  "finalPath": "/licenses",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Licenses | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": [
+   {
+    "rule": "label",
+    "impact": "critical",
+    "nodes": 12,
+    "help": "Form elements must have labels",
+    "sample": "#react-select-3-input"
+   }
+  ]
+ },
+ {
+  "route": "/licenses/create",
+  "rendered": true,
+  "finalPath": "/licenses/create",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Create License | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 1,
+   "imgNoAlt": 0
+  },
+  "findings": [
+   {
+    "rule": "aria-required-parent",
+    "impact": "critical",
+    "nodes": 3,
+    "help": "Certain ARIA roles must be contained by particular parents",
+    "sample": "li:nth-child(1) > .rounded-t-md.border-b-0[role=\"tab\"]"
+   },
+   {
+    "rule": "list",
+    "impact": "serious",
+    "nodes": 1,
+    "help": "<ul> and <ol> must only directly contain <li>, <script> or <template> elements",
+    "sample": "ul"
+   }
+  ]
+ },
+ {
+  "route": "/licenses/2509/overview",
+  "rendered": true,
+  "finalPath": "/licenses/2509/overview",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 1,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/planning",
+  "rendered": true,
+  "finalPath": "/planning",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 2,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/allotments",
+  "rendered": true,
+  "finalPath": "/allotments",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Allotments | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": [
+   {
+    "rule": "label",
+    "impact": "critical",
+    "nodes": 9,
+    "help": "Form elements must have labels",
+    "sample": "#react-select-3-input"
+   }
+  ]
+ },
+ {
+  "route": "/allotments/create",
+  "rendered": true,
+  "finalPath": "/allotments/create",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Create Allotment | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/allotments/1/allocate",
+  "rendered": true,
+  "finalPath": "/allotments/1/allocate",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Allocate Allotment | License Manager",
+   "lang": "en",
+   "h1": 0,
+   "main": 1,
+   "nav": 1,
+   "imgNoAlt": 0
+  },
+  "findings": [
+   {
+    "rule": "color-contrast",
+    "impact": "serious",
+    "nodes": 1,
+    "help": "Elements must meet minimum color contrast ratio thresholds",
+    "sample": ".opacity-50"
+   },
+   {
+    "rule": "label",
+    "impact": "critical",
+    "nodes": 7,
+    "help": "Form elements must have labels",
+    "sample": "#react-select-13-input"
+   }
+  ]
+ },
+ {
+  "route": "/bill-of-entries",
+  "rendered": true,
+  "finalPath": "/bill-of-entries",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Bill of Entry | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": [
+   {
+    "rule": "label",
+    "impact": "critical",
+    "nodes": 6,
+    "help": "Form elements must have labels",
+    "sample": "#react-select-19-input"
+   }
+  ]
+ },
+ {
+  "route": "/bill-of-entries/create",
+  "rendered": true,
+  "finalPath": "/bill-of-entries/create",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Create Bill of Entry | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/trades",
+  "rendered": true,
+  "finalPath": "/trades",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Trade In & Out | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": [
+   {
+    "rule": "label",
+    "impact": "critical",
+    "nodes": 8,
+    "help": "Form elements must have labels",
+    "sample": "#react-select-15-input"
+   }
+  ]
+ },
+ {
+  "route": "/trades/create",
+  "rendered": true,
+  "finalPath": "/trades/create",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Create Trade | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 2,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": [
+   {
+    "rule": "label",
+    "impact": "critical",
+    "nodes": 8,
+    "help": "Form elements must have labels",
+    "sample": "#react-select-31-input"
+   },
+   {
+    "rule": "scrollable-region-focusable",
+    "impact": "serious",
+    "nodes": 1,
+    "help": "Scrollable region must have keyboard access",
+    "sample": ".p-0"
+   }
+  ]
+ },
+ {
+  "route": "/trades/2/edit",
+  "rendered": true,
+  "finalPath": "/trades/2/edit",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Edit Trade | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 2,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": [
+   {
+    "rule": "button-name",
+    "impact": "critical",
+    "nodes": 2,
+    "help": "Buttons must have discernible text",
+    "sample": ".bg-destructive"
+   },
+   {
+    "rule": "label",
+    "impact": "critical",
+    "nodes": 14,
+    "help": "Form elements must have labels",
+    "sample": "#react-select-31-input"
+   }
+  ]
+ },
+ {
+  "route": "/incentive-licenses",
+  "rendered": true,
+  "finalPath": "/incentive-licenses",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Incentive Licenses | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": [
+   {
+    "rule": "label",
+    "impact": "critical",
+    "nodes": 5,
+    "help": "Form elements must have labels",
+    "sample": "#react-select-21-input"
+   }
+  ]
+ },
+ {
+  "route": "/incentive-licenses/create",
+  "rendered": true,
+  "finalPath": "/incentive-licenses/create",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Create Incentive License | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/license-ledger",
+  "rendered": true,
+  "finalPath": "/license-ledger",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Ledger | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 1,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/license-ledger/download-requests",
+  "rendered": true,
+  "finalPath": "/license-ledger/download-requests",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Ledger Detail | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 1,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/ledger-upload",
+  "rendered": true,
+  "finalPath": "/ledger-upload",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Ledger Upload | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 1,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reconciliation",
+  "rendered": true,
+  "finalPath": "/reconciliation",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 1,
+   "imgNoAlt": 0
+  },
+  "findings": [
+   {
+    "rule": "aria-valid-attr-value",
+    "impact": "critical",
+    "nodes": 1,
+    "help": "ARIA attributes must conform to valid values",
+    "sample": "#radix-_r_k_-trigger-queues"
+   }
+  ]
+ },
+ {
+  "route": "/reconciliation-issues",
+  "rendered": true,
+  "finalPath": "/reconciliation-issues",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 1,
+   "imgNoAlt": 0
+  },
+  "findings": [
+   {
+    "rule": "aria-valid-attr-value",
+    "impact": "critical",
+    "nodes": 1,
+    "help": "ARIA attributes must conform to valid values",
+    "sample": "#radix-_r_k_-trigger-issues"
+   }
+  ]
+ },
+ {
+  "route": "/reports",
+  "rendered": true,
+  "finalPath": "/reports",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/active-licenses",
+  "rendered": true,
+  "finalPath": "/reports/active-licenses",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Active Licenses | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/expiring-licenses",
+  "rendered": true,
+  "finalPath": "/reports/expiring-licenses",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Expiring Licenses | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/item-pivot",
+  "rendered": true,
+  "finalPath": "/reports/item-pivot",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Item Pivot Report | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/item-report",
+  "rendered": true,
+  "finalPath": "/reports/item-report",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Item Report | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/license-purchase-profit",
+  "rendered": true,
+  "finalPath": "/reports/license-purchase-profit",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/planned-report",
+  "rendered": true,
+  "finalPath": "/reports/planned-report",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Planned Report | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/parle/sion-e1",
+  "rendered": true,
+  "finalPath": "/reports/parle/sion-e1",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "SION E1 Report | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/parle/sion-e5",
+  "rendered": true,
+  "finalPath": "/reports/parle/sion-e5",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "SION E5 Report | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/parle/sion-e126",
+  "rendered": true,
+  "finalPath": "/reports/parle/sion-e126",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "SION E126 Report | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/reports/parle/sion-e132",
+  "rendered": true,
+  "finalPath": "/reports/parle/sion-e132",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "SION E132 Report | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/masters/companies",
+  "rendered": true,
+  "finalPath": "/masters/companies",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Companies | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": [
+   {
+    "rule": "label",
+    "impact": "critical",
+    "nodes": 2,
+    "help": "Form elements must have labels",
+    "sample": "div:nth-child(1) > .transition-\\[color\\,box-shadow\\,border-color\\].file\\:inline-flex.file\\:border-0"
+   }
+  ]
+ },
+ {
+  "route": "/masters/hs-codes",
+  "rendered": true,
+  "finalPath": "/masters/hs-codes",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Hs Codes | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ },
+ {
+  "route": "/masters/item-names",
+  "rendered": true,
+  "finalPath": "/masters/item-names",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Item Names | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": [
+   {
+    "rule": "label",
+    "impact": "critical",
+    "nodes": 1,
+    "help": "Form elements must have labels",
+    "sample": "#react-select-5-input"
+   }
+  ]
+ },
+ {
+  "route": "/masters/sion-classes",
+  "rendered": true,
+  "finalPath": "/masters/sion-classes",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Sion Classes | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 3,
+   "imgNoAlt": 0
+  },
+  "findings": [
+   {
+    "rule": "label",
+    "impact": "critical",
+    "nodes": 1,
+    "help": "Form elements must have labels",
+    "sample": "#react-select-15-input"
+   }
+  ]
+ },
+ {
+  "route": "/admin/users",
+  "rendered": true,
+  "finalPath": "/admin/users",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": [
+   {
+    "rule": "aria-valid-attr-value",
+    "impact": "critical",
+    "nodes": 1,
+    "help": "ARIA attributes must conform to valid values",
+    "sample": "#radix-_r_k_-trigger-users"
+   }
+  ]
+ },
+ {
+  "route": "/admin/users/create",
+  "rendered": true,
+  "finalPath": "/admin/users/create",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": [
+   {
+    "rule": "target-size",
+    "impact": "serious",
+    "nodes": 1,
+    "help": "All touch targets must be 24px large, or leave sufficient space",
+    "sample": ".hover\\:bg-accent\\/50.gap-2\\.5.transition-colors:nth-child(3) > .data-\\[state\\=checked\\]\\:border-primary.data-\\[state\\=c"
+   }
+  ]
+ },
+ {
+  "route": "/admin/activity-log",
+  "rendered": true,
+  "finalPath": "/admin/activity-log",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 2,
+   "imgNoAlt": 0
+  },
+  "findings": [
+   {
+    "rule": "aria-valid-attr-value",
+    "impact": "critical",
+    "nodes": 1,
+    "help": "ARIA attributes must conform to valid values",
+    "sample": "#radix-_r_k_-trigger-activity"
+   }
+  ]
+ },
+ {
+  "route": "/profile",
+  "rendered": true,
+  "finalPath": "/profile",
+  "themeAttr": "light",
+  "bodyLuminance": 245,
+  "structure": {
+   "title": "Profile | License Manager",
+   "lang": "en",
+   "h1": 1,
+   "main": 1,
+   "nav": 1,
+   "imgNoAlt": 0
+  },
+  "findings": []
+ }
+]

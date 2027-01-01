@@ -100,3 +100,9 @@ Potential Edge Cases
 Acceptance Criteria
 
 Generate Mermaid diagrams whenever applicable.
+## Branch policy — MANDATORY
+
+Work **only** on `feature/fix-to-production`. Do not switch branches, create branches or worktrees,
+merge/cherry-pick other branches into it, or touch `feature/v5`, `develop` or `master`.
+No force-push, `reset --hard` or `clean`. Commit/push only when the owner asks.
+(Branch inventory: `docs/master-transformation/current-session-inventory.md`.)

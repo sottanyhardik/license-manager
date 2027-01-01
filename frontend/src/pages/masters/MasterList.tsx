@@ -964,7 +964,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                                 <span className="hidden sm:inline">Port Excel</span>
                             </Button>
                         )}
-                        {entityName === 'bill-of-entries' && (
+                        {entityName === 'bill-of-entries' && canWrite && (
                             <Button
                                 variant="outline"
                                 size="sm"

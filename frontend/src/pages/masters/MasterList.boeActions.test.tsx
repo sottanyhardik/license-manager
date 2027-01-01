@@ -37,7 +37,7 @@ describe("BOE card write actions follow BOE_MANAGER", () => {
   it("hides Merge BOE, Update Product Name and Resolve Dispute from a BOE viewer", async () => {
     renderBoe(["BOE_VIEWER"]);
     await screen.findByText("BOE-5");
-    for (const name of [/merge boe/i, /update product name/i, /resolve dispute/i, /^edit$/i, /^delete$/i]) {
+    for (const name of [/merge boe/i, /update product name/i, /resolve dispute/i, /^edit$/i, /^delete$/i, /fetch all/i]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
   });
@@ -45,7 +45,7 @@ describe("BOE card write actions follow BOE_MANAGER", () => {
   it("shows them to a BOE manager", async () => {
     renderBoe(["BOE_MANAGER"]);
     await screen.findByText("BOE-5");
-    for (const name of [/merge boe/i, /update product name/i, /resolve dispute/i]) {
+    for (const name of [/merge boe/i, /update product name/i, /resolve dispute/i, /fetch all/i]) {
       expect(await screen.findByRole("button", { name })).toBeInTheDocument();
     }
   });

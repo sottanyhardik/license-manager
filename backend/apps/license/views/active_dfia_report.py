@@ -8,6 +8,7 @@ from apps.accounts.permissions import ReportPermission
 from apps.license.services.report_preload import preload_report_aggregates
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from apps.core.business_rules.policy import REPORT_NULL_BALANCE_THRESHOLD
 
 
 def add_active_dfia_report_action(viewset_class):
@@ -103,7 +104,7 @@ def add_active_dfia_report_action(viewset_class):
 
         # `is_null` used to filter at the DB level against the cached
         # `LicenseBalance.balance_cif` column (`balance__balance_cif__gte`/
-        # `__lt`), default False meaning "balance >= 200". That column is
+        # `__lt`), default False meaning "balance >= REPORT_NULL_BALANCE_THRESHOLD". That column is
         # only refreshed by a background task/manual "Update Balance"
         # trigger and can silently drift from the true live balance -- the
         # reconciliation allocation functions never touch it (BL-LEDGER-02).
@@ -117,12 +118,12 @@ def add_active_dfia_report_action(viewset_class):
         if is_null == 'False' or is_null == 'false':
             license_list = [
                 lic for lic in license_list
-                if live_balance_by_license.get(lic.id, Decimal('0')) >= 200
+                if live_balance_by_license.get(lic.id, Decimal('0')) >= REPORT_NULL_BALANCE_THRESHOLD
             ]
         elif is_null == 'True' or is_null == 'true':
             license_list = [
                 lic for lic in license_list
-                if live_balance_by_license.get(lic.id, Decimal('0')) < 200
+                if live_balance_by_license.get(lic.id, Decimal('0')) < REPORT_NULL_BALANCE_THRESHOLD
             ]
 
         # Group licenses by SION norm class, then by notification

@@ -34,7 +34,8 @@ from apps.license.models import (
 )
 
 MONEY_PLACES = Decimal("0.01")
-NULL_BALANCE_THRESHOLD = Decimal("100")
+from apps.core.business_rules.policy import NULL_BALANCE_THRESHOLD  # noqa: E402
+from apps.core.business_rules.policy import is_license_expired
 
 
 def _quantize_money(value):
@@ -205,7 +206,7 @@ class Command(BaseCommand):
         # 3. Update is_expired flag (expiry date < today)
         if lic.license_expiry_date:
             today = date.today()
-            should_be_expired = lic.license_expiry_date < today
+            should_be_expired = is_license_expired(lic.license_expiry_date, today)
             if should_be_expired != flags_row.is_expired:
                 if stats['is_expired_updated'] < 10:  # Only log first 10
                     self.stdout.write(

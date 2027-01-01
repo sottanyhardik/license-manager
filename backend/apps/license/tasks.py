@@ -14,6 +14,8 @@ from django.db import DatabaseError, OperationalError, transaction
 from django.utils import timezone
 
 from apps.license.models import LicenseReplanRequest
+from apps.core.business_rules.policy import NULL_BALANCE_THRESHOLD
+from apps.core.business_rules.policy import is_license_expired
 
 logger = logging.getLogger(__name__)
 # Run durable replans on the default worker queue.  Local and existing server
@@ -612,7 +614,7 @@ def update_all_license_balances(self, license_status: str = "all") -> dict:
     from apps.license.signals import _enqueue_replan, _update_all_import_items_available_value
     from apps.license.services.balance_calculator import LicenseBalanceCalculator
 
-    threshold = Decimal("100")
+    threshold = NULL_BALANCE_THRESHOLD
     qs = LicenseDetailsModel.objects.all().order_by("id")
     if license_status == "active":
         qs = qs.filter(flags__is_active=True)
@@ -649,7 +651,7 @@ def update_all_license_balances(self, license_status: str = "all") -> dict:
                     stats["items_refreshed"] += 1
 
                 # Flags last, from the fresh balance.
-                is_expired = bool(lic.license_expiry_date and lic.license_expiry_date < today)
+                is_expired = is_license_expired(lic.license_expiry_date, today)
                 is_null = balance < threshold
                 new_flags = {"is_expired": is_expired, "is_null": is_null, "is_active": not is_expired}
                 diff = {k: v for k, v in new_flags.items() if getattr(flags_row, k) != v}

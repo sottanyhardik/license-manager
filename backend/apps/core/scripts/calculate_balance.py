@@ -2,6 +2,7 @@ from django.db.models import Sum, Q
 
 from apps.core.constants import ARO, DEBIT
 from apps.core.utils.decimal_utils import round_decimal_down as round_down, to_float
+from apps.core.business_rules.policy import NULL_BALANCE_THRESHOLD
 
 
 def _get_aggregated_values(instance):
@@ -207,7 +208,7 @@ def update_balance_values(item):
 
         license = item.license
         balance_cif = license.get_balance_cif
-        is_null = balance_cif < Decimal("100")
+        is_null = balance_cif < NULL_BALANCE_THRESHOLD
         if license.is_null != is_null:
             LicenseFlags.objects.update_or_create(
                 license=license,

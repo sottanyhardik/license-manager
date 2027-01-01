@@ -7,6 +7,7 @@ from apps.accounts.permissions import ReportPermission
 from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from apps.core.business_rules.policy import REPORT_NULL_BALANCE_THRESHOLD
 
 
 DECIMAL_ZERO = Decimal("0")
@@ -121,12 +122,12 @@ def add_license_report_action(viewset_class):
         if is_null is False:
             license_list = [
                 lic for lic in license_list
-                if live_balance_by_license.get(lic.id, DECIMAL_ZERO) >= 200
+                if live_balance_by_license.get(lic.id, DECIMAL_ZERO) >= REPORT_NULL_BALANCE_THRESHOLD
             ]
         elif is_null is True:
             license_list = [
                 lic for lic in license_list
-                if live_balance_by_license.get(lic.id, DECIMAL_ZERO) < 200
+                if live_balance_by_license.get(lic.id, DECIMAL_ZERO) < REPORT_NULL_BALANCE_THRESHOLD
             ]
 
         # Group licenses by notification number

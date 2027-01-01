@@ -23,6 +23,7 @@ from apps.core.reports.export_naming import build_export_filename
 from apps.core.reports.renderers import ExcelPassthroughRenderer
 from apps.license.models import LicenseDetailsModel
 from apps.license.services.balance_calculator import LicenseBalanceCalculator
+from apps.core.business_rules.policy import NULL_BALANCE_THRESHOLD
 
 def _safe_int(value, default):
     try:
@@ -116,7 +117,7 @@ class ActiveLicensesReportView(APIView):
         for license_obj in licenses:
             # Skip licenses with balance less than 100
             balance = license_obj.get_balance_cif
-            if balance < Decimal('100.00'):
+            if balance < NULL_BALANCE_THRESHOLD:
                 continue
 
             license_data = self._build_license_data(license_obj)

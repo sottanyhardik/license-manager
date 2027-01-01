@@ -318,6 +318,18 @@ def merge_boe(target_boe, source_boe_id: int) -> dict[str, Any]:
 # Invoice-number update
 # ---------------------------------------------------------------------------
 
+def assert_boe_not_hidden_for_invoice_change(boe, new_invoice_no) -> None:
+    """A genuinely hidden (previous-owner) BOE may only change state through the audited hide/restore workflow.
+
+    Overwriting its invoice_no would silently un-hide it: no HIDE/RESTORE log, no balance recompute (audit C-06).
+    """
+    from apps.bill_of_entry.models import genuinely_hidden_boe_ids
+    from rest_framework.exceptions import ValidationError
+
+    if (boe.invoice_no or "") != (new_invoice_no or "") and boe.id in genuinely_hidden_boe_ids(boe_ids=[boe.id]):
+        raise ValidationError({"invoice_no": "This BOE is hidden (previous-owner utilisation). Restore it before changing its invoice number."})
+
+
 def update_invoice_no(boe, invoice_no: str) -> dict[str, Any]:
     """
     Update only the invoice_no field on a BOE.
@@ -329,9 +341,16 @@ def update_invoice_no(boe, invoice_no: str) -> dict[str, Any]:
     Returns:
         dict with: id, invoice_no, message.
     """
+    from django.db import transaction
+
     invoice_no = (invoice_no or "").strip()
+    with transaction.atomic():
+        # Row lock serialises against a concurrent hide/restore of the same BOE.
+        locked = type(boe).objects.select_for_update().get(pk=boe.pk)
+        assert_boe_not_hidden_for_invoice_change(locked, invoice_no)
+        locked.invoice_no = invoice_no
+        locked.save(update_fields=["invoice_no"])
     boe.invoice_no = invoice_no
-    boe.save(update_fields=["invoice_no"])
     return {
         "id": boe.id,
         "invoice_no": boe.invoice_no,

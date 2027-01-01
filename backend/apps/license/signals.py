@@ -15,6 +15,8 @@ from apps.core.models import CompanyModel, ItemNameModel, SionNormClassModel
 from apps.license.models import LicenseDetailsModel, LicenseExportItemModel, LicenseImportItemsModel
 from apps.license.services.product_norm_guard import is_olive_oil_item_name_allowed
 from apps.trade.models import LicenseTrade, LicenseTradeLine
+from apps.core.business_rules.policy import NULL_BALANCE_THRESHOLD
+from apps.core.business_rules.policy import is_license_expired
 
 
 logger = logging.getLogger(__name__)
@@ -300,7 +302,7 @@ def update_license_flags(license_instance):
     # Update is_expired based on license_expiry_date
     # BUSINESS RULE: Expired = expiry date < today
     if license_instance.license_expiry_date:
-        new_is_expired = license_instance.license_expiry_date < timezone.now().date()
+        new_is_expired = is_license_expired(license_instance.license_expiry_date, timezone.now().date())
         if license_instance.is_expired != new_is_expired:
             flag_updates['is_expired'] = new_is_expired
 
@@ -313,7 +315,7 @@ def update_license_flags(license_instance):
             balance_updates['balance_cif'] = balance
 
         # BUSINESS RULE: Null DFIA = balance < $100
-        new_is_null = balance < Decimal('100')
+        new_is_null = balance < NULL_BALANCE_THRESHOLD
         if license_instance.is_null != new_is_null:
             flag_updates['is_null'] = new_is_null
     except Exception:

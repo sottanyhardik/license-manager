@@ -532,10 +532,9 @@ class LicenseTradeSerializer(serializers.ModelSerializer):
 
         # Update linked BOEs' invoice_no/invoice_date if this trade has an invoice
         if trade.invoice_number:
+            from .services.trade_service import stamp_boe_invoice_from_trade
             for boe in trade.boes.all():
-                boe.invoice_no = trade.invoice_number
-                boe.invoice_date = trade.invoice_date
-                boe.save(update_fields=['invoice_no', 'invoice_date'])
+                stamp_boe_invoice_from_trade(trade, boe)  # skips genuinely hidden BOEs (C-06)
 
         # Legacy form compatibility: route this flag through the same locked,
         # idempotent domain service as the explicit copy endpoints.

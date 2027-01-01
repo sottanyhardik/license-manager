@@ -25,6 +25,7 @@ from apps.core.reports.envelope import validate_envelope
 from apps.core.reports.export_naming import build_export_filename
 from apps.core.reports.renderers import ExcelPassthroughRenderer
 from apps.license.models import LicenseDetailsModel
+from apps.core.business_rules.policy import NULL_BALANCE_THRESHOLD
 
 
 class ExpiringLicensesReportView(APIView):
@@ -103,7 +104,7 @@ class ExpiringLicensesReportView(APIView):
         for license_obj in licenses:
             # Skip licenses with balance less than 100
             balance = license_obj.get_balance_cif
-            if balance < Decimal('100.00'):
+            if balance < NULL_BALANCE_THRESHOLD:
                 continue
 
             license_data = self._build_license_data(license_obj)

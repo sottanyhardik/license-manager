@@ -20,6 +20,7 @@ from apps.core.utils.exceptions import api_error
 from apps.license.services.c969_link_review import c969_link_mismatches
 from apps.license.models import LicenseDetailsModel, LicenseExportItemModel
 from apps.license.services.balance_calculator import LicenseBalanceCalculator
+from apps.core.business_rules.policy import NULL_BALANCE_THRESHOLD
 
 
 class DashboardDataView(APIView):
@@ -139,7 +140,7 @@ class DashboardDataView(APIView):
             expiring_candidate_ids, expiring_live_balance = expiring_context
         expiring_count = sum(
             1 for lid in expiring_candidate_ids
-            if expiring_live_balance.get(lid, Decimal('0')) >= Decimal('100.00')
+            if expiring_live_balance.get(lid, Decimal('0')) >= NULL_BALANCE_THRESHOLD
         )
 
         return {
@@ -259,7 +260,7 @@ class DashboardDataView(APIView):
 
         licenses = [
             license_obj for license_obj in candidates
-            if live_balance_map.get(license_obj.id, Decimal('0')) >= Decimal('100.00')
+            if live_balance_map.get(license_obj.id, Decimal('0')) >= NULL_BALANCE_THRESHOLD
         ][:5]
 
         licenses_data = []

@@ -111,6 +111,12 @@ def get_next_invoice_number(direction: str, company_name: str, invoice_date=None
     # Build the pattern for this prefix + FY
     pattern_prefix = f"{prefix}/{fy}/"
 
+    # Serialise concurrent generators for this series. The lock is transaction-scoped, so a caller that
+    # creates the trade in the same transaction keeps it until commit (audit C-07).
+    from django.db import connection
+    with transaction.atomic(), connection.cursor() as cur:
+        cur.execute("SELECT pg_advisory_xact_lock(hashtext(%s))", [f"invoice:{direction}:{prefix}/{fy}"])
+
     # Find all invoice numbers with this prefix + FY pattern
     existing_invoices = LicenseTrade.objects.filter(
         direction=direction,

@@ -331,15 +331,14 @@ class BillOfEntrySerializer(serializers.ModelSerializer):
         item_details_data = validated_data.pop('item_details', [])
         allotment_data = validated_data.pop('allotment', [])
 
-        # Use update_or_create to avoid IntegrityError on the unique_together
-        # constraint (bill_of_entry_number, bill_of_entry_date, port).
+        # Look up on the DB unique key (number, date) only; port is not part of it, so
+        # keying on port raised IntegrityError when a racing request used another port.
+        # Plain duplicates are already rejected with 400 by the serializer's UniqueTogetherValidator.
         boe_number = validated_data.pop('bill_of_entry_number')
         boe_date = validated_data.pop('bill_of_entry_date', None)
-        port = validated_data.pop('port', None)
         boe, _ = BillOfEntryModel.objects.update_or_create(
             bill_of_entry_number=boe_number,
             bill_of_entry_date=boe_date,
-            port=port,
             defaults=validated_data,
         )
 
@@ -354,7 +353,14 @@ class BillOfEntrySerializer(serializers.ModelSerializer):
 
         # Create nested item details
         for item_data in item_details_data:
-            RowDetails.objects.create(bill_of_entry=boe, **item_data)
+            # Keyed on the DB unique key (boe, sr_number, transaction_type): a replayed create cannot double-debit.
+            item_data = dict(item_data)
+            RowDetails.objects.update_or_create(
+                bill_of_entry=boe,
+                sr_number=item_data.pop('sr_number'),
+                transaction_type=item_data.pop('transaction_type', DEBIT),
+                defaults=item_data,
+            )
 
         return boe
 
@@ -362,7 +368,10 @@ class BillOfEntrySerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         """Update BOE with nested item details"""
         # Serialise concurrent edits of the same BOE for the whole save.
-        BillOfEntryModel.objects.select_for_update().filter(pk=instance.pk).first()
+        locked = BillOfEntryModel.objects.select_for_update().filter(pk=instance.pk).first()
+        if 'invoice_no' in validated_data and locked is not None:
+            from apps.bill_of_entry.services.boe_service import assert_boe_not_hidden_for_invoice_change
+            assert_boe_not_hidden_for_invoice_change(locked, validated_data['invoice_no'])
         planning_target_item = validated_data.pop("planning_target_item", serializers.empty)
         item_details_data = validated_data.pop('item_details', None)
         allotment_data = validated_data.pop('allotment', None)

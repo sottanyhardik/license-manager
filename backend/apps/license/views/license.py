@@ -25,6 +25,7 @@ from apps.license.views.active_dfia_report import add_active_dfia_report_action
 from apps.license.views.license_report import add_license_report_action
 from apps.license.views.license_balance_ledger import add_license_balance_ledger_actions
 from apps.license.views.license_overview import add_license_overview_actions
+from apps.core.business_rules.policy import REPORT_NULL_BALANCE_THRESHOLD
 
 
 # Helper function to get default purchase status IDs from codes
@@ -216,7 +217,7 @@ class LicenseDetailsViewSet(_LicenseDetailsViewSetBase):
 
     Filter Logic:
     - is_expired: True when license_expiry_date < today, False when license_expiry_date >= today
-    - is_null: True when balance_cif < 200, False when balance_cif >= 200
+    - is_null: True when balance_cif < REPORT_NULL_BALANCE_THRESHOLD, False when balance_cif >= REPORT_NULL_BALANCE_THRESHOLD
     """
     permission_classes = [LicensePermission]
     lookup_value_regex = '[^/]+'  # Allow both numbers and strings
@@ -696,12 +697,12 @@ class LicenseDetailsViewSet(_LicenseDetailsViewSetBase):
             candidate_ids = list(qs.values_list('id', flat=True))
             live_balance_by_license = LicenseBalanceCalculator.calculate_financial_balance_for_licenses(candidate_ids)
             if is_null_value in ("True", "true", "1", True):
-                # Show null licenses: live balance < 200
-                matching_ids = [i for i in candidate_ids if live_balance_by_license.get(i, Decimal('0')) < 200]
+                # Show null licenses: live balance < REPORT_NULL_BALANCE_THRESHOLD
+                matching_ids = [i for i in candidate_ids if live_balance_by_license.get(i, Decimal('0')) < REPORT_NULL_BALANCE_THRESHOLD]
                 qs = qs.filter(id__in=matching_ids)
             elif is_null_value in ("False", "false", "0", False):
-                # Show non-null licenses: live balance >= 200
-                matching_ids = [i for i in candidate_ids if live_balance_by_license.get(i, Decimal('0')) >= 200]
+                # Show non-null licenses: live balance >= REPORT_NULL_BALANCE_THRESHOLD
+                matching_ids = [i for i in candidate_ids if live_balance_by_license.get(i, Decimal('0')) >= REPORT_NULL_BALANCE_THRESHOLD]
                 qs = qs.filter(id__in=matching_ids)
 
         # Handle is_planned filter - based on whether the license has a manual

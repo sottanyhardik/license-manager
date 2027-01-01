@@ -8,6 +8,7 @@ from datetime import date, timedelta
 
 from django.db.models import Q
 from django_filters import rest_framework as filters
+from apps.core.business_rules.policy import EXPIRING_SOON_DAYS
 
 
 def _csv_values(value):
@@ -167,7 +168,7 @@ class LicenseFilterSet(BaseFilterSet):
             return queryset.filter(Q(flags__is_expired=True) | Q(license_expiry_date__lt=date.today()))
         elif value == 'expiring_soon':
             today = date.today()
-            thirty_days = today + timedelta(days=30)
+            thirty_days = today + timedelta(days=EXPIRING_SOON_DAYS)
             return queryset.filter(
                 flags__is_active=True,
                 license_expiry_date__gte=today,
@@ -413,7 +414,7 @@ class ItemReportFilterSet(filters.FilterSet):
             )
         elif value == 'expiring_soon':
             today = date.today()
-            thirty_days = today + timedelta(days=30)
+            thirty_days = today + timedelta(days=EXPIRING_SOON_DAYS)
             return queryset.filter(
                 license__flags__is_active=True,
                 license__license_expiry_date__gte=today,

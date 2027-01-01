@@ -481,9 +481,9 @@ class ItemPivotService:
                     plan_restriction_value = source_total_cif * _decimal(plan_restriction_pct) / Decimal("100")
                 # Allocate only this target's adjusted share of its source
                 # balance.  Never repeat the full licence balance per item.
+                # Untargeted allotments are spread over the source's plan lines (owner D1), exactly as the plan dataset does.
+                share_qty, share_cif = untargeted_shares.get(plan.pk, (ZERO_QTY, ZERO_CIF))
                 if not source_fallback:
-                    # Untargeted allotments are spread over the source's plan lines (owner D1), exactly as the plan dataset does.
-                    share_qty, share_cif = untargeted_shares.get(plan.pk, (ZERO_QTY, ZERO_CIF))
                     allot_qty += share_qty
                     allot_cif += share_cif
                     usage_is_mapped = usage_is_mapped or bool(share_qty or share_cif)  # a slice of the source, like mapped usage
@@ -576,6 +576,17 @@ class ItemPivotService:
                 item_usage_billed_qty = usage_totals[item.id]["billed_qty"]
                 item_usage_billed_cif = usage_totals[item.id]["billed_cif"]
                 item_total_qty = _decimal(item.quantity)
+                    elif (source_fallback and (share_qty or share_cif) and key in mapped_usage_keys and slice_id not in counted_slices
+                          and set(source_ids) <= {row["import_item_id"] for row in cells[key]["source_items"]}):
+                        # This line's own usage is unmapped (fallback) but the cell it merges into holds mapped usage of the same
+                        # source: its D1 share of the untargeted allotments would otherwise be carried by no cell.
+                        cell = cells[key]
+                        cell["allotted_qty"] = _text(_decimal(cell["allotted_qty"]) + share_qty)
+                        cell["allotted_cif"] = _text(_decimal(cell["allotted_cif"]) + share_cif)
+                        cell["balance_qty"] = _text(max(_decimal(cell["balance_qty"]) - share_qty, ZERO_QTY))
+                        if cell.get("available_cif") is not None:
+                            cell["available_cif"] = _text(max(_decimal(cell["available_cif"]) - share_cif, ZERO_CIF))
+                        counted_slices.add(slice_id)
                 item_total_cif = _decimal(item.cif_fc)
                 balance_qty_unplanned = max(item_total_qty - item_usage_boe_qty - item_usage_allot_qty - item_usage_billed_qty, ZERO_QTY)
                 # Look up CIF restriction for this unplanned item

@@ -113,3 +113,54 @@ def test_merge_keeps_the_flag_because_the_link_moves_to_the_target(allot):
     assert not BillOfEntryModel.objects.filter(pk=source.pk).exists()
     assert list(target.allotment.values_list("pk", flat=True)) == [allot.pk]
     assert flag(allot) is True
+
+
+def test_reverse_side_add_and_set_empty(allot):
+    """The allotment side of the relation (`allotment.bill_of_entry`) must keep the flag in step too."""
+    b = _boe(8)
+    allot.bill_of_entry.add(b)
+    assert flag(allot) is True
+    allot.bill_of_entry.set([])
+    assert flag(allot) is False
+
+
+def test_bulk_delete_of_boes_sharing_one_allotment_clears_the_flag(allot):
+    b1, b2, b3 = _boe(9), _boe(10), _boe(11)
+    for b in (b1, b2, b3):
+        b.allotment.add(allot)
+    BillOfEntryModel.objects.filter(pk__in=[b1.pk, b2.pk, b3.pk]).delete()
+    assert flag(allot) is False
+
+
+@pytest.mark.django_db(transaction=True)
+def test_rolled_back_boe_delete_keeps_the_flag(allot):
+    from django.db import transaction
+
+    b = _boe(12)
+    pk = b.pk  # delete() clears the instance pk
+    b.allotment.add(allot)
+    with pytest.raises(RuntimeError):
+        with transaction.atomic():
+            b.delete()
+            raise RuntimeError("abort")
+    assert BillOfEntryModel.objects.filter(pk=pk).exists()
+    assert flag(allot) is True
+
+
+def test_boe_destroy_endpoint_clears_the_flag(allot):
+    """The real DELETE endpoint (perform_destroy with its row locks) goes through the same signals."""
+    from django.urls import reverse
+    from rest_framework.test import APIClient
+
+    from apps.accounts.models import User
+
+    user = User.objects.create_superuser(username="isboe-admin", email="isboe@example.com", password="RoleP@ssw0rd123")
+    client = APIClient()
+    client.force_authenticate(user)
+    b = _boe(13)
+    b.allotment.add(allot)
+    assert flag(allot) is True
+    resp = client.delete(reverse("bill_of_entry:bill-of-entries-detail", args=[b.pk]))
+    assert resp.status_code in (200, 204), resp.content
+    assert not BillOfEntryModel.objects.filter(pk=b.pk).exists()
+    assert flag(allot) is False

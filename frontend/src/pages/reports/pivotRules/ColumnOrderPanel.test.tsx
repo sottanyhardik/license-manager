@@ -37,14 +37,11 @@ describe("ColumnOrderPanel", () => {
         expect(screen.getByRole("button", { name: "Move E126 block down" })).toBeDisabled();
     });
 
-    it("saves a reordered column list only after a change", async () => {
+    it("saves a moved column straight away", async () => {
         render(<ColumnOrderPanel rules={[]} />);
         await screen.findByText("A3627");
-        const [save] = screen.getAllByRole("button", { name: "Save order" });
-        expect(save).toBeDisabled();
+        expect(screen.queryByRole("button", { name: "Save order" })).not.toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: "Move SODA ASH up in A3627" }));
-        expect(save).toBeEnabled();
-        fireEvent.click(save);
         await waitFor(() => expect(api.updateColumnOrder).toHaveBeenCalledWith(1, { categories: ["SODA ASH", "RUTILE"] }));
     });
 
@@ -95,7 +92,6 @@ describe("ColumnOrderPanel", () => {
             render(<ColumnOrderPanel rules={[]} />);
             await screen.findByText("A3627");
             fireEvent.click(screen.getByRole("button", { name: "Move SODA ASH up in A3627" }));
-            fireEvent.click(screen.getAllByRole("button", { name: "Save order" })[0]);
             await waitFor(() => expect(api.updateColumnOrder).toHaveBeenCalledWith(1, { categories: ["SODA ASH", "RUTILE"] }));
             expect(api.previewColumnChange).toHaveBeenCalledWith({ id: 1, columns: { categories: ["SODA ASH", "RUTILE"] } });
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -106,7 +102,6 @@ describe("ColumnOrderPanel", () => {
             render(<ColumnOrderPanel rules={[]} />);
             await screen.findByText("A3627");
             fireEvent.click(screen.getByRole("button", { name: "Move SODA ASH up in A3627" }));
-            fireEvent.click(screen.getAllByRole("button", { name: "Save order" })[0]);
 
             const dialog = await screen.findByRole("dialog");
             expect(within(dialog).getByText("Save the A3627 column order")).toBeInTheDocument();
@@ -125,7 +120,6 @@ describe("ColumnOrderPanel", () => {
             render(<ColumnOrderPanel rules={[]} />);
             await screen.findByText("A3627");
             fireEvent.click(screen.getByRole("button", { name: "Move SODA ASH up in A3627" }));
-            fireEvent.click(screen.getAllByRole("button", { name: "Save order" })[0]);
             fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
             await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
             expect(api.updateColumnOrder).not.toHaveBeenCalled();
@@ -149,7 +143,6 @@ describe("ColumnOrderPanel", () => {
             render(<ColumnOrderPanel rules={[]} />);
             await screen.findByText("A3627");
             fireEvent.click(screen.getByRole("button", { name: "Move SODA ASH up in A3627" }));
-            fireEvent.click(screen.getAllByRole("button", { name: "Save order" })[0]);
             const dialog = await screen.findByRole("dialog");
             expect(dialog).toHaveTextContent("The impact could not be checked. Apply anyway?");
             fireEvent.click(within(dialog).getByRole("button", { name: /apply change/i }));

@@ -241,7 +241,7 @@ export default function ItemReport() {
                         <Card>
                             <CardContent className="flex flex-col items-center py-8 text-center">
                                 <Loader2 className="mb-2 size-8 animate-spin text-primary" />
-                                <h5 className="text-muted-foreground">Loading Item Report…</h5>
+                                <p role="status" className="font-medium text-muted-foreground">Loading Item Report…</p>
                                 <p className="text-muted-foreground text-sm">Please wait while we fetch the data</p>
                             </CardContent>
                         </Card>
@@ -251,7 +251,7 @@ export default function ItemReport() {
                         <Card>
                             <CardContent className="py-5 text-center">
                                 <Tag className="size-4" aria-hidden="true" />
-                                <h5 className="mt-3 text-primary">Select Filters to View Report</h5>
+                                <h2 className="mt-3 text-base font-semibold text-primary">Select Filters to View Report</h2>
                                 <p className="text-muted-foreground">Please select item names, search by product description, or search by HSN code to load the report data</p>
                             </CardContent>
                         </Card>
@@ -261,7 +261,7 @@ export default function ItemReport() {
                         <Card>
                             <CardContent className="py-5 text-center">
                                 <Inbox className="size-4" aria-hidden="true" />
-                                <h5 className="mt-3 text-muted-foreground">No items found</h5>
+                                <h2 className="mt-3 text-base font-semibold text-muted-foreground">No items found</h2>
                                 <p className="text-muted-foreground">Try adjusting your filters to see more results.</p>
                                 <div className="mx-auto mt-3 max-w-[600px] text-left">
                                     <p className="mb-2 text-sm text-muted-foreground"><strong>Tip:</strong> When searching by Product Description or HSN Code, consider:</p>

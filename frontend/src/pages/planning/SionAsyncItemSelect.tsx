@@ -144,7 +144,7 @@ export function SionImportItemAsyncSelect({
       maxMenuHeight={300}
       theme={selectTheme} styles={skin({ control: (base) => ({ ...base, borderColor: error ? "var(--destructive)" : base.borderColor, minHeight: 36 }) })}
     />
-    {error && <div className="mt-1 text-sm text-red-500">{error}</div>}
-    {failed && <div className="mt-1 text-sm text-red-500">Failed to load items</div>}
+    {error && <div className="mt-1 text-sm text-destructive">{error}</div>}
+    {failed && <div className="mt-1 text-sm text-destructive">Failed to load items</div>}
   </div>;
 }

@@ -23,7 +23,7 @@ export default function ItemReportTotalsBar({ items }: ItemReportTotalsBarProps)
                         </div>
                         <div className="flex items-center gap-2">
                             <span className="text-xs sm:text-sm text-muted-foreground">Avail Bal:</span>
-                            <span className="font-semibold text-green-700 tabular-nums">
+                            <span className="font-semibold text-success tabular-nums">
                                 {(() => {
                                     const uniqueLicenses: Record<string, number> = {};
                                     items.forEach((item: any) => {
@@ -41,7 +41,7 @@ export default function ItemReportTotalsBar({ items }: ItemReportTotalsBarProps)
                         </div>
                         <div className="flex items-center gap-2">
                             <span className="text-xs sm:text-sm text-muted-foreground">Balance CIF:</span>
-                            <span className="font-semibold text-blue-700 tabular-nums">
+                            <span className="font-semibold text-info tabular-nums">
                                 {(() => {
                                     const uniqueLicenses: Record<string, number> = {};
                                     items.forEach((item: any) => {

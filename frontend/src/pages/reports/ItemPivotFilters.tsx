@@ -1,4 +1,5 @@
 import { useId, useState } from "react";
+import { Input } from "@/components/ui/input";
 import { nativeSelectClass } from "@/components/ui/select";
 import { selectTheme, skin } from "@/components/reactSelectSkin";
 import Select from "react-select";
@@ -67,14 +68,14 @@ export default function ItemPivotFilters({
     return (
         <div className="mb-4 max-w-[1400px] overflow-hidden rounded-xl border border-border bg-card shadow-sm">
             <div className="flex flex-col items-start justify-between gap-2 border-b border-border px-3 py-3 sm:flex-row sm:items-center sm:gap-0 sm:px-4">
-                <h5 className="mb-0 flex items-center gap-2 text-sm font-semibold sm:text-base">
+                <h2 className="mb-0 flex items-center gap-2 text-base font-semibold">
                     <SlidersHorizontal className="size-4" aria-hidden="true" />
                     Filters
-                </h5>
+                </h2>
                 {activeFiltersVisible && (
                     <button
                         type="button"
-                        className="flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted"
+                        className="flex cursor-pointer items-center gap-1.5 rounded-md border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring"
                         onClick={handleClearFilters}
                     >
                         <XCircle className="size-4" aria-hidden="true" />
@@ -86,7 +87,7 @@ export default function ItemPivotFilters({
             <div className="px-3 py-3 sm:px-4 sm:py-4">
                 <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4 lg:gap-4">
                     <div>
-                        <label className="form-label mb-2 flex items-center gap-2 font-bold" htmlFor={minBalanceId}>
+                        <label className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-muted-foreground" htmlFor={minBalanceId}>
                             <DollarSign className="size-4" aria-hidden="true" />
                             Minimum Balance (CIF)
                         </label>
@@ -103,7 +104,7 @@ export default function ItemPivotFilters({
                     </div>
 
                     <div>
-                        <label className="form-label mb-2 flex items-center gap-2 font-bold" htmlFor={licenseStatusId}>
+                        <label className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-muted-foreground" htmlFor={licenseStatusId}>
                             <CalendarCheck className="size-4" aria-hidden="true" />
                             License Status
                         </label>
@@ -121,7 +122,7 @@ export default function ItemPivotFilters({
                     </div>
 
                     <div>
-                        <label className="form-label mb-2 flex items-center gap-2 font-bold" htmlFor={purchaseStatusId}>
+                        <label className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-muted-foreground" htmlFor={purchaseStatusId}>
                             <ShoppingCart className="size-4" aria-hidden="true" />
                             Purchase Status
                         </label>
@@ -159,7 +160,7 @@ export default function ItemPivotFilters({
                     </div>
 
                     <div>
-                        <div className="form-label mb-2 flex items-center gap-2 font-bold">
+                        <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
                             <Building2 className="size-4" aria-hidden="true" />
                             Include Companies
                         </div>
@@ -179,7 +180,7 @@ export default function ItemPivotFilters({
                     </div>
 
                     <div>
-                        <div className="form-label mb-2 flex items-center gap-2 font-bold">
+                        <div className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-muted-foreground">
                             <MinusCircle className="size-4" aria-hidden="true" />
                             Exclude Companies
                         </div>
@@ -201,12 +202,12 @@ export default function ItemPivotFilters({
 
                 {setLicenseNumbers && (
                     <div className="mt-2 sm:mt-3">
-                        <label className="form-label mb-2 block font-bold" htmlFor="pivot-license-numbers">
-                            License Numbers (comma separated — ignores all other filters)
+                        <label className="mb-1.5 block text-xs font-semibold text-muted-foreground" htmlFor="pivot-license-numbers">
+                            License numbers (comma separated; ignores all other filters)
                         </label>
-                        <input
+                        <Input
                             id="pivot-license-numbers"
-                            className="w-full rounded-md border border-border bg-background px-2 py-1.5 text-sm"
+                            className="font-mono tabular-nums"
                             placeholder="0311000001, 0311000002"
                             value={licDraft ?? licenseNumbers}
                             onChange={(e) => setLicDraft(e.target.value)}
@@ -218,7 +219,7 @@ export default function ItemPivotFilters({
 
                 {activeFiltersVisible && (
                     <div className="mt-2 sm:mt-3">
-                        <div className="alert alert-info mb-0 flex flex-wrap items-center gap-1 py-2 sm:gap-1.5">
+                        <div role="status" className="alert alert-info mb-0 flex flex-wrap items-center gap-1 py-2 sm:gap-1.5">
                             <div className="flex items-center gap-1">
                                 <Filter className="size-3.5 sm:size-4" aria-hidden="true" />
                                 <strong className="text-xs sm:text-sm">Active Filters:</strong>
@@ -232,12 +233,12 @@ export default function ItemPivotFilters({
                                 {licenseNumbers && <span className="chip chip-primary text-xs">Licenses: {licenseNumbers}</span>}
                                 {minBalance !== 200 && <span className="chip chip-primary text-xs">Min Balance: Rs.{minBalance}</span>}
                                 {licenseStatus !== "active" && (
-                                    <span className="badge bg-primary text-xs">Status: {licenseStatus.replace("_", " ")}</span>
+                                    <span className="chip chip-primary text-xs">Status: {licenseStatus.replace("_", " ")}</span>
                                 )}
                                 {expiryDateFrom && <span className="chip chip-primary text-xs">Expiry From: {expiryDateFrom}</span>}
                                 {expiryDateTo && <span className="chip chip-primary text-xs">Expiry To: {expiryDateTo}</span>}
                                 {selectedCompanies.length > 0 && (
-                                    <span className="badge bg-primary text-xs">Incl. Companies: {selectedCompanies.length}</span>
+                                    <span className="chip chip-primary text-xs">Incl. Companies: {selectedCompanies.length}</span>
                                 )}
                                 {excludeCompanies.length > 0 && (
                                     <span className="chip chip-primary text-xs">Excl. Companies: {excludeCompanies.length}</span>

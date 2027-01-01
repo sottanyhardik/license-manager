@@ -9,7 +9,7 @@ from django.core.management.base import BaseCommand
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime, parse_date
 
-from apps.license.services.dgft_ownership import fetch_scrip_ownership
+from apps.license.services.dgft_ownership import dispatch_blocked_reason, fetch_scrip_ownership
 from apps.license.models import LicenseDetailsModel
 
 logger = logging.getLogger(__name__)
@@ -495,6 +495,10 @@ def fetch_and_update_ownership(dfia, max_retries=3, proxy=None, iec_number=None,
         # If no IEC is available at all, skip but don't fail
         return (False, None, "No IEC available (no exporter, no default IEC)")
 
+    blocked = dispatch_blocked_reason()
+    if blocked:
+        return (False, None, blocked)
+
     app_id, session_id, csrf_token, aws_alb = get_dgft_ownership_credentials()
     if not all((app_id, session_id, csrf_token)):
         return (
@@ -845,6 +849,9 @@ class Command(BaseCommand):
                     failed_licenses.append((dfia.license_number, str(e)))
                     failed_count += 1
 
+                if dispatch_blocked_reason():
+                    self.stdout.write(self.style.ERROR("   DGFT dispatch blocked/suspended; halting run"))
+                    break
                 time.sleep(SLEEP_INTERVAL)
 
             # Step 2: Sync this batch to server (if not local-only and we have data)
@@ -876,6 +883,9 @@ class Command(BaseCommand):
                         self.stdout.write(f"      • {error}")
 
                 self.stdout.write("-"*80)
+
+            if dispatch_blocked_reason():
+                break
 
             # Check if we should stop (error occurred and skip_errors is False)
             # Only break if we encountered an error in this batch

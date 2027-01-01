@@ -58,6 +58,8 @@ DGFT_APP_ID = os.getenv("DGFT_APP_ID", "")
 DGFT_SESSION_ID = os.getenv("DGFT_SESSION_ID", "")
 DGFT_CSRF_TOKEN = os.getenv("DGFT_CSRF_TOKEN", "")
 DGFT_AWSALB = os.getenv("DGFT_AWSALB", "")
+# Live DGFT dispatch is closed unless explicitly enabled.
+DGFT_LIVE_DISPATCH_ENABLED = os.getenv("DGFT_LIVE_DISPATCH_ENABLED", "false").strip().lower() in {"1", "true", "yes", "on"}
 ALLOWED_HOSTS = os.getenv(
     "ALLOWED_HOSTS",
     "127.0.0.1,localhost"  # production: set ALLOWED_HOSTS env var with real domains

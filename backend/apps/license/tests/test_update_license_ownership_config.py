@@ -61,7 +61,10 @@ def test_dgft_ownership_credentials_fall_back_to_loaded_settings(monkeypatch):
     )
 
 
-@override_settings(DGFT_APP_ID="", DGFT_SESSION_ID="", DGFT_CSRF_TOKEN="")
+@override_settings(
+    DGFT_APP_ID="", DGFT_SESSION_ID="", DGFT_CSRF_TOKEN="", DGFT_LIVE_DISPATCH_ENABLED=True,
+    CACHES={"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}},
+)
 def test_missing_dgft_ownership_credentials_fail_before_network_access(monkeypatch):
     for name in ("DGFT_APP_ID", "DGFT_SESSION_ID", "DGFT_CSRF_TOKEN"):
         monkeypatch.delenv(name, raising=False)

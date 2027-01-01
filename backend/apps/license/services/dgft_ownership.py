@@ -6,10 +6,12 @@ Moved from backend/data_script/fetch_ownership.py.
 import logging
 import os
 import random
+import threading
 import time
 
 import requests
 from django.conf import settings
+from django.core.cache import cache
 
 logger = logging.getLogger(__name__)
 
@@ -17,6 +19,53 @@ DGFT_URL = settings.DGFT_OWNERSHIP_URL
 REQUEST_TIMEOUT_SECONDS = 30
 MAX_ATTEMPTS = 4
 BASE_RETRY_DELAY_SECONDS = 5
+
+# Safety envelope for the external DGFT service (process-local limiter).
+MAX_CONCURRENT_REQUESTS = 5
+MIN_REQUEST_SPACING_SECONDS = 0.25
+SUSPENDED_CACHE_KEY = "dgft:dispatch_suspended"  # no TTL: only resume_dgft_dispatch() clears it
+
+_slots = threading.BoundedSemaphore(MAX_CONCURRENT_REQUESTS)
+_spacing_lock = threading.Lock()
+_last_dispatch = [0.0]
+
+
+def live_dispatch_enabled() -> bool:
+    """Live DGFT calls are opt-in: DGFT_LIVE_DISPATCH_ENABLED must be truthy (default closed)."""
+    return str(getattr(settings, "DGFT_LIVE_DISPATCH_ENABLED", False)).strip().lower() in {"1", "true", "yes", "on"}
+
+
+def dispatch_suspension() -> dict | None:
+    """Monitorable suspension state (set by a DGFT 403), or None when dispatch is not suspended."""
+    return cache.get(SUSPENDED_CACHE_KEY)
+
+
+def suspend_dispatch(reason: str) -> None:
+    cache.set(SUSPENDED_CACHE_KEY, {"reason": reason, "since": time.time()}, timeout=None)
+    logger.error("DGFT dispatch SUSPENDED (%s); manual resume_dgft_dispatch() required", reason)
+
+
+def resume_dgft_dispatch() -> None:
+    """Explicit operator action; never called automatically."""
+    cache.delete(SUSPENDED_CACHE_KEY)
+
+
+def dispatch_blocked_reason() -> str | None:
+    if not live_dispatch_enabled():
+        return "DGFT live dispatch is disabled (set DGFT_LIVE_DISPATCH_ENABLED=true to allow)"
+    state = dispatch_suspension()
+    if state:
+        return f"DGFT dispatch suspended: {state.get('reason')}"
+    return None
+
+
+def _wait_for_spacing() -> None:
+    with _spacing_lock:
+        wait = _last_dispatch[0] + MIN_REQUEST_SPACING_SECONDS - time.monotonic()
+        if wait > 0:
+            time.sleep(wait)
+        _last_dispatch[0] = time.monotonic()
+
 
 DGFT_HEADERS = {
     "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,image/apng,*/*;q=0.8,application/signed-exchange;v=b7",
@@ -37,15 +86,6 @@ DGFT_HEADERS = {
     "Sec-CH-UA-Mobile": "?0",
     "Sec-CH-UA-Platform": '"Windows"',
 }
-
-# Rotate User-Agent to avoid bot detection
-USER_AGENTS = [
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36",
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:127.0) Gecko/20100101 Firefox/127.0",
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36",
-    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/153.0.0.0 Safari/537.36",
-    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/152.0.0.0 Safari/537.36",
-]
 
 
 def _clean_optional(value: str | None) -> str | None:
@@ -122,6 +162,11 @@ def fetch_scrip_ownership(
         }
         logger.info("Using proxy for DGFT request: %s", proxy_url[:50] if len(proxy_url) > 50 else proxy_url)
 
+    blocked = dispatch_blocked_reason()
+    if blocked:
+        logger.error("DGFT ownership fetch not dispatched: %s", blocked)
+        return None
+
     logger.debug("Fetching scrip ownership for %s issued %s (IEC: %s)", required_values["scrip_number"], required_values["scrip_issue_date"], required_values["iec_number"])
 
     # Use session for persistent cookie handling and better bot detection evasion
@@ -129,24 +174,27 @@ def fetch_scrip_ownership(
 
     for attempt in range(MAX_ATTEMPTS):
         try:
-            # Rotate User-Agent to avoid bot detection on retries
-            headers = DGFT_HEADERS.copy()
-            headers["User-Agent"] = random.choice(USER_AGENTS)
-            session.headers.update(headers)
+            session.headers.update(DGFT_HEADERS)
 
-            # Add slight delay to appear human (not immediate bot)
+            # Small jitter before retries
             if attempt > 0:
                 time.sleep(random.uniform(0.5, 2.0))
 
-            response = session.post(
-                DGFT_URL,
-                params=params,
-                cookies=cookies,
-                data=data,
-                proxies=proxies,
-                timeout=REQUEST_TIMEOUT_SECONDS,
-                allow_redirects=True,
-            )
+            with _slots:
+                _wait_for_spacing()
+                response = session.post(
+                    DGFT_URL,
+                    params=params,
+                    cookies=cookies,
+                    data=data,
+                    proxies=proxies,
+                    timeout=REQUEST_TIMEOUT_SECONDS,
+                    allow_redirects=True,
+                )
+            if response.status_code == 403:
+                # Blocked by the external service: stop all dispatch, never retry or work around it.
+                suspend_dispatch("HTTP 403 from DGFT")
+                return None
             if response.status_code == 429:
                 wait = 2**attempt * BASE_RETRY_DELAY_SECONDS  # 5s, 10s, 20s, 40s
                 logger.warning("Rate limited (429). Retrying in %ds... (attempt %d/%d)", wait, attempt + 1, MAX_ATTEMPTS)

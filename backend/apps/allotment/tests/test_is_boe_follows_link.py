@@ -100,3 +100,16 @@ def test_queryset_delete_of_boes_clears_the_flag(allot):
     b.allotment.add(allot)
     BillOfEntryModel.objects.filter(pk=b.pk).delete()
     assert flag(allot) is False
+
+
+def test_merge_keeps_the_flag_because_the_link_moves_to_the_target(allot):
+    """merge_boe adds the source's allotments to the target, then deletes the source: flag must stay True."""
+    from apps.bill_of_entry.services.boe_service import merge_boe
+
+    source, target = _boe(6), _boe(7)
+    source.allotment.add(allot)
+    assert flag(allot) is True
+    merge_boe(target, source.pk)
+    assert not BillOfEntryModel.objects.filter(pk=source.pk).exists()
+    assert list(target.allotment.values_list("pk", flat=True)) == [allot.pk]
+    assert flag(allot) is True

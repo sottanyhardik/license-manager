@@ -78,3 +78,15 @@ def test_explain_is_read_only():
 def test_explain_unmatched_pivot_is_none():
     res = rule_catalog.explain_line(norm="ZZ9", hs_code="0", description="nothing")
     assert res.pivot is None
+
+
+def test_explain_priority_guard_flags_split_shadowed_by_plain_rule():
+    rule = make_e132_veg_oil_split()
+    plain = SionPlanningRule.objects.create(
+        sion=rule.sion, name="plain", expression=rule.expression, max_unit_price=Decimal("1"),
+        unit=rule.unit, priority=rule.priority - 1, rule_type="PERCENTAGE_CAP")
+    res = rule_catalog.explain_line(norm="E132", hs_code="15132110", description="Vegetable Oil",
+                                    quantity=Decimal("10"))
+    by_id = {p["id"]: p for p in res.planning}
+    assert by_id[plain.pk]["role"] == "WINNER" and not by_id[plain.pk]["conflict"]
+    assert by_id[rule.pk]["role"] == "SHADOWED" and by_id[rule.pk]["conflict"]

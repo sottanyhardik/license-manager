@@ -101,6 +101,10 @@ def explain_line(*, norm: str, hs_code: str = "", description: str = "",
             continue
         planning.append({"id": r.id, "name": r.name, "priority": r.priority, "strategy": r.strategy,
                          "split_rows": [vars(s) for s in r.split_rows]})
+        # Priority guard: order is (priority, pk); first hit wins, later hits are shadowed.
+        planning[-1]["role"] = "WINNER" if len(planning) == 1 else "SHADOWED"
+        # A percentage split that a non-split rule pre-empts is flagged, never silently reordered.
+        planning[-1]["conflict"] = bool(r.split_rows) and not planning[0]["split_rows"]
         if r.split_rows and not split:  # first matching split rule, as the planner's priority order would pick
             for s in r.split_rows:
                 share = s.percentage / Decimal("100")

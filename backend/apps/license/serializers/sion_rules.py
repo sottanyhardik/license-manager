@@ -39,7 +39,8 @@ def rule_to_dict(r):
 def explain_to_dict(res):
     return {
         "planning": [{"rule_id": p["id"], "name": p["name"], "priority": p["priority"],
-                      "strategy": p["strategy"], "matched": True} for p in res.planning],
+                      "strategy": p["strategy"], "matched": True,
+                      "role": p["role"], "conflict": p["conflict"]} for p in res.planning],
         "pivot": res.pivot,
         "split_preview": [{"item": s["item"], "percentage": _s(s["percentage"]),
                            "quantity": _s(s["quantity"]), "cif": _s(s["cif"])} for s in res.split_preview],

@@ -45,3 +45,19 @@ export const getPlanOverview = (licenseId: number) =>
 
 export const getPlanViews = (params: PlanViewsParams = {}) =>
     api.get<PlanViews>("license-item-plans/views/", { params }).then((r) => r.data);
+
+export type DatasetRow = {
+    license_id: number; license_number: string; sion: string; rule_id: number | null; rule_name: string | null;
+    rule_priority: number | null; rule_outcome: string | null; export_items: number[];
+    import_item_id: number; import_item: string; import_hsn: string; mapping_status: MappingStatus | null;
+    target_item: string; plan_id: number | null; plan_status: "PLANNED" | "NOT_SAVED";
+    eligible_quantity: string; eligible_cif: string; planned_quantity: string; planned_cif: string;
+    allotted_quantity: string; remaining_quantity: string;
+};
+export type ImportItemDataset = {
+    license: LicenseRef; warnings: string[]; count: number; rows: DatasetRow[];
+    totals: { eligible_quantity: string; planned_quantity: string; allotted_quantity: string; remaining_quantity: string; planned_cif: string };
+};
+
+export const getImportItemDataset = (licenseId: number) =>
+    api.get<ImportItemDataset>(`licenses/${licenseId}/import-item-dataset/`).then((r) => r.data);

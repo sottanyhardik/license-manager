@@ -167,6 +167,15 @@ describe("AllotmentAction canonical paired Max", () => {
         expect(valueInput).toHaveValue(2064.12);
     });
 
+    it("rounds the visible Value UP to the cent like the server pair rule (1 x 8.821 = 8.83, not half-up 8.82)", async () => {
+        renderScreen();
+        const qtyInput = await screen.findByPlaceholderText("Qty");
+        const valueInput = screen.getByPlaceholderText("Value");
+
+        fireEvent.change(qtyInput, { target: { value: "1" } });
+        expect(valueInput).toHaveValue(8.83);
+    });
+
     it("clears a Max draft when the planning target changes, so it cannot be saved against the later target", async () => {
         renderScreen();
         await screen.findByPlaceholderText("Qty");

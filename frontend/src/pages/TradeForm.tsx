@@ -23,6 +23,7 @@ import TradeConfigCard from "./TradeConfigCard";
 import { buildTradeJsonPayload, computeIncentiveAmount, computeLineAmount, cleanIncentiveLine, cleanTradeLine, cleanTradePayment, formatTradeDateForApi, getEntityId } from "./tradeFormHelpers";
 import { AlertCircle, ArrowLeft, ArrowLeftRight, Award, Building2, Calculator, CheckCircle, FileText, IndianRupee, Link, List, Package, Percent, Plus, ShoppingCart, SlidersHorizontal, Store, Trash2, TrendingUp, Wand2, Weight, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { divRound, mulRound, sumRound } from "@/utils/money";
 
 interface TradeFormProps {
     /** Workspace mode: record id (instead of the route param) plus callbacks that replace the full-page navigations. */
@@ -496,23 +497,21 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
         // Otherwise, calculate amount from rate
 
         if (field === 'amount_inr') {
-            // Reverse calculation: calculate rate from amount (round to 3 decimals)
-            const amount = parseFloat(line.amount_inr) || 0;
-
+            // Reverse calculation: calculate rate from amount (exact decimal, round to 3 decimals HALF_UP)
             if (line.mode === "QTY") {
                 const qty = parseFloat(line.qty_kg) || 0;
                 if (qty > 0) {
-                    line.rate_inr_per_kg = Math.round((amount / qty) * 1000) / 1000;
+                    line.rate_inr_per_kg = Number(divRound(line.amount_inr, line.qty_kg, 3, "HALF_UP"));
                 }
             } else if (line.mode === "CIF_INR") {
                 const cif = parseFloat(line.cif_inr) || 0;
                 if (cif > 0) {
-                    line.pct = Math.round((amount / cif * 100) * 1000) / 1000;
+                    line.pct = Number(divRound(mulRound(line.amount_inr, 100, 12), line.cif_inr, 3, "HALF_UP"));
                 }
             } else if (line.mode === "FOB_INR") {
                 const fob = parseFloat(line.fob_inr) || 0;
                 if (fob > 0) {
-                    line.pct = Math.round((amount / fob * 100) * 1000) / 1000;
+                    line.pct = Number(divRound(mulRound(line.amount_inr, 100, 12), line.fob_inr, 3, "HALF_UP"));
                 }
             }
         } else {
@@ -527,9 +526,9 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
 
     const calculateTotal = () => {
         if (formData.license_type === "INCENTIVE") {
-            return formData.incentive_lines.reduce((sum, line) => sum + (parseFloat(line.amount_inr) || 0), 0);
+            return Number(sumRound(formData.incentive_lines.map((line) => line.amount_inr), 2));
         }
-        return formData.lines.reduce((sum, line) => sum + (parseFloat(line.amount_inr) || 0), 0);
+        return Number(sumRound(formData.lines.map((line) => line.amount_inr), 2));
     };
 
     // Validation function for trade form

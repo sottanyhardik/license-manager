@@ -5,10 +5,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthContext } from "@/context/AuthContext";
 import PlanningTab from "./PlanningTab";
 
-const m = vi.hoisted(() => ({ list: vi.fn(), overview: vi.fn(), views: vi.fn(), auto: vi.fn() }));
+const m = vi.hoisted(() => ({ list: vi.fn(), overview: vi.fn(), dataset: vi.fn(), views: vi.fn(), auto: vi.fn() }));
 vi.mock("@/services/api/licenseApi", () => ({ fetchLicenseList: m.list }));
 vi.mock("@/services/api/planningRuleApi", () => ({ autoPlanLicense: m.auto }));
-vi.mock("./sionPlanApi", () => ({ getPlanOverview: m.overview, getPlanViews: m.views }));
+vi.mock("./sionPlanApi", () => ({ getPlanOverview: m.overview, getImportItemDataset: m.dataset, getPlanViews: m.views }));
 vi.mock("sonner", () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 const OVERVIEW = {
@@ -25,6 +25,17 @@ const OVERVIEW = {
     }],
 };
 
+const DATASET = {
+    license: { id: 7, license_number: "LIC7" }, warnings: [], count: 1,
+    totals: { eligible_quantity: "10.000", planned_quantity: "4.000", allotted_quantity: "1.000", remaining_quantity: "3.000", planned_cif: "2.00" },
+    rows: [{
+        license_id: 7, license_number: "LIC7", sion: "E132", rule_id: 1, rule_name: "CHEESE", rule_priority: 1, rule_outcome: "MATCHED",
+        export_items: [], import_item_id: 1, import_item: "CHEESE", import_hsn: "0406", mapping_status: "NOT_VERIFIED",
+        target_item: "CHEESE", plan_id: 1, plan_status: "PLANNED", eligible_quantity: "10.000", eligible_cif: "5.00",
+        planned_quantity: "4.000", planned_cif: "2.00", allotted_quantity: "1.000", remaining_quantity: "3.000",
+    }],
+};
+
 const renderTab = (roles: string[]) => render(
     <AuthContext.Provider value={{ hasAnyRole: (r: string[]) => r.some((x) => roles.includes(x)) } as never}>
         <MemoryRouter initialEntries={["/sion/planning?licence=7"]}><PlanningTab /></MemoryRouter>
@@ -34,14 +45,19 @@ describe("PlanningTab", () => {
     beforeEach(() => {
         vi.clearAllMocks();
         m.overview.mockResolvedValue(OVERVIEW);
+        m.dataset.mockResolvedValue(DATASET);
         m.views.mockResolvedValue({ group_by: "licence", stage: "PLANNED", summary: { lines: 1, planned_quantity: "4.000", planned_cif_fc: "2.00", allotted_quantity: "1.000", remaining_quantity: "3.000" }, results: [] });
         m.auto.mockResolvedValue({ message: "done" });
     });
 
     it("shows engine and saved plan side by side with server strings and warnings", async () => {
         renderTab(["LICENSE_MANAGER"]);
-        expect(await screen.findByText("CHEESE: 10.000 / 5.00")).toBeTruthy();
-        expect(screen.getByText(/CHEESE: 4.000 \/ 2.00 \(allotted 1.000, remaining 3.000\)/)).toBeTruthy();
+        const row = (await screen.findByText("10.000 / 5.00")).closest("tr")!;
+        expect(row.textContent).toContain("4.000 / 2.00");
+        const cells = Array.from(row.querySelectorAll("td")).map((c) => c.textContent);
+        expect(cells).toContain("1.000");   // allotted, straight from the dataset
+        expect(cells).toContain("3.000");   // remaining
+        expect(m.dataset).toHaveBeenCalledWith(7);
         expect(screen.getByText("Saved plan differs from engine")).toBeTruthy();
         expect(screen.getByText(/more than one SION/)).toBeTruthy();
         expect(screen.getByText("NOT VERIFIED")).toBeTruthy();

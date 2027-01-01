@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import EmptyState from "@/components/EmptyState";
 import DataPagination from "@/components/DataPagination";
+import { mulRound } from "@/utils/money";
 
 // Re-exported so existing importers (and tests) keep working.
 // eslint-disable-next-line react-refresh/only-export-components
@@ -586,7 +587,8 @@ export default function AllotmentAction({ allotmentId: propId, isModal = false, 
         }
         const boundedQty = Math.min(requestedQty, maximum.qty);
         const unitPrice = Number(allotment?.unit_value_per_unit || 0);
-        const calculatedCif = Math.round((boundedQty * unitPrice + Number.EPSILON) * 100) / 100;
+        // Server rule (paired_allocation_max.py): allocation CIF is rounded UP to the cent; exact decimal, no float.
+        const calculatedCif = mulRound(boundedQty, unitPrice, 2, "UP") ?? "0.00";
         // Preserve the server's one-cent final-settlement pair exactly when
         // the typed quantity reaches its executable maximum.
         const cif = boundedQty === maximum.qty ? maximum.value : calculatedCif;

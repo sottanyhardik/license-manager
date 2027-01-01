@@ -12,6 +12,7 @@ import { AlertCircle, Calculator, Hash, Inbox, Lock, Plus, Table, Trash2, Wand2 
 import { formatInr } from "./masterDisplayFormatters";
 import { computeIncentiveAmount, computeLineAmount } from "../tradeFormHelpers"; // exact Decimal-equivalent, same rule as the backend
 import { openDocument } from "../../utils/documentDownload";
+import { divRound, mulRound, sumRound } from "@/utils/money";
 
 /**
  * NestedFieldArray Component
@@ -130,9 +131,9 @@ export default function NestedFieldArray({
             const exchangeRate = parseFloat(formData.exchange_rate);
             if (!isNaN(enteredValue) && !isNaN(exchangeRate) && exchangeRate > 0) {
                 if (fieldName === "cif_inr") {
-                    updates.cif_fc = (enteredValue / exchangeRate).toFixed(2);
+                    updates.cif_fc = divRound(fieldValue, formData.exchange_rate, 2, "HALF_UP") ?? "";
                 } else if (fieldName === "cif_fc") {
-                    updates.cif_inr = (enteredValue * exchangeRate).toFixed(2);
+                    updates.cif_inr = mulRound(fieldValue, formData.exchange_rate, 2, "HALF_UP") ?? "";
                 }
             }
         }
@@ -807,20 +808,20 @@ export default function NestedFieldArray({
 
             {/* Totals footer for trade lines and payments */}
             {value.length > 0 && fieldKey === 'lines' && (() => {
-                const totQty = value.reduce((s, i) => s + (parseFloat(i.qty_kg) || 0), 0);
-                const totCif = value.reduce((s, i) => s + (parseFloat(i.cif_inr) || 0), 0);
-                const totAmt = value.reduce((s, i) => s + (parseFloat(i.amount_inr) || 0), 0);
+                const totQty = sumRound(value.map((i) => i.qty_kg), 3);
+                const totCif = Number(sumRound(value.map((i) => i.cif_inr), 2));
+                const totAmt = Number(sumRound(value.map((i) => i.amount_inr), 2));
                 return (
                     <div className="mt-2 flex items-center justify-end gap-4 rounded-md border-t-2 border-border bg-muted/40 px-2 py-2 text-sm">
                         <span className="text-muted-foreground">Totals:</span>
-                        <span><span className="text-muted-foreground mr-1">Qty</span><strong>{totQty.toFixed(3)} kg</strong></span>
+                        <span><span className="text-muted-foreground mr-1">Qty</span><strong>{totQty} kg</strong></span>
                         <span><span className="text-muted-foreground mr-1">CIF INR</span><strong>{formatInr(totCif)}</strong></span>
                         <span className="text-success"><span className="text-muted-foreground mr-1">Amount</span><strong>{formatInr(totAmt)}</strong></span>
                     </div>
                 );
             })()}
             {value.length > 0 && fieldKey === 'incentive_lines' && (() => {
-                const totAmt = value.reduce((s, i) => s + (parseFloat(i.amount_inr) || 0), 0);
+                const totAmt = Number(sumRound(value.map((i) => i.amount_inr), 2));
                 return (
                     <div className="mt-2 flex items-center justify-end gap-4 rounded-md border-t-2 border-border bg-muted/40 px-2 py-2 text-sm">
                         <span className="text-muted-foreground">Total:</span>
@@ -829,7 +830,7 @@ export default function NestedFieldArray({
                 );
             })()}
             {value.length > 0 && fieldKey === 'payments' && (() => {
-                const totPaid = value.reduce((s, i) => s + (parseFloat(i.amount) || 0), 0);
+                const totPaid = Number(sumRound(value.map((i) => i.amount), 2));
                 return (
                     <div className="mt-2 flex items-center justify-end gap-4 rounded-md border-t-2 border-success/40 bg-success/10 px-2 py-2 text-sm">
                         <span className="text-muted-foreground">Total Paid:</span>

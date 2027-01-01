@@ -142,7 +142,7 @@ test("export: the workspace offers no rule export (menu item disabled) - recorde
 test("licence-first planning: pick a licence, see engine vs saved, Auto plan confirm shows no-allotment wording", async ({ page }) => {
   await page.goto("/sion/planning?licence=2509", { waitUntil: "networkidle" });
   await expect(page.getByRole("heading", { name: "Licence plan" })).toBeVisible();
-  await expect(page.getByText(/Engine plan \(qty \/ CIF\)/).first()).toBeVisible();
+  await expect(page.getByText(/Eligible qty \/ CIF/).first()).toBeVisible();
   await page.getByRole("button", { name: "Auto plan" }).click();
   await expect(page.getByText(/creates no allotment/)).toBeVisible();
   await page.getByRole("button", { name: "Cancel" }).click(); // read-only check: never confirm here

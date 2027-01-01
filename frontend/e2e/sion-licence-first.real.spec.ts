@@ -29,7 +29,7 @@ test("licence-first: select licence, see SION, rules, mapped import items, mappi
   await page.getByLabel("Licence", { exact: true }).selectOption({ label: String(lic.license_number) });
   await expect(page.getByRole("heading", { name: "Licence plan" })).toBeVisible();
   await expect(page.locator("section[aria-label^='SION ']").first()).toBeVisible();
-  await expect(page.getByText(/Engine plan \(qty \/ CIF\)/).first()).toBeVisible();
+  await expect(page.getByText(/Eligible qty \/ CIF/).first()).toBeVisible();
   await expect(page.locator("section[aria-label^='SION '] tbody tr").first()).toBeVisible();
   console.log("SIONS", await page.locator("section[aria-label^='SION '] h3").allTextContents());
   console.log("RULES", await page.locator("section[aria-label^='SION '] p").allTextContents());
@@ -165,7 +165,9 @@ test("allotted balances: a real allotment shows as allotted/remaining in the Pla
   await page.goto(`/sion/planning?licence=${LIC_ID}`, { waitUntil: "networkidle" });
   const line = after.sions.flatMap((s: any) => s.import_items.flatMap((i: any) => i.saved_plan))
     .find((l: any) => Number(l.allotted_quantity) > 0);
-  await expect(page.getByText(new RegExp(`\\(allotted ${line.allotted_quantity}, remaining ${line.remaining_quantity}\\)`)).first()).toBeVisible();
+  const row = page.locator(`tr[data-plan-id="${line.plan_id}"]`);
+  await expect(row.getByRole("cell", { name: line.allotted_quantity, exact: true })).toBeVisible();
+  await expect(row.getByRole("cell", { name: line.remaining_quantity, exact: true })).toBeVisible();
   const views = j(await api(page, "GET", `license-item-plans/views/?group_by=licence&license_number=${encodeURIComponent(after.license.license_number)}`));
   await page.getByRole("button", { name: "Licence", exact: true }).click();
   await expect(page.getByText(new RegExp(`allotted ${views.summary.allotted_quantity}, remaining ${views.summary.remaining_quantity}`)).first()).toBeVisible();

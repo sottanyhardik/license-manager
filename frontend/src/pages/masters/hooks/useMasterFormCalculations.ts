@@ -1,5 +1,6 @@
 import { toast } from "sonner";
 import api from "../../../api/axios";
+import { divRound, mulRound } from "@/utils/money";
 
 export interface UseMasterFormCalculationsOptions {
     entityName: string | null | undefined;
@@ -142,7 +143,7 @@ export function useMasterFormCalculations({
                 const unitValue = parseFloat(currentData.unit_value_per_unit);
                 const requiredQty = parseFloat(currentData.required_quantity);
                 if (!isNaN(unitValue) && !isNaN(requiredQty) && requiredQty > 0) {
-                    updates.cif_fc = (unitValue * requiredQty).toFixed(2);
+                    updates.cif_fc = mulRound(currentData.unit_value_per_unit, currentData.required_quantity, 2, "HALF_UP") ?? ""; // backend: unit x qty, ROUND_HALF_UP
                     currentData.cif_fc = updates.cif_fc; // Update for next calculation
                 }
             }
@@ -151,8 +152,8 @@ export function useMasterFormCalculations({
                 const cifFc = parseFloat(currentData.cif_fc);
                 const requiredQty = parseFloat(currentData.required_quantity);
                 if (!isNaN(cifFc) && !isNaN(requiredQty) && requiredQty > 0) {
-                    // Round up to 3 decimal places
-                    updates.unit_value_per_unit = (Math.ceil((cifFc / requiredQty) * 1000) / 1000).toFixed(3);
+                    // Backend: cif_fc / qty, ROUND_UP to 3dp
+                    updates.unit_value_per_unit = divRound(currentData.cif_fc, currentData.required_quantity, 3, "UP") ?? "";
                     currentData.unit_value_per_unit = updates.unit_value_per_unit; // Update for reference
                 }
             }
@@ -162,14 +163,14 @@ export function useMasterFormCalculations({
                 const cifInr = parseFloat(currentData.cif_inr);
                 const exchangeRate = parseFloat(currentData.exchange_rate);
                 if (!isNaN(cifInr) && !isNaN(exchangeRate) && exchangeRate > 0) {
-                    updates.cif_fc = (cifInr / exchangeRate).toFixed(2);
+                    updates.cif_fc = divRound(currentData.cif_inr, currentData.exchange_rate, 2, "HALF_UP") ?? "";
                     currentData.cif_fc = updates.cif_fc; // Update for next calculation
 
                     // Also calculate unit_value_per_unit if we have required_quantity
                     if (currentData.required_quantity) {
                         const requiredQty = parseFloat(currentData.required_quantity);
                         if (!isNaN(requiredQty) && requiredQty > 0) {
-                            updates.unit_value_per_unit = (Math.ceil((parseFloat(updates.cif_fc) / requiredQty) * 1000) / 1000).toFixed(3);
+                            updates.unit_value_per_unit = divRound(updates.cif_fc, currentData.required_quantity, 3, "UP") ?? "";
                         }
                     }
                 }
@@ -179,7 +180,7 @@ export function useMasterFormCalculations({
                 const cifFc = parseFloat(currentData.cif_fc);
                 const exchangeRate = parseFloat(currentData.exchange_rate);
                 if (!isNaN(cifFc) && !isNaN(exchangeRate) && exchangeRate > 0) {
-                    updates.cif_inr = (cifFc * exchangeRate).toFixed(2);
+                    updates.cif_inr = mulRound(currentData.cif_fc, currentData.exchange_rate, 2, "HALF_UP") ?? "";
                 }
             }
 
@@ -190,7 +191,7 @@ export function useMasterFormCalculations({
                 // Only auto-calculate unit price if it's not already set or if user is changing cif_fc/quantity
                 if (!isNaN(cifFc) && !isNaN(requiredQty) && requiredQty > 0 &&
                     (field === "cif_fc" || field === "required_quantity")) {
-                    updates.unit_value_per_unit = (Math.ceil((cifFc / requiredQty) * 1000) / 1000).toFixed(3);
+                    updates.unit_value_per_unit = divRound(currentData.cif_fc, currentData.required_quantity, 3, "UP") ?? "";
                 }
             }
         }

@@ -11,7 +11,7 @@ import { Input } from "@/components/ui/input";
 import { AuthContext } from "@/context/AuthContext";
 import { fetchLicenseList } from "@/services/api/licenseApi";
 import { autoPlanLicense } from "@/services/api/planningRuleApi";
-import { getPlanOverview, getPlanViews, type PlanGroupBy, type PlanOverview, type PlanViews, type PlanLine } from "./sionPlanApi";
+import { getImportItemDataset, getPlanOverview, getPlanViews, type ImportItemDataset, type PlanGroupBy, type PlanOverview, type PlanViews } from "./sionPlanApi";
 
 type LicenceOption = { id: number; license_number: string };
 const GROUPS: { key: PlanGroupBy; label: string }[] = [
@@ -24,13 +24,6 @@ const WARNINGS: Record<string, string> = {
     NO_SION_NORMS: "Export items exist but none is linked to a SION norm.",
 };
 const CMP_LABEL = { SAME: "Saved plan matches engine", DIFFERENT: "Saved plan differs from engine", NOT_SAVED: "No saved plan" } as const;
-
-// Values are server strings; this component only displays them.
-type Balanced = PlanLine & { allotted_quantity?: string; remaining_quantity?: string };
-function Lines({ rows, empty }: { rows: Balanced[]; empty: string }) {
-    if (!rows.length) return <span className="text-muted-foreground">{empty}</span>;
-    return <ul className="space-y-0.5">{rows.map((r, i) => <li key={i}>{r.target_item || "Unassigned"}: {r.quantity} / {r.cif}{r.allotted_quantity !== undefined && ` (allotted ${r.allotted_quantity}, remaining ${r.remaining_quantity})`}</li>)}</ul>;
-}
 
 const errText = (e: unknown, fallback: string) =>
     (e as { response?: { status?: number; data?: { detail?: string } } })?.response?.status === 403
@@ -46,6 +39,7 @@ export default function PlanningTab() {
     // The chosen licence lives in ?licence= so the Item Mapping tab can reuse it.
     const licenceId = Number(params.get("licence")) || null;
     const [overview, setOverview] = useState<PlanOverview | null>(null);
+    const [dataset, setDataset] = useState<ImportItemDataset | null>(null);
     const [error, setError] = useState("");
     const [busy, setBusy] = useState(false);
     const [groupBy, setGroupBy] = useState<PlanGroupBy>("licence");
@@ -63,8 +57,8 @@ export default function PlanningTab() {
 
     const load = useCallback(async (id: number) => {
         setBusy(true); setError("");
-        try { setOverview(await getPlanOverview(id)); }
-        catch (e) { setOverview(null); setError(errText(e, "Could not load the plan overview.")); }
+        try { const [o, d] = await Promise.all([getPlanOverview(id), getImportItemDataset(id)]); setOverview(o); setDataset(d); }
+        catch (e) { setOverview(null); setDataset(null); setError(errText(e, "Could not load the plan overview.")); }
         finally { setBusy(false); }
     }, []);
 
@@ -78,7 +72,7 @@ export default function PlanningTab() {
     }, [groupBy, licenceNumber, overview]);
 
     const pick = (v: string) => {
-        setOverview(null);
+        setOverview(null); setDataset(null);
         setParams(v ? { licence: v } : {}, { replace: true });
     };
     useEffect(() => { if (licenceId) void load(licenceId); }, [licenceId, load]);
@@ -124,15 +118,20 @@ export default function PlanningTab() {
                     <p className="text-xs text-muted-foreground">Rules: {s.rules.length ? s.rules.map((r) => `${r.name} (p${r.priority}, ${r.outcome.replace("_", " ").toLowerCase()})`).join("; ") : "none"}</p>
                     <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs">
-                            <caption className="sr-only">Import items with engine plan and saved plan for {s.norm}</caption>
-                            <thead><tr><th scope="col" className="p-1">Import item</th><th scope="col" className="p-1">HSN</th><th scope="col" className="p-1">Mapping</th>
-                                <th scope="col" className="p-1">Engine plan (qty / CIF)</th><th scope="col" className="p-1">Saved plan (qty / CIF)</th></tr></thead>
-                            <tbody>{s.import_items.map((it) => <tr key={it.id} className="border-t align-top">
-                                <td className="p-1">{it.description || `#${it.id}`}<div className="text-muted-foreground">Qty {it.quantity}, available {it.available_quantity}</div></td>
-                                <td className="p-1">{it.hs_code || "-"}</td>
-                                <td className="p-1"><Badge variant="outline">{it.mapping.status.replace("_", " ")}</Badge></td>
-                                <td className="p-1"><Lines rows={it.engine_plan} empty="No engine line" /></td>
-                                <td className="p-1"><Lines rows={it.saved_plan} empty="Not saved" /></td>
+                            <caption className="sr-only">Import item dataset for {s.norm}</caption>
+                            <thead><tr>{["Import item", "HSN", "Mapping", "Rule", "Target", "Eligible qty / CIF", "Planned qty / CIF", "Allotted qty", "Remaining qty", "Status"]
+                                .map((h) => <th key={h} scope="col" className="p-1">{h}</th>)}</tr></thead>
+                            <tbody>{(dataset?.rows ?? []).filter((r) => r.sion === s.norm).map((r, i) => <tr key={`${r.import_item_id}-${r.plan_id ?? `e${i}`}`} data-plan-id={r.plan_id ?? undefined} className="border-t align-top">
+                                <td className="p-1">{r.import_item || `#${r.import_item_id}`}</td>
+                                <td className="p-1">{r.import_hsn || "-"}</td>
+                                <td className="p-1">{r.mapping_status && <Badge variant="outline">{r.mapping_status.replace("_", " ")}</Badge>}</td>
+                                <td className="p-1">{r.rule_name ?? "-"}</td>
+                                <td className="p-1">{r.target_item || "Unassigned"}</td>
+                                <td className="p-1">{r.eligible_quantity} / {r.eligible_cif}</td>
+                                <td className="p-1">{r.planned_quantity} / {r.planned_cif}</td>
+                                <td className="p-1">{r.allotted_quantity}</td>
+                                <td className="p-1">{r.remaining_quantity}</td>
+                                <td className="p-1"><Badge variant="outline">{r.plan_status === "PLANNED" ? "Planned" : "Not saved"}</Badge></td>
                             </tr>)}</tbody>
                         </table>
                     </div>

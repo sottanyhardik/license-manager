@@ -42,7 +42,7 @@
    "lang": "en",
    "h1": 1,
    "main": 1,
-   "nav": 2,
+   "nav": 4,
    "imgNoAlt": 0
   },
   "findings": []
@@ -54,7 +54,7 @@
   "themeAttr": "light",
   "bodyLuminance": 245,
   "structure": {
-   "title": "License Manager",
+   "title": "License Overview | License Manager",
    "lang": "en",
    "h1": 1,
    "main": 1,
@@ -70,10 +70,10 @@
   "themeAttr": "light",
   "bodyLuminance": 245,
   "structure": {
-   "title": "License Manager",
+   "title": "Auto Plan | License Manager",
    "lang": "en",
    "h1": 1,
-   "main": 2,
+   "main": 1,
    "nav": 4,
    "imgNoAlt": 0
   },
@@ -120,7 +120,7 @@
   "structure": {
    "title": "Allocate Allotment | License Manager",
    "lang": "en",
-   "h1": 0,
+   "h1": 1,
    "main": 1,
    "nav": 2,
    "imgNoAlt": 0
@@ -185,7 +185,7 @@
    "title": "Create Trade | License Manager",
    "lang": "en",
    "h1": 1,
-   "main": 2,
+   "main": 1,
    "nav": 4,
    "imgNoAlt": 0
   },
@@ -201,7 +201,7 @@
    "title": "Edit Trade | License Manager",
    "lang": "en",
    "h1": 1,
-   "main": 2,
+   "main": 1,
    "nav": 4,
    "imgNoAlt": 0
   },
@@ -294,7 +294,7 @@
   "themeAttr": "light",
   "bodyLuminance": 245,
   "structure": {
-   "title": "License Manager",
+   "title": "Reconciliation | License Manager",
    "lang": "en",
    "h1": 1,
    "main": 1,
@@ -310,7 +310,7 @@
   "themeAttr": "light",
   "bodyLuminance": 245,
   "structure": {
-   "title": "License Manager",
+   "title": "Reconciliation Issues | License Manager",
    "lang": "en",
    "h1": 1,
    "main": 1,
@@ -326,7 +326,7 @@
   "themeAttr": "light",
   "bodyLuminance": 245,
   "structure": {
-   "title": "License Manager",
+   "title": "Reports | License Manager",
    "lang": "en",
    "h1": 1,
    "main": 1,
@@ -346,7 +346,7 @@
    "lang": "en",
    "h1": 1,
    "main": 1,
-   "nav": 3,
+   "nav": 4,
    "imgNoAlt": 0
   },
   "findings": []
@@ -362,7 +362,7 @@
    "lang": "en",
    "h1": 1,
    "main": 1,
-   "nav": 3,
+   "nav": 4,
    "imgNoAlt": 0
   },
   "findings": []
@@ -378,7 +378,7 @@
    "lang": "en",
    "h1": 1,
    "main": 1,
-   "nav": 3,
+   "nav": 4,
    "imgNoAlt": 0
   },
   "findings": []
@@ -394,7 +394,7 @@
    "lang": "en",
    "h1": 1,
    "main": 1,
-   "nav": 3,
+   "nav": 4,
    "imgNoAlt": 0
   },
   "findings": []
@@ -406,11 +406,11 @@
   "themeAttr": "light",
   "bodyLuminance": 245,
   "structure": {
-   "title": "License Manager",
+   "title": "Purchase & Profit Report | License Manager",
    "lang": "en",
    "h1": 1,
    "main": 1,
-   "nav": 3,
+   "nav": 4,
    "imgNoAlt": 0
   },
   "findings": []
@@ -426,7 +426,7 @@
    "lang": "en",
    "h1": 1,
    "main": 1,
-   "nav": 3,
+   "nav": 4,
    "imgNoAlt": 0
   },
   "findings": []
@@ -442,7 +442,7 @@
    "lang": "en",
    "h1": 1,
    "main": 1,
-   "nav": 3,
+   "nav": 4,
    "imgNoAlt": 0
   },
   "findings": []
@@ -458,7 +458,7 @@
    "lang": "en",
    "h1": 1,
    "main": 1,
-   "nav": 3,
+   "nav": 4,
    "imgNoAlt": 0
   },
   "findings": []
@@ -474,7 +474,7 @@
    "lang": "en",
    "h1": 1,
    "main": 1,
-   "nav": 3,
+   "nav": 4,
    "imgNoAlt": 0
   },
   "findings": []
@@ -490,7 +490,7 @@
    "lang": "en",
    "h1": 1,
    "main": 1,
-   "nav": 3,
+   "nav": 4,
    "imgNoAlt": 0
   },
   "findings": []
@@ -506,7 +506,7 @@
    "lang": "en",
    "h1": 1,
    "main": 1,
-   "nav": 4,
+   "nav": 5,
    "imgNoAlt": 0
   },
   "findings": []
@@ -522,7 +522,7 @@
    "lang": "en",
    "h1": 1,
    "main": 1,
-   "nav": 3,
+   "nav": 4,
    "imgNoAlt": 0
   },
   "findings": []
@@ -538,7 +538,7 @@
    "lang": "en",
    "h1": 1,
    "main": 1,
-   "nav": 4,
+   "nav": 5,
    "imgNoAlt": 0
   },
   "findings": []
@@ -554,7 +554,7 @@
    "lang": "en",
    "h1": 1,
    "main": 1,
-   "nav": 4,
+   "nav": 5,
    "imgNoAlt": 0
   },
   "findings": []
@@ -566,7 +566,7 @@
   "themeAttr": "light",
   "bodyLuminance": 245,
   "structure": {
-   "title": "License Manager",
+   "title": "Users & Roles | License Manager",
    "lang": "en",
    "h1": 1,
    "main": 1,
@@ -582,7 +582,7 @@
   "themeAttr": "light",
   "bodyLuminance": 245,
   "structure": {
-   "title": "License Manager",
+   "title": "Create User | License Manager",
    "lang": "en",
    "h1": 1,
    "main": 1,
@@ -598,7 +598,7 @@
   "themeAttr": "light",
   "bodyLuminance": 245,
   "structure": {
-   "title": "License Manager",
+   "title": "Activity Log | License Manager",
    "lang": "en",
    "h1": 1,
    "main": 1,

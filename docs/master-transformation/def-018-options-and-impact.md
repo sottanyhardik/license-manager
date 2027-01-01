@@ -1,4 +1,12 @@
-# DEF-018 options and impact analysis (DRAFT for owner decision, 2027-01-01)
+# DEF-018 options and impact analysis (2027-01-01)
+
+> **Update 2027-01-01: owner approved option B. Implemented (uncommitted until review is closed).** Corrections to this draft found while implementing:
+> - The acceptance criterion in section 7 was wrong for the variant "BOE->N1, allotment->N2 + one UNMAPPED allotment" (and for "BOE->N1, both allotments unmapped"). Option B restores *mapped* usage only. Unmapped usage that sits next to mapped usage on the same source is carried by no cell, exactly as before, and needs the D1/D2 rule (option C). Those two variants stay strict xfails (`test_l6_unmapped_usage_next_to_mapped_usage_is_carried_by_some_cell`).
+> - Root cause confirmed by the fix: the two targets do land in one merged cell. Adding mapped usage for the second target turned the variants "BOE->N1, both allotments->N2" and "BOE->N2, both allotments->N1" green, plus "boe unmapped, both allotments->N2" (fallback cell then mapped row).
+> - Review (`code-reviewer`, 2027-01-01) found a regression in the first implementation: repeated persisted plan rows for the SAME target and source would have had their mapped usage added twice (debited 400 instead of 200). Reproduced with a failing test, fixed by tracking mapped slices by (cell, target, sources); three regression tests added.
+> - Known, out of scope: the result still depends on plan order when a mapped row and a whole-source fallback row share a cell (fallback after mapped is dropped). Same class as the unmapped-next-to-mapped xfails; option C.
+
+# (original draft follows)
 
 Status: analysis only. No code, rule or data was changed. Blocked on owner approval (financial attribution).
 Branch: `feature/fix-to-production` @ `dcb52e93`. Nothing here merges or touches `feature/v5`.

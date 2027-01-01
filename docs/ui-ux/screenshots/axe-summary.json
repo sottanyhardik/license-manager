@@ -39,9 +39,7 @@
  "_license_ledger-light-390": [],
  "_reconciliation-light-390": [],
  "_reconciliation_issues-light-390": [],
- "_trades_create-light-390": [
-  "scrollable-region-focusable(1)"
- ],
+ "_trades_create-light-390": [],
  "_bill_of_entries_create-light-390": [],
  "_allotments_create-light-390": [],
  "_incentive_licenses-light-390": [],

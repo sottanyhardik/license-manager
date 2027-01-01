@@ -84,3 +84,25 @@ def test_role_required(setup_planning_env):
     c = APIClient()
     c.force_authenticate(get_user_model().objects.create_user(username="no-role"))
     assert c.get(reverse(URL)).status_code == 403
+
+
+def test_export_item_group_query_count_does_not_grow_with_groups(setup_planning_env):
+    from django.db import connection
+    from django.test.utils import CaptureQueriesContext
+
+    env = setup_planning_env
+    (a,) = _names("A-ITEM")
+    rule = SionPlanningRule.objects.filter(sion=env["sions"]["E1"]).first()
+
+    def count():
+        with CaptureQueriesContext(connection) as q:
+            assert env["client"].get(reverse(URL), {"group_by": "export_item"}).status_code == 200
+        return len(q)
+
+    lic = _lic(env, number="Q-1")
+    _plan(lic, _imp(lic, with_item=[a]), a, "1", "1", rule=rule)
+    one = count()
+    for n in (2, 3, 4):
+        lic = _lic(env, number=f"Q-{n}")
+        _plan(lic, _imp(lic, with_item=[a]), a, "1", "1", rule=rule)
+    assert count() == one

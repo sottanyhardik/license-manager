@@ -67,13 +67,18 @@ def plan_views(group_by=None, filters=None) -> dict:
         b = groups.setdefault(key, (kf, _zero()))
         _add(b[1], p)
     if group_by == "export_item":
+        # One query for every group's export items (was two per group), bucketed by (licence, SION).
+        wanted = {k for k in groups if k[1]}
+        by_key: dict = {}
+        if wanted:
+            for e in LicenseExportItemModel.objects.filter(
+                    license_id__in={k[0] for k in wanted}, norm_class_id__in={k[1] for k in wanted}).order_by("pk"):
+                by_key.setdefault((e.license_id, e.norm_class_id), []).append(e)
         rows = []
-        for (lic_id, sion_id), (kf, b) in groups.items():
-            exports = LicenseExportItemModel.objects.filter(license_id=lic_id, norm_class_id=sion_id) \
-                if sion_id else LicenseExportItemModel.objects.none()
+        for key, (kf, b) in groups.items():
+            exports = by_key.get(key, [])
             pool = sum((e.cif_fc for e in exports), Decimal("0"))
-            base = _fmt(kf, b)
-            rows.append({**base, "sion_cif_pool": q2(pool),
+            rows.append({**_fmt(kf, b), "sion_cif_pool": q2(pool),
                          "export_items": [{"id": e.pk, "description": e.description or "", "cif_fc": q2(e.cif_fc)}
                                           for e in exports]})
     else:

@@ -55,7 +55,7 @@ Item Mapping, Allocations and History tabs are link cards, not embedded pages.
 - Fixed: explain never previewed a 40/60 split for real rules (strategy `SPLIT_BY_PERCENT` not checked); explain 403 for viewers; reorder audit lacked old order; 390px editor overflow.
 
 ## 12. Remaining issues / owner decisions
-- **Possible double planning:** active E132 split rule 58 (PKO 40 / Cheese 60) coexists with standalone Cheese (39) and PKO (69) rules. Owner to pick which to deactivate in the UI.
+- **Double planning (checked, not a problem):** the active E132 rules 39 (Cheese), 58 (Veg oil 40/60) and 69 (PKO) are mutually exclusive by their conditions. 58 = 0406 AND 1513 AND description NOT CONTAINS CHEESE; 39 needs CHEESE; 69 needs NOT 0406. Nothing to deactivate. Read-only check on `lmanagement`, 2027-01-01.
 - Brief's Rules 80/69/81 do not exist; real data is rule 58. Tests use a mirror fixture.
 - Legacy oracle prices differ from DB rule 58 (Cheese 5.50 vs 7.00); parity test compares quantities only.
 - Pivot vs `e132_plan` classification parity is an xfail (fresh DB has no E132 pivot rules).

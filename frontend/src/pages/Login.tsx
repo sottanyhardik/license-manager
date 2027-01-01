@@ -34,6 +34,7 @@ export default function Login() {
 
     const [form, setForm] = useState({ username: "", password: "" });
     const [error, setError] = useState("");
+    const [fieldErrors, setFieldErrors] = useState<{ username?: string; password?: string }>({});
     const [submitting, setSubmitting] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
 
@@ -56,6 +57,15 @@ export default function Login() {
     const submit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
         setError("");
+        const errs = {
+            username: form.username.trim() ? undefined : "Enter your username.",
+            password: form.password ? undefined : "Enter your password.",
+        };
+        setFieldErrors(errs);
+        if (errs.username || errs.password) {
+            document.getElementById(errs.username ? "login-username" : "login-password")?.focus();
+            return;
+        }
         setSubmitting(true);
         try {
             const { data } = await api.post("/auth/login/", form);
@@ -153,7 +163,7 @@ export default function Login() {
 
                     {/* Session alert */}
                     {sessionMessage && (
-                        <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm text-warning">
+                        <div role="status" className="mb-4 flex items-start gap-2.5 rounded-lg border border-warning/30 bg-warning/10 px-3.5 py-2.5 text-sm text-warning">
                             <Clock className="mt-0.5 size-4 shrink-0" />
                             <span>{sessionMessage}</span>
                         </div>
@@ -161,7 +171,7 @@ export default function Login() {
 
                     {/* Error */}
                     {error && (
-                        <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
+                        <div role="alert" className="mb-4 flex items-start gap-2.5 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
                             <AlertCircle className="mt-0.5 size-4 shrink-0" />
                             <span>{error}</span>
                         </div>
@@ -179,8 +189,13 @@ export default function Login() {
                                 required
                                 autoFocus
                                 autoComplete="username"
+                                aria-invalid={!!fieldErrors.username}
+                                aria-describedby={fieldErrors.username ? "login-username-error" : undefined}
                                 className="h-10"
                             />
+                            {fieldErrors.username && (
+                                <p id="login-username-error" className="text-xs text-destructive">{fieldErrors.username}</p>
+                            )}
                         </div>
 
                         <div className="flex flex-col gap-1.5">
@@ -194,17 +209,23 @@ export default function Login() {
                                     onChange={(e) => setForm({ ...form, password: e.target.value })}
                                     required
                                     autoComplete="current-password"
+                                    aria-invalid={!!fieldErrors.password}
+                                    aria-describedby={fieldErrors.password ? "login-password-error" : undefined}
                                     className="h-10 pr-10"
                                 />
                                 <button
                                     type="button"
                                     onClick={() => setShowPassword((v) => !v)}
                                     aria-label={showPassword ? "Hide password" : "Show password"}
-                                    className="absolute inset-y-0 right-0 flex w-10 items-center justify-center text-muted-foreground transition-colors hover:text-foreground cursor-pointer"
+                                    aria-pressed={showPassword}
+                                    className="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-md text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
                                 >
                                     {showPassword ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                                 </button>
                             </div>
+                            {fieldErrors.password && (
+                                <p id="login-password-error" className="text-xs text-destructive">{fieldErrors.password}</p>
+                            )}
                         </div>
 
                         <div className="-mt-2 text-right">
@@ -213,7 +234,7 @@ export default function Login() {
                             </Link>
                         </div>
 
-                        <Button type="submit" size="lg" disabled={submitting} className="mt-1 w-full">
+                        <Button type="submit" size="lg" disabled={submitting} aria-busy={submitting} className="mt-1 w-full">
                             {submitting ? (
                                 <>
                                     <Loader2 className="size-4 animate-spin" />

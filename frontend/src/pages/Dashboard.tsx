@@ -380,7 +380,7 @@ export default function Dashboard() {
                     <div className="space-y-1">
                         <h2
                             id="urgent-alerts-title"
-                            className="text-xs font-semibold text-muted-foreground"
+                            className="text-base font-semibold text-foreground"
                         >
                             Urgent alerts
                         </h2>
@@ -453,7 +453,7 @@ export default function Dashboard() {
                 <div className="space-y-1">
                     <h2
                         id="snapshot-title"
-                        className="text-xs font-semibold text-muted-foreground"
+                        className="text-base font-semibold text-foreground"
                     >
                         Snapshot
                     </h2>

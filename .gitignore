@@ -97,3 +97,4 @@ dgft_udin*
 # Local Claude skills install
 .claude/skills/
 skills-lock.json
+artifacts/3411008090.pdf

@@ -3,7 +3,7 @@ import { toast } from "sonner";
 
 import api from "@/api/axios";
 import DataTable from "@/components/DataTable";
-import { getErrorMessage } from "@/utils/errorUtils";
+import ReconQueryError from "./ReconQueryError";
 import { useReconTabQuery } from "./useReconTabQuery";
 import { pick, pickId, reconKeys, type ReconRow } from "./reconciliationHelpers";
 
@@ -31,7 +31,7 @@ interface DuplicateBoesTabProps {
  */
 export default function DuplicateBoesTab({ confirmDangerousAction }: DuplicateBoesTabProps) {
     const queryClient = useQueryClient();
-    const { data, isLoading, isError, error } = useReconTabQuery("duplicate-boes", "reconciliation/duplicate-boes/");
+    const { data, isLoading, isError, error, refetch } = useReconTabQuery("duplicate-boes", "reconciliation/duplicate-boes/");
 
     const handleMerge = async (row: ReconRow) => {
         const numberA = String(pick(row, "bill_of_entry_number_a", "boe_number_a") ?? "—");
@@ -56,7 +56,7 @@ export default function DuplicateBoesTab({ confirmDangerousAction }: DuplicateBo
     };
 
     if (isError) {
-        return <p className="p-4 text-sm text-destructive">{getErrorMessage(error)}</p>;
+        return <ReconQueryError error={error} onRetry={() => void refetch()} />;
     }
 
     return (

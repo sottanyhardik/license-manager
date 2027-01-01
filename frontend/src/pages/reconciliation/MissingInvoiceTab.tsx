@@ -6,7 +6,7 @@ import { toast } from "sonner";
 import api from "@/api/axios";
 import DataTable from "@/components/DataTable";
 import { formatDate } from "@/utils/dateFormatter";
-import { getErrorMessage } from "@/utils/errorUtils";
+import ReconQueryError from "./ReconQueryError";
 import LinkRecordModal from "./LinkRecordModal";
 import { useReconTabQuery } from "./useReconTabQuery";
 import { fmtList, fmtNum, pick, pickId, reconKeys, type ReconRow } from "./reconciliationHelpers";
@@ -21,7 +21,7 @@ const COLUMNS = ["bill_of_entry_number", "bill_of_entry_date", "cif_fc", "qty_kg
 export default function MissingInvoiceTab() {
     const navigate = useNavigate();
     const queryClient = useQueryClient();
-    const { data, isLoading, isError, error } = useReconTabQuery("missing-invoice", "reconciliation/missing-invoice/");
+    const { data, isLoading, isError, error, refetch } = useReconTabQuery("missing-invoice", "reconciliation/missing-invoice/");
     const [linkTarget, setLinkTarget] = useState<ReconRow | null>(null);
 
     const invalidate = () => {
@@ -60,7 +60,7 @@ export default function MissingInvoiceTab() {
     };
 
     if (isError) {
-        return <p className="p-4 text-sm text-destructive">{getErrorMessage(error)}</p>;
+        return <ReconQueryError error={error} onRetry={() => void refetch()} />;
     }
 
     return (

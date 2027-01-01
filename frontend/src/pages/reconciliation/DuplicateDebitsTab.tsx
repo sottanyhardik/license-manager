@@ -3,7 +3,7 @@ import { toast } from "sonner";
 
 import api from "@/api/axios";
 import DataTable from "@/components/DataTable";
-import { getErrorMessage } from "@/utils/errorUtils";
+import ReconQueryError from "./ReconQueryError";
 import { useReconTabQuery } from "./useReconTabQuery";
 import { fmtNum, pick, pickId, reconKeys, type ReconRow } from "./reconciliationHelpers";
 
@@ -30,7 +30,7 @@ function isMismatched(row: ReconRow): boolean {
  */
 export default function DuplicateDebitsTab() {
     const queryClient = useQueryClient();
-    const { data, isLoading, isError, error } = useReconTabQuery("duplicate-debits", "reconciliation/duplicate-debits/");
+    const { data, isLoading, isError, error, refetch } = useReconTabQuery("duplicate-debits", "reconciliation/duplicate-debits/");
 
     const handleKeepInvoiceDebit = async (row: ReconRow) => {
         try {
@@ -47,7 +47,7 @@ export default function DuplicateDebitsTab() {
     };
 
     if (isError) {
-        return <p className="p-4 text-sm text-destructive">{getErrorMessage(error)}</p>;
+        return <ReconQueryError error={error} onRetry={() => void refetch()} />;
     }
 
     return (

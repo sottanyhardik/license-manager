@@ -25,13 +25,13 @@ export default function EmptyState({ icon: Icon, title, description, action, cla
             {/* Icon container with subtle ring */}
             <span
                 className={cn(
-                    "mb-5 inline-flex items-center justify-center rounded-xl border border-border/60 bg-muted/50",
+                    "mb-5 inline-flex items-center justify-center rounded-xl border border-border bg-muted",
                     isPage ? "size-18" : "size-12"
                 )}
             >
                 <Icon
                     className={cn(
-                        "text-muted-foreground/60",
+                        "text-muted-foreground",
                         isPage ? "size-9" : "size-5"
                     )}
                     strokeWidth={1.5}
@@ -39,7 +39,7 @@ export default function EmptyState({ icon: Icon, title, description, action, cla
             </span>
             <p
                 className={cn(
-                    "font-bold text-foreground",
+                    "font-semibold text-foreground",
                     isPage ? "text-lg" : "text-base"
                 )}
             >

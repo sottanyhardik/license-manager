@@ -42,7 +42,7 @@ function DialogContent({
             <DialogPrimitive.Content
                 data-slot="dialog-content"
                 className={cn(
-                    "fixed left-1/2 top-1/2 z-[1051] grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 gap-4 rounded-lg border border-border bg-card p-6 shadow-lg",
+                    "fixed left-1/2 top-1/2 z-[1051] grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 max-h-[calc(100dvh-2rem)] gap-4 overflow-y-auto rounded-lg border border-border bg-card p-6 shadow-lg",
                     "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 duration-200",
                     className
                 )}
@@ -50,7 +50,7 @@ function DialogContent({
             >
                 {children}
                 {showCloseButton && (
-                    <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-60 transition-opacity hover:opacity-100 focus:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40 cursor-pointer">
+                    <DialogPrimitive.Close className="absolute right-4 top-4 rounded-sm opacity-60 transition-opacity hover:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer">
                         <XIcon className="size-4" />
                         <span className="sr-only">Close</span>
                     </DialogPrimitive.Close>

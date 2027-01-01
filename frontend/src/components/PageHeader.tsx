@@ -65,7 +65,7 @@ export default function PageHeader({
         <div
             className={cn(
                 "app-page-header mb-6 flex flex-wrap items-center justify-between gap-x-5 gap-y-4",
-                "rounded-lg border border-border/60 bg-card px-5 py-4 shadow-sm sm:px-6 sm:py-5",
+                "rounded-lg border border-border bg-card px-5 py-4 sm:px-6 sm:py-5",
                 className
             )}
         >

@@ -57,7 +57,7 @@ export default function TradeTransferLetter({ tradeId: propId, isModal = false, 
             )}
 
             {error && (
-                <div className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
+                <div role="alert" className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
                     {error}
                 </div>
             )}

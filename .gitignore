@@ -93,3 +93,7 @@ server-envs/
 backend/DFIA_COPY/
 .codex/
 dgft_udin*
+
+# Local Claude skills install
+.claude/skills/
+skills-lock.json

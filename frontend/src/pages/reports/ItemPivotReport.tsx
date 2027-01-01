@@ -3,6 +3,7 @@ import React, {useContext, useEffect, useState, useCallback, useRef, useLayoutEf
 import {Link, useNavigate, useSearchParams} from "react-router-dom";
 import ConditionBadge from "../../components/ConditionBadge";
 import api from "../../api/axios";
+import PivotDebitDrilldown, { type DebitDrill } from "./PivotDebitDrilldown";
 import { AuthContext } from "../../context/AuthContext";
 import { LICENSE_OVERVIEW_ROLES } from "../../routes/authorizationRoles";
 import {formatDate} from "../../utils/dateFormatter";
@@ -275,8 +276,10 @@ function NotificationLicenseSummary({ group }: { group: any }) {
 function CanonicalPivot({ groups, onCondition, onTransfer, onReplan, onIssue, selectedItem, exceptionOnly }: { groups: any[]; onCondition: (license: any) => void; onTransfer: (license: any) => void; onReplan: (license: any) => void; onIssue: (license: any) => void; selectedItem?: string | null; exceptionOnly?: boolean }) {
     const { hasAnyRole: canSeeLicence } = useContext(AuthContext);
     const canOpenLicence = canSeeLicence(LICENSE_OVERVIEW_ROLES); // DEF-010: BOE-only users would be bounced to /403
+    const [drill, setDrill] = useState<DebitDrill | null>(null);
     const fixed = ['SR NO', 'DFIA NO', 'EXPIRY DT', 'EXPORTER', 'TOTAL CIF', 'DEBITED CIF', 'ALLOTTED CIF', 'PLANNED CIF', 'BALANCE CIF', 'ISSUES'];
     return <div className="space-y-6">
+        <PivotDebitDrilldown drill={drill} onClose={() => setDrill(null)} />
         {groups.map((group) => {
             // Compute product category spans for merged header row
             const categorySpans = [];
@@ -318,7 +321,7 @@ function CanonicalPivot({ groups, onCondition, onTransfer, onReplan, onIssue, se
                         const cell = license.items?.[item.key];
                         const bg = {backgroundColor: itemBgColor(itemIndex)};
                         return visibleItemFields(item, group).map(({ key }) => {
-                            const display =!cell ? '—' : (key === 'description' || key === 'hsn_code' ? (cell[key] || '—') : key === 'restriction_percent' && cell[key] != null ? <Badge>{cell[key]}%</Badge> : key === 'split_status' ? (cell[key] ? <Badge variant={cell[key] === 'Exception' ? 'destructive' : cell[key] === 'Complete' ? 'success' : 'secondary'}>{cell[key]}</Badge> : '—') : key === 'reallocated_qty' ? signedPivotQty(cell[key]) : key === 'unit_price' && cell[key] == null ? '—' : pivotNumber(cell[key], key.includes('cif') || key.includes('value') || key === 'unit_price' ? 2 : 3));
+                            const display =!cell ? '—' : key === 'debited_qty' && Number(cell.debited_qty) > 0 ? <button type="button" className="tabular-nums underline decoration-dotted underline-offset-2" aria-label={`BOE debits for ${cell.item_name}`} onClick={() => setDrill({license_number: license.license_number, item_name: cell.item_name, import_item_ids: (cell.source_items || []).map((s: any) => s.import_item_id), target_item_id: cell.planning_strategy === 'split_by_percent' ? cell.canonical_item_id : null})}>{pivotNumber(cell[key], 3)}</button> : (key === 'description' || key === 'hsn_code' ? (cell[key] || '—') : key === 'restriction_percent' && cell[key] != null ? <Badge>{cell[key]}%</Badge> : key === 'split_status' ? (cell[key] ? <Badge variant={cell[key] === 'Exception' ? 'destructive' : cell[key] === 'Complete' ? 'success' : 'secondary'}>{cell[key]}</Badge> : '—') : key === 'reallocated_qty' ? signedPivotQty(cell[key]) : key === 'unit_price' && cell[key] == null ? '—' : pivotNumber(cell[key], key.includes('cif') || key.includes('value') || key === 'unit_price' ? 2 : 3));
                             return <TableCell key={`${item.key}-${key}`} className={cn('border p-2', ['total_qty','allotted_qty','allotted_cif','debited_qty','boe_used_cif','billed_qty','billed_cif','balance_qty','unit_price','restriction_value','plan_qty','planned_cif'].includes(key) && 'text-right', (key === 'debited_qty' || key === 'boe_used_cif') && 'text-warning', key === 'allotted_cif' && 'text-info', (key === 'billed_qty' || key === 'billed_cif') && 'text-purple-700', key === 'balance_qty' && 'text-success')} style={bg}>{display}</TableCell>;
                         });
                     });

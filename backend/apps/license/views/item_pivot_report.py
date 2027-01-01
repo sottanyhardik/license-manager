@@ -2345,6 +2345,48 @@ class ItemPivotViewSet(viewsets.ViewSet):
         view = ItemPivotReportView()
         return view.get(request)
 
+    @action(detail=False, methods=['get'], url_path='debits')
+    def debits(self, request):
+        """BOE debit records behind one pivot cell.
+
+        Query: import_item_ids (comma separated source rows of the cell) and optionally
+        target_item_id; with target_item_id only BOEs mapped to that planning target are
+        listed (split cells), otherwise every debit of the source rows.  Uses the same usage
+        query as the pivot, so hidden BOEs are excluded and the rows sum to the cell's debit.
+        """
+        from apps.license.models import LicenseImportItemsModel
+        from apps.license.services.item_usage import get_item_usage_for_items
+
+        try:
+            ids = [int(v) for v in request.query_params.get('import_item_ids', '').split(',') if v.strip()]
+            target_id = int(request.query_params['target_item_id']) if request.query_params.get('target_item_id') else None
+        except ValueError:
+            return Response({'detail': 'import_item_ids and target_item_id must be integers.'}, status=400)
+        if not ids:
+            return Response({'detail': 'import_item_ids is required.'}, status=400)
+        sources = {i.id: i for i in LicenseImportItemsModel.objects.filter(pk__in=ids).select_related('license')}
+        rows = []
+        for source_id, usage in get_item_usage_for_items(sources).items():
+            for row in usage['boes']:
+                boe = row.bill_of_entry
+                if target_id is not None and boe.planning_target_item_id != target_id:
+                    continue
+                rows.append({
+                    'boe_id': boe.id, 'bill_of_entry_number': boe.bill_of_entry_number,
+                    'bill_of_entry_date': boe.bill_of_entry_date.isoformat() if boe.bill_of_entry_date else None,
+                    'company': getattr(boe.company, 'name', None), 'port': getattr(boe.port, 'name', None),
+                    'license_number': sources[source_id].license.license_number,
+                    'serial_number': sources[source_id].serial_number,
+                    'qty': str(row.qty), 'cif_fc': str(row.cif_fc),
+                    'planning_target': getattr(boe.planning_target_item, 'name', None) or 'Unmapped',
+                })
+        rows.sort(key=lambda r: (r['bill_of_entry_date'] or '', r['bill_of_entry_number'] or ''))
+        return Response({
+            'count': len(rows), 'rows': rows,
+            'total_qty': str(sum((Decimal(r['qty']) for r in rows), Decimal('0'))),
+            'total_cif_fc': str(sum((Decimal(r['cif_fc']) for r in rows), Decimal('0'))),
+        })
+
     @action(detail=False, methods=['get'], url_path='available-norms')
     def available_norms(self, request):
         """

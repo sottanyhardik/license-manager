@@ -348,3 +348,42 @@ def test_pivot_status_is_exception_when_reallocation_is_not_allowed(e126):
     lic, pko, olive = scenario(e126, "ST-EXC", "650", "0")
     assert pko["split_status"] == "Exception"
     assert pko["split_status"] == "Exception" and olive["split_status"] == "Partial"
+
+
+def drill(ctx, cell, **params):
+    ids = ",".join(str(s["import_item_id"]) for s in cell["source_items"])
+    resp = ctx["client"].get("/api/item-pivot/debits/", {"import_item_ids": ids, **params})
+    assert resp.status_code == 200, resp.content
+    return resp.json()
+
+
+def test_boe_drilldown_lists_the_debits_behind_each_split_cell(e126):
+    lic, item = make_license(e126, "DD-1", "1000")
+    debit(e126, item, e126["pko"], "400", "DD-1-P1")
+    debit(e126, item, e126["pko"], "250", "DD-1-P2")
+    debit(e126, item, e126["olive"], "100", "DD-1-O")
+    auto_plan(e126, lic)
+    pko, olive = pivot_cells(e126, lic)
+    mine = drill(e126, pko, target_item_id=e126["pko"].id)
+    assert [r["bill_of_entry_number"] for r in mine["rows"]] == ["DD-1-P1", "DD-1-P2"]
+    assert Decimal(mine["total_qty"]) == Decimal(pko["debited_qty"]) == 650
+    assert {r["planning_target"] for r in mine["rows"]} == {e126["pko"].name}
+    assert Decimal(drill(e126, olive, target_item_id=e126["olive"].id)["total_qty"]) == 100
+    assert drill(e126, pko)["count"] == 3, "without a target every debit of the source row is listed"
+
+
+def test_drilldown_rejects_bad_input(e126):
+    assert e126["client"].get("/api/item-pivot/debits/").status_code == 400
+    assert e126["client"].get("/api/item-pivot/debits/", {"import_item_ids": "x"}).status_code == 400
+
+
+def test_both_oils_fully_debited_still_shows_the_debits(e126):
+    lic, item = make_license(e126, "DD-2", "1000")
+    debit(e126, item, e126["pko"], "500", "DD-2-P")
+    debit(e126, item, e126["olive"], "500", "DD-2-O")
+    assert auto_plan(e126, lic) == []
+    body = e126["client"].get("/api/reports/item-pivot/", {"sion_norm": "E126", "license_numbers": lic.license_number}).json()
+    items = [i for g in body["groups"] for l in g["licenses"] for i in l["items"].values()]
+    by_name = {i["item_name"]: i for i in items}
+    assert {(Decimal(c["total_qty"]), Decimal(c["debited_qty"]), Decimal(c["balance_qty"]), c["split_status"]) for c in by_name.values()} == {(500, 500, 0, "Complete")}
+    assert set(by_name) == {e126["pko"].name, e126["olive"].name}

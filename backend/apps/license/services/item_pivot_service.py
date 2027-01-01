@@ -173,6 +173,14 @@ def _merge_plan_cell(existing, candidate, add_mapped_usage=False):
     return existing
 
 
+def _rule_matches(rule, record) -> bool:
+    from apps.license.services.sion_rule_engine import evaluate_expression
+    try:
+        return bool(evaluate_expression(rule.expression, record))
+    except Exception:  # an invalid saved expression must not break the report
+        return False
+
+
 class ItemPivotService:
     """Build a notification/purchase-status → licence → item matrix."""
 
@@ -339,6 +347,30 @@ class ItemPivotService:
                         item_name=row.import_item, planned_quantity=ZERO_QTY, planned_cif_fc=ZERO_CIF,
                         planning_rule=sibling.planning_rule, planning_rule_priority=sibling.planning_rule_priority,
                         allocation_provenance=provenance))
+
+            # A source row with no plan at all (e.g. PKO and Olive both fully debited) whose first
+            # matching active rule is a percent split still has one entitlement per split member.
+            covered = {p.import_item_id for p in licence_plans}
+            split_rules = sorted((r for r in active_rules if r.sion_id and r.sion.norm_class == default_sion), key=lambda r: (r.priority, r.pk))
+            for item in import_items:
+                if item.id in covered or not split_rules:
+                    continue
+                record = {"hs_code": item.hs_code.hs_code if item.hs_code_id else "", "description": item.description or ""}
+                first = next((r for r in split_rules if r.expression and _rule_matches(r, record)), None)
+                if first is None or first.strategy != "SPLIT_BY_PERCENT":
+                    continue
+                base = _decimal(item.quantity)
+                for row in first.percentage_rows.all():
+                    licence_plans.append(LicenseItemPlan(
+                        id=-len(licence_plans) - 1, license=license_obj, import_item=item, item_name=row.import_item,
+                        planned_quantity=ZERO_QTY, planned_cif_fc=ZERO_CIF, planning_rule=first,
+                        planning_rule_priority=first.priority,
+                        allocation_provenance={
+                            "strategy": "SPLIT_BY_PERCENT", "percentage": str(row.percentage), "percentage_base_qty": str(base),
+                            "theoretical_target_qty": str((base * row.percentage / Decimal("100")).quantize(Decimal("0.001"))),
+                            "source_item_ids": [item.id], "actual_target_quantity": "0", "actual_target_cif": "0",
+                            "excess_other_item_quantity": "0", "audit_remaining_quantity": "0", "sion": default_sion}))
+                    split_targets[(first.pk, item.id)].add(row.import_item_id)
 
             for plan in licence_plans:
                 provenance = plan.allocation_provenance or {}
@@ -509,7 +541,7 @@ class ItemPivotService:
             # items with available quantity 0 or no plan at all.
             # Use product category as the key so unplanned items merge with
             # planned items in the same category (e.g. DIETARY FIBRE).
-            planned_import_item_ids = {plan.import_item_id for plan in plans_by_license[license_obj.id]}
+            planned_import_item_ids = {plan.import_item_id for plan in licence_plans}
             for item in import_items:
                 if item.id in planned_import_item_ids:
                     continue

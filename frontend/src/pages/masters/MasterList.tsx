@@ -1358,6 +1358,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                             loading={loading}
                             onDelete={handleDelete}
                             onToggleBoolean={handleToggleBoolean}
+                            canWrite={canWrite}
                             basePath={entityName === 'licenses' ? '/licenses' :
                                      (entityName === 'allotments' ? '/allotments' :
                                      (entityName === 'trades' ? '/trades' :

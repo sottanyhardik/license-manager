@@ -54,7 +54,7 @@ function IconFromString({ name, className = "size-4" }) {
  * Used for displaying records with nested arrays (like SION Norm Classes, Licenses)
  * that expand/collapse on click.
  */
-export default function AccordionTable({data, columns, loading, onDelete, basePath, nestedFieldDefs = {}, nestedListDisplay = {}, customActions = [], lazyLoadNested = false, onToggleBoolean, inlineEditable = [], onInlineUpdate, onRowClick = null}) {
+export default function AccordionTable({data, columns, loading, onDelete, basePath, nestedFieldDefs = {}, nestedListDisplay = {}, customActions = [], lazyLoadNested = false, onToggleBoolean, inlineEditable = [], onInlineUpdate, onRowClick = null, canWrite = true}) {
     const [expandedRows, setExpandedRows] = useState(new Set());
     const [nestedData, setNestedData] = useState({});
     const [loadingNested, setLoadingNested] = useState({});
@@ -523,14 +523,18 @@ export default function AccordionTable({data, columns, loading, onDelete, basePa
                                                 </button>
                                             );
                                         })}
-                                        <Button size="sm" variant="outline" asChild title="Edit">
-                                            <Link to={`${basePath}/${item.id}/edit`}>
-                                                <Pencil className="size-4" aria-hidden="true" />
-                                            </Link>
-                                        </Button>
-                                        <Button size="sm" variant="outline" className="text-destructive hover:bg-destructive/10" onClick={() => onDelete(item)} title="Delete">
-                                            <Trash2 className="size-4" aria-hidden="true" />
-                                        </Button>
+                                        {canWrite && (
+                                            <>
+                                            <Button size="sm" variant="outline" asChild title="Edit">
+                                                <Link to={`${basePath}/${item.id}/edit`}>
+                                                    <Pencil className="size-4" aria-hidden="true" />
+                                                </Link>
+                                            </Button>
+                                            <Button size="sm" variant="outline" className="text-destructive hover:bg-destructive/10" onClick={() => onDelete(item)} title="Delete">
+                                                <Trash2 className="size-4" aria-hidden="true" />
+                                            </Button>
+                                            </>
+                                        )}
                                     </div>
                                 </TableCell>
                             </TableRow>

@@ -38,7 +38,7 @@ class SionPlanRequestSerializer(serializers.Serializer):
     """
 
     sion_id = serializers.IntegerField(required=True, min_value=1)
-    expiry_scope = serializers.ChoiceField(choices=("EXPIRED", "EXPIRING_SOON"), required=False)
+    expiry_scope = serializers.ChoiceField(choices=("EXPIRED", "ACTIVE", "EXPIRING_SOON"), required=False)
     license_ids = serializers.ListField(
         child=serializers.IntegerField(min_value=1),
         required=False,
@@ -312,7 +312,7 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
                 status_code=200, extra={
                     "event": event, "sion_id": getattr(rule, "sion_id", sion_id),
                     "rule_id": getattr(rule, "pk", None),
-                    "rule_version": getattr(rule, "version", None), **(extra or {}),
+                    **(extra or {}),
                 },
             )
         except Exception:
@@ -323,57 +323,41 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
         with transaction.atomic():
             priority = SionRulePriorityService.next_priority(values["sion"].pk)
             rule = serializer.save(
-                version=1, priority=priority, created_by=self.request.user,
+                priority=priority, created_by=self.request.user,
                 modified_by=self.request.user,
             )
         self._audit("RULE_CREATED", rule=rule)
 
     def update(self, request, *args, **kwargs):
-        """Edits append a version; the prior audit row is never overwritten."""
+        """Edits update the rule in place (no version history is kept)."""
         current = self.get_object()
         was_active = current.is_active
         serializer = self.get_serializer(current, data=request.data, partial=kwargs.pop("partial", False))
         serializer.is_valid(raise_exception=True)
         unit_value_rows = serializer.validated_data.get("unit_value_rows")
         percentage_rows = serializer.validated_data.get("percentage_rows")
-        values = {
-            field: serializer.validated_data.get(field, getattr(current, field))
-            for field in (
-                "name", "expression", "max_unit_price", "unit", "is_active",
-                "execution_output", "import_item", "strategy",
-            )
-        }
+        fields = (
+            "name", "expression", "max_unit_price", "unit", "is_active",
+            "execution_output", "import_item", "strategy",
+        )
         with transaction.atomic():
             SionRulePriorityService._lock_sion(current.sion_id)
-            current.is_active = False
+            for field in fields:
+                if field in serializer.validated_data:
+                    setattr(current, field, serializer.validated_data[field])
             current.modified_by = request.user
-            current.save(update_fields=("is_active", "modified_on", "modified_by"))
-            created = SionPlanningRule.objects.create(
-                **values, sion=current.sion, stable_key=current.stable_key,
-                priority=current.priority,
-                version=current.version + 1,
-                created_by=request.user, modified_by=request.user,
-            )
-            if not created.is_active:
+            current.save()
+            if not current.is_active:
                 SionRulePriorityService.normalize(current.sion_id)
-            if unit_value_rows is None:
-                unit_value_rows = [
-                    {"import_item": row.import_item, "min_unit_price": row.min_unit_price,
-                     "max_unit_price": row.max_unit_price, "preferred_unit_price": row.preferred_unit_price,
-                     "priority": row.priority}
-                    for row in current.unit_value_rows.all()
-                ]
-            if percentage_rows is None:
-                percentage_rows = [
-                    {"import_item": row.import_item, "percentage": row.percentage,
-                     "unit_price": row.unit_price, "max_quantity": row.max_quantity,
-                     "priority": row.priority}
-                    for row in current.percentage_rows.all()
-                ]
-            for row_data in unit_value_rows:
-                created.unit_value_rows.create(**row_data)
-            for row_data in percentage_rows:
-                created.percentage_rows.create(**row_data)
+            if unit_value_rows is not None:
+                current.unit_value_rows.all().delete()
+                for row_data in unit_value_rows:
+                    current.unit_value_rows.create(**row_data)
+            if percentage_rows is not None:
+                current.percentage_rows.all().delete()
+                for row_data in percentage_rows:
+                    current.percentage_rows.create(**row_data)
+        created = current
         event = (
             "RULE_DEACTIVATED" if not created.is_active
             else "RULE_ACTIVATED" if not was_active
@@ -383,7 +367,7 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
         return Response(self.get_serializer(created).data)
 
     def destroy(self, request, *args, **kwargs):
-        """Retire a rule; audit versions are intentionally never deleted."""
+        """Retire a rule (deactivate; the row is kept because plan lines reference it)."""
         with transaction.atomic():
             rule = self.get_object()
             SionRulePriorityService._lock_sion(rule.sion_id)
@@ -583,6 +567,8 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
         expiry_scope = identifiers.get("expiry_scope")
         if expiry_scope == "EXPIRED":
             queryset = queryset.filter(license_expiry_date__lt=date.today())
+        elif expiry_scope == "ACTIVE":
+            queryset = queryset.filter(license_expiry_date__gte=date.today())
         elif expiry_scope == "EXPIRING_SOON":
             queryset = queryset.filter(
                 license_expiry_date__gte=date.today(),

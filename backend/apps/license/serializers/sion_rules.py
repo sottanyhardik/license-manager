@@ -29,7 +29,7 @@ def _s(v):
 def rule_to_dict(r):
     return {
         "kind": r.kind, "id": r.id, "norm": r.norm, "name": r.name, "priority": r.priority,
-        "is_active": r.is_active, "strategy": r.strategy, "category": r.category, "version": r.version,
+        "is_active": r.is_active, "strategy": r.strategy, "category": r.category,
         "condition": r.condition,
         "split_rows": [{"import_item_id": s.import_item_id, "item_name": s.item_name,
                         "percentage": _s(s.percentage), "unit_price": _s(s.unit_price)} for s in r.split_rows],

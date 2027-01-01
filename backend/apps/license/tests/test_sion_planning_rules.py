@@ -895,7 +895,7 @@ def test_plan_sion_rejects_an_inactive_sion_with_structured_error(rule_world):
     }
 
 
-def test_crud_versions_and_delete_retires_history(rule_world):
+def test_crud_updates_in_place_and_delete_retires(rule_world):
     company, sion, _license_obj, _item, _rule = rule_world
     client, user = _client(company)
     payload = {
@@ -908,19 +908,18 @@ def test_crud_versions_and_delete_retires_history(rule_world):
     created = client.post("/api/sion-planning-rules/", payload, format="json")
     assert created.status_code == 201, created.data
     first_id = created.data["id"]
-    assert created.data["version"] == 1
     assert SionPlanningRule.objects.get(pk=first_id).created_by == user
     updated = client.patch(f"/api/sion-planning-rules/{first_id}/", {"max_unit_price": "3.10"}, format="json")
     assert updated.status_code == 200, updated.data
-    assert updated.data["id"] != first_id and updated.data["version"] == 2
-    assert SionPlanningRule.objects.get(pk=first_id).is_active is False
+    assert updated.data["id"] == first_id
+    assert SionPlanningRule.objects.get(pk=first_id).max_unit_price == Decimal("3.10")
     retired = client.delete(f"/api/sion-planning-rules/{updated.data['id']}/")
     assert retired.status_code == 204
     assert SionPlanningRule.objects.filter(pk=updated.data["id"], is_active=False).exists()
-    assert SionPlanningRule.objects.filter(name="API Rule").count() == 2
+    assert SionPlanningRule.objects.filter(name="API Rule").count() == 1
 
 
-def test_versioned_edit_preserves_execution_mapping_identity(rule_world):
+def test_edit_preserves_execution_mapping_identity(rule_world):
     company, _sion, _license_obj, _item, rule = rule_world
     rule.stable_key = "TEST:RULE:001"
     rule.save(update_fields=("stable_key",))
@@ -933,13 +932,13 @@ def test_versioned_edit_preserves_execution_mapping_identity(rule_world):
     assert SionPlanningRule.objects.get(pk=response.data["id"]).stable_key == rule.stable_key
 
 
-def test_versioned_clear_expression_is_match_none_and_preserves_execution_output(rule_world):
+def test_clear_expression_is_match_none_and_preserves_execution_output(rule_world):
     company, sion, _license_obj, _item, rule = rule_world
     rule.stable_key = "TEST:RULE:CLEAR"
     rule.execution_output = "OTHER CONFECTIONERY INGREDIENTS"
     rule.save(update_fields=("stable_key", "execution_output"))
     untouched = SionPlanningRule.objects.create(
-        sion=sion, stable_key="TEST:RULE:OTHER", name="Other", version=1,
+        sion=sion, stable_key="TEST:RULE:OTHER", name="Other",
         unit="kg", max_unit_price=Decimal("9.00"), priority=2,
         execution_output="EGG ALBUMIN",
         expression={"field": "HSN", "comparator": "CONTAINS", "value": "3502"},
@@ -956,7 +955,6 @@ def test_versioned_clear_expression_is_match_none_and_preserves_execution_output
 
     assert response.status_code == 200, response.data
     replacement = SionPlanningRule.objects.get(pk=response.data["id"])
-    assert replacement.version == rule.version + 1
     assert replacement.expression == {"operator": "AND", "conditions": []}
     assert replacement.execution_output == "OTHER CONFECTIONERY INGREDIENTS"
     assert evaluate_expression(replacement.expression, {
@@ -979,7 +977,7 @@ def test_versioned_clear_expression_is_match_none_and_preserves_execution_output
     assert not LicenseItemPlan.objects.filter(license=_license_obj).exists()
     rule.refresh_from_db()
     untouched.refresh_from_db()
-    assert rule.is_active is False
+    assert rule.expression == {"operator": "AND", "conditions": []}
     assert untouched.is_active is True
     assert untouched.expression == {
         "field": "HSN", "comparator": "CONTAINS", "value": "3502",
@@ -1062,7 +1060,7 @@ def test_sion_preview_is_read_only_database_driven_and_isolated(rule_world):
     }, format="json")
     assert response.status_code == 200, response.data
     assert response.data["rules_processed"] == [{
-        "id": rule.pk, "version": rule.version, "priority": rule.priority,
+        "id": rule.pk, "priority": rule.priority,
     }]
     # The canonical preview distinguishes a saved rule that matched no live
     # source from a generic unplanned licence.

@@ -1382,7 +1382,6 @@ class LicenseItemPlan(AuditModel):
         "license.SionPlanningRule", on_delete=models.PROTECT,
         related_name="generated_plan_lines", null=True, blank=True,
     )
-    planning_rule_version = models.PositiveIntegerField(null=True, blank=True)
     planning_rule_priority = models.PositiveIntegerField(null=True, blank=True)
     allocation_provenance = models.JSONField(default=dict, blank=True)
     # Lifecycle state is explicit.  An allocation route must never infer an
@@ -1421,12 +1420,11 @@ class LicenseItemPlan(AuditModel):
 
 
 class SionPlanningRule(AuditModel):
-    """Versioned, data-driven rule used to select SION planning lines.
+    """Data-driven rule used to select SION planning lines.
 
     ``expression`` is interpreted only by the bounded evaluator in
     ``services.sion_rule_engine``; it is never evaluated as Python/SQL.
-    Historical versions remain rows for auditability, while only active rules
-    participate in planning.
+    Only active rules participate in planning; edits update the row in place.
     """
     sion = models.ForeignKey(
         "core.SionNormClassModel", on_delete=models.PROTECT,
@@ -1443,7 +1441,6 @@ class SionPlanningRule(AuditModel):
         help_text="Import item this rule plans (STANDARD strategy)",
     )
     name = models.CharField(max_length=255)
-    version = models.PositiveIntegerField(default=1)
     expression = models.JSONField(default=dict)
     max_unit_price = models.DecimalField(
         max_digits=15, decimal_places=2, validators=[MinValueValidator(DEC_0)],
@@ -1493,16 +1490,17 @@ class SionPlanningRule(AuditModel):
     )
 
     class Meta:
-        ordering = ("sion_id", "priority", "name", "-version")
+        ordering = ("sion_id", "priority", "name", "pk")
         constraints = [
             models.UniqueConstraint(
-                fields=("sion", "stable_key", "version"),
+                fields=("sion", "stable_key"),
                 condition=models.Q(stable_key__isnull=False),
-                name="uniq_sion_rule_stable_key_version",
+                name="uniq_sion_rule_stable_key",
             ),
             models.UniqueConstraint(
-                fields=("sion", "name", "version"),
-                name="uniq_sion_planning_rule_version",
+                fields=("sion", "name"),
+                condition=models.Q(stable_key__isnull=True),
+                name="uniq_sion_planning_rule_name",
             ),
             models.CheckConstraint(
                 condition=models.Q(max_unit_price__gte=DEC_0),
@@ -1516,7 +1514,7 @@ class SionPlanningRule(AuditModel):
         indexes = [models.Index(fields=("sion", "is_active", "priority"))]
 
     def __str__(self):
-        return f"{self.sion.norm_class}: {self.name} v{self.version}"
+        return f"{self.sion.norm_class}: {self.name}"
 
 
 class SionPlanningUnitValueRow(AuditModel):
@@ -2019,6 +2017,11 @@ def update_balance(sender, instance, **kwargs):
         transaction.on_commit(_job)
     except Exception:
         _job()
+
+    # Rule-based Item Name auto-linking is off by owner decision (item_matcher.RULE_AUTO_LINK); the balance job above still runs.
+    from apps.license.utils import item_matcher
+    if not item_matcher.RULE_AUTO_LINK:
+        return
 
     # Auto-tag blank items using a predefined filter list (lazy import)
     try:

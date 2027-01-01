@@ -42,7 +42,7 @@ def import_planner_definition(norm_code: str, definition: dict, *, user=None) ->
         rule, created = SionPlanningRule.objects.update_or_create(
             stable_key=data["stable_key"],
             defaults={
-                "sion": sion, "name": data["name"], "version": 1,
+                "sion": sion, "name": data["name"],
                 "expression": data["expression"],
                 "max_unit_price": Decimal(data["max_unit_price"]),
                 "unit": data["unit"],

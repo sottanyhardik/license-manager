@@ -395,7 +395,7 @@ class SionRulePlanningService:
                 "shadowed_item_ids": shadowed,
             })
         return {
-            "rule": {"id": rule.pk, "sion": rule.sion_id, "name": rule.name, "version": rule.version},
+            "rule": {"id": rule.pk, "sion": rule.sion_id, "name": rule.name},
             "licenses_requested": len(lids), "results": results,
             "conflicts": conflicts, "can_plan": not conflicts,
         }
@@ -422,7 +422,7 @@ class SionRulePlanningService:
                     "import_item_id": line["import_item_id"],
                     "requested_quantity": line["planned_quantity"],
                     "unit_price": line["current_unit_price"],
-                    "note": f"SION rule {rule.pk} v{rule.version}",
+                    "note": f"SION rule {rule.pk}",
                 } for line in result["matched_lines"]]
                 if not lines:
                     continue

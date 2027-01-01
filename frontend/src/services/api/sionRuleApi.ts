@@ -5,7 +5,7 @@ export type SionRuleKind = "planning" | "pivot";
 export type SionSplitRow = { import_item_id: number; item_name: string; percentage: string; unit_price: string | null };
 export type SionRule = {
     kind: SionRuleKind; id: number; norm: string; name: string; priority: number; is_active: boolean;
-    strategy: string | null; category: string | null; version: number | null;
+    strategy: string | null; category: string | null;
     condition: unknown; split_rows: SionSplitRow[];
 };
 export type SionRuleList = { count: number; results: SionRule[] };

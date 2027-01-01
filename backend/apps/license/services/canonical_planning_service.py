@@ -333,7 +333,6 @@ class CanonicalPlanningService:
                     "planned_cif_fc": row["planned_cif_fc"],
                     "note": row["note"],
                     "planning_rule_id": row["planning_rule_id"],
-                    "planning_rule_version": row["planning_rule_version"],
                     "planning_rule_priority": row["planning_rule_priority"],
                 }
                 for row in allocated_items
@@ -450,7 +449,6 @@ class CanonicalPlanningService:
                 "planned_cif_fc": row["planned_cif_fc"],
                 "note": row["note"],
                 "planning_rule_id": row["planning_rule_id"],
-                "planning_rule_version": row["planning_rule_version"],
                 "planning_rule_priority": row["planning_rule_priority"],
                 "allocation_provenance": row["allocation_provenance"],
             } for row in allocated_items if (
@@ -703,7 +701,7 @@ class CanonicalPlanningService:
             ).values(
                 "import_item_id", "item_name_id", "planned_quantity",
                 "unit_price", "planned_cif_fc", "note", "planning_rule_id",
-                "planning_rule_version", "planning_rule_priority",
+                "planning_rule_priority",
             )
         )
 
@@ -716,7 +714,7 @@ class CanonicalPlanningService:
             return (
                 int(row.get("import_item_id") or 0),
                 row.get("item_name_id"), qty, price, cif, row.get("note") or "",
-                row.get("planning_rule_id"), row.get("planning_rule_version"),
+                row.get("planning_rule_id"),
                 row.get("planning_rule_priority"),
             )
 
@@ -840,7 +838,6 @@ class CanonicalPlanningService:
                 "requested_unit_price": unit_price,
                 "note": raw.get("note", "") or "",
                 "planning_rule_id": raw.get("planning_rule_id"),
-                "planning_rule_version": raw.get("planning_rule_version"),
                 "planning_rule_priority": raw.get("planning_rule_priority"),
                 "allocation_provenance": raw.get("allocation_provenance", {}),
             })
@@ -1101,7 +1098,6 @@ class CanonicalPlanningService:
                 "status": line_status,
                 "note": row["note"],
                 "planning_rule_id": row["planning_rule_id"],
-                "planning_rule_version": row["planning_rule_version"],
                 "planning_rule_priority": row["planning_rule_priority"],
                 "allocation_provenance": row["allocation_provenance"],
             })
@@ -1251,7 +1247,6 @@ class CanonicalPlanningService:
                 "status": STATUS_SKIPPED_ALREADY_PLANNED,
                     "note": row["note"],
                     "planning_rule_id": row["planning_rule_id"],
-                    "planning_rule_version": row["planning_rule_version"],
                     "planning_rule_priority": row["planning_rule_priority"],
                     "allocation_provenance": row["allocation_provenance"],
             }

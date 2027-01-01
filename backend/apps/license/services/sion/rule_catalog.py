@@ -37,7 +37,6 @@ class RuleView:
     category: Optional[str] = None
     condition: dict = field(default_factory=dict)
     split_rows: tuple = ()
-    version: Optional[int] = None
 
 
 @dataclass(frozen=True)
@@ -61,7 +60,7 @@ def _planning(norm, active_only):
             for p in r.percentage_rows.all()
         ) if r.strategy == "SPLIT_BY_PERCENT" or r.rule_type == "SPLIT_BY_PERCENTAGE" else ()
         yield RuleView("planning", r.pk, r.sion.norm_class, r.name, r.priority, r.is_active,
-                       strategy=r.rule_type, condition=r.expression, split_rows=rows, version=r.version)
+                       strategy=r.rule_type, condition=r.expression, split_rows=rows)
 
 
 def _pivot(norm, active_only):

@@ -294,7 +294,7 @@ class SionPlanningExecutionService:
 
         active_rules = list(SionPlanningRule.objects.filter(
             sion=sion, is_active=True,
-        ).order_by("priority", "-version", "-pk"))
+        ).order_by("priority", "-pk"))
         # A rule edit is version-appended.  Legacy/manual data can contain
         # more than one active revision, but a plan must never mix their
         # percentage rows. Select the newest active revision per stable key.
@@ -620,7 +620,6 @@ class SionPlanningExecutionService:
                 "unit_price": price,
                 "planned_cif": allocated_cif,
                 "planning_rule_id": rule.pk,
-                "planning_rule_version": rule.version,
                 "planning_rule_priority": rule.priority,
                 "allocation_provenance": provenance,
             })
@@ -718,7 +717,6 @@ class SionPlanningExecutionService:
                 waterfall_diagnostics.append({
                     "priority": rule.priority,
                     "rule_id": rule.pk,
-                    "rule_version": rule.version,
                     "rule_name": rule.name,
                     "strategy": strategy,
                     "matched_source_item_ids": [item.pk for item in group],
@@ -768,7 +766,6 @@ class SionPlanningExecutionService:
                         waterfall_diagnostics.append({
                             "priority": rule.priority,
                             "rule_id": rule.pk,
-                            "rule_version": rule.version,
                             "rule_name": rule.name,
                             "strategy": strategy,
                             "matched_source_item_ids": [item.pk for item in group],
@@ -840,7 +837,7 @@ class SionPlanningExecutionService:
                     claimed_source_item_ids.update(item.pk for item in group)
                 waterfall_diagnostics.append({
                     "priority": rule.priority, "rule_id": rule.pk,
-                    "rule_version": rule.version, "rule_name": rule.name, "strategy": strategy,
+                    "rule_name": rule.name, "strategy": strategy,
                     "matched_source_item_ids": [item.pk for item in group],
                     "requested_qty": str(quantity),
                     "requested_cif": str(quantity * Decimal(str(rule.max_unit_price or 0))),
@@ -897,7 +894,7 @@ class SionPlanningExecutionService:
                     claimed_source_item_ids.update(item.pk for item in matched_source)
                 waterfall_diagnostics.append({
                     "priority": rule.priority, "rule_id": rule.pk,
-                    "rule_version": rule.version, "rule_name": rule.name, "strategy": strategy,
+                    "rule_name": rule.name, "strategy": strategy,
                     "matched_source_item_ids": [item.pk for item in matched_source],
                     "requested_qty": str(sum((available_group_quantity([item]) for item in matched_source), Decimal("0"))),
                     "requested_cif": None,
@@ -1121,7 +1118,7 @@ class SionPlanningExecutionService:
                     })
                 waterfall_diagnostics.append({
                     "priority": rule.priority, "rule_id": rule.pk,
-                    "rule_version": rule.version, "rule_name": rule.name, "strategy": strategy,
+                    "rule_name": rule.name, "strategy": strategy,
                     "matched_source_item_ids": [item.pk for item in matched_source],
                     "requested_qty": str(total_planning_quantity),
                     "requested_cif": None,
@@ -1418,7 +1415,7 @@ class SionPlanningExecutionService:
         current_rows = LicenseItemPlan.objects.filter(license_id__in=ids).values(
             "license_id", "import_item_id", "item_name_id", "planned_quantity",
             "unit_price", "planned_cif_fc", "remaining_quantity", "remaining_cif_fc",
-            "note", "planning_rule_id", "planning_rule_version", "planning_rule_priority",
+            "note", "planning_rule_id", "planning_rule_priority",
         ).order_by("license_id", "planning_rule_priority", "import_item_id", "pk")
         for plan in current_rows:
             existing_by_license[plan["license_id"]].append(dict(plan))
@@ -1444,7 +1441,7 @@ class SionPlanningExecutionService:
             return (
                 int(row.get("import_item_id") or 0), row.get("item_name_id"), qty,
                 price, cif, row.get("note") or "", row.get("planning_rule_id"),
-                row.get("planning_rule_version"), row.get("planning_rule_priority"),
+                row.get("planning_rule_priority"),
             )
 
         grouped = []
@@ -1638,7 +1635,6 @@ class SionPlanningExecutionService:
                     "priority": index,
                     "note": row.get("note", ""),
                     "planning_rule_id": row.get("planning_rule_id"),
-                    "planning_rule_version": row.get("planning_rule_version"),
                     "planning_rule_priority": row.get("planning_rule_priority"),
                     "allocation_provenance": row.get("allocation_provenance", {}),
                 } for index, row in enumerate(lines)]
@@ -1695,7 +1691,7 @@ class SionPlanningExecutionService:
         raw_results = results
         if not persist:
             results = cls._group_preview(results, licenses, configuration, sion)
-        rules = [{"id": rule.pk, "version": rule.version, "priority": rule.priority}
+        rules = [{"id": rule.pk, "priority": rule.priority}
                  for rule in configuration.rules]
         return {
             "sion_id": sion.pk,

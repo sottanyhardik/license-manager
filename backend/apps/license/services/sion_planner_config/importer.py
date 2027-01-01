@@ -67,7 +67,6 @@ def import_profile_document(document, *, activate=False):
             defaults={
                 "sion": sion,
                 "name": f"{index:03d} {category}",
-                "version": document["version"],
                 "expression": spec["expression"],
                 "max_unit_price": Decimal(category_rates.get(category, "0")),
                 "unit": KG,

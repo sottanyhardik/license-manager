@@ -60,7 +60,7 @@ def test_e1_preview_never_executes_e5_rules_or_licenses(isolated_norms):
     before = LicenseItemPlan.objects.count()
     result = SionRulePlanningService.preview_sion(e1.pk, None, company_id=company.pk)
     assert result["rules_processed"] == [{
-        "id": e1_rule.pk, "version": e1_rule.version, "priority": 1,
+        "id": e1_rule.pk, "priority": 1,
     }]
     assert [row["license_id"] for row in result["licenses"]] == [e1_license.pk]
     assert LicenseItemPlan.objects.count() == before

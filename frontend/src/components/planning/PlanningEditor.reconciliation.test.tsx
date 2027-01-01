@@ -105,11 +105,11 @@ describe("PlanningEditor reconciliation", () => {
         expect(screen.getByText("PARTIALLY UTILIZED")).toBeInTheDocument();
         expect(screen.getAllByText("Percentage Target Qty")).toHaveLength(2);
         expect(screen.getAllByText("Percentage Target CIF")).toHaveLength(2);
-        expect(screen.getAllByText("BOE Used Qty")).toHaveLength(1);
-        expect(screen.getAllByText("BOE Used CIF")).toHaveLength(1);
+        expect(screen.getAllByText("BOE Used Qty")).toHaveLength(2) // every split member, even with no usage;
+        expect(screen.getAllByText("BOE Used CIF")).toHaveLength(2);
         expect(screen.getAllByText("Unlinked Allotment Qty")).toHaveLength(1);
         expect(screen.getAllByText("Unlinked Allotment CIF")).toHaveLength(1);
-        expect(screen.getAllByText("Remaining Qty")).toHaveLength(2);
+        expect(screen.getAllByText("Balance Qty")).toHaveLength(3) // two members plus table header;
         expect(screen.getAllByText("Unit Price")).toHaveLength(3); // plus table header
         expect(screen.getAllByText("Remaining CIF")).toHaveLength(2);
         expect(screen.getByText("385,366.782")).toBeInTheDocument();

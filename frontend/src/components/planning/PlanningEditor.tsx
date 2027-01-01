@@ -1055,7 +1055,9 @@ export default function PlanningEditor({
                                 const balanceQty = g.balance_qty ?? 0;
                                 const isEditing  = editingGroupId === g.id;
                                 const isSaving   = savingGroupId === g.id;
-                                const splitRows  = validSplitsOf(g);
+                                // Percent-split members are always listed (even fully debited, planned 0) so the
+                                // target / debited / balance of every member can be tracked.
+                                const splitRows  = g.splits.filter((sp) => sp.split_percentage != null || validSplitsOf(g).includes(sp));
                                 const hasSplitRows = splitRows.length > 0;
                                 const isExpanded   = hasSplitRows && (expandedIds[g.id] ?? true);
                                 const splitRowsId  = `plan-splits-${g.id}`;
@@ -1161,6 +1163,19 @@ export default function PlanningEditor({
                                             </TableCell>
                                         </TableRow>
 
+                                        {isExpanded && (() => {
+                                            const members = splitRows.filter((sp) => sp.split_percentage != null);
+                                            const mapped = members.reduce((sum, sp) => sum + num(sp.boe_used_quantity) + num(sp.unlinked_allotment_quantity), 0);
+                                            const unmapped = totalUtilized - mapped;
+                                            return members.length > 0 && unmapped > 0.0005 ? (
+                                                <TableRow key={`${g.id}-unmapped-debit`} className="border-b border-border/30 bg-warning/5">
+                                                    <TableCell colSpan={12} className="px-4 py-2 pl-11 text-xs text-warning">
+                                                        {fmtQty(unmapped)} utilized on this item is not mapped to any of its planning items ({members.map((m) => splitLabel(m, g, 0)).join(" / ")}); map the BOEs to track it per item.
+                                                    </TableCell>
+                                                </TableRow>
+                                            ) : null;
+                                        })()}
+
                                         {isExpanded && splitRows.map((sp, si) => (
                                             <TableRow
                                                 key={`${g.id}-split-${sp.key}`}
@@ -1173,7 +1188,7 @@ export default function PlanningEditor({
                                                         <span className="text-muted-foreground">Planning Item:</span>
                                                         <span className="font-medium text-foreground">{splitLabel(sp, g, si)}</span>
                                                         <span className="rounded-full bg-muted px-1.5 py-0.5 text-xs font-semibold text-muted-foreground">
-                                                            {(sp.reconciliation_status ?? "NOT_USED").replace(/_/g, " ")}
+                                                            {(sp.split_percentage != null && num(sp.planned_quantity) === 0 && num(sp.remaining_entitlement_qty) > 0 ? "NOT_PLANNED" : (sp.reconciliation_status ?? "NOT_USED")).replace(/_/g, " ")}
                                                         </span>
                                                         {sp.needs_rebuild && <span className="rounded-full bg-warning/15 px-1.5 py-0.5 text-xs font-semibold text-warning">Needs Rebuild</span>}
                                                     </div>
@@ -1193,7 +1208,8 @@ export default function PlanningEditor({
                                                             // usage exists.  Rendering zero-valued rows for every split
                                                             // makes the operational balance fields hard to scan and
                                                             // falsely suggests a recorded BOE/allotment relationship.
-                                                            if (isPercentageSplit && (num(sp.boe_used_quantity) !== 0 || num(sp.boe_used_cif) !== 0)) fields.push(
+                                                            // Always shown for a split member, including 0, so debits can be tracked per item.
+                                                            if (isPercentageSplit) fields.push(
                                                                 ["BOE Used Qty", fmtQty(num(sp.boe_used_quantity))],
                                                                 ["BOE Used CIF", fmtUsd(num(sp.boe_used_cif))],
                                                             );
@@ -1202,7 +1218,7 @@ export default function PlanningEditor({
                                                                 ["Unlinked Allotment CIF", fmtUsd(num(sp.unlinked_allotment_cif))],
                                                             );
                                                             fields.push(
-                                                                ["Remaining Qty", sp.remaining_entitlement_qty == null ? "Calculation contract error" : auditQty(num(sp.remaining_entitlement_qty))],
+                                                                [isPercentageSplit ? "Balance Qty" : "Remaining Qty", sp.remaining_entitlement_qty == null ? "Calculation contract error" : auditQty(num(sp.remaining_entitlement_qty))],
                                                                 ["Unit Price", fmtUsd(num(sp.effective_unit_price ?? sp.unit_price))],
                                                                 ["Remaining CIF", sp.effective_planned_cif == null ? "Calculation contract error" : (isPercentageSplit && num(sp.remaining_entitlement_qty) < 0 ? auditCif(-num(sp.excess_other_item_cif)) : fmtUsd(num(sp.effective_planned_cif)))],
                                                             );

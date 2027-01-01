@@ -186,7 +186,7 @@ def test_same_hsn_sources_cannot_borrow_individual_cif_in_standard_planning():
 
     by_source = {line["import_item"]: line for line in lines}
     assert by_source[dietary_fibre.pk]["planned_cif"] == Decimal("1.00")
-    assert by_source[dietary_fibre.pk]["planned_quantity"] == Decimal("1.000")
+    assert by_source[dietary_fibre.pk]["planned_quantity"] == Decimal("2.000")  # 50% rate floor; the $1.00 individual CIF ceiling still binds
     assert by_source[sibling.pk]["planned_cif"] == Decimal("2.00")
     assert all(line["planned_cif"] <= Decimal("1.00") for line in [by_source[dietary_fibre.pk]])
 

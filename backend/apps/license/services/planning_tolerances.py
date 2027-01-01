@@ -14,6 +14,9 @@ PLANNING_REMAINING_QTY_TOLERANCE = Decimal("100.000")
 # CONFLICT C6 (docs/clean-rules/CONFLICTING_RULES.md): planner 200/500, reconciliation 100 and this 10 disagree;
 # values are unchanged pending owner approval of one regime.
 PLANNING_STATUS_QTY_TOLERANCE = Decimal("10.000")
+# CIF-short policy (owner decision 2027-01-01): keep the planned quantity and lower the effective rate, but never below
+# this share of the rule price. Beyond it the quantity is reduced so the rate stays at the floor.
+CIF_SHORT_RATE_FLOOR = Decimal("0.50")
 
 
 def _decimal(value) -> Decimal:

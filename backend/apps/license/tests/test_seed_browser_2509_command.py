@@ -50,9 +50,9 @@ def test_seed_browser_2509_creates_idempotent_canonical_fixture(monkeypatch):
     assert license_obj.port == PortModel.objects.get(code="E2E")
     assert PurchaseStatus.objects.filter(is_active=True).exists()
     plan = LicenseItemPlan.objects.get(license=license_obj, is_active=True)
-    assert plan.planned_quantity == Decimal("234.000")
-    assert plan.planned_cif_fc == Decimal("2064.12")
-    assert plan.allocation_provenance["canonical_unit_price"] == "8.821"
+    # The (now matching) rule lets the replan engine own the plan: fully funded at the 2066.75 CIF.
+    assert plan.planned_quantity == Decimal("468.650")  # 50% rate floor: 2x the full-price quantity, same CIF
+    assert plan.planned_cif_fc == Decimal("2066.75")
     assert plan.planning_rule == SionPlanningRule.objects.get(stable_key="E2E2509:RULE:001")
     assert SionPlanningProfile.objects.get(stable_key="E2E2509:PROFILE").is_active
 

@@ -212,8 +212,12 @@ class CanonicalPlanningService:
         items: Optional[Iterable[Dict[str, Any]]] = None,
         force_replan: bool = False,
         company_id: Optional[int] = None,
+        cif_ceiling: Optional[Decimal] = None,
     ) -> Dict[str, Any]:
         """Build, validate, and persist the canonical plan for one license.
+
+        ``cif_ceiling`` (optional) caps the CIF the waterfall may spend below the live balance; the SION planner passes its
+        reconciled ceiling so keep-quantity/lower-rate can never fund more than it budgeted. ``None`` = live balance only.
 
         Args:
             license_id: ``LicenseDetailsModel`` primary key.
@@ -315,8 +319,9 @@ class CanonicalPlanningService:
                     license_obj, norm_label, normalized, opening_balance,
                 )
 
+            waterfall_balance = opening_balance if cif_ceiling is None else min(opening_balance, quantize_cif(cif_ceiling))
             allocated_items, remaining_balance = CanonicalPlanningService._run_waterfall(
-                normalized, items_by_id, opening_balance,
+                normalized, items_by_id, waterfall_balance,
             )
 
             plan_lines = [
@@ -359,7 +364,7 @@ class CanonicalPlanningService:
                 "allocated_items": allocated_items,
                 "allocation_summary": CanonicalPlanningService._build_summary(
                     allocated_items,
-                    opening_balance=opening_balance,
+                    opening_balance=waterfall_balance,
                     remaining_balance=remaining_balance,
                     lines_created=len(created),
                 ),

@@ -14,6 +14,7 @@ from django.db import transaction
 
 from apps.license.services.sion_rule_engine import evaluate_expression
 from apps.license.services.output_item_resolver import OutputItemResolver
+from apps.license.services.planning_tolerances import CIF_SHORT_RATE_FLOOR
 
 
 class PlannerConfigurationError(ValueError):
@@ -550,7 +551,8 @@ class SionPlanningExecutionService:
             # even where the licence cannot fund its whole theoretical CIF.
             allocated_quantity = min(max(Decimal(str(quantity)), Decimal("0")), remaining_waterfall_qty)
             if price > 0 and remaining_waterfall_cif.is_finite():
-                affordable_quantity = (remaining_waterfall_cif / price).quantize(
+                # Keep-quantity/lower-rate down to the floor: the canonical stage sets the rate to balance/qty (>= floor x price).
+                affordable_quantity = (remaining_waterfall_cif / (price * CIF_SHORT_RATE_FLOOR)).quantize(
                     Decimal("0.001"), rounding=ROUND_DOWN,
                 )
                 allocated_quantity = min(allocated_quantity, affordable_quantity)
@@ -567,7 +569,7 @@ class SionPlanningExecutionService:
                 )
                 allocated_quantity = min(
                     allocated_quantity,
-                    (item_cif_before / price).quantize(Decimal("0.001"), rounding=ROUND_DOWN),
+                    (item_cif_before / (price * CIF_SHORT_RATE_FLOOR)).quantize(Decimal("0.001"), rounding=ROUND_DOWN),
                 )
             allocated_quantity = allocated_quantity.quantize(Decimal("0.001"), rounding=ROUND_DOWN)
             if allocated_quantity <= 0 and not emit_zero:
@@ -588,7 +590,13 @@ class SionPlanningExecutionService:
             # commitment. The configured price and uncapped theoretical CIF
             # remain explicit provenance rather than being faked by changing
             # the rule price or shrinking the valid quantity.
+            # CIF-short: quantity is kept down to the rate floor, so the line may ask for more than is fundable; the
+            # funded CIF is what the waterfall/item budgets allow (the canonical stage lowers the rate to match).
             allocated_cif = new_planned_cif
+            if remaining_waterfall_cif.is_finite():
+                allocated_cif = min(allocated_cif, remaining_waterfall_cif)
+            if item_cif_before is not None:
+                allocated_cif = min(allocated_cif, item_cif_before)
             provenance = {
                 **provenance,
                 "source_item_ids": [item.pk for item in group],
@@ -1681,6 +1689,7 @@ class SionPlanningExecutionService:
                             items=canonical_lines,
                             force_replan=mode == PLAN_MODE_ALL,
                             company_id=company_id,
+                            cif_ceiling=new_plan_cif_ceiling,
                         )
                 results.append(result)
         raw_results = results

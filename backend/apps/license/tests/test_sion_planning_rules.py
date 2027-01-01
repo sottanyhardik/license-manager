@@ -207,7 +207,7 @@ def test_unit_value_execution_assigns_each_source_item_to_one_decimal_bucket(rul
 
 @pytest.mark.parametrize(("source_cif", "expected_mix"), [
     ("0", []),
-    ("1200", [("SWP", "800.000")]),
+    ("1200", [("SWP", "1000.000")]),  # was 800 at full price; now 1000 at an effective 1.20 (80% of 1.50)
     ("1500", [("SWP", "1000.000")]),
     ("1500.10", [("SWP", "999.980"), ("DWP", "0.020")]),
     ("1800", [("SWP", "940.000"), ("DWP", "60.000")]),
@@ -263,11 +263,11 @@ def test_unit_value_auto_plan_is_idempotent_and_persists_one_bucket(rule_world):
 
     assert first["write_results"][0]["status"] == "PLANNED"
     assert second["write_results"][0]["status"] == "PLANNED"
-    assert first_rows == second_rows == [(swp.pk, Decimal("800.000"), Decimal("1.50"), Decimal("1200.00"))]
+    assert first_rows == second_rows == [(swp.pk, Decimal("1000.000"), Decimal("1.50"), Decimal("1200.00"))]  # CIF 1200 unchanged; effective rate 1.20
     persisted = LicenseItemPlan.objects.get(license=license_obj, item_name=swp)
-    assert persisted.allocation_provenance["theoretical_cif"] == "1200.00"
+    assert persisted.allocation_provenance["theoretical_cif"] == "1500.00"  # uncapped ask: 1000 x 1.50; funded CIF is 1200
     assert persisted.allocation_provenance["operational_planned_cif"] == "1200.00"
-    assert persisted.allocation_provenance["cif_status"] == "FULLY_FUNDED"
+    assert persisted.allocation_provenance["cif_status"] == "CAPPED"  # asked 1500, funded 1200
 
 
 def test_unit_value_rule_priority_prevents_overlapping_fruit_juice_target(rule_world):
@@ -300,7 +300,7 @@ def test_unit_value_rule_priority_prevents_overlapping_fruit_juice_target(rule_w
     )
 
     assert [(line["item_name"], line["planned_quantity"], line["planned_cif"] ) for line in lines] == [
-        (swp.pk, Decimal("26260.833"), Decimal("39391.25")),
+        (swp.pk, Decimal("31513.000"), Decimal("39391.25")),  # full source qty kept; CIF unchanged; effective rate 1.25 (83%)
     ]
     assert all(line["item_name"] != fruit_juice.pk for line in lines)
 
@@ -409,13 +409,14 @@ def test_standard_waterfall_keeps_full_quantity_when_operational_cif_is_capped(r
     )
 
     assert [(line["planned_quantity"], line["unit_price"], line["planned_cif"]) for line in lines] == [
-        (Decimal("10564.282"), Decimal("25.00"), Decimal("264107.05")),
+        # Exactly at the 50% floor: 2x the full-price quantity, budget spent to the cent (was 10564.282 / 264107.05).
+        (Decimal("21128.565"), Decimal("25.00"), Decimal("264107.07")),
     ]
-    assert lines[0]["allocation_provenance"]["theoretical_cif"] == "264107.05"
-    assert lines[0]["allocation_provenance"]["cif_status"] == "FULLY_FUNDED"
+    assert lines[0]["allocation_provenance"]["theoretical_cif"] == "528214.13"  # uncapped: 21128.565 x 25
+    assert lines[0]["allocation_provenance"]["cif_status"] == "CAPPED"  # asked 528214.13, funded 264107.07
     # Quantisation to the persisted quantity/CIF precision leaves a harmless
     # unspendable residue; it must never turn into an over-cap allocation.
-    assert metadata["remaining_waterfall_cif"] == Decimal("0.02")
+    assert metadata["remaining_waterfall_cif"] == Decimal("0.00")  # funded CIF now takes the exact remainder (no 0.02 residue)
 
 
 def test_generic_waterfall_allocates_e5_style_pko_dietary_and_wpc_by_priority(rule_world):

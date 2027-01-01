@@ -53,7 +53,8 @@ describe("ColumnOrderPanel", () => {
         await screen.findByText("A3627");
         fireEvent.change(screen.getByLabelText("Add column to A3627"), { target: { value: " sugar " } });
         fireEvent.click(screen.getByRole("button", { name: "Add to A3627" }));
-        expect(await screen.findByText("SUGAR")).toBeInTheDocument();
+        await waitFor(() => expect(api.updateColumnOrder).toHaveBeenCalledWith(1, { categories: ["RUTILE", "SODA ASH", "SUGAR"] }));
+        expect(api.previewColumnChange).toHaveBeenCalledWith({ id: 1, columns: { categories: ["RUTILE", "SODA ASH", "SUGAR"] } });
     });
 
     it("moves a norm block by renumbering positions", async () => {
@@ -66,6 +67,30 @@ describe("ColumnOrderPanel", () => {
     });
 
     describe("preview step", () => {
+        it("previews removing a column and saves only once confirmed", async () => {
+            api.previewColumnChange.mockResolvedValue(REORDERED);
+            render(<ColumnOrderPanel rules={[]} />);
+            await screen.findByText("A3627");
+            fireEvent.click(screen.getByRole("button", { name: "Remove RUTILE from A3627" }));
+            const dialog = await screen.findByRole("dialog");
+            expect(within(dialog).getByText("Save the A3627 column order")).toBeInTheDocument();
+            expect(api.previewColumnChange).toHaveBeenCalledWith({ id: 1, columns: { categories: ["SODA ASH"] } });
+            expect(api.updateColumnOrder).not.toHaveBeenCalled();
+            fireEvent.click(within(dialog).getByRole("button", { name: /apply change/i }));
+            await waitFor(() => expect(api.updateColumnOrder).toHaveBeenCalledWith(1, { categories: ["SODA ASH"] }));
+        });
+
+        it("keeps the column when a removal is cancelled", async () => {
+            api.previewColumnChange.mockResolvedValue(REORDERED);
+            render(<ColumnOrderPanel rules={[]} />);
+            await screen.findByText("A3627");
+            fireEvent.click(screen.getByRole("button", { name: "Remove RUTILE from A3627" }));
+            fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
+            await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+            expect(api.updateColumnOrder).not.toHaveBeenCalled();
+            expect(screen.getByText("RUTILE")).toBeInTheDocument();
+        });
+
         it("saves a column list straight away when the pivot would look the same", async () => {
             render(<ColumnOrderPanel rules={[]} />);
             await screen.findByText("A3627");

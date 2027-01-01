@@ -35,14 +35,14 @@ function Block({ row, first, last, known, busy, onMove, onSave }: {
                     <span className="w-6 tabular-nums text-muted-foreground">{i + 1}</span><span className="flex-1 font-medium">{name}</span>
                     <Button size="icon" variant="ghost" className="size-7" aria-label={`Move ${name} up in ${row.norm_scope}`} disabled={i === 0} onClick={() => setColumns(moveItem(columns, i, -1))}><ArrowUp className="size-3.5" /></Button>
                     <Button size="icon" variant="ghost" className="size-7" aria-label={`Move ${name} down in ${row.norm_scope}`} disabled={i === columns.length - 1} onClick={() => setColumns(moveItem(columns, i, 1))}><ArrowDown className="size-3.5" /></Button>
-                    <Button size="icon" variant="ghost" className="size-7 text-muted-foreground hover:text-destructive" aria-label={`Remove ${name} from ${row.norm_scope}`} onClick={() => setColumns(columns.filter((c) => c !== name))}><X className="size-3.5" /></Button>
+                    <Button size="icon" variant="ghost" className="size-7 text-muted-foreground hover:text-destructive" aria-label={`Remove ${name} from ${row.norm_scope}`} disabled={busy} onClick={() => void onSave(columns.filter((c) => c !== name))}><X className="size-3.5" /></Button>
                 </li>)}
                 {!columns.length && <li className="text-xs text-muted-foreground">No leading columns: every column follows its fallback order.</li>}
             </ol>
             <div className="flex gap-2">
                 <Input aria-label={`Add column to ${row.norm_scope}`} list={`known-${row.id}`} placeholder="Add a column…" value={draft} onChange={(e) => setDraft(e.target.value)} />
                 <datalist id={`known-${row.id}`}>{known.filter((k) => !columns.includes(k)).map((k) => <option key={k} value={k} />)}</datalist>
-                <Button type="button" variant="outline" aria-label={`Add to ${row.norm_scope}`} onClick={() => { setColumns(addColumn(columns, draft)); setDraft(""); }}><Plus className="size-4" />Add</Button>
+                <Button type="button" variant="outline" aria-label={`Add to ${row.norm_scope}`} disabled={busy} onClick={() => { const next = addColumn(columns, draft); if (next !== columns) void onSave(next); setDraft(""); }}><Plus className="size-4" />Add</Button>
                 <Button type="button" onClick={save} disabled={!dirty || busy}>{busy && <Loader2 className="size-4 animate-spin" />}Save order</Button>
             </div>
         </CardContent>

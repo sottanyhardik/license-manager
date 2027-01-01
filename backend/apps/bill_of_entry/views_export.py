@@ -11,6 +11,7 @@ from rest_framework.decorators import action
 from apps.bill_of_entry.models import RowDetails
 from apps.core.models import ExchangeRateModel
 from apps.core.utils.pdf_utils import create_pdf_exporter
+from apps.core.business_rules.policy import quantize_money
 
 try:
     import openpyxl
@@ -533,10 +534,10 @@ def add_grouped_export_action(viewset_class):
                                 boe['boe_date'],
                                 port_code,
                                 int(boe['total_quantity']),
-                                round(unit_price, 2),
-                                round(boe['total_fc'], 2),
-                                round(boe['exchange_rate'], 2),  # Exchange Rate
-                                round(boe['total_inr'], 2),  # Total CIF INR
+                                quantize_money(unit_price),
+                                quantize_money(boe['total_fc']),
+                                quantize_money(boe['exchange_rate']),  # Exchange Rate
+                                quantize_money(boe['total_inr']),  # Total CIF INR
                                 product_name,
                                 boe['invoice_no'],
                                 first_detail['exporter_name'],  # Exporter
@@ -545,8 +546,8 @@ def add_grouped_export_action(viewset_class):
                                 first_detail['license_port'],
                                 first_detail['item_sr_no'],
                                 int(first_detail['qty']),
-                                round(first_detail['cif_fc'], 2),
-                                round(first_detail['cif_inr'], 2)
+                                quantize_money(first_detail['cif_fc']),
+                                quantize_money(first_detail['cif_inr'])
                             ]
 
                             for col_idx, value in enumerate(data, 1):
@@ -586,8 +587,8 @@ def add_grouped_export_action(viewset_class):
                                     detail['license_port'],
                                     detail['item_sr_no'],
                                     int(detail['qty']),
-                                    round(detail['cif_fc'], 2),
-                                    round(detail['cif_inr'], 2)
+                                    quantize_money(detail['cif_fc']),
+                                    quantize_money(detail['cif_inr'])
                                 ]
 
                                 for col_idx, value in enumerate(data, 1):
@@ -671,9 +672,9 @@ def add_grouped_export_action(viewset_class):
                 ws.cell(row=row, column=3, value="Total").font = Font(bold=True)
                 ws.cell(row=row, column=5, value=int(product_total_qty)).font = Font(bold=True)
                 ws.cell(row=row, column=5).number_format = '#,##0'
-                ws.cell(row=row, column=7, value=round(product_total_value, 2)).font = Font(bold=True)
+                ws.cell(row=row, column=7, value=quantize_money(product_total_value)).font = Font(bold=True)
                 ws.cell(row=row, column=7).number_format = '#,##0.00'
-                ws.cell(row=row, column=9, value=round(product_total_inr, 2)).font = Font(bold=True)
+                ws.cell(row=row, column=9, value=quantize_money(product_total_inr)).font = Font(bold=True)
                 ws.cell(row=row, column=9).number_format = '₹#,##0.00'
                 row += 2
 
@@ -689,7 +690,7 @@ def add_grouped_export_action(viewset_class):
             ws.cell(row=row, column=5).alignment = Alignment(horizontal='right', vertical='center')
             ws.cell(row=row, column=5).number_format = '#,##0'
 
-            ws.cell(row=row, column=7, value=round(company_total_fc, 2)).font = Font(bold=True, size=14)
+            ws.cell(row=row, column=7, value=quantize_money(company_total_fc)).font = Font(bold=True, size=14)
             ws.cell(row=row, column=7).fill = PatternFill(start_color='f1f5f9', end_color='f1f5f9', fill_type='solid')
             ws.cell(row=row, column=7).alignment = Alignment(horizontal='right', vertical='center')
             ws.cell(row=row, column=7).number_format = '#,##0.00'
@@ -775,7 +776,7 @@ def add_grouped_export_action(viewset_class):
             total_inr = _decimal_or_default(boe.get_total_inr)
             product_name = (boe.product_name or '').strip().upper() or '--'
 
-            data = [boe_number, boe_date, port_code, company_name, int(total_quantity), round(total_inr, 2), product_name]
+            data = [boe_number, boe_date, port_code, company_name, int(total_quantity), quantize_money(total_inr), product_name]
             for col_idx, value in enumerate(data, 1):
                 cell = ws.cell(row=row, column=col_idx, value=value)
                 cell.border = border

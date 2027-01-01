@@ -7,6 +7,7 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from apps.allotment.models import AllotmentModel
+from apps.core.business_rules.policy import quantize_money
 
 
 class Command(BaseCommand):
@@ -66,7 +67,7 @@ class Command(BaseCommand):
             # Show sample of what would be updated
             for allotment in allotments[:10]:
                 old_cif_inr = allotment.cif_inr or Decimal('0')
-                new_cif_inr = (allotment.cif_fc * exchange_rate).quantize(Decimal('0.01'))
+                new_cif_inr = quantize_money(allotment.cif_fc * exchange_rate)
 
                 self.stdout.write(
                     f'\nAllotment ID: {allotment.id}'
@@ -85,7 +86,7 @@ class Command(BaseCommand):
                     self.stdout.write(f'\n  Items ({items.count()}):')
                     for item in items[:5]:
                         old_item_cif_inr = item.cif_inr or Decimal('0')
-                        new_item_cif_inr = (item.cif_fc * exchange_rate).quantize(Decimal('0.01'))
+                        new_item_cif_inr = quantize_money(item.cif_fc * exchange_rate)
                         self.stdout.write(
                             f'    - Item {item.id}: CIF FC={item.cif_fc}, '
                             f'Old CIF INR={old_item_cif_inr}, New CIF INR={new_item_cif_inr}'
@@ -106,14 +107,14 @@ class Command(BaseCommand):
                 for allotment in allotments:
                     # Update allotment
                     allotment.exchange_rate = exchange_rate
-                    allotment.cif_inr = (allotment.cif_fc * exchange_rate).quantize(Decimal('0.01'))
+                    allotment.cif_inr = quantize_money(allotment.cif_fc * exchange_rate)
                     allotment.save(update_fields=['exchange_rate', 'cif_inr'])
                     updated_allotments += 1
 
                     # Update allotment items
                     items = allotment.allotment_details.filter(cif_fc__gt=0)
                     for item in items:
-                        item.cif_inr = (item.cif_fc * exchange_rate).quantize(Decimal('0.01'))
+                        item.cif_inr = quantize_money(item.cif_fc * exchange_rate)
                         item.save(update_fields=['cif_inr'])
                         updated_items += 1
 

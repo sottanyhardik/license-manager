@@ -127,7 +127,16 @@ _LicenseDetailsViewSetBase = MasterViewSet.create_viewset(
                     {"value": "True", "label": "Expired"},
                 ],
             },
-            "flags__is_null": {"type": "exact"},
+            # Owner decision 2027-01-01: the list keeps its $200 cut-off, stated in the UI (not called "null").
+            "flags__is_null": {
+                "type": "button_group",
+                "label": "Min balance $200",
+                "choices": [
+                    {"value": "all", "label": "All balances"},
+                    {"value": "False", "label": "$200 or more"},
+                    {"value": "True", "label": "Under $200"},
+                ],
+            },
             "is_planned": {"type": "exact"},
         },
         "default_filters": {

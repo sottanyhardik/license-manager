@@ -14,6 +14,7 @@ def collapse_versions(apps, schema_editor):
         if stale:
             Line.objects.filter(planning_rule_id__in=stale).update(planning_rule_id=keeper.pk)
             Rule.objects.filter(pk__in=stale).delete()  # child rows cascade
+    schema_editor.execute("SET CONSTRAINTS ALL IMMEDIATE")  # flush deferred FK checks before ALTER TABLE
 
 
 class Migration(migrations.Migration):

@@ -961,6 +961,7 @@ class SionPlanningExecutionService:
                     # rule targets. It is distinct from the actual-balance
                     # waterfall budget passed above.
                     group_target_cif=total_cif - (planning_cif_ceiling - stage_cif_before),
+                    allow_reallocation=rule.allow_excess_reallocation,
                     members=[{
                         "row": row,
                         "percentage": row.percentage,
@@ -1670,6 +1671,17 @@ class SionPlanningExecutionService:
                             "status": "SKIPPED_NO_MATCH",
                             "reason": "Active saved rules produced no persistable planning lines.",
                         }
+                        # A stored plan that exceeds the live balance is stale (SHORTAGE): plan rows are
+                        # disposable projections, so clear it rather than keep TOTAL_CIF_EXCEEDED data.
+                        from django.db.models import Sum
+                        from apps.license.models import LicenseItemPlan
+                        from apps.license.services.plan_enforcement import save_plan_lines_for_license
+                        stored_cif = LicenseItemPlan.objects.filter(license=license_obj).aggregate(t=Sum("planned_cif_fc"))["t"] or Decimal("0")
+                        if stored_cif > max(Decimal(str(raw_balance_cif)), Decimal("0")) + Decimal("0.01"):
+                            save_plan_lines_for_license(license_obj, [], delete_existing=True)
+                            result["write_result"].update(
+                                status="CLEARED_STALE_PLAN", cleared_plan_cif=str(stored_cif),
+                                reason="Stored plan exceeded the live balance (SHORTAGE); stale plan rows cleared.")
                 elif persist:
                     if planning_metadata.get("architecture") == "strategy":
                         result["write_result"] = CanonicalPlanningService.build_theoretical_strategy_plan(

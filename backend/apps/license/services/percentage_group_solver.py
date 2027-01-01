@@ -107,7 +107,7 @@ def reduce_high_rate_first(*, prior_sequence_cif, members, actual_balance_cif):
             )}
 
 
-def solve_balancing_price_group(*, base_qty, members, group_available_cif, group_available_qty=None, group_target_cif=None):
+def solve_balancing_price_group(*, base_qty, members, group_available_cif, group_available_qty=None, group_target_cif=None, allow_reallocation=True):
     """Solve a split group with auditable cross-member excess transfer."""
     base = Decimal(str(base_qty)); available = Decimal(str(group_available_cif))
     target_pool = Decimal(str(group_target_cif if group_target_cif is not None else available))
@@ -136,6 +136,8 @@ def solve_balancing_price_group(*, base_qty, members, group_available_cif, group
     # eligible recipient; ties follow saved member sequence.  This is a
     # quantity reconciliation, not a new-plan allocation.
     for donor in sorted(rows, key=lambda row: int(row.get("member_sequence", 0))):
+        if not allow_reallocation:
+            break  # unapproved substitution: the excess stays on the donor as an exception
         if donor["own_excess_qty"] <= ZERO and donor["own_excess_cif"] <= ZERO:
             continue
         recipients = sorted(

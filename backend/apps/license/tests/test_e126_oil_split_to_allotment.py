@@ -1,0 +1,331 @@
+"""E126 Olive Oil / PKO split: rule -> plan -> pivot -> allotment, end to end.
+
+The rule mirrors the production E126 "VEG OIL" SPLIT_BY_PERCENT rule (DB rule 79):
+an import item matching BOTH HSN/description 1509 AND 1513 is split 50/50 into
+OLIVE OIL (5.50) and PALM KERNEL OIL (1.70).  Percentages are read from the
+rule rows, never hard-coded in the assertions' expected shape beyond that
+fixture.
+"""
+from datetime import date, timedelta
+from decimal import Decimal
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from rest_framework.test import APIClient
+from rest_framework_simplejwt.tokens import RefreshToken
+
+from apps.allotment.models import AllotmentModel
+from apps.core.models import (
+    CompanyModel, HeadSIONNormsModel, HSCodeModel, ItemNameModel, SionNormClassModel,
+)
+from apps.license.models import (
+    LicenseDetailsModel, LicenseExportItemModel, LicenseImportItemsModel,
+    LicenseItemPlan, SionPlanningPercentageRow, SionPlanningRule,
+)
+
+pytestmark = pytest.mark.django_db
+
+# Production expression of the E126 VEG OIL rule (1509 AND 1513 signals).
+VEG_OIL_EXPRESSION = {"operator": "AND", "conditions": [
+    {"operator": "OR", "conditions": [
+        {"field": "HSN", "value": "1509", "comparator": "STARTS_WITH"},
+        {"field": "PRODUCT_DESCRIPTION", "value": "1509", "comparator": "CONTAINS"}]},
+    {"operator": "OR", "conditions": [
+        {"field": "HSN", "value": "1513", "comparator": "STARTS_WITH"},
+        {"field": "PRODUCT_DESCRIPTION", "value": "1513", "comparator": "CONTAINS"}]},
+]}
+DESCRIPTION = "Relevant Fats and Oils Olive Oil (HS Code 1509 / 1510) Palm Based Oil (HS Code 1511 / 1513)"
+
+
+@pytest.fixture
+def e126(db):
+    head = HeadSIONNormsModel.objects.create(name="E126 split e2e")
+    sion = SionNormClassModel.objects.create(head_norm=head, norm_class="E126", is_active=True)
+    company = CompanyModel.objects.create(iec="E126SPL001", name="E126 Split Co")
+    olive = ItemNameModel.objects.create(name="OLIVE OIL E126E2E", is_active=True)
+    pko = ItemNameModel.objects.create(name="PALM KERNEL OIL E126E2E", is_active=True)
+    rule = SionPlanningRule.objects.create(
+        sion=sion, name="VEG OIL", expression=VEG_OIL_EXPRESSION, max_unit_price=Decimal("5.00"),
+        unit="KG", priority=2, is_active=True, strategy="SPLIT_BY_PERCENT",
+    )
+    SionPlanningPercentageRow.objects.create(
+        rule=rule, import_item=olive, percentage=Decimal("50"), unit_price=Decimal("5.50"), priority=0)
+    SionPlanningPercentageRow.objects.create(
+        rule=rule, import_item=pko, percentage=Decimal("50"), unit_price=Decimal("1.70"), priority=0)
+    user = get_user_model().objects.create_user(username="e126-e2e", password="RoleP@ssw0rd123")
+    for role in ("LICENSE_MANAGER", "ALLOTMENT_MANAGER"):
+        user.groups.add(Group.objects.get_or_create(name=role)[0])
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {RefreshToken.for_user(user).access_token}")
+    return {"sion": sion, "company": company, "olive": olive, "pko": pko, "rule": rule, "client": client}
+
+
+def make_license(ctx, number, qty, cif="1000000", hsn="15132110"):
+    lic = LicenseDetailsModel.objects.create(
+        exporter=ctx["company"], license_number=number, license_date=date.today(),
+        license_expiry_date=date.today() + timedelta(days=90))
+    LicenseExportItemModel.objects.create(license=lic, norm_class=ctx["sion"], cif_fc=Decimal(cif))
+    hs = HSCodeModel.objects.get_or_create(hs_code=hsn, defaults={"product_description": "oil", "unit": "KG"})[0]
+    item = LicenseImportItemsModel.objects.create(
+        license=lic, serial_number=1, hs_code=hs, description=DESCRIPTION, unit="KG",
+        quantity=Decimal(qty), available_quantity=Decimal(qty))
+    return lic, item
+
+
+def auto_plan(ctx, lic):
+    resp = ctx["client"].post(f"/api/licenses/{lic.pk}/auto-plan/", {"force": True}, format="json")
+    assert resp.status_code == 200, resp.data
+    return list(LicenseItemPlan.objects.filter(license=lic, is_active=True))
+
+
+@pytest.mark.parametrize("qty", ["10000.000", "10000.001", "333.333", "1.000"])
+def test_split_follows_rule_percentages_and_reconciles(e126, qty):
+    lic, item = make_license(e126, f"E126-E2E-{qty}", qty)
+    plans = auto_plan(e126, lic)
+    by_item = {p.item_name_id: p for p in plans}
+    assert set(by_item) == {e126["olive"].id, e126["pko"].id}, "exactly one row per output item"
+    olive, pko = by_item[e126["olive"].id], by_item[e126["pko"].id]
+    total = Decimal(qty)
+    assert olive.planned_quantity + pko.planned_quantity == total, "no quantity lost or duplicated"
+    assert abs(olive.planned_quantity - pko.planned_quantity) <= Decimal("0.001")  # 50/50, 3dp remainder
+    assert (olive.unit_price, pko.unit_price) == (Decimal("5.50"), Decimal("1.70"))
+    assert olive.planned_cif_fc == (olive.planned_quantity * Decimal("5.50")).quantize(Decimal("0.01"))
+    assert pko.planned_cif_fc == (pko.planned_quantity * Decimal("1.70")).quantize(Decimal("0.01"))
+    assert olive.planning_rule_id == pko.planning_rule_id == e126["rule"].id
+    assert olive.import_item_id == pko.import_item_id == item.id
+
+
+def test_replanning_does_not_duplicate_planned_items(e126):
+    lic, _ = make_license(e126, "E126-E2E-REPLAN", "5000")
+    first = {(p.item_name_id, p.planned_quantity) for p in auto_plan(e126, lic)}
+    second = auto_plan(e126, lic)
+    assert len(second) == 2 and {(p.item_name_id, p.planned_quantity) for p in second} == first
+
+
+def test_rule_percentage_change_replans_to_new_split(e126):
+    lic, _ = make_license(e126, "E126-E2E-RULECHG", "10000")
+    auto_plan(e126, lic)
+    SionPlanningPercentageRow.objects.filter(rule=e126["rule"], import_item=e126["olive"]).update(percentage=Decimal("70"))
+    SionPlanningPercentageRow.objects.filter(rule=e126["rule"], import_item=e126["pko"]).update(percentage=Decimal("30"))
+    by_item = {p.item_name_id: p.planned_quantity for p in auto_plan(e126, lic)}
+    assert by_item == {e126["olive"].id: Decimal("7000.000"), e126["pko"].id: Decimal("3000.000")}
+
+
+def test_zero_quantity_source_plans_nothing_for_the_split(e126):
+    lic, _ = make_license(e126, "E126-E2E-ZERO", "0")
+    assert all(p.planned_quantity == 0 for p in auto_plan(e126, lic))
+
+
+def test_non_oil_item_is_not_split(e126):
+    lic, _ = make_license(e126, "E126-E2E-NOOIL", "1000", hsn="70109000")
+    lic.import_license.update(description="Glass Bottles")
+    assert auto_plan(e126, lic) == []
+
+
+def test_allotment_lists_each_planned_item_with_its_plan_quantity_only_once(e126, monkeypatch):
+    monkeypatch.setattr(
+        "apps.license.services.condition_pool.available_value_bulk_map",
+        lambda items, **_kw: {i.id: Decimal("1000000.00") for i in items})
+    lic, item = make_license(e126, "E126-E2E-ALLOT", "10000")
+    plans = {p.item_name_id: p for p in auto_plan(e126, lic)}
+    allotment = AllotmentModel.objects.create(company=CompanyModel.objects.create(iec="E126ALLOT1", name="Buyer"))
+    url = f"/api/allotment-actions/{allotment.id}/available-licenses/"
+
+    both = e126["client"].get(url, {"debit_based_on": "plan", "license_number": lic.license_number})
+    assert both.status_code == 200, both.data
+    rows = {r["planning_target_item_id"]: r for r in both.data["available_items"]}
+    assert set(rows) == {e126["olive"].id, e126["pko"].id}, "both planned items selectable, not merged"
+    for item_id, row in rows.items():
+        # Plan quantity shown as-is: 5000, not 5000*50% again, and not the parent's 10000.
+        assert Decimal(row["available_quantity"]) == plans[item_id].planned_quantity == Decimal("5000.000")
+
+    for key in ("olive", "pko"):
+        only = e126["client"].get(url, {
+            "debit_based_on": "plan", "license_number": lic.license_number,
+            "planned_item_names": str(e126[key].id)})
+        assert {r["planning_target_item_id"] for r in only.data["available_items"]} == {e126[key].id}
+
+
+def test_item_pivot_reports_the_same_planned_rows(e126):
+    lic, _ = make_license(e126, "E126-E2E-PIVOT", "10000")
+    plans = {p.item_name_id: p for p in auto_plan(e126, lic)}
+    resp = e126["client"].get("/api/reports/item-pivot/", {"sion_norm": "E126", "license_numbers": lic.license_number})
+    assert resp.status_code == 200
+    items = [i for g in resp.json()["groups"] for l in g["licenses"] for i in l["items"].values()]
+    planned = {i["canonical_item_id"]: Decimal(i["plan_qty"]) for i in items if i.get("canonical_item_id")}
+    for item_id, plan in plans.items():
+        assert planned.get(item_id) == plan.planned_quantity, "pivot must show the planner's own rows"
+    cells = {i["canonical_item_id"]: i for i in items if i.get("canonical_item_id") in plans}
+    assert {c["planning_rule_name"] for c in cells.values()} == {"VEG OIL"}
+    # Each output's entitlement is its own 50%; together they reconcile to the source quantity.
+    assert sum(Decimal(c["total_qty"]) for c in cells.values()) == Decimal("10000.000")
+    assert all(Decimal(c["percentage_target_qty"]) == Decimal("5000.000") for c in cells.values())
+
+
+def test_pivot_registers_a_column_for_every_planned_cell(e126):
+    """Regression: the column list used a stale key, so a planned cell could have no column."""
+    lic, _ = make_license(e126, "E126-E2E-COLS", "10000")
+    other = LicenseImportItemsModel.objects.create(
+        license=lic, serial_number=2, hs_code=HSCodeModel.objects.get_or_create(
+            hs_code="08029900", defaults={"product_description": "nuts", "unit": "KG"})[0],
+        description="Food Flavour 0802", unit="KG", quantity=Decimal("500"), available_quantity=Decimal("500"))
+    auto_plan(e126, lic)
+    body = e126["client"].get("/api/reports/item-pivot/", {"sion_norm": "E126", "license_numbers": lic.license_number}).json()
+    for g in body["groups"]:
+        cells = {k for l in g["licenses"] for k in l["items"]}
+        assert cells <= {c["key"] for c in g["item_groups"]}
+
+
+# ── Debit-aware scenarios (1,000 kg, 50/50) ───────────────────────────────────
+from apps.bill_of_entry.models import BillOfEntryModel, RowDetails
+from apps.core.constants import DEBIT
+
+
+def debit(ctx, item, target, qty, number):
+    boe = BillOfEntryModel.objects.create(
+        company=ctx["company"], bill_of_entry_number=number, bill_of_entry_date=date.today(),
+        exchange_rate=Decimal("1"), planning_target_item=target, planning_mapping_status="MAPPED_EXPLICIT", planning_mapping_source="USER_SELECTED")
+    RowDetails.objects.create(
+        bill_of_entry=boe, sr_number=item, transaction_type=DEBIT, qty=Decimal(qty),
+        cif_fc=Decimal(qty) * 2, cif_inr=Decimal(qty) * 2  )
+    item.refresh_from_db()
+
+
+def pivot_cells(ctx, lic):
+    body = ctx["client"].get("/api/reports/item-pivot/", {"sion_norm": ctx["sion"].norm_class, "license_numbers": lic.license_number}).json()
+    cells = {i["canonical_item_id"]: i for g in body["groups"] for l in g["licenses"] for i in l["items"].values()}
+    return cells.get(ctx["pko"].id), cells[ctx["olive"].id]
+
+
+def scenario(ctx, number, pko_debit, olive_debit):
+    lic, item = make_license(ctx, number, "1000")
+    if pko_debit:
+        debit(ctx, item, ctx["pko"], pko_debit, number + "-P")
+    if olive_debit:
+        debit(ctx, item, ctx["olive"], olive_debit, number + "-O")
+    auto_plan(ctx, lic)
+    return lic, *pivot_cells(ctx, lic)
+
+
+def figures(c):
+    return {k: Decimal(c[k]) for k in ("percentage_target_qty", "debited_qty", "adjusted_total_qty", "balance_qty", "plan_qty")}
+
+
+def test_scenario_a_pko_fully_debited_olive_stays_available(e126):
+    lic, pko, olive = scenario(e126, "SC-A", "500", "0")
+    assert pko is not None, "a fully debited PKO must still be shown"
+    assert (figures(pko)["percentage_target_qty"], figures(pko)["debited_qty"], figures(pko)["balance_qty"]) == (500, 500, 0)
+    assert figures(olive)["balance_qty"] == figures(olive)["plan_qty"] == 500
+    assert not LicenseItemPlan.objects.filter(license=lic, item_name=e126["pko"], planned_quantity__gt=0).exists()
+
+
+def test_scenario_b_excess_pko_is_reallocated_against_olive_when_rule_allows(e126):
+    lic, pko, olive = scenario(e126, "SC-B", "650", "0")
+    assert (figures(pko)["debited_qty"], figures(pko)["adjusted_total_qty"], figures(pko)["balance_qty"]) == (650, 650, 0)
+    assert Decimal(pko["own_excess_qty"]) == 150
+    assert (figures(olive)["adjusted_total_qty"], figures(olive)["balance_qty"], figures(olive)["plan_qty"]) == (350, 350, 350)
+    assert Decimal(olive["excess_other_item_qty"]) == 150 and Decimal(olive["debited_qty"]) == 0
+    # Reallocation is a planning move: no licence quantity is created or debited.
+    assert figures(pko)["adjusted_total_qty"] + figures(olive)["adjusted_total_qty"] == 1000
+
+
+def test_scenario_b_unapproved_rule_reports_exception_and_does_not_touch_olive(e126):
+    SionPlanningRule.objects.filter(pk=e126["rule"].pk).update(allow_excess_reallocation=False)
+    lic, pko, olive = scenario(e126, "SC-B2", "650", "0")
+    assert Decimal(pko["own_excess_qty"]) == 150 and pko["is_over_utilized"] is True
+    assert figures(olive)["adjusted_total_qty"] == figures(olive)["balance_qty"] == 500
+
+
+def test_solver_flags_excess_beyond_the_sibling_balance():
+    from apps.license.services.percentage_group_solver import solve_balancing_price_group
+
+    def member(pct, price, used, seq):
+        return {"row": seq, "percentage": pct, "configured_max_unit_price": price, "actual_used_qty": used, "member_sequence": seq}
+
+    out = solve_balancing_price_group(
+        base_qty=1000, group_available_cif=10**6, group_available_qty=350,
+        members=[member(50, "5.5", 0, 0), member(50, "1.7", 650, 1)])  # PKO over by 150
+    olive, pko = out["members"]
+    assert olive["excess_other_item_qty"] == 150 and olive["remaining_qty"] == 350
+    out = solve_balancing_price_group(
+        base_qty=1000, group_available_cif=10**6, group_available_qty=0,
+        members=[member(50, "5.5", 400, 0), member(50, "1.7", 650, 1)])  # only 100 of Olive left to absorb 150
+    olive, pko = out["members"]
+    assert olive["excess_other_item_qty"] == 100 and olive["remaining_qty"] == 0
+    assert pko["own_excess_qty"] == 50, "the unabsorbed 50 KG stays on PKO as an exception"
+
+
+def test_scenario_c_partial_debits_leave_both_available(e126):
+    lic, pko, olive = scenario(e126, "SC-C", "300", "100")
+    assert (figures(pko)["balance_qty"], figures(pko)["plan_qty"]) == (200, 200)
+    assert (figures(olive)["balance_qty"], figures(olive)["plan_qty"]) == (400, 400)
+
+
+def test_replanning_with_debits_is_idempotent(e126):
+    lic, _, _ = scenario(e126, "SC-IDEM", "650", "0")
+    first = sorted((p.item_name_id, p.planned_quantity, p.planned_cif_fc) for p in LicenseItemPlan.objects.filter(license=lic, is_active=True))
+    for _ in range(2):
+        auto_plan(e126, lic)
+    assert sorted((p.item_name_id, p.planned_quantity, p.planned_cif_fc) for p in LicenseItemPlan.objects.filter(license=lic, is_active=True)) == first
+
+
+@pytest.mark.parametrize("pko_d,olive_d,expected", [
+    ("300", "100", {"pko": "200.000", "olive": "400.000"}),
+    ("650", "0", {"olive": "350.000"}),   # PKO consumed: must not be offered
+    ("500", "0", {"olive": "500.000"}),
+])
+def test_allotment_offers_exactly_the_pivot_balances(e126, monkeypatch, pko_d, olive_d, expected):
+    monkeypatch.setattr(
+        "apps.license.services.condition_pool.available_value_bulk_map",
+        lambda items, **_kw: {i.id: Decimal("1000000.00") for i in items})
+    lic, pko, olive = scenario(e126, f"AL-{pko_d}-{olive_d}", pko_d, olive_d)
+    allotment = AllotmentModel.objects.create(company=CompanyModel.objects.create(iec="E126ALLOT2", name="Buyer 2"))
+    resp = e126["client"].get(f"/api/allotment-actions/{allotment.id}/available-licenses/",
+                              {"debit_based_on": "plan", "license_number": lic.license_number})
+    offered = {r["planning_target_item_id"]: Decimal(r["available_quantity"]) for r in resp.data["available_items"]}
+    ids = {"pko": e126["pko"].id, "olive": e126["olive"].id}
+    assert offered == {ids[k]: Decimal(v) for k, v in expected.items()}
+    for key, cell in (("pko", pko), ("olive", olive)):
+        if key in expected:
+            assert Decimal(cell["balance_qty"]) == offered[ids[key]], "pivot and allotment must agree"
+
+
+# ── E132: PKO 40% / CHEESE 60% uses the same generic split engine ─────────────
+@pytest.fixture
+def e132(db, e126):
+    head = HeadSIONNormsModel.objects.create(name="E132 split e2e")
+    sion = SionNormClassModel.objects.create(head_norm=head, norm_class="E132", is_active=True)
+    pko = ItemNameModel.objects.create(name="PALM KERNEL OIL E132E2E", is_active=True)
+    cheese = ItemNameModel.objects.create(name="CHEESE E132E2E", is_active=True)
+    rule = SionPlanningRule.objects.create(
+        sion=sion, name="VEG OIL", expression=VEG_OIL_EXPRESSION, max_unit_price=Decimal("5.00"),
+        unit="KG", priority=2, is_active=True, strategy="SPLIT_BY_PERCENT")
+    SionPlanningPercentageRow.objects.create(rule=rule, import_item=pko, percentage=Decimal("40"), unit_price=Decimal("1.80"), priority=0)
+    SionPlanningPercentageRow.objects.create(rule=rule, import_item=cheese, percentage=Decimal("60"), unit_price=Decimal("5.50"), priority=1)
+    return {**e126, "sion": sion, "pko": pko, "olive": cheese, "rule": rule}
+
+
+def test_e132_pko_and_cheese_are_separate_and_reconcile(e132):
+    lic, _ = make_license(e132, "E132-E2E-1", "1000")
+    plans = {p.item_name_id: p for p in auto_plan(e132, lic)}
+    assert plans[e132["pko"].id].planned_quantity == 400 and plans[e132["olive"].id].planned_quantity == 600
+    body = e132["client"].get("/api/reports/item-pivot/", {"sion_norm": "E132", "license_numbers": lic.license_number}).json()
+    cells = {i["canonical_item_id"]: i for g in body["groups"] for l in g["licenses"] for i in l["items"].values()}
+    assert Decimal(cells[e132["pko"].id]["plan_qty"]) == 400 and Decimal(cells[e132["olive"].id]["plan_qty"]) == 600
+
+
+def test_e132_excess_pko_debit_moves_against_cheese(e132):
+    lic, item = make_license(e132, "E132-E2E-2", "1000")
+    debit(e132, item, e132["pko"], "500", "E132-2-P")  # PKO share is 400 -> 100 excess
+    auto_plan(e132, lic)
+    pko, cheese = pivot_cells(e132, lic)
+    assert (Decimal(pko["own_excess_qty"]), Decimal(pko["balance_qty"])) == (100, 0)
+    assert (Decimal(cheese["adjusted_total_qty"]), Decimal(cheese["balance_qty"]), Decimal(cheese["plan_qty"])) == (500, 500, 500)
+
+
+def test_shortage_clears_a_stored_plan_that_exceeds_the_live_balance(e126):
+    lic, _ = make_license(e126, "E126-E2E-SHORT", "10000")
+    assert auto_plan(e126, lic)
+    LicenseExportItemModel.objects.filter(license=lic).update(cif_fc=Decimal("5"))  # balance collapses
+    assert auto_plan(e126, lic) == [], "stale over-balance plan must not survive a SHORTAGE re-plan"

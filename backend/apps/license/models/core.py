@@ -1489,6 +1489,12 @@ class SionPlanningRule(AuditModel):
                   "(debited + allotted). Allowed values: 2, 3, 5, 10, or NULL (no restriction).",
     )
 
+    allow_excess_reallocation = models.BooleanField(
+        default=True,
+        help_text="SPLIT_BY_PERCENT only: when a member is debited beyond its % share, move that excess "
+                  "against its siblings' remaining entitlement. Off = the excess is reported as an exception.",
+    )
+
     class Meta:
         ordering = ("sion_id", "priority", "name", "pk")
         constraints = [

@@ -308,7 +308,39 @@ class ItemPivotService:
             # Look up CIF restriction map for this license's SION norm
             license_cif_restriction_map = cif_restriction_by_sion_item.get(default_sion, {})
 
+            # A split rule writes one plan row per output item from the SAME source row.
+            # Those outputs must stay separate cells (ItemNameModel identity), not merge
+            # into the source's product category.
+            split_targets = defaultdict(set)
             for plan in plans_by_license[license_obj.id]:
+                if (plan.allocation_provenance or {}).get("strategy") in {"SPLIT_BY_PERCENT", "SPLIT_BY_PERCENTAGE"}:
+                    split_targets[(plan.planning_rule_id, plan.import_item_id)].add(plan.item_name_id)
+            plan_keys = {}
+            split_cell_keys = defaultdict(set)
+            licence_plans = list(plans_by_license[license_obj.id])
+            # A split member that is fully debited has no plan row (nothing left to plan) but still
+            # has an entitlement and debits.  Show it as a zero-plan cell instead of dropping it.
+            for (rule_id, source_id), names in list(split_targets.items()):
+                sibling = next((p for p in plans_by_license[license_obj.id]
+                                if p.planning_rule_id == rule_id and p.import_item_id == source_id and p.item_name_id in names), None)
+                if sibling is None or sibling.planning_rule is None:
+                    continue
+                base = _decimal((sibling.allocation_provenance or {}).get("percentage_base_qty", 0))
+                for row in sibling.planning_rule.percentage_rows.all():
+                    if row.import_item_id in names or not base:
+                        continue
+                    names.add(row.import_item_id)
+                    provenance = {**sibling.allocation_provenance, "percentage": str(row.percentage),
+                                  "theoretical_target_qty": str((base * row.percentage / Decimal("100")).quantize(Decimal("0.001"))),
+                                  "actual_target_quantity": "0", "actual_target_cif": "0", "excess_other_item_quantity": "0",
+                                  "audit_remaining_quantity": "0"}
+                    licence_plans.append(LicenseItemPlan(
+                        id=-len(licence_plans) - 1, license=license_obj, import_item=sibling.import_item,
+                        item_name=row.import_item, planned_quantity=ZERO_QTY, planned_cif_fc=ZERO_CIF,
+                        planning_rule=sibling.planning_rule, planning_rule_priority=sibling.planning_rule_priority,
+                        allocation_provenance=provenance))
+
+            for plan in licence_plans:
                 provenance = plan.allocation_provenance or {}
                 rule = plan.planning_rule
                 planning_priority = plan.planning_rule_priority
@@ -344,8 +376,13 @@ class ItemPivotService:
                 # The matrix key uses product category so items with the same
                 # category (e.g. DIETARY FIBRE) merge into one column per license.
                 # A canonical item with two SIONs must remain two cells.
-                key = f"{product_category or 'UNCLASSIFIED'}:{sion}"
                 is_percentage = provenance.get("strategy") in {"SPLIT_BY_PERCENT", "SPLIT_BY_PERCENTAGE"}
+                if is_percentage and plan.item_name_id and len(split_targets[(plan.planning_rule_id, plan.import_item_id)]) > 1:
+                    product_category = item_name
+                key = f"{product_category or 'UNCLASSIFIED'}:{sion}"
+                plan_keys[plan.id] = key
+                if is_percentage:
+                    split_cell_keys[(plan.planning_rule_id, plan.import_item_id)].add(key)
 
                 # Actual usage belongs to the planning target only if a persisted
                 # mapping selected this item; split provenance already contains
@@ -552,11 +589,11 @@ class ItemPivotService:
             group = output_groups[group_key]
             group["notification_number"] = notification
             group["purchase_status"] = {"id": purchase_status_id, "name": purchase_status_name}
-            for plan in plans_by_license[license_obj.id]:
+            for plan in licence_plans:
                 provenance = plan.allocation_provenance or {}
                 name = (plan.item_name.name if plan.item_name_id else provenance.get("canonical_item_name")) or "UNMAPPED ITEM"
                 sion = provenance.get("sion") or default_sion
-                # Use the same product category key as the cells dict
+                key = plan_keys[plan.id]  # the key its cell was stored under
                 plan_cell = cells.get(key)
                 plan_product_category = plan_cell.get("product_category") if plan_cell else None
                 group["item_groups"].setdefault(key, {"key": key, "canonical_item_id": plan.item_name_id, "name": name, "sion": sion, "product_category": plan_product_category, "priority": plan.planning_rule_priority or 999999, "sequence": plan.id})
@@ -578,6 +615,15 @@ class ItemPivotService:
                     first_item_name_id = attached.id
                     break
                 group["item_groups"].setdefault(unplanned_key, {"key": unplanned_key, "canonical_item_id": first_item_name_id, "name": item_name_str, "sion": sion_str, "product_category": unplanned_product_category, "priority": 999999, "sequence": item.id})
+            # Excess debit on a split member that no sibling could absorb (or that the rule does not
+            # allow to be reallocated) is an exception: it must never be hidden by reconciliation.
+            for keys in split_cell_keys.values():
+                group_cells = [cells[k] for k in keys]
+                unabsorbed = sum((_decimal(c["own_excess_qty"]) for c in group_cells), ZERO_QTY) - sum((_decimal(c["excess_other_item_qty"]) for c in group_cells), ZERO_QTY)
+                for c in group_cells:
+                    share = min(_decimal(c["own_excess_qty"]), max(unabsorbed, ZERO_QTY))
+                    c["reallocation_exception_qty"] = _text(share)
+                    unabsorbed -= share
             issues = []
             for item_key, cell in cells.items():
                 adjusted_qty = _decimal(cell["adjusted_total_qty"])
@@ -589,7 +635,7 @@ class ItemPivotService:
                 actual_used_cif = max(_decimal(cell["boe_used_cif"]) + _decimal(cell["allotted_cif"]) + _decimal(cell.get("billed_cif", 0)), ZERO_CIF)
                 has_item_cif_cap = bool(cell.get("has_item_cif_cap"))
                 item_cif_cap = _decimal(cell["item_cif_cap"]) if has_item_cif_cap else ZERO_CIF
-                over_utilized_qty = max(actual_used_qty - adjusted_qty, ZERO_QTY)
+                over_utilized_qty = max(actual_used_qty - adjusted_qty, ZERO_QTY) + _decimal(cell.get("reallocation_exception_qty", 0))
                 over_utilized_cif = max(actual_used_cif - item_cif_cap, ZERO_CIF) if has_item_cif_cap else ZERO_CIF
                 over_planned_qty = max(planned_qty - available_qty, ZERO_QTY)
                 # Compare the effective (already reconciled/capped) plan to

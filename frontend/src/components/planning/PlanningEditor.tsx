@@ -902,9 +902,12 @@ export default function PlanningEditor({
             theoreticalPlanned += groupTheoreticalQty;
             theoreticalCif += groupTheoreticalCif;
             // The table and KPI must use the persisted effective plan, never
-            // the reconciliation "remaining" audit field.
+            // the reconciliation "remaining" audit field.  Effective CIF is the
+            // stored, balance-capped amount (planned_cif_fc): the engine lowers the
+            // unit price to fit the remaining balance, so the uncapped theoretical
+            // CIF must not trigger TOTAL_CIF_EXCEEDED.
             effectivePlanned += groupTheoreticalQty;
-            effectiveCif += groupTheoreticalCif;
+            effectiveCif += g.splits.reduce((sp0, sp) => sp0 + num(sp.planned_cif_fc ?? sp.theoretical_cif), 0);
             usedQuantity += g.has_reconciliation ? (g.used_planned_quantity ?? 0) : 0;
             usedCif += g.has_reconciliation ? (g.used_planned_cif_fc ?? 0) : 0;
             g.splits.forEach((sp) => {

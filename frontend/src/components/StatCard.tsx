@@ -53,10 +53,7 @@ interface StatCardProps {
 function valueTextSize(value: React.ReactNode): string {
     if (typeof value !== "string") return "text-lg";
     const len = value.length;
-    if (len <= 6) return "text-lg";
-    if (len <= 10) return "text-lg";
-    if (len <= 14) return "text-lg";
-    return "text-base";
+    return len <= 14 ? "text-lg" : "text-base";
 }
 
 export default function StatCard({
@@ -68,9 +65,9 @@ export default function StatCard({
         <Comp
             onClick={onClick}
             className={cn(
-                "app-stat-card flex w-full flex-col justify-center overflow-hidden rounded-lg border border-border bg-card text-left shadow-sm",
+                "app-stat-card flex w-full flex-col justify-center overflow-hidden rounded-lg border border-border bg-card text-left",
                 compact ? "px-3.5 py-3" : "px-5 py-4",
-                interactive && "cursor-pointer transition-colors hover:border-[var(--tb-border-strong)] focus-visible:outline-2 focus-visible:outline-ring"
+                interactive && "cursor-pointer transition-colors hover:border-[var(--tb-border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             )}
         >
             <div className="text-xs font-medium text-muted-foreground">{label}</div>
@@ -85,7 +82,7 @@ export default function StatCard({
                 )}
             >
                 {loading
-                    ? <span className="inline-block h-7 w-14 animate-pulse rounded-md bg-muted" />
+                    ? <span className="inline-block h-7 w-14 animate-pulse motion-reduce:animate-none rounded-md bg-muted" />
                     : (value ?? "—")}
             </div>
             {!loading && secondaryValue != null && (

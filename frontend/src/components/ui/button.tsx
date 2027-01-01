@@ -41,16 +41,22 @@ function Button({
     variant,
     size,
     asChild = false,
+    loading = false,
+    disabled,
     ...props
 }: React.ComponentProps<"button"> &
     VariantProps<typeof buttonVariants> & {
         asChild?: boolean;
+        /** Disables the button and sets aria-busy while an action is in flight. */
+        loading?: boolean;
     }) {
     const Comp = asChild ? Slot : "button";
     return (
         <Comp
             data-slot="button"
             className={cn(buttonVariants({ variant, size, className }))}
+            {...(loading ? { "aria-busy": true } : {})}
+            {...(asChild ? {} : { disabled: disabled || loading })}
             {...props}
         />
     );

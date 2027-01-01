@@ -26,7 +26,7 @@ function SelectTrigger({
             data-size={size}
             className={cn(
                 "flex w-full items-center justify-between gap-2 rounded-lg border border-input bg-card px-3 py-2 text-sm shadow-sm transition-all outline-none cursor-pointer",
-                "data-[size=default]:h-10 data-[size=sm]:h-9",
+                "data-[size=default]:h-9 data-[size=sm]:h-8 [@media(pointer:coarse)]:data-[size=default]:h-11",
                 "hover:border-input/80 hover:shadow",
                 "placeholder:text-muted-foreground [&_span]:line-clamp-1",
                 "focus-visible:border-ring focus-visible:ring-ring/30 focus-visible:ring-[3px] focus-visible:shadow",

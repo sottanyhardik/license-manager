@@ -31,7 +31,7 @@ function Table({
             tabIndex={focusable ? 0 : undefined}
             data-slot="table-container"
             style={maxHeight ? { maxHeight } : undefined}
-            className={cn("relative w-full overflow-auto rounded-md border border-border bg-card focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/40", containerClassName)}
+            className={cn("relative w-full overflow-auto rounded-md border border-border bg-card focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", containerClassName)}
         >
             <table
                 data-slot="table"

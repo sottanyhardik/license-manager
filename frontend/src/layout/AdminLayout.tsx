@@ -1,25 +1,13 @@
-import { useNavigate } from "react-router-dom";
-import { useContext, useState } from "react";
-import { AuthContext } from "../context/AuthContext";
-import { REPORT_ROLES } from "../routes/authorizationRoles";
+import { useState } from "react";
+import { useParsingStatus } from "../context/ParsingStatusContext";
 import { usePageTitle } from "../hooks/usePageTitle";
 import AppHeader from "../components/AppHeader";
 import AppSidebar from "../components/AppSidebar";
 import TaskFAB from "../components/TaskFAB";
 import ParsingStatusDisplay from "../components/ParsingStatusDisplay";
-import Icon from "@/components/Icon";
-
-const QUICK_ACTIONS = [
-    { to: "/licenses/create",        label: "New License",   icon: "plus-circle-fill",   primary: true, roles: ["LICENSE_MANAGER"] },
-    { to: "/allotments/create",      label: "New Allotment", icon: "box-seam",           roles: ["ALLOTMENT_MANAGER"] },
-    { to: "/bill-of-entries/create", label: "New BOE",       icon: "receipt",            roles: ["BOE_MANAGER"] },
-    { to: "/reports/item-pivot",     label: "Reports",       icon: "graph-up-arrow",     roles: REPORT_ROLES },
-];
 
 export default function AdminLayout({ children }) {
-    const navigate = useNavigate();
-    const { hasAnyRole } = useContext(AuthContext);
-    const quickActions = QUICK_ACTIONS.filter(a => hasAnyRole(a.roles));
+    const { parsingStatus } = useParsingStatus();
     const [isInIframe] = useState(() => {
         if (typeof window === "undefined") return false;
         try { return window.self !== window.top; } catch { return true; }
@@ -28,6 +16,12 @@ export default function AdminLayout({ children }) {
 
     return (
         <div className="app-shell app-shell--admin flex min-h-screen flex-col bg-background">
+            <a
+                href="#main-content"
+                className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[2000] focus:rounded-md focus:bg-primary focus:px-3 focus:py-2 focus:text-sm focus:text-primary-foreground focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+            >
+                Skip to main content
+            </a>
             {!isInIframe && <AppHeader />}
 
             <div className="flex min-h-0 flex-1">
@@ -52,44 +46,17 @@ export default function AdminLayout({ children }) {
             </main>
             </div>
 
-            {!isInIframe && (
+            {/* Status strip only while a background parse is running; create actions live on each list page and in the command palette. */}
+            {!isInIframe && parsingStatus && (
                 <footer
-                    className="app-shell__quick-actions sticky bottom-0 z-40 border-t border-border/60 bg-card/95 backdrop-blur-sm"
-                    aria-label="Quick actions and status"
-                    style={{ minHeight: 44 }}
+                    className="sticky bottom-0 z-40 border-t border-border bg-card px-4 py-2"
+                    aria-label="Background task status"
                 >
-                    <div className="flex flex-col gap-2 px-4 py-2">
-                        {/* Parsing status display */}
-                        <ParsingStatusDisplay />
-
-                        {/* Quick actions row */}
-                        <div className="flex h-full items-center justify-between">
-                            {/* Quick-create actions */}
-                            <div className="flex items-center gap-1.5">
-                                {quickActions.map(a => (
-                                    <button
-                                        key={a.to}
-                                        type="button"
-                                        aria-label={a.label}
-                                        onClick={() => navigate(a.to)}
-                                        className={[
-                                            "inline-flex h-8 items-center gap-2 rounded-lg px-3 text-xs font-semibold transition-all duration-150 shadow-sm",
-                                            a.primary
-                                                ? "bg-primary text-primary-foreground hover:bg-primary/90 hover:shadow active:scale-[0.97]"
-                                                : "border border-border bg-card text-foreground hover:bg-accent hover:text-accent-foreground hover:shadow",
-                                        ].join(" ")}
-                                    >
-                                        <Icon name={a.icon} className="size-4" aria-hidden="true" />
-                                        <span className="footer-action-label">{a.label}</span>
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    </div>
+                    <ParsingStatusDisplay />
                 </footer>
             )}
 
-            {!isInIframe && <TaskFAB bottomOffset={44} />}
+            {!isInIframe && <TaskFAB bottomOffset={parsingStatus ? 64 : 16} />}
         </div>
     );
 }

@@ -18,12 +18,10 @@ export default function MasterWorkspace() {
     const { hasAnyRole } = useContext(AuthContext);
     // Same guard the old /create and /:id/edit routes had.
     if ((route.mode === "create" || route.mode === "edit") && !hasAnyRole(USER_ADMIN_ROLES)) return <Navigate to="/403" replace />;
-    // A bare /masters/:entity/:id is not a route today; send it to the list.
-    if (route.mode === "view") return <Navigate to={`/masters/${entity}${route.search}`} replace />;
     return (
         <>
             <LinkTabs label="Master data" tabs={masterEntities.filter((m) => !(m as { deprecated?: boolean }).deprecated && (!m.roles || hasAnyRole(m.roles)))} />
-            <MasterList workspace={route} />
+            <MasterList workspace={{ ...route, onOpenRecord: route.openView }} />
         </>
     );
 }

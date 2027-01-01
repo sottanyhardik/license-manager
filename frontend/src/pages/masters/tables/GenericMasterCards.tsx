@@ -17,6 +17,8 @@ interface GenericMasterCardsProps {
     onEdit?: (item: any) => void;
     /** Hides Edit/Delete for read-only roles. */
     canWrite?: boolean;
+    /** When set, each card gets a read-only Details button. */
+    onView?: (id: string | number) => void;
 }
 
 export default function GenericMasterCards({
@@ -32,6 +34,7 @@ export default function GenericMasterCards({
     onDelete,
     onEdit,
     canWrite = true,
+    onView,
 }: GenericMasterCardsProps) {
     if (loading) {
         return (
@@ -89,6 +92,12 @@ export default function GenericMasterCards({
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5 self-center">
+                        {onView && (
+                            <button type="button" onClick={() => onView(item.id)} title="Details"
+                                className="flex cursor-pointer items-center gap-1 rounded-md border border-border px-2.5 py-1 text-xs text-foreground hover:bg-muted">
+                                Details
+                            </button>
+                        )}
                         {canWrite && (<>
                         <button
                             type="button"

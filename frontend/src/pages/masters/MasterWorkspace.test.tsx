@@ -101,4 +101,9 @@ describe("MasterWorkspace", () => {
     renderAt("/masters/ports", { ...authValue, user: { id: 3, roles }, hasAnyRole: has, hasRole: (r: string) => roles.includes(r), isSuperAdmin: () => false });
     expect(await screen.findByRole("link", { name: "Companies" })).toBeInTheDocument();
   });
+
+  it("opens the read-only details drawer at /masters/:entity/:id instead of redirecting", async () => {
+    renderAt("/masters/companies/5");
+    expect(await screen.findByText(/company details/i)).toBeInTheDocument();
+  });
 });

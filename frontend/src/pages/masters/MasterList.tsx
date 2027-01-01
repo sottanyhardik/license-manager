@@ -1707,6 +1707,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                             totalPages={totalPages}
                             pageSize={pageSize}
                             hasNext={hasNext}
+                            onView={workspace?.onOpenRecord}
                             hasPrevious={hasPrevious}
                             onPageChange={handlePageChange}
                             onPageSizeChange={handlePageSizeChange}

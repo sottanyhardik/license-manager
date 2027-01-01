@@ -219,8 +219,8 @@ function LicenseWiseLedger({
         return (
             <EmptyState
                 icon={Inbox}
-                title="No trades found"
-                description="No trades match the current filters"
+                title="No licenses found"
+                description="No licenses match the current filters. Try clearing the purchase date range."
             />
         );
     }
@@ -881,8 +881,8 @@ export default function LicenseLedger() {
                     ) : (
                         <EmptyState
                             icon={Building2}
-                            title="No data"
-                            description="No trades found for the current filters"
+                            title="No licenses found"
+                            description="No licenses match the current filters. Try clearing the purchase date range."
                         />
                     )}
                 </CardContent>

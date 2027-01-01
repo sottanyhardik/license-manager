@@ -15,15 +15,18 @@ export default function PasswordReset() {
     const [email, setEmail] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const [sent, setSent] = useState(false);
+    const [error, setError] = useState("");
 
     const submit = async (e: FormEvent<HTMLFormElement>) => {
         e.preventDefault();
+        setError("");
         setSubmitting(true);
         try {
             await api.post("/auth/password-reset/", { email });
             setSent(true);
             toast.success("Reset instructions sent to your email.");
         } catch {
+            setError("We could not send the reset email. Check the address and try again.");
             toast.error("Error sending reset email");
         } finally {
             setSubmitting(false);
@@ -80,7 +83,12 @@ export default function PasswordReset() {
                                         required
                                         autoComplete="email"
                                         autoFocus
+                                        aria-invalid={!!error}
+                                        aria-describedby={error ? "reset-email-error" : undefined}
                                     />
+                                    {error && (
+                                        <p id="reset-email-error" role="alert" className="mt-1.5 text-xs text-destructive">{error}</p>
+                                    )}
                                 </div>
                                 <Button type="submit" size="lg" className="w-full" disabled={submitting}>
                                     {submitting ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}

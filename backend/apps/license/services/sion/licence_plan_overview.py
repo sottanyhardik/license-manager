@@ -73,13 +73,16 @@ def build_overview(license_obj) -> dict:
                    .select_related("hs_code").prefetch_related("items").order_by("serial_number", "pk"))
     plans = list(LicenseItemPlan.objects.filter(
         license=license_obj, is_active=True, is_deleted=False, is_cancelled=False,
-    ).select_related("item_name").order_by("planning_rule_priority", "pk"))
-    saved_by_item: dict[int, list] = {}
-    for p in plans:
-        saved_by_item.setdefault(p.import_item_id, []).append(p)
+    ).select_related("item_name", "planning_rule").order_by("planning_rule_priority", "pk"))
 
     out_sions = []
     for sion in sions.values():
+        # A saved line belongs to the SION of the rule that generated it. Rule-less lines (manual or
+        # legacy) cannot be attributed, so they are shown only when the licence has a single SION.
+        saved_by_item: dict[int, list] = {}
+        for p in plans:
+            if (p.planning_rule.sion_id == sion.pk) if p.planning_rule_id else len(sions) == 1:
+                saved_by_item.setdefault(p.import_item_id, []).append(p)
         rules = rule_catalog.list_rules(sion.norm_class, kinds=("planning",))
         engine, trace, engine_error = None, [], None
         try:

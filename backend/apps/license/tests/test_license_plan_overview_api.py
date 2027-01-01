@@ -162,3 +162,18 @@ def test_multi_sion_and_role_required(setup_planning_env):
     c = APIClient()
     c.force_authenticate(get_user_model().objects.create_user(username="no-role"))
     assert c.get(url).status_code == 403
+
+
+def test_multi_sion_saved_plans_are_attributed_to_their_own_sion(setup_planning_env):
+    env = setup_planning_env
+    lic = _lic(env)
+    LicenseExportItemModel.objects.create(license=lic, norm_class=env["sions"]["E5"], cif_fc=Decimal("5"))
+    (a,) = _names("A-ITEM")
+    it = _imp(lic, hsn="080211", with_item=[a])
+    rule = SionPlanningRule.objects.filter(sion=env["sions"]["E1"]).first()
+    LicenseItemPlan.objects.create(import_item=it, license=lic, item_name=a, planned_quantity=Decimal("1"),
+                                   unit_price=Decimal("1"), planned_cif_fc=Decimal("1"), planning_rule=rule)
+    sions = {s["norm"]: s for s in env["client"].get(reverse("license:license-plan-overview", args=[lic.pk])).data["sions"]}
+    assert sions["E1"]["import_items"][0]["saved_plan"]
+    assert sions["E5"]["import_items"][0]["saved_plan"] == []
+    assert sions["E5"]["engine_vs_saved"] == "NOT_SAVED"

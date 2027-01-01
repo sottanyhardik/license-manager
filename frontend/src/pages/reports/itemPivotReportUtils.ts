@@ -1,13 +1,13 @@
 export type ItemPivotPathOptions = {
     format: string; normClass?: unknown; selectedCompanies?: unknown[]; excludeCompanies?: unknown[];
-    minBalance?: unknown; licenseStatus?: unknown; expiryDateFrom?: unknown; expiryDateTo?: unknown; purchaseStatus?: unknown[]; licenseNumbers?: string;
+    minBalance?: unknown; licenseStatus?: unknown; recentlyExpiredDays?: unknown; expiryDateFrom?: unknown; expiryDateTo?: unknown; purchaseStatus?: unknown[]; licenseNumbers?: string;
 };
 export function toFiniteNumber(value: unknown, fallback = 0): number {
     const parsed = Number.parseFloat(String(value ?? ""));
     return Number.isFinite(parsed) ? parsed : fallback;
 }
 const normalizeFilterValues = (values?: unknown[]) => Array.isArray(values) ? values.map((value) => String(value ?? "").trim()).filter(Boolean) : [];
-export function buildItemPivotReportPath({ format, normClass, selectedCompanies = [], excludeCompanies = [], minBalance = 200, licenseStatus = "active", expiryDateFrom, expiryDateTo, purchaseStatus = [], licenseNumbers = "" }: ItemPivotPathOptions): string {
+export function buildItemPivotReportPath({ format, normClass, selectedCompanies = [], excludeCompanies = [], minBalance = 200, licenseStatus = "active", recentlyExpiredDays = "", expiryDateFrom, expiryDateTo, purchaseStatus = [], licenseNumbers = "" }: ItemPivotPathOptions): string {
     const params = new URLSearchParams({ format, days: "30" });
     const normClassValue = String(normClass ?? "").trim();
     const expiryFrom = String(expiryDateFrom ?? "").trim(); const expiryTo = String(expiryDateTo ?? "").trim();
@@ -15,6 +15,7 @@ export function buildItemPivotReportPath({ format, normClass, selectedCompanies 
     const included = normalizeFilterValues(selectedCompanies); const excluded = normalizeFilterValues(excludeCompanies); const statuses = normalizeFilterValues(purchaseStatus);
     if (included.length) params.set("company_ids", included.join(",")); if (excluded.length) params.set("exclude_company_ids", excluded.join(","));
     params.set("min_balance", String(toFiniteNumber(minBalance, 200))); params.set("license_status", String(licenseStatus || "active"));
+    const recentDays = Math.floor(toFiniteNumber(recentlyExpiredDays, 0)); if (recentDays > 0) params.set("include_recently_expired_days", String(recentDays));
     if (expiryFrom) params.set("expiry_date_from", expiryFrom); if (expiryTo) params.set("expiry_date_to", expiryTo); if (statuses.length) params.set("purchase_status", statuses.join(","));
     const licNos = String(licenseNumbers ?? "").split(",").map((n) => n.trim()).filter(Boolean);
     if (licNos.length) params.set("license_numbers", licNos.join(",")); // backend ignores all other filters

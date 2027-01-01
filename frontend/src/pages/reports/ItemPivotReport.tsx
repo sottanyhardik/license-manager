@@ -346,6 +346,7 @@ export default function ItemPivotReport() {
     const [availableNorms, setAvailableNorms] = useState([]);
     const [minBalance, setMinBalance] = useState(200);
     const [licenseStatus, setLicenseStatus] = useState('active');
+    const [recentlyExpiredDays, setRecentlyExpiredDays] = useState('');
     const [expiryDateFrom, setExpiryDateFrom] = useState('');
     const [expiryDateTo, setExpiryDateTo] = useState('');
     const [licenseNumbers, setLicenseNumbers] = useState('');
@@ -497,6 +498,7 @@ export default function ItemPivotReport() {
                 excludeCompanies,
                 minBalance,
                 licenseStatus,
+                recentlyExpiredDays,
                 expiryDateFrom,
                 expiryDateTo,
                 purchaseStatus,
@@ -524,7 +526,7 @@ export default function ItemPivotReport() {
                 setLoading(false);
             }
         }
-    }, [selectedCompanies, excludeCompanies, minBalance, licenseStatus, expiryDateFrom, expiryDateTo, purchaseStatus, licenseNumbers]);
+    }, [selectedCompanies, excludeCompanies, minBalance, licenseStatus, recentlyExpiredDays, expiryDateFrom, expiryDateTo, purchaseStatus, licenseNumbers]);
 
     // Load report when active norm tab changes or filters change
     useEffect(() => {
@@ -599,6 +601,7 @@ export default function ItemPivotReport() {
                 excludeCompanies,
                 minBalance,
                 licenseStatus,
+                recentlyExpiredDays,
                 expiryDateFrom,
                 expiryDateTo,
                 purchaseStatus,
@@ -641,6 +644,7 @@ export default function ItemPivotReport() {
         setExcludeCompanies([]);
         setMinBalance(200);
         setLicenseStatus('active');
+        setRecentlyExpiredDays('');
         setExpiryDateFrom('');
         setExpiryDateTo('');
         setLicenseNumbers('');
@@ -748,6 +752,7 @@ export default function ItemPivotReport() {
                 <ItemPivotFilters
                     minBalance={minBalance} setMinBalance={setMinBalance}
                     licenseStatus={licenseStatus} setLicenseStatus={setLicenseStatus}
+                    recentlyExpiredDays={recentlyExpiredDays} setRecentlyExpiredDays={setRecentlyExpiredDays}
                     purchaseStatus={purchaseStatus} setPurchaseStatus={setPurchaseStatus}
                     purchaseStatusOptions={purchaseStatusOptions}
                     expiryDateFrom={expiryDateFrom} setExpiryDateFrom={setExpiryDateFrom}

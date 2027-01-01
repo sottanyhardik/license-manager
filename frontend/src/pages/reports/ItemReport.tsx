@@ -19,10 +19,10 @@ import { buildItemReportPath } from "./reportPaths";
 
 export default function ItemReport() {
     const {
-        selectedItemNames, minBalance, minAvailQty, licenseStatus, selectedCompanies, excludeCompanies,
+        selectedItemNames, minBalance, minAvailQty, licenseStatus, recentlyExpiredDays, selectedCompanies, excludeCompanies,
         isRestricted, purchaseStatus, productDescSearch, hsnCodeSearch, selectedNorms, selectedNotifications,
         notificationOptions, purchaseStatusOptions, normOptions, expiryDateFrom, expiryDateTo,
-        setMinBalance, setMinAvailQty, setLicenseStatus, setIsRestricted,
+        setMinBalance, setMinAvailQty, setLicenseStatus, setRecentlyExpiredDays, setIsRestricted,
         setProductDescSearch, setHsnCodeSearch, setExpiryDateFrom, setExpiryDateTo,
         handleItemNameChange, handleCompanyChange, handleExcludeCompanyChange, handlePurchaseStatusChange,
         handleNormsChange, handleNotificationsChange, handleClearFilters,
@@ -161,6 +161,8 @@ export default function ItemReport() {
                 onMinAvailQtyChange={setMinAvailQty}
                 licenseStatus={licenseStatus}
                 onLicenseStatusChange={setLicenseStatus}
+                recentlyExpiredDays={recentlyExpiredDays}
+                onRecentlyExpiredDaysChange={setRecentlyExpiredDays}
                 expiryDateFrom={expiryDateFrom}
                 onExpiryDateFromChange={setExpiryDateFrom}
                 expiryDateTo={expiryDateTo}

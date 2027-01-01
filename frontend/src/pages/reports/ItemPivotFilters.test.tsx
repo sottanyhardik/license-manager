@@ -39,6 +39,8 @@ function renderFilters(overrides = {}) {
         setMinBalance: vi.fn(),
         licenseStatus: "active",
         setLicenseStatus: vi.fn(),
+        recentlyExpiredDays: "",
+        setRecentlyExpiredDays: vi.fn(),
         purchaseStatus: ["GE", "MI"],
         setPurchaseStatus: vi.fn(),
         purchaseStatusOptions,
@@ -116,5 +118,17 @@ describe("ItemPivotFilters", () => {
         fireEvent.change(select);
 
         expect(props.setPurchaseStatus).toHaveBeenCalledWith(["GE", "IP"]);
+    });
+});
+
+describe("recently-expired option (owner decision 2027-01-01)", () => {
+    it("is shown only for Active status and reports the typed days", () => {
+        const props = renderFilters({ licenseStatus: "active" });
+        fireEvent.change(screen.getByLabelText(/include recently expired/i), { target: { value: "15" } });
+        expect(props.setRecentlyExpiredDays).toHaveBeenCalledWith("15");
+    });
+    it("is hidden for other statuses", () => {
+        renderFilters({ licenseStatus: "expired" });
+        expect(screen.queryByLabelText(/include recently expired/i)).toBeNull();
     });
 });

@@ -27,6 +27,7 @@ export function useItemReportFilters() {
     const [minBalance, setMinBalance] = useState(200);
     const [minAvailQty, setMinAvailQty] = useState(0);
     const [licenseStatus, setLicenseStatus] = useState('active');
+    const [recentlyExpiredDays, setRecentlyExpiredDays] = useState('');
     const [selectedCompanies, setSelectedCompanies] = useState<unknown[]>([]);
     const [excludeCompanies, setExcludeCompanies] = useState<unknown[]>([]);
     const [isRestricted, setIsRestricted] = useState('all'); // 'all', 'true', 'false'
@@ -89,6 +90,7 @@ export function useItemReportFilters() {
         minBalance,
         minAvailQty,
         licenseStatus,
+        recentlyExpiredDays,
         selectedCompanies,
         excludeCompanies,
         isRestricted,
@@ -99,7 +101,7 @@ export function useItemReportFilters() {
         selectedNotifications,
         expiryDateFrom,
         expiryDateTo,
-    }), [selectedItemNames, minBalance, minAvailQty, licenseStatus, selectedCompanies, excludeCompanies, isRestricted, purchaseStatus, productDescSearch, hsnCodeSearch, selectedNorms, selectedNotifications, expiryDateFrom, expiryDateTo]);
+    }), [selectedItemNames, minBalance, minAvailQty, licenseStatus, recentlyExpiredDays, selectedCompanies, excludeCompanies, isRestricted, purchaseStatus, productDescSearch, hsnCodeSearch, selectedNorms, selectedNotifications, expiryDateFrom, expiryDateTo]);
 
     const { debouncedFilters, isPending } = useDebouncedFilters(filters, 500);
 
@@ -132,6 +134,7 @@ export function useItemReportFilters() {
         setMinBalance(200);
         setMinAvailQty(0);
         setLicenseStatus('active');
+        setRecentlyExpiredDays('');
         setSelectedCompanies([]);
         setExcludeCompanies([]);
         setIsRestricted('all');
@@ -145,7 +148,7 @@ export function useItemReportFilters() {
         setExpiryDateTo('');
     };
 
-    const hasActiveFilters = selectedItemNames.length > 0 || minBalance !== 200 || minAvailQty !== 0 || licenseStatus !== 'active' || selectedCompanies.length > 0 || excludeCompanies.length > 0 || isRestricted !== 'all' || !isDefaultSelection(purchaseStatus, purchaseStatusOptions) || productDescSearch !== '' || hsnCodeSearch !== '' || selectedNorms.length > 0 || selectedNotifications.length > 0 || expiryDateFrom !== '' || expiryDateTo !== '';
+    const hasActiveFilters = selectedItemNames.length > 0 || minBalance !== 200 || minAvailQty !== 0 || licenseStatus !== 'active' || recentlyExpiredDays !== '' || selectedCompanies.length > 0 || excludeCompanies.length > 0 || isRestricted !== 'all' || !isDefaultSelection(purchaseStatus, purchaseStatusOptions) || productDescSearch !== '' || hsnCodeSearch !== '' || selectedNorms.length > 0 || selectedNotifications.length > 0 || expiryDateFrom !== '' || expiryDateTo !== '';
 
     // Whether there's enough of a query to actually load/show a report —
     // matches the "select filters to view report" gating used by both pages.
@@ -157,6 +160,7 @@ export function useItemReportFilters() {
         minBalance,
         minAvailQty,
         licenseStatus,
+        recentlyExpiredDays,
         selectedCompanies,
         excludeCompanies,
         isRestricted,
@@ -177,6 +181,7 @@ export function useItemReportFilters() {
         setMinBalance,
         setMinAvailQty,
         setLicenseStatus,
+        setRecentlyExpiredDays,
         setIsRestricted,
         setProductDescSearch,
         setHsnCodeSearch,

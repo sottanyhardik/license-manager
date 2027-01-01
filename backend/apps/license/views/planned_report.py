@@ -20,6 +20,7 @@ from rest_framework.views import APIView
 
 from apps.core.models import ItemNameModel
 from apps.license.views.item_report import _safe_int, _ExcelPassthroughRenderer
+from apps.core.business_rules.policy import active_licence_q, parse_recent_expired_days
 
 
 logger = logging.getLogger(__name__)
@@ -54,6 +55,7 @@ class PlannedReportView(APIView):
         min_balance = _safe_int(request.GET.get('min_balance'), 200)
         min_avail_qty = float(request.GET.get('min_avail_qty', 0))
         license_status = request.GET.get('license_status', 'active')
+        recent_expired_days = parse_recent_expired_days(request.GET.get('include_recently_expired_days'))
         is_restricted = request.GET.get('is_restricted')  # 'true', 'false', or None for all
         purchase_status = request.GET.get('purchase_status')  # Comma-separated purchase status codes
         product_description = request.GET.get('product_description')  # Product description search
@@ -68,7 +70,7 @@ class PlannedReportView(APIView):
         # path recomputes it independently (Display Dataset rule, see
         # docs/02-architecture.md).
         try:
-            report_data = self.generate_report(item_names, company_ids, exclude_company_ids, min_balance, min_avail_qty, license_status, is_restricted, purchase_status, product_description, hsn_code, norms, notification_numbers, expiry_date_from, expiry_date_to)
+            report_data = self.generate_report(item_names, company_ids, exclude_company_ids, min_balance, min_avail_qty, license_status, is_restricted, purchase_status, product_description, hsn_code, norms, notification_numbers, expiry_date_from, expiry_date_to, recent_expired_days=recent_expired_days)
         except Exception as e:
             logger.exception("Error generating planned report")
             return JsonResponse({'error': str(e)}, status=500)
@@ -82,7 +84,7 @@ class PlannedReportView(APIView):
 
         return JsonResponse(report_data, safe=False)
 
-    def generate_report(self, item_names=None, company_ids=None, exclude_company_ids=None, min_balance=200, min_avail_qty=0, license_status='active', is_restricted=None, purchase_status=None, product_description=None, hsn_code=None, norms=None, notification_numbers=None, expiry_date_from=None, expiry_date_to=None):
+    def generate_report(self, item_names=None, company_ids=None, exclude_company_ids=None, min_balance=200, min_avail_qty=0, license_status='active', is_restricted=None, purchase_status=None, product_description=None, hsn_code=None, norms=None, notification_numbers=None, expiry_date_from=None, expiry_date_to=None, recent_expired_days=0):
         """
         Generate item report driven by LicenseItemPlan records.
 
@@ -131,10 +133,7 @@ class PlannedReportView(APIView):
 
         # ── License-level filters ─────────────────────────────────────────────
         if license_status == 'active':
-            plans = plans.filter(
-                import_item__license__flags__is_active=True,
-                import_item__license__license_expiry_date__gt=today - timedelta(days=30),
-            )
+            plans = plans.filter(active_licence_q(today, recent_expired_days, prefix='import_item__license__'))  # strict; explicit opt-in window
         elif license_status == 'expired':
             plans = plans.filter(import_item__license__license_expiry_date__lt=today)
         elif license_status == 'expiring_soon':

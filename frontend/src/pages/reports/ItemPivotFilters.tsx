@@ -18,6 +18,8 @@ interface ItemPivotFiltersProps {
     setMinBalance: (v: number) => void;
     licenseStatus: string;
     setLicenseStatus: (v: string) => void;
+    recentlyExpiredDays: string;
+    setRecentlyExpiredDays: (v: string) => void;
     purchaseStatus: string[];
     setPurchaseStatus: (v: string[]) => void;
     purchaseStatusOptions: SelectOption[];
@@ -49,7 +51,7 @@ const BALANCE_OPTIONS = [
 
 /** Item Pivot report filter card — extracted verbatim from ItemPivotReport. */
 export default function ItemPivotFilters({
-    minBalance, setMinBalance, licenseStatus, setLicenseStatus,
+    minBalance, setMinBalance, licenseStatus, setLicenseStatus, recentlyExpiredDays, setRecentlyExpiredDays,
     purchaseStatus, setPurchaseStatus, purchaseStatusOptions,
     expiryDateFrom, setExpiryDateFrom, expiryDateTo, setExpiryDateTo,
     selectedCompanies, handleCompanyChange, excludeCompanies, handleExcludeCompanyChange,
@@ -59,6 +61,7 @@ export default function ItemPivotFilters({
     const [licDraft, setLicDraft] = useState<string | null>(null); // applied on blur/Enter to avoid a reload per keystroke
     const minBalanceId = useId();
     const licenseStatusId = useId();
+    const recentlyExpiredId = useId();
     const purchaseStatusId = useId();
     const expiryDateFromId = useId();
     const expiryDateToId = useId();
@@ -114,12 +117,33 @@ export default function ItemPivotFilters({
                             value={licenseStatus}
                             onChange={(e) => setLicenseStatus(e.target.value)}
                         >
-                            <option value="active">Active (&gt; 1 month)</option>
+                            <option value="active">Active (not expired)</option>
                             <option value="expiring_soon">Expiring Soon (30 days or less)</option>
                             <option value="expired">Expired</option>
                             <option value="all">All</option>
                         </select>
                     </div>
+
+                    {licenseStatus === "active" && (
+                        <div>
+                            <label className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-muted-foreground" htmlFor={recentlyExpiredId}>
+                                <CalendarCheck className="size-4" aria-hidden="true" />
+                                Include recently expired (days)
+                            </label>
+                            <input
+                                id={recentlyExpiredId}
+                                type="number"
+                                min="0"
+                                max="365"
+                                step="1"
+                                inputMode="numeric"
+                                placeholder="0 = strict (not expired)"
+                                className={nativeSelectClass}
+                                value={recentlyExpiredDays}
+                                onChange={(e) => setRecentlyExpiredDays(e.target.value)}
+                            />
+                        </div>
+                    )}
 
                     <div className="sm:col-span-2">
                         <label className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-muted-foreground" htmlFor={purchaseStatusId}>

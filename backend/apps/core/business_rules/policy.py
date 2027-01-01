@@ -27,3 +27,34 @@ def is_license_expired(expiry_date, today) -> bool:
 EXPIRING_SOON_DAYS = 30
 # Dashboard "critical" expiry band (was the FE literal EXPIRY_CRITICAL_DAYS = 7).
 CRITICAL_EXPIRY_DAYS = 7
+
+
+# LIC-012 (owner decision 2027-01-01): "active" is strict everywhere. A licence is expired the day after its expiry date.
+# Reports may add an EXPLICIT opt-in window of recently expired licences instead of a hidden 15/30/60-day grace.
+MAX_RECENTLY_EXPIRED_DAYS = 365
+
+
+def parse_recent_expired_days(raw) -> int:
+    """Query-param value -> whole days in [0, MAX_RECENTLY_EXPIRED_DAYS]; anything invalid means 0 (strict)."""
+    try:
+        return max(0, min(int(str(raw).strip()), MAX_RECENTLY_EXPIRED_DAYS))
+    except (TypeError, ValueError):
+        return 0
+
+
+def active_licence_q(today, recent_expired_days: int = 0, prefix: str = ""):
+    """Q for 'active' licences. `prefix` reaches the licence from the queried model (e.g. "license__").
+
+    Strict (0): not expired by date and flagged active. With an opt-in window the expiry floor moves back N days and
+    recently expired licences are included even though the nightly task has already cleared is_active for them.
+    """
+    from datetime import timedelta
+
+    from django.db.models import Q
+
+    floor = today - timedelta(days=recent_expired_days)
+    q = Q(**{f"{prefix}license_expiry_date__gte": floor})
+    flag = Q(**{f"{prefix}flags__is_active": True})
+    if recent_expired_days:
+        flag |= Q(**{f"{prefix}flags__is_expired": True})
+    return q & flag

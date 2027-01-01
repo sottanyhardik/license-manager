@@ -34,6 +34,7 @@ from apps.license.services.plan_grouping import (
     merge_items_for_classification as _merge_items_for_classification,
 )
 from apps.license.views.item_report import _ExcelPassthroughRenderer
+from apps.core.business_rules.policy import active_licence_q, parse_recent_expired_days
 
 # Item-block fields in pivot order (mirrors ItemPivotReport.tsx). RUTILE blocks add UNIT PRICE after BALANCE QTY.
 PIVOT_ITEM_FIELDS = [
@@ -585,6 +586,7 @@ class ItemPivotReportView(APIView):
         exclude_company_ids = request.GET.get('exclude_company_ids')  # Comma-separated company IDs to exclude
         min_balance = _safe_int(request.GET.get('min_balance'), 200)
         license_status = request.GET.get('license_status', 'active')
+        recent_expired_days = parse_recent_expired_days(request.GET.get('include_recently_expired_days'))
         expiry_date_from = request.GET.get('expiry_date_from')  # YYYY-MM-DD
         expiry_date_to = request.GET.get('expiry_date_to')      # YYYY-MM-DD
         purchase_status = request.GET.get('purchase_status')    # Comma-separated codes
@@ -603,7 +605,7 @@ class ItemPivotReportView(APIView):
         # For Excel export, use streaming approach to avoid timeout
         if output_format == 'excel':
             try:
-                return self.export_to_excel_streaming(days, sion_norm, company_ids, exclude_company_ids, min_balance, license_status, expiry_date_from, expiry_date_to, purchase_status, license_numbers)
+                return self.export_to_excel_streaming(days, sion_norm, company_ids, exclude_company_ids, min_balance, license_status, expiry_date_from, expiry_date_to, purchase_status, license_numbers, recent_expired_days=recent_expired_days)
             except Exception as e:
                 logger.exception("Error exporting item pivot report to Excel")
                 return JsonResponse({
@@ -626,7 +628,8 @@ class ItemPivotReportView(APIView):
         # For JSON, generate full report
         try:
             report_data = self.generate_report(days, sion_norm, company_ids, exclude_company_ids, min_balance,
-                                               license_status, expiry_date_from, expiry_date_to, purchase_status, license_numbers)
+                                               license_status, expiry_date_from, expiry_date_to, purchase_status, license_numbers,
+                                               recent_expired_days=recent_expired_days)
         except Exception as e:
             return JsonResponse({
                 'error': str(e)
@@ -639,7 +642,8 @@ class ItemPivotReportView(APIView):
                         company_ids: str = None, exclude_company_ids: str = None,
                         min_balance: int = 200, license_status: str = 'active',
                         expiry_date_from: str = None, expiry_date_to: str = None,
-                        purchase_status: str = None, license_numbers: str = None) -> Dict[str, Any]:
+                        purchase_status: str = None, license_numbers: str = None,
+                        recent_expired_days: int = 0) -> Dict[str, Any]:
         """
         Generate item-wise pivot report.
 
@@ -681,11 +685,8 @@ class ItemPivotReportView(APIView):
 
         # Apply license status filter
         if license_status == 'active':
-            # Active: expiry date > today - 30 days (not expired more than 30 days ago)
-            licenses = licenses.filter(
-                flags__is_active=True,
-                license_expiry_date__gt=today - timedelta(days=30)
-            )
+            # Active: strict (not expired by date, flagged active); explicit opt-in window for recently expired
+            licenses = licenses.filter(active_licence_q(today, recent_expired_days))
         elif license_status == 'expired':
             # Expired: expiry date < today (don't filter by is_active to include all expired licenses)
             licenses = licenses.filter(license_expiry_date__lt=today)
@@ -1845,7 +1846,8 @@ class ItemPivotReportView(APIView):
 
     def export_to_excel_streaming(self, days=30, sion_norm=None, company_ids=None,
                                   exclude_company_ids=None, min_balance=200, license_status='active',
-                                  expiry_date_from=None, expiry_date_to=None, purchase_status=None, license_numbers=None):
+                                  expiry_date_from=None, expiry_date_to=None, purchase_status=None, license_numbers=None,
+                                  recent_expired_days=0):
         """
         Export report to Excel - uses existing generate_report for data, then formats as Excel.
         This ensures consistency with JSON output.
@@ -1867,7 +1869,7 @@ class ItemPivotReportView(APIView):
 
         try:
             # Use the working generate_report method
-            report_data = self.generate_report(days, sion_norm, company_ids, exclude_company_ids, min_balance, license_status, expiry_date_from, expiry_date_to, purchase_status, license_numbers)
+            report_data = self.generate_report(days, sion_norm, company_ids, exclude_company_ids, min_balance, license_status, expiry_date_from, expiry_date_to, purchase_status, license_numbers, recent_expired_days=recent_expired_days)
 
             # Export the exact canonical matrix used by the React pivot.  Do
             # not re-run any plan/usage arithmetic in the spreadsheet path.

@@ -12,7 +12,6 @@ from __future__ import annotations
 
 from collections import defaultdict
 from dataclasses import replace
-from datetime import timedelta
 
 from django.db.models import OuterRef, Subquery
 from django.utils import timezone
@@ -20,6 +19,7 @@ from django.utils import timezone
 from apps.license.models import LicenseExportItemModel, LicenseImportItemsModel, PivotCategoryRule
 from apps.license.services.pivot_rule_defaults import RuleRow, default_rules
 from apps.license.services.product_classification import classify_product
+from apps.core.business_rules.policy import active_licence_q
 
 UNCLASSIFIED = None
 MAX_MOVES = 40
@@ -68,7 +68,7 @@ def pivot_lines():
     )
     return (
         LicenseImportItemsModel.objects
-        .filter(license__flags__is_active=True, license__license_expiry_date__gt=timezone.now().date() - timedelta(days=30))
+        .filter(active_licence_q(timezone.now().date(), prefix="license__"))  # strict, same as the Item Pivot default
         .annotate(norm=norm)
         .values_list("license_id", "license__license_number", "hs_code__hs_code", "description", "norm")
     )

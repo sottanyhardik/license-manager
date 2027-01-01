@@ -16,6 +16,8 @@ export type ReportFilterValues = {
     minBalance?: unknown;
     minAvailQty?: unknown;
     licenseStatus?: unknown;
+    /** Explicit opt-in window of recently expired licences (days); 0/empty = strict. Owner decision 2027-01-01. */
+    recentlyExpiredDays?: unknown;
     isRestricted?: unknown;
     purchaseStatus?: unknown[];
     productDescSearch?: unknown;
@@ -57,6 +59,7 @@ export function reportQueryString({
     minBalance = 200,
     minAvailQty = 0,
     licenseStatus = "active",
+    recentlyExpiredDays = "",
     isRestricted = "all",
     purchaseStatus = [],
     productDescSearch,
@@ -87,6 +90,8 @@ export function reportQueryString({
     params.set("min_balance", String(normalizeReportNumber(minBalance, 200)));
     params.set("min_avail_qty", String(normalizeReportNumber(minAvailQty, 0)));
     params.set("license_status", String(licenseStatus || "active"));
+    const recentDays = Math.floor(Number(recentlyExpiredDays));
+    if (Number.isFinite(recentDays) && recentDays > 0) params.set("include_recently_expired_days", String(recentDays));
     if (restricted && restricted !== "all") params.set("is_restricted", restricted);
     if (purchaseStatuses.length > 0) params.set("purchase_status", purchaseStatuses.join(","));
     if (productDescription) params.set("product_description", productDescription);

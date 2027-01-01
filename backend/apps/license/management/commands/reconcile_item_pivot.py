@@ -10,12 +10,12 @@ Shows per-license available_qty, planned_qty, remaining for each item.
 from django.core.management.base import BaseCommand
 from django.db.models import Q, Sum, Prefetch
 from decimal import Decimal
-from datetime import timedelta
 from datetime import date
 
 from apps.license.models import LicenseDetailsModel, LicenseItemPlan, LicenseImportItemsModel
 from apps.core.models import ItemNameModel
 from apps.core.constants import GE, MI, CO, DEC_0, DEC_000
+from apps.core.business_rules.policy import active_licence_q
 
 
 class Command(BaseCommand):
@@ -34,9 +34,7 @@ class Command(BaseCommand):
         # Get licenses matching criteria
         licenses = LicenseDetailsModel.objects.filter(
             purchase_status__code__in=[GE, MI, CO],
-            flags__is_active=True,
-            license_expiry_date__gt=date.today() - timedelta(days=30),
-        )
+        ).filter(active_licence_q(date.today()))  # strict 'active' (same definition as the Item Pivot report)
 
         if sion:
             licenses = licenses.filter(export_license__norm_class__norm_class=sion).distinct()

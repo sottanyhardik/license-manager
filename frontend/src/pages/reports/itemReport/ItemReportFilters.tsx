@@ -24,6 +24,8 @@ export interface ItemReportFiltersProps {
     onMinAvailQtyChange: (value: number) => void;
     licenseStatus: string;
     onLicenseStatusChange: (value: string) => void;
+    recentlyExpiredDays: string;
+    onRecentlyExpiredDaysChange: (value: string) => void;
     expiryDateFrom: string;
     onExpiryDateFromChange: (value: string) => void;
     expiryDateTo: string;
@@ -64,6 +66,7 @@ export default function ItemReportFilters({
     isPending, hasActiveFilters, onClearFilters,
     minBalance, onMinBalanceChange, minAvailQty, onMinAvailQtyChange,
     licenseStatus, onLicenseStatusChange,
+    recentlyExpiredDays, onRecentlyExpiredDaysChange,
     expiryDateFrom, onExpiryDateFromChange, expiryDateTo, onExpiryDateToChange,
     selectedCompanies, onCompanyChange, excludeCompanies, onExcludeCompanyChange,
     isRestricted, onIsRestrictedChange,
@@ -76,6 +79,7 @@ export default function ItemReportFilters({
     const minBalanceId = useId();
     const minAvailQtyId = useId();
     const licenseStatusId = useId();
+    const recentlyExpiredId = useId();
     const expiryDateFromId = useId();
     const expiryDateToId = useId();
     const purchaseStatusId = useId();
@@ -167,6 +171,27 @@ export default function ItemReportFilters({
                                     <option value="all">All</option>
                                 </select>
                             </div>
+
+                            {licenseStatus === 'active' && (
+                                <div>
+                                    <label className="form-label text-xs font-semibold mb-1 flex items-center gap-1" htmlFor={recentlyExpiredId}>
+                                        <CalendarCheck className="size-3.5" aria-hidden="true" />
+                                        Include recently expired (days)
+                                    </label>
+                                    <input
+                                        id={recentlyExpiredId}
+                                        type="number"
+                                        min="0"
+                                        max="365"
+                                        step="1"
+                                        inputMode="numeric"
+                                        placeholder="0 = strict (not expired)"
+                                        className={nativeSelectClass}
+                                        value={recentlyExpiredDays}
+                                        onChange={(e) => onRecentlyExpiredDaysChange(e.target.value)}
+                                    />
+                                </div>
+                            )}
 
                             <div className="sm:col-span-2 lg:col-span-2">
                                 <DateRangeFilter

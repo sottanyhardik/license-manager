@@ -137,3 +137,11 @@ describe("Item Summary names", () => {
         expect(itemSummaryName({ product_category: null, item_name: "SOME ITEM" })).toBe("SOME ITEM");
     });
 });
+
+describe("recently-expired window (owner decision 2027-01-01)", () => {
+    it("is strict by default and explicit when entered", () => {
+        expect(buildItemPivotReportPath({ format: "json" })).not.toContain("include_recently_expired_days");
+        expect(buildItemPivotReportPath({ format: "json", recentlyExpiredDays: "0" })).not.toContain("include_recently_expired_days");
+        expect(buildItemPivotReportPath({ format: "json", recentlyExpiredDays: "20" })).toContain("include_recently_expired_days=20");
+    });
+});

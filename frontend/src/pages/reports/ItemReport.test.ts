@@ -63,3 +63,15 @@ describe("ItemReport helpers", () => {
         expect(normalizeReportNumber(Number.NaN, 8)).toBe(8);
     });
 });
+
+describe("recently-expired window (owner decision 2027-01-01)", () => {
+    it("is omitted by default (strict) and for invalid values", () => {
+        for (const v of [undefined, "", "0", "-3", "abc"]) {
+            expect(buildItemReportPath({ format: "json", recentlyExpiredDays: v })).not.toContain("include_recently_expired_days");
+        }
+    });
+    it("is sent as whole days when a positive number is entered", () => {
+        expect(buildItemReportPath({ format: "json", recentlyExpiredDays: "15" })).toContain("include_recently_expired_days=15");
+        expect(buildItemReportPath({ format: "json", recentlyExpiredDays: 7.9 })).toContain("include_recently_expired_days=7");
+    });
+});

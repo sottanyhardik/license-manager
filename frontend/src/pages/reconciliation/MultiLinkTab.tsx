@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 
 import DataTable from "@/components/DataTable";
-import { getErrorMessage } from "@/utils/errorUtils";
+import ReconQueryError from "./ReconQueryError";
 import { useReconTabQuery } from "./useReconTabQuery";
 import { fmtList, pick, pickId, type ReconRow } from "./reconciliationHelpers";
 
@@ -19,14 +19,14 @@ export default function MultiLinkTab({ kind }: MultiLinkTabProps) {
     const navigate = useNavigate();
     const isBoe = kind === "boe";
     const tabKey = isBoe ? "multi-boe" : "multi-invoice";
-    const { data, isLoading, isError, error } = useReconTabQuery(tabKey, `reconciliation/${tabKey}/`);
+    const { data, isLoading, isError, error, refetch } = useReconTabQuery(tabKey, `reconciliation/${tabKey}/`);
 
     const columns = isBoe
         ? ["invoice_number", "boe_numbers"]
         : ["bill_of_entry_number", "invoice_numbers"];
 
     if (isError) {
-        return <p className="p-4 text-sm text-destructive">{getErrorMessage(error)}</p>;
+        return <ReconQueryError error={error} onRetry={() => void refetch()} />;
     }
 
     return (

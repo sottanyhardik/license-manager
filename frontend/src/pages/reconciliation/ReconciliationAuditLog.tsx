@@ -61,7 +61,7 @@ export default function ReconciliationAuditLog() {
                         {[...Array(4)].map((_, i) => <Skeleton key={i} className="h-8 w-full rounded-md" />)}
                     </div>
                 ) : isError ? (
-                    <p className="p-4 text-xs text-destructive">{getErrorMessage(error) || "Failed to load audit log."}</p>
+                    <p role="alert" className="p-4 text-xs text-destructive">{getErrorMessage(error) || "Failed to load audit log."}</p>
                 ) : rows.length === 0 ? (
                     <p className="p-4 text-xs text-muted-foreground">No reconciliation activity {scope === "today" ? "today" : "yet"}.</p>
                 ) : (

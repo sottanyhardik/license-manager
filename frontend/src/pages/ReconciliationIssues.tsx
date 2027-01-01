@@ -14,7 +14,7 @@ import DataTable from "@/components/DataTable";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { formatDate } from "@/utils/dateFormatter";
-import { getErrorMessage } from "@/utils/errorUtils";
+import ReconQueryError from "./reconciliation/ReconQueryError";
 import { useReconTabQuery } from "./reconciliation/useReconTabQuery";
 import {
     fmtList, fmtNum, pick, pickId, reconKeys, type ReconRow,
@@ -101,10 +101,10 @@ function IssueTable({
     cellRender: Record<string, (item: ReconRow) => ReactNode>;
     rowStyle?: (item: ReconRow) => Record<string, string> | undefined;
 }) {
-    const { data, isLoading, isError, error } = useReconTabQuery(tabKey, endpoint);
+    const { data, isLoading, isError, error, refetch } = useReconTabQuery(tabKey, endpoint);
 
     if (isError) {
-        return <p className="p-4 text-sm text-destructive">{getErrorMessage(error)}</p>;
+        return <ReconQueryError error={error} onRetry={() => void refetch()} />;
     }
 
     return (

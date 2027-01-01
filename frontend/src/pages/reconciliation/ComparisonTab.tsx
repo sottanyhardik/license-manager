@@ -1,7 +1,7 @@
 import { useNavigate } from "react-router-dom";
 
 import DataTable from "@/components/DataTable";
-import { getErrorMessage } from "@/utils/errorUtils";
+import ReconQueryError from "./ReconQueryError";
 import { useReconTabQuery } from "./useReconTabQuery";
 import { fmtList, fmtNum, pick, pickId, type ReconRow } from "./reconciliationHelpers";
 
@@ -19,7 +19,7 @@ interface ComparisonTabProps {
 export default function ComparisonTab({ kind }: ComparisonTabProps) {
     const navigate = useNavigate();
     const tabKey = kind === "cif" ? "cif-comparison" : "qty-comparison";
-    const { data, isLoading, isError, error } = useReconTabQuery(tabKey, `reconciliation/${tabKey}/`);
+    const { data, isLoading, isError, error, refetch } = useReconTabQuery(tabKey, `reconciliation/${tabKey}/`);
 
     // Backend's `_linked_trade_comparison` returns generic `invoice_total`/
     // `boe_total` for both CIF and quantity (see
@@ -35,7 +35,7 @@ export default function ComparisonTab({ kind }: ComparisonTabProps) {
     const columns = ["invoice_number", "boe_numbers", `invoice_${kind}`, `boe_${kind}`, "difference"];
 
     if (isError) {
-        return <p className="p-4 text-sm text-destructive">{getErrorMessage(error)}</p>;
+        return <ReconQueryError error={error} onRetry={() => void refetch()} />;
     }
 
     return (

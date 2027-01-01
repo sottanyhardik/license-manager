@@ -68,3 +68,35 @@ export function buildTradeJsonPayload(formData: Record<string, any>, autoCreateP
         auto_create_paired: autoCreatePaired,
     };
 }
+
+// Mirrors the server's compute_amount() with exact integer math (DEF-009): no float drift, ROUND_HALF_UP.
+const scaled = (v: unknown, dp: number): bigint => {
+    let s = String(v ?? "").trim();
+    if (/e/i.test(s)) s = Number(s).toFixed(12);
+    if (!/^-?\d*\.?\d*$/.test(s) || s === "" || s === "-" || s === ".") return 0n;
+    const neg = s.startsWith("-");
+    const [i = "", f = ""] = s.replace("-", "").split(".");
+    let n = BigInt((i || "0") + f.slice(0, dp).padEnd(dp, "0"));
+    if (f.length > dp && f.charCodeAt(dp) >= 53) n += 1n;
+    return neg ? -n : n;
+};
+
+const divRoundHalfUp = (n: bigint, d: bigint): string => {
+    const neg = n < 0n;
+    const a = neg ? -n : n;
+    const q = (a * 2n + d) / (d * 2n);
+    const out = (neg ? -q : q).toString().padStart(3, "0");
+    return `${out.slice(0, -2)}.${out.slice(-2)}`;
+};
+
+export type TradeAmountInput = { mode?: string; qty_kg?: unknown; rate_inr_per_kg?: unknown; cif_inr?: unknown; fob_inr?: unknown; pct?: unknown };
+
+export const computeLineAmount = (l: TradeAmountInput): string => {
+    if (l.mode === "QTY") return divRoundHalfUp(scaled(l.qty_kg, 4) * scaled(l.rate_inr_per_kg, 3), 100000n);
+    if (l.mode === "CIF_INR") return divRoundHalfUp(scaled(l.cif_inr, 2) * scaled(l.pct, 6), 100000000n);
+    if (l.mode === "FOB_INR") return divRoundHalfUp(scaled(l.fob_inr, 2) * scaled(l.pct, 6), 100000000n);
+    return "0.00";
+};
+
+export const computeIncentiveAmount = (licenseValue: unknown, ratePct: unknown): string =>
+    divRoundHalfUp(scaled(licenseValue, 2) * scaled(ratePct, 6), 100000000n);

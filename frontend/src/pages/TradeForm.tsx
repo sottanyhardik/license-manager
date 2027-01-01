@@ -20,7 +20,7 @@ import {useBackButton} from "../hooks/useBackButton";
 import { useSubmitLock } from "../hooks/useSubmitLock";
 import { useUnsavedChanges } from "../hooks/useUnsavedChanges";
 import TradeConfigCard from "./TradeConfigCard";
-import { buildTradeJsonPayload, cleanIncentiveLine, cleanTradeLine, cleanTradePayment, formatTradeDateForApi, getEntityId } from "./tradeFormHelpers";
+import { buildTradeJsonPayload, computeIncentiveAmount, computeLineAmount, cleanIncentiveLine, cleanTradeLine, cleanTradePayment, formatTradeDateForApi, getEntityId } from "./tradeFormHelpers";
 import { AlertCircle, ArrowLeft, ArrowLeftRight, Award, Building2, Calculator, CheckCircle, FileText, IndianRupee, Link, List, Package, Percent, Plus, ShoppingCart, SlidersHorizontal, Store, Trash2, TrendingUp, Wand2, Weight, X, XCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -426,9 +426,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
 
                 // Trigger recalculation of amount if rate is already set
                 if (line.rate_pct > 0) {
-                    const licenseValue = parseFloat(line.license_value) || 0;
-                    const ratePct = parseFloat(line.rate_pct) || 0;
-                    line.amount_inr = Math.round(licenseValue * ratePct) / 100;
+                    line.amount_inr = Number(computeIncentiveAmount(line.license_value, line.rate_pct));
                 }
             } catch (err) {
                 console.error('Failed to fetch incentive license details:', err);
@@ -438,9 +436,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
 
         // Auto-calculate amount from license_value and rate_pct
         if (field === 'license_value' || field === 'rate_pct') {
-            const licenseValue = parseFloat(line.license_value) || 0;
-            const ratePct = parseFloat(line.rate_pct) || 0;
-            line.amount_inr = Math.round(licenseValue * ratePct) / 100;
+            line.amount_inr = Number(computeIncentiveAmount(line.license_value, line.rate_pct));
         }
 
         // If amount is changed, reverse calculate rate_pct
@@ -520,14 +516,7 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                 }
             }
         } else {
-            // Forward calculation: calculate amount from rate (round to whole number)
-            if (line.mode === "QTY") {
-                line.amount_inr = Math.round((parseFloat(line.qty_kg) || 0) * (parseFloat(line.rate_inr_per_kg) || 0) * 100) / 100;
-            } else if (line.mode === "CIF_INR") {
-                line.amount_inr = Math.round((parseFloat(line.cif_inr) || 0) * (parseFloat(line.pct) || 0)) / 100;
-            } else if (line.mode === "FOB_INR") {
-                line.amount_inr = Math.round((parseFloat(line.fob_inr) || 0) * (parseFloat(line.pct) || 0)) / 100;
-            }
+            line.amount_inr = Number(computeLineAmount(line));
         }
 
         setFormData(prev => ({

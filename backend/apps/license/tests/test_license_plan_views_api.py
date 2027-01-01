@@ -160,3 +160,28 @@ def test_allotment_with_a_parent_target_goes_to_that_plan_line_only(setup_planni
     al.save(update_fields=["planning_target_item"])
     st = status_with_unlinked([pa, pb])
     assert (st[pa.pk]["used_quantity"], st[pb.pk]["used_quantity"]) == (Decimal("0"), Decimal("0"))
+
+
+def test_import_item_dataset_is_the_same_numbers_as_plan_views_and_has_no_duplicate_rows(setup_planning_env):
+    from apps.allotment.models import AllotmentItems, AllotmentModel
+
+    env = setup_planning_env
+    lic = _lic(env)
+    a, b = _names("A-ITEM", "B-ITEM")
+    it = _imp(lic, with_item=[a])
+    rule = SionPlanningRule.objects.filter(sion=env["sions"]["E1"]).first()
+    _plan(lic, it, a, "10", "100.00", rule=rule)
+    _plan(lic, it, b, "10", "200.00", rule=rule)
+    al = AllotmentModel.objects.create(company=lic.exporter, required_quantity=Decimal("100"))
+    AllotmentItems.objects.create(allotment=al, item=it, allocation_basis="ACTUAL", search_mode="ACTUAL",
+                                  qty=Decimal("6.000"), cif_fc=Decimal("60.00"))
+    c = env["client"]
+    ds = c.get(reverse("license:license-import-item-dataset", args=[lic.pk]))
+    assert ds.status_code == 200, ds.data
+    views = c.get(reverse(URL), {"license_number": lic.license_number}).data["summary"]
+    t = ds.data["totals"]
+    assert (t["planned_quantity"], t["allotted_quantity"], t["remaining_quantity"]) == (
+        views["planned_quantity"], views["allotted_quantity"], views["remaining_quantity"])
+    keys = [(r["import_item_id"], r["target_item"], r["plan_id"]) for r in ds.data["rows"]]
+    assert len(keys) == len(set(keys)) == 2 and all(r["plan_id"] for r in ds.data["rows"])
+    assert all(r["license_number"] == lic.license_number and r["sion"] for r in ds.data["rows"])

@@ -17,7 +17,7 @@ from apps.license.views.item_plan import LicenseItemPlanViewSet
 from apps.license.views.sion_planning_rule import SionPlanningRuleViewSet
 from apps.license.views.sion_rules import SionRulesViewSet
 from apps.license.views.license_plan_overview import (
-    LicenseMappingReviewView, LicensePlanOverviewView, LicensePlanViewsView,
+    LicenseImportItemDatasetView, LicenseMappingReviewView, LicensePlanOverviewView, LicensePlanViewsView,
 )
 from apps.license.views.pivot_category_rule import PivotCategoryRuleViewSet, PivotNormColumnsViewSet
 from apps.license.views.dashboard import DashboardDataView
@@ -54,6 +54,7 @@ urlpatterns = [
     path("dashboard/", DashboardDataView.as_view(), name="dashboard"),
     # License PDF parse (DFIA licence copy → prefill License form)
     path("licenses/parse-pdf/", LicensePdfParseView.as_view(), name="licenses-parse-pdf"),
+    path("licenses/<int:license_id>/import-item-dataset/", LicenseImportItemDatasetView.as_view(), name="license-import-item-dataset"),
     path("licenses/<int:license_id>/plan-overview/", LicensePlanOverviewView.as_view(), name="license-plan-overview"),
     path("licenses/<int:license_id>/mapping-review/", LicenseMappingReviewView.as_view(), name="license-mapping-review"),
     path("license-item-plans/views/", LicensePlanViewsView.as_view(), name="license-item-plan-views"),

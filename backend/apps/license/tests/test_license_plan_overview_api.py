@@ -177,3 +177,17 @@ def test_multi_sion_saved_plans_are_attributed_to_their_own_sion(setup_planning_
     assert sions["E1"]["import_items"][0]["saved_plan"]
     assert sions["E5"]["import_items"][0]["saved_plan"] == []
     assert sions["E5"]["engine_vs_saved"] == "NOT_SAVED"
+
+
+def test_dataset_engine_only_lines_are_not_saved_rows_and_eligible_counts_once(setup_planning_env):
+    env = setup_planning_env
+    lic = _lic(env)
+    (a,) = _names("A-ITEM")
+    _imp(lic, hsn="080211", with_item=[a])
+    SionPlanningRule.objects.filter(sion=env["sions"]["E1"]).update(import_item=a)
+    ov = env["client"].get(reverse("license:license-plan-overview", args=[lic.pk])).data
+    eng = sum(Decimal(ln["quantity"]) for s in ov["sions"] for it in s["import_items"] for ln in it["engine_plan"])
+    ds = env["client"].get(reverse("license:license-import-item-dataset", args=[lic.pk])).data
+    assert ds["count"] > 0 and {r["plan_status"] for r in ds["rows"]} == {"NOT_SAVED"}
+    assert Decimal(ds["totals"]["eligible_quantity"]) == eng and ds["totals"]["planned_quantity"] == "0.000"
+    assert all(r["plan_id"] is None and r["rule_id"] for r in ds["rows"])

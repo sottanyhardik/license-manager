@@ -106,6 +106,7 @@ def build_overview(license_obj) -> dict:
         for it in imports:
             saved = [{"plan_id": p.pk, "target_item": p.item_name.name if p.item_name_id else "",
                       "quantity": q3(p.planned_quantity), "cif": q2(p.planned_cif_fc), "stage": "PLANNED",
+                      "rule_id": p.planning_rule_id,
                       "allotted_quantity": q3(line_status[p.pk]["used_quantity"]),
                       "remaining_quantity": q3(line_status[p.pk]["remaining_quantity"])}
                      for p in saved_by_item.get(it.pk, [])]

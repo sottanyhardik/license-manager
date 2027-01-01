@@ -1,7 +1,97 @@
 {
+  "reports-hub-horizontal-overflow-px": 0,
+  "reports-hub-contrast": [],
+  "reports-hub": {
+    "errors": [],
+    "unmocked": []
+  },
+  "reports-item-report-horizontal-overflow-px": 0,
+  "reports-item-report-contrast": [],
+  "reports-item-report": {
+    "errors": [],
+    "unmocked": []
+  },
+  "header-mobile-nav-horizontal-overflow-px": 0,
+  "header-mobile-nav-contrast": [],
+  "header-mobile-nav": {
+    "errors": [],
+    "unmocked": []
+  },
+  "masters-companies-list-horizontal-overflow-px": 0,
+  "masters-companies-list-contrast": [],
+  "masters-companies-list": {
+    "errors": [],
+    "unmocked": []
+  },
+  "masters-companies-add-drawer-horizontal-overflow-px": 0,
+  "masters-companies-add-drawer-contrast": [],
+  "masters-companies-add-drawer": {
+    "errors": [],
+    "unmocked": []
+  },
+  "users-list-horizontal-overflow-px": 0,
+  "users-list-contrast": [],
+  "users-list": {
+    "errors": [],
+    "unmocked": []
+  },
+  "users-create-drawer-horizontal-overflow-px": 0,
+  "users-create-drawer-contrast": [],
+  "users-create-drawer": {
+    "errors": [],
+    "unmocked": []
+  },
   "users-edit-drawer-horizontal-overflow-px": 0,
   "users-edit-drawer-contrast": [],
   "users-edit-drawer": {
+    "errors": [],
+    "unmocked": []
+  },
+  "allotments-create-drawer-horizontal-overflow-px": 0,
+  "allotments-create-drawer-contrast": [],
+  "allotments-create-drawer": {
+    "errors": [],
+    "unmocked": []
+  },
+  "trades-list-horizontal-overflow-px": 0,
+  "trades-list-contrast": [],
+  "trades-list": {
+    "errors": [],
+    "unmocked": []
+  },
+  "trades-linked-view-drawer-horizontal-overflow-px": 0,
+  "trades-linked-view-drawer-contrast": [],
+  "trades-linked-view-drawer": {
+    "errors": [],
+    "unmocked": []
+  },
+  "licence-overview-items-horizontal-overflow-px": 0,
+  "licence-overview-items-contrast": [],
+  "licence-overview-items": {
+    "errors": [],
+    "unmocked": []
+  },
+  "licence-overview-items-usage-horizontal-overflow-px": 0,
+  "licence-overview-items-usage-contrast": [],
+  "licence-overview-items-usage": {
+    "errors": [],
+    "unmocked": []
+  },
+  "licence-overview-top-horizontal-overflow-px": 0,
+  "licence-overview-top-contrast": [],
+  "licence-overview-top": {
+    "errors": [],
+    "unmocked": []
+  },
+  "ledger-list-horizontal-overflow-px": 0,
+  "ledger-list-contrast": [],
+  "ledger-list": {
+    "errors": [],
+    "unmocked": []
+  },
+  "reconciliation-horizontal-overflow-px": 0,
+  "reconciliation-contrast": [],
+  "reconciliation": {
     "errors": [],
     "unmocked": []
   }

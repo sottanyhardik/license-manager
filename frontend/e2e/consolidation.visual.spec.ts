@@ -4,7 +4,7 @@ import AxeBuilder from "@axe-core/playwright";
 import { setup } from "./consolidationMocks";
 
 /**
- * Visual pass over the consolidated screens (reports hub, header menus, drawers, licence overview).
+ * Visual pass over the consolidated screens (reports hub, sidebar, drawers, licence overview).
  * Mocked API with small invented data: nothing here touches a real backend or real records.
  * Output: docs/ui-ux/screenshots/consolidation/*.png and notes.json (console errors, unmocked URLs).
  */
@@ -15,8 +15,9 @@ const OUT = "../docs/ui-ux/screenshots/consolidation";
 
 const shots: Array<{ name: string; path: string; prep?: (page: Page) => Promise<void>; only?: string }> = [
   { name: "reports-hub", path: "/reports" },
-  { name: "header-operations-menu", path: "/dashboard", only: "1440", prep: async (p) => { await p.getByRole("button", { name: /^operations$/i }).click(); } },
-  { name: "header-reports-menu", path: "/dashboard", only: "1440", prep: async (p) => { await p.getByRole("button", { name: /^reports$/i }).first().click(); } },
+  { name: "sidebar-imports-open", path: "/dashboard", only: "1440", prep: async (p) => { await p.getByTestId("app-sidebar").getByRole("button", { name: "Imports" }).click(); } },
+  { name: "sidebar-reports-open", path: "/dashboard", only: "1440", prep: async (p) => { await p.getByTestId("app-sidebar").getByRole("button", { name: "Reports" }).click(); } },
+  { name: "reports-item-report", path: "/reports/item-report" },
   { name: "header-mobile-nav", path: "/dashboard", only: "390", prep: async (p) => { await p.getByRole("button", { name: "Open navigation menu" }).click(); } },
   { name: "masters-companies-list", path: "/masters/companies" },
   { name: "masters-companies-add-drawer", path: "/masters/companies", prep: async (p) => { await p.getByRole("button", { name: /add new/i }).click(); } },

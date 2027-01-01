@@ -4,13 +4,18 @@
     "errors": [],
     "unmocked": []
   },
-  "header-operations-menu-horizontal-overflow-px": 0,
-  "header-operations-menu": {
+  "sidebar-imports-open-horizontal-overflow-px": 0,
+  "sidebar-imports-open": {
     "errors": [],
     "unmocked": []
   },
-  "header-reports-menu-horizontal-overflow-px": 0,
-  "header-reports-menu": {
+  "sidebar-reports-open-horizontal-overflow-px": 0,
+  "sidebar-reports-open": {
+    "errors": [],
+    "unmocked": []
+  },
+  "reports-item-report-horizontal-overflow-px": 0,
+  "reports-item-report": {
     "errors": [],
     "unmocked": []
   },

@@ -597,10 +597,11 @@ def test_l6_usage_mapped_to_the_second_target_is_not_dropped(tag, boe, allot, db
 
 
 @pytest.mark.parametrize("tag,boe,allot,lost", [
-    pytest.param("M1", "n1", ("n2", None), "allotted 100/400 instead of 150/600, balance 700", id="boe->N1, allot->N2 + unmapped"),
-    pytest.param("M5", "n1", (None, None), "allotted 0 instead of 150/600, balance 800", id="boe->N1, both allotments unmapped"),
+    pytest.param("M1", "n1", ("n2", None), "", id="boe->N1, allot->N2 + unmapped"),  # fixed: untargeted allotments are spread over the source's plan lines (D1)
+    pytest.param("M5", "n1", (None, None), "allotted 90/360 instead of 150/600: N2's D1 share is still carried by no cell",
+                 id="boe->N1, both allotments unmapped",
+                 marks=pytest.mark.xfail(strict=True, reason="OPEN, owner rule needed (DEF-018 option C / D1-D2): the unmapped share of a second plan line on a source with mapped usage is carried by no cell. Mapped usage and the first line's share are conserved")),
 ])
-@pytest.mark.xfail(strict=True, reason="OPEN, owner rule needed (DEF-018 option C / D1-D2): unmapped usage sitting next to mapped usage on the same source is carried by no cell, so it is missing from the totals. Mapped usage itself is conserved (fixed, option B)")
 def test_l6_unmapped_usage_next_to_mapped_usage_is_carried_by_some_cell(tag, boe, allot, lost, db):
     totals, _, _ = _l6_check(tag, boe, allot)
     assert totals == L6_EXPECTED, lost

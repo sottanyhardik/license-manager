@@ -207,6 +207,9 @@ class ItemPivotService:
         )
         # Mapping is read from the persisted BOE/allotment target relationship
         # while the canonical allocation rows are still unique.  This is one
+        from apps.license.services.sion.plan_views import _unlinked_shares
+
+        untargeted_shares = _unlinked_shares(plans, untargeted_only=True)
         # batched usage population for the entire report, never one query per
         # pivot cell or licence.
         mapped_usage = defaultdict(lambda: {"boe_used_quantity": ZERO_QTY, "boe_used_cif": ZERO_CIF, "unlinked_allotment_quantity": ZERO_QTY, "unlinked_allotment_cif": ZERO_CIF})
@@ -434,7 +437,8 @@ class ItemPivotService:
                     total_qty = _decimal(provenance.get("percentage_base_qty", 0)) * _decimal(provenance.get("percentage", 0)) / Decimal("100")
                 if not total_qty:
                     total_qty = sum((_decimal(item.quantity) for item in source_items), ZERO_QTY)
-                if not boe_qty and not allot_qty and not is_percentage:
+                source_fallback = not boe_qty and not allot_qty and not is_percentage
+                if source_fallback:
                     boe_qty = sum((usage_totals[item.id]["boe_qty"] for item in source_items), ZERO_QTY)
                     boe_cif = sum((usage_totals[item.id]["boe_cif"] for item in source_items), ZERO_CIF)
                     allot_qty = sum((usage_totals[item.id]["allot_qty"] for item in source_items), ZERO_QTY)
@@ -477,6 +481,12 @@ class ItemPivotService:
                     plan_restriction_value = source_total_cif * _decimal(plan_restriction_pct) / Decimal("100")
                 # Allocate only this target's adjusted share of its source
                 # balance.  Never repeat the full licence balance per item.
+                if not source_fallback:
+                    # Untargeted allotments are spread over the source's plan lines (owner D1), exactly as the plan dataset does.
+                    share_qty, share_cif = untargeted_shares.get(plan.pk, (ZERO_QTY, ZERO_CIF))
+                    allot_qty += share_qty
+                    allot_cif += share_cif
+                    usage_is_mapped = usage_is_mapped or bool(share_qty or share_cif)  # a slice of the source, like mapped usage
                 # A licence's CIF is a shared budget.  A proportional source
                 # value is useful display information, but is *not* an item
                 # CIF cap and must never create an item-CIF exception.  Only

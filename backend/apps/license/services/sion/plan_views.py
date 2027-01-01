@@ -26,11 +26,12 @@ def _plans(f):
     return qs.order_by("license_id", "pk")
 
 
-def _unlinked_shares(plans) -> dict:
+def _unlinked_shares(plans, untargeted_only=False) -> dict:
     """Allotments the plan-cap status does not count (anything but a PLAN debit that names its target), attributed
     like the Item Pivot does: by the parent allotment's target. Target with a plan line in the source group -> that
     line(s); target without a plan line -> not attributed (owner D2); no target -> every line of the group
-    (owner D1: proportional by planned CIF). The last line takes the rounding residue so parts sum exactly."""
+    (owner D1: proportional by planned CIF). The last line takes the rounding residue so parts sum exactly.
+    ``untargeted_only`` keeps just the no-target part (the Item Pivot already counts targeted usage itself)."""
     from django.db.models import Q, Sum
 
     from apps.allotment.models import AllotmentItems
@@ -70,6 +71,8 @@ def _unlinked_shares(plans) -> dict:
         out[pk] = (o[0] + q, o[1] + c)
 
     for (g, target), (uq, uc) in used.items():
+        if untargeted_only and target is not None:
+            continue
         ps = [p for p in by_group.get(g, []) if target is None or p.item_name_id == target]
         if not ps:
             continue  # D2: names a target that has no plan line here

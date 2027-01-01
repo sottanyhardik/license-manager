@@ -1,4 +1,4 @@
-import { LEDGER_ROLES } from "./authorizationRoles";
+import { COMPANY_READ_ROLES, LEDGER_ROLES } from "./authorizationRoles";
 export const routes = [
     {
         path: "/dashboard",
@@ -58,6 +58,7 @@ export const masterEntities = [
         label: "Companies",
         entity: "companies",
         icon: "building",
+        roles: COMPANY_READ_ROLES,
     },
     {
         path: "/masters/ports",

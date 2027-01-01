@@ -22,7 +22,7 @@ export default function MasterWorkspace() {
     if (route.mode === "view") return <Navigate to={`/masters/${entity}${route.search}`} replace />;
     return (
         <>
-            <LinkTabs label="Master data" tabs={masterEntities.filter((m) => !(m as { deprecated?: boolean }).deprecated)} />
+            <LinkTabs label="Master data" tabs={masterEntities.filter((m) => !(m as { deprecated?: boolean }).deprecated && (!m.roles || hasAnyRole(m.roles)))} />
             <MasterList workspace={route} />
         </>
     );

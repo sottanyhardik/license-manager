@@ -86,4 +86,19 @@ describe("MasterWorkspace", () => {
     renderAt("/masters/companies/5/edit", { ...authValue, hasAnyRole: () => false });
     expect(await screen.findByText("forbidden")).toBeInTheDocument();
   });
+
+  it("hides the Companies tab from a role the API would 403 on companies (e.g. LEDGER_MANAGER)", async () => {
+    const roles = ["LEDGER_MANAGER"];
+    const has = (rs: string[]) => rs.some((r) => roles.includes(r));
+    renderAt("/masters/ports", { ...authValue, user: { id: 2, roles }, hasAnyRole: has, hasRole: (r: string) => roles.includes(r), isSuperAdmin: () => false });
+    expect(await screen.findByRole("link", { name: "Ports" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Companies" })).not.toBeInTheDocument();
+  });
+
+  it("shows the Companies tab to a company reader", async () => {
+    const roles = ["LICENSE_VIEWER"];
+    const has = (rs: string[]) => rs.some((r) => roles.includes(r));
+    renderAt("/masters/ports", { ...authValue, user: { id: 3, roles }, hasAnyRole: has, hasRole: (r: string) => roles.includes(r), isSuperAdmin: () => false });
+    expect(await screen.findByRole("link", { name: "Companies" })).toBeInTheDocument();
+  });
 });

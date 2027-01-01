@@ -429,48 +429,6 @@ class LicenseTrade(AuditModel):
                 modified_on=timezone.now(),
             )
 
-    @staticmethod
-    def build_invoice_pattern(prefix: str, fy: str) -> str:
-        return f"{prefix}/{fy}/"
-
-    @classmethod
-    def next_invoice_number(cls, *, seller_company: CompanyModel, invoice_date=None, prefix: str = None) -> str:
-        """
-        Compute next invoice number for SALE:
-          <PREFIX>/<FY>/<NNNN>
-        - PREFIX: first 3 letters of seller company (alpha only)
-        - FY: Indian FY (Apr–Mar)
-        - NNNN: zero-padded 4-digit sequence
-        """
-        if not seller_company:
-            return ""
-        if invoice_date is None:
-            invoice_date = timezone.now().date()
-
-        fy = indian_fy_label(invoice_date)
-        px = (prefix or company_prefix(getattr(seller_company, "name", ""))).upper()
-        base = cls.build_invoice_pattern(px, fy)
-
-        with transaction.atomic():
-            # lock rows for this series to prevent race conditions
-            qs = (
-                cls.objects.select_for_update()
-                .filter(direction=cls.DIR_SALE, from_company=seller_company, invoice_number__startswith=base)
-                .order_by("-invoice_number")
-            )
-            last = qs.first()
-            seq = 0
-            if last and last.invoice_number:
-                # Expect forms like 'LAB/2025-26/0007'
-                m = re.match(rf"^{re.escape(base)}(\d+)$", last.invoice_number)
-                if m:
-                    try:
-                        seq = int(m.group(1))
-                    except Exception:
-                        seq = 0
-            next_seq = seq + 1
-            return f"{base}{str(next_seq).zfill(4)}"
-
     def save(self, *args, **kwargs) -> None:
         if self.invoice_date is None:
             self.invoice_date = timezone.now().date()

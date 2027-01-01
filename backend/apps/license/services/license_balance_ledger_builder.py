@@ -36,7 +36,7 @@ def split_invoice_numbers(raw):
     """Split a free-text invoice field into a clean, ordered, deduped list.
 
     Only splits on comma/semicolon/newline — NOT '/', because this system's
-    own generated invoice numbers (`LicenseTrade.next_invoice_number`) are
+    own generated invoice numbers (`get_next_invoice_number`) are
     themselves in `PREFIX/FY/NNNN` form (e.g. "LGL/2026-27/0016"); splitting
     on '/' would shred a single invoice number into three fragments.
     """

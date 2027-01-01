@@ -255,6 +255,6 @@ describe("LicenseLedger fresh filters", () => {
         await screen.findByRole("heading", { name: "ACME" });
         expect(screen.getAllByRole("button", { name: "Negative balance" })).toHaveLength(1);
         fireEvent.click(screen.getByRole("button", { name: "Negative balance" }));
-        expect(navigate).toHaveBeenCalledWith("/licenses/7/overview?tab=planning");
+        expect(navigate).toHaveBeenCalledWith("/licenses?id=7&tab=planning");
     });
 });

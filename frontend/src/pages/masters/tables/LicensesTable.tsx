@@ -10,17 +10,19 @@
  *  • Responsive: action panel moves below tabs on mobile
  */
 
+import { useLocation } from "react-router-dom";
+import { AuthContext } from "@/context/AuthContext";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
     memo,
     useCallback,
+    useContext,
     useEffect,
     useRef,
     useMemo,
     useState,
 } from "react";
 import {
-    BarChart3,
     BookCheck,
     Calendar,
     CalendarX,
@@ -53,6 +55,12 @@ import { selectLedgerDisplayRows } from "@/utils/ledgerDisplayRows";
 import LedgerTab from "./LedgerTab";
 import PlanningEditor from "@/components/planning/PlanningEditor";
 import LicenseOverviewContent from "@/pages/license-overview/LicenseOverviewContent";
+import BoesTab from "@/pages/license-overview/BoesTab";
+import AllotmentsTab from "@/pages/license-overview/AllotmentsTab";
+import InvoiceLedgerTab from "@/pages/license-overview/InvoiceLedgerTab";
+import ReplanStatus from "@/pages/license-overview/ReplanStatus";
+import LicenseLedgerDetail from "@/pages/LicenseLedgerDetail";
+import { LEDGER_ROLES } from "@/routes/authorizationRoles";
 import IndividualItemCifSwitch from "@/components/IndividualItemCifSwitch";
 import { autoPlanLicense } from "@/services/api/planningRuleApi";
 import { licenseOverviewKeys } from "@/pages/license-overview/useLicenseOverviewSummary";
@@ -280,7 +288,6 @@ interface ActionPanelProps {
     onEdit: () => void;
     onDownloadPdf: () => void;
     onDownloadExcel: () => void;
-    onOpenOverview: () => void;
     onAutoPlan: () => void;
     isPlanning: boolean;
     onFetchDGFT: () => void;
@@ -294,7 +301,6 @@ function ActionPanel({
     onEdit,
     onDownloadPdf,
     onDownloadExcel,
-    onOpenOverview,
     onAutoPlan,
     isPlanning,
     onFetchDGFT,
@@ -307,7 +313,6 @@ function ActionPanel({
         >
             {/* Actions */}
             <div className="flex flex-col gap-0.5">
-                <ActionRow icon={BarChart3} label="License Overview" onClick={onOpenOverview} />
                 {canWrite && <ActionRow icon={isPlanning ? RefreshCw : Target} label={isPlanning ? "Planning…" : "Auto Plan"} onClick={onAutoPlan} disabled={isPlanning} spinning={isPlanning} />}
                 <ActionRow icon={FileText} label="Balance PDF" onClick={onDownloadPdf} />
                 <ActionRow icon={FileSpreadsheet} label="Balance Excel" onClick={onDownloadExcel} />
@@ -909,7 +914,10 @@ function EmptyTabState({
 
 type TabId =
     | "overview"
-    | "ledger"    // displayed as "Balance" — the merged Ledger+Balance tab
+    | "boes-allotments"
+    | "items"
+    | "invoice-ledger"
+    | "ledger"
     | "plan"
     | "transactions"
     | "documents"
@@ -929,6 +937,8 @@ interface LicenseRowProps {
     isFetchingDGFT: boolean;
     onFetchDGFT: (item: LicenseListItem) => void;
     onDGFTComplete?: (licenseId: number) => void;
+    initialTab?: TabId;
+    ledgerCompany?: string;
 }
 
 const LicenseRow = memo(function LicenseRow({
@@ -945,11 +955,14 @@ const LicenseRow = memo(function LicenseRow({
     isFetchingDGFT,
     onFetchDGFT,
     onDGFTComplete,
+    initialTab = "overview",
+    ledgerCompany,
 }: LicenseRowProps) {
     const queryClient = useQueryClient();
     const prevFetchingDGFT = useRef(isFetchingDGFT);
-    const [activeTab, setActiveTab] = useState<TabId>("overview");
-    const [visited, setVisited] = useState<Set<TabId>>(new Set(["overview"]));
+    const [activeTab, setActiveTab] = useState<TabId>(initialTab);
+    const [visited, setVisited] = useState<Set<TabId>>(new Set([initialTab]));
+    const { hasAnyRole } = useContext(AuthContext);
     const [detail] = useState<LicenseDetail | null>(null);
     const [detailLoading] = useState(false);
     const [ownershipData, setOwnershipData] = useState<OwnershipData | null>(null);
@@ -968,14 +981,18 @@ const LicenseRow = memo(function LicenseRow({
     const visibleTabs = useMemo<{ id: TabId; label: string }[]>(() => {
         const tabs: { id: TabId; label: string }[] = [];
         tabs.push({ id: "overview", label: "Overview" });
+        tabs.push({ id: "boes-allotments", label: "BOEs & Allotments" });
         if (canWrite) tabs.push({ id: "plan", label: "Planning" });
+        tabs.push({ id: "items", label: "Items" });
+        tabs.push({ id: "invoice-ledger", label: "Invoice Ledger" });
+        if (hasAnyRole(LEDGER_ROLES)) tabs.push({ id: "ledger", label: "Ledger" });
         // Documents — only when documents actually exist
         if (detail?.license_documents && detail.license_documents.length > 0) {
             tabs.push({ id: "documents", label: "Documents" });
         }
         tabs.push({ id: "history", label: "History" });
         return tabs;
-    }, [detail, canWrite]);
+    }, [detail, canWrite, hasAnyRole]);
 
     const isExpired = !!(
         item.license_expiry_date && parseIndianDate(item.license_expiry_date)! < new Date()
@@ -1047,10 +1064,6 @@ const LicenseRow = memo(function LicenseRow({
         });
         navigate(`/licenses/${item.id}/edit`);
     }, [entityName, filterParams, currentPage, pageSize, navigate, item.id]);
-
-    const navigateToOverview = useCallback(() => {
-        navigate(`/licenses/${item.id}/overview`);
-    }, [navigate, item.id]);
 
     const handleAutoPlan = useCallback(async () => {
         if (isPlanning) return;
@@ -1237,6 +1250,7 @@ const LicenseRow = memo(function LicenseRow({
                         {/* Left: Tabs (75%) */}
                         <div className="min-w-0 flex-1 px-5 pb-5">
                             <div>
+                                <ReplanStatus licenseId={item.id} />
                                 {/* Dynamic underline-style tab list */}
                                 <div className="mb-4 border-b border-border/50">
                                     <div
@@ -1278,7 +1292,18 @@ const LicenseRow = memo(function LicenseRow({
                                     >
                                         {visited.has(tab.id) && (
                                             <>
-                                                {tab.id === "overview" && <LicenseOverviewContent licenseId={item.id} activeTab="items" mode="embedded" />}
+                                                {tab.id === "overview" && <LicenseOverviewContent licenseId={item.id} activeTab="overview" mode="embedded" />}
+                                                {tab.id === "boes-allotments" && (
+                                                    <div className="space-y-6">
+                                                        <BoesTab licenseId={String(item.id)} isActive={activeTab === tab.id} />
+                                                        <AllotmentsTab licenseId={String(item.id)} isActive={activeTab === tab.id} />
+                                                    </div>
+                                                )}
+                                                {tab.id === "items" && <LicenseOverviewContent licenseId={item.id} activeTab="items" mode="embedded" />}
+                                                {tab.id === "invoice-ledger" && <InvoiceLedgerTab licenseId={String(item.id)} isActive={activeTab === tab.id} />}
+                                                {tab.id === "ledger" && activeTab === tab.id && (
+                                                    <LicenseLedgerDetail licenseId={String(item.id)} itemId={ledgerCompany} onClose={() => handleTabChange("overview")} />
+                                                )}
                                                 {tab.id === "plan" && (
                                                     <LicenseOverviewContent licenseId={item.id} activeTab="planning" mode="embedded" />
                                                 )}
@@ -1303,7 +1328,6 @@ const LicenseRow = memo(function LicenseRow({
                             onEdit={navigateToEdit}
                             onDownloadPdf={handleDownloadPdf}
                             onDownloadExcel={handleDownloadExcel}
-                            onOpenOverview={navigateToOverview}
                             onAutoPlan={handleAutoPlan}
                             isPlanning={isPlanning}
                             onFetchDGFT={() => onFetchDGFT(item)}
@@ -1391,6 +1415,17 @@ export default function LicensesTable({
 }: LicensesTableProps) {
     // Only one accordion open at a time
     const [expandedId, setExpandedId] = useState<number | null>(null);
+    // Deep link /licenses?id=<n>&tab=<t>: the list is filtered to that licence, so open it on the requested tab.
+    const { search } = useLocation();
+    const deep = useMemo(() => {
+        const q = new URLSearchParams(search);
+        const raw = q.get("tab");
+        const tab = (raw === "planning" ? "plan" : raw === "boes" || raw === "allotments" ? "boes-allotments" : raw) as TabId | null;
+        return { id: Number(q.get("id")) || null, tab: tab ?? undefined, company: q.get("company") ?? undefined };
+    }, [search]);
+    useEffect(() => {
+        if (deep.id && data.some((d) => d.id === deep.id)) setExpandedId(deep.id);
+    }, [deep.id, data]);
 
     const handleToggle = useCallback((id: number) => {
         setExpandedId((prev) => (prev === id ? null : id));
@@ -1430,6 +1465,8 @@ export default function LicensesTable({
                     isFetchingDGFT={fetchingOwnershipIds.has(item.id)}
                     onFetchDGFT={onFetchOwnership}
                     onDGFTComplete={onDGFTComplete}
+                    initialTab={item.id === deep.id ? deep.tab : undefined}
+                    ledgerCompany={item.id === deep.id ? deep.company : undefined}
                 />
                 </div>
             ))}

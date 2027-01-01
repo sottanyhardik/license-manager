@@ -425,6 +425,8 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                 continue;
             }
             if (key === "page_size") continue;
+            // Deep-link view state for the licence row (LicensesTable reads it from the URL); not a list filter.
+            if (entityName === 'licenses' && (key === 'tab' || key === 'company')) continue;
             urlFilters[key] = value;
         }
 
@@ -645,6 +647,11 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
             if (value !== '' && value != null) params.set(key, String(value));
         });
         params.set('page', String(currentPage));
+        // Keep the deep-linked tab only while the list is scoped to one licence.
+        if (entityName === 'licenses' && filterParams.id) {
+            const live = new URLSearchParams(location.search);
+            for (const k of ['tab', 'company']) if (live.get(k)) params.set(k, live.get(k)!);
+        }
         // Compare canonical query encodings.  Comparing the raw URL string
         // (`%20`) with URLSearchParams output (`+`) can otherwise call
         // replace() forever without changing any actual filter state.
@@ -1559,7 +1566,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                                     className: 'btn btn-outline-info',
                                     onClick: (item) => {
                                         saveFilterState(entityName, { filters: filterParams, pagination: { currentPage, pageSize }, search: '' });
-                                        navigate(`/licenses/${item.id}/overview`);
+                                        navigate(`/licenses?id=${item.id}`);
                                     }
                                 },
                                 {

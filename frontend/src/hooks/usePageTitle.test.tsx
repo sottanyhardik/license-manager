@@ -10,7 +10,6 @@ const titleAt = (path: string) => {
 
 describe("usePageTitle", () => {
     it.each([
-        ["/licenses/12/overview", "License Overview"],
         ["/planning", "Auto Plan"],
         ["/reconciliation", "Reconciliation"],
         ["/reconciliation-issues", "Reconciliation Issues"],

@@ -1113,7 +1113,7 @@ export default function MasterForm({
                                     type="button"
                                     variant="outline"
                                     size="lg"
-                                    onClick={() => navigate(`/licenses/${id}/overview`)}
+                                    onClick={() => navigate(`/licenses?id=${id}`)}
                                     disabled={saving}
                                 >
                                     <Eye className="size-4" aria-hidden="true" />

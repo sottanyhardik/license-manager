@@ -56,7 +56,7 @@ describe("SION planning workspace", () => {
     await userEvent.click(screen.getByRole("button", { name: "View items for LIC-42" })); expect(screen.getByText("#1 Sugar rule")).toBeInTheDocument(); expect(screen.getByText(/HSN: 1701/)).toBeInTheDocument();
   });
   it("plans active licences and opens the canonical license plan", async () => {
-    render(<MemoryRouter initialEntries={["/planning?sion=E5"]}><Routes><Route path="/planning" element={<LicensePlanningWorkspace />} /><Route path="/licenses/:id/overview" element={<p>Canonical license plan</p>} /></Routes></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/planning?sion=E5"]}><Routes><Route path="/planning" element={<LicensePlanningWorkspace />} /><Route path="/licenses" element={<p>Canonical license plan</p>} /></Routes></MemoryRouter>);
     vi.mocked(rulesApi.planSavedSionRules).mockResolvedValue({ replan_request_ids: [1] }); const planButton = await screen.findByRole("button", { name: "Plan Active" }); await waitFor(() => expect(planButton).toBeEnabled()); await userEvent.click(planButton);
     await waitFor(() => expect(rulesApi.planSavedSionRules).toHaveBeenCalledWith(7, "ALL", undefined, "ACTIVE")); await userEvent.click(await screen.findByRole("button", { name: "View Plan" })); expect(await screen.findByText("Canonical license plan")).toBeInTheDocument();
   });

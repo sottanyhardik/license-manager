@@ -47,9 +47,9 @@ describe("LicensesWorkspace", () => {
         at("/licenses/12/edit", ["LICENSE_VIEWER"]);
         expect(screen.getByTestId("where")).toHaveTextContent("/403");
     });
-    it("a bare /licenses/:id goes to the overview, keeping the query string", () => {
+    it("a bare /licenses/:id opens that licence in the list, keeping the query string", () => {
         at("/licenses/12?tab=items");
-        expect(screen.getByTestId("where")).toHaveTextContent("/licenses/12/overview?tab=items");
+        expect(screen.getByTestId("where")).toHaveTextContent("/licenses?id=12&tab=items");
     });
     it("a dirty drawer asks before closing; a save closes without asking and returns to the list", async () => {
         const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);

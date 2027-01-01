@@ -21,7 +21,7 @@ export default function LicenseLedgerWorkspace() {
     // Statements now live in the licence workspace's Ledger tab; keep the drawer for users who can't open that page.
     if (match && hasAnyRole(LEDGER_ROLES) && hasAnyRole(LICENSE_OVERVIEW_ROLES)) {
         const { licenseId, itemId } = match.params;
-        return <Navigate replace to={`/licenses/${encodeURIComponent(licenseId ?? "")}/overview?tab=ledger${itemId ? `&company=${encodeURIComponent(itemId)}` : ""}`} />;
+        return <Navigate replace to={`/licenses?id=${encodeURIComponent(licenseId ?? "")}&tab=ledger${itemId ? `&company=${encodeURIComponent(itemId)}` : ""}`} />;
     }
 
     return (

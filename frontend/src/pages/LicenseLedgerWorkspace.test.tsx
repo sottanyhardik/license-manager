@@ -16,7 +16,7 @@ import LicenseLedgerWorkspace from "./LicenseLedgerWorkspace";
 import { AuthContext } from "@/context/AuthContext";
 
 function Where() {
-    return <output data-testid="path">{useLocation().pathname}</output>;
+    return <output data-testid="path">{useLocation().pathname}{useLocation().search}</output>;
 }
 
 function renderAt(path: string) {
@@ -68,7 +68,7 @@ describe("LicenseLedgerWorkspace redirect", () => {
             <MemoryRouter initialEntries={[path]}>
                 <Routes>
                     <Route path="/license-ledger/*" element={<LicenseLedgerWorkspace />} />
-                    <Route path="/licenses/:id/overview" element={<Where />} />
+                    <Route path="/licenses" element={<Where />} />
                 </Routes>
             </MemoryRouter>
         </AuthContext.Provider>,
@@ -76,7 +76,7 @@ describe("LicenseLedgerWorkspace redirect", () => {
 
     it("sends a licence (and company) statement to the licence workspace Ledger tab", async () => {
         renderAs(["LICENSE_MANAGER"], "/license-ledger/12/34");
-        await waitFor(() => expect(screen.getByTestId("path")).toHaveTextContent("/licenses/12/overview"));
+        await waitFor(() => expect(screen.getByTestId("path")).toHaveTextContent("/licenses?id=12&tab=ledger&company=34"));
     });
 
     it("keeps the drawer when the user cannot open the overview page", async () => {

@@ -234,6 +234,7 @@ class LicenseFilterSet(BaseFilterSet):
         # They're exposed via the explicitly declared filters above (is_active,
         # balance_cif_min/max); don't auto-introspect them here.
         fields = {
+            'id': ['exact'],
             'license_number': ['exact', 'icontains'],
             'exporter__name': ['icontains'],
         }

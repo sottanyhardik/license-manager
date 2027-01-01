@@ -50,17 +50,18 @@ const LicenseLedgerWorkspace = lazy(() => import("../pages/LicenseLedgerWorkspac
 const LicenseLedgerPackageReadiness = lazyLoadWithRetry(() => import("../pages/LicenseLedgerPackageReadiness"));
 const LicenseDownloadRequests = lazyLoadWithRetry(() => import("../pages/LicenseDownloadRequests"));
 const LicenseDownloadRequestDetail = lazyLoadWithRetry(() => import("../pages/LicenseDownloadRequestDetail"));
-const LicenseOverviewPage = lazy(() => import("../pages/license-overview/LicenseOverviewPage"));
 const PivotRulesPage = lazy(() => import("../pages/reports/pivotRules/PivotRulesPage"));
 const SionWorkspace = lazy(() => import("../pages/sion/SionWorkspace"));
 const LicensePlanningWorkspace = lazy(() => import("../pages/planning/LicensePlanningWorkspace"));
 const PDFViewer = lazy(() => import("../pages/PDFViewer"));
 
-/** Old `/licenses/:id/balance` bookmarks/links redirect to the new Overview page — explicit absolute target (built from the route's own `:id` param) rather than a relative `Navigate` path, so the destination is unambiguous. */
+/** Old `/licenses/:id/overview` and `/balance` bookmarks redirect to the Licenses list opened on that licence (`?id=&tab=`). */
 function RedirectToLicenseOverview() {
     const { id } = useParams<{ id: string }>();
     const location = useLocation();
-    return <Navigate to={`/licenses/${id}/overview${location.search}`} replace />;
+    const q = new URLSearchParams(location.search);
+    q.set("id", id ?? "");
+    return <Navigate to={`/licenses?${q.toString()}`} replace />;
 }
 
 const REPORT_ROUTES: [string, ReactElement][] = [
@@ -228,13 +229,8 @@ export default function AppRoutes() {
                     </ProtectedRoute>
                 } />
 
-                {/* License Overview dashboard — replaces the old Balance Workspace */}
-                <Route path="/licenses/:id/overview" element={
-                    <ProtectedRoute requiredAnyRole={LICENSE_OVERVIEW_ROLES}>
-                        <AdminLayout><LicenseOverviewPage /></AdminLayout>
-                    </ProtectedRoute>
-                } />
-                {/* Old bookmarks/links to the retired Balance Workspace redirect here. */}
+                {/* Retired standalone licence pages: old bookmarks redirect to the Licenses list. */}
+                <Route path="/licenses/:id/overview" element={<RedirectToLicenseOverview />} />
                 <Route path="/licenses/:id/balance" element={<RedirectToLicenseOverview />} />
 
                 {/* PDF Viewer */}

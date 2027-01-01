@@ -11,7 +11,7 @@ const LICENSE_KEYS = [["entity-list", "licenses"]] as const;
 
 /**
  * One Licenses workspace for /licenses, /licenses/create and /licenses/:id/edit. The list stays mounted; create/edit
- * open in a wide drawer hosting MasterForm. /licenses/:id/overview (and /balance) are separate, more specific routes.
+ * open in a wide drawer hosting MasterForm. /licenses?id=<n>&tab=<t> opens that licence in the list; old /:id/overview links redirect there.
  */
 export default function LicensesWorkspace() {
     const route = useWorkspaceRoute("/licenses");
@@ -24,7 +24,7 @@ export default function LicensesWorkspace() {
     // Writers only, as the old /licenses/create and /:id/edit routes required LICENSE_MANAGER.
     if (editing && !hasAnyRole(["LICENSE_MANAGER"])) return <Navigate to="/403" replace />;
     // A bare /licenses/:id was never a route; the licence page is the overview.
-    if (route.mode === "view") return <Navigate to={`/licenses/${route.recordId}/overview${route.search}`} replace />;
+    if (route.mode === "view") return <Navigate to={`/licenses?id=${route.recordId}${route.search ? `&${route.search.replace(/^\?/, "")}` : ""}`} replace />;
 
     return (
         <>

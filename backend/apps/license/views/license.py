@@ -663,6 +663,9 @@ class LicenseDetailsViewSet(_LicenseDetailsViewSetBase):
 
         # Get default filters
         default_filters = getattr(self, "default_filters", {})
+        # Looking up one licence by id must not hide it behind the default expired/null filters.
+        if params.get('id'):
+            default_filters = {}
 
         # The current filter schema exposes the child-table paths
         # (``flags__is_expired`` / ``flags__is_null``); older callers use the

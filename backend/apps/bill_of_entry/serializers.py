@@ -5,6 +5,7 @@ from rest_framework import serializers
 
 from apps.bill_of_entry.models import BillOfEntryModel, RowDetails
 from apps.core.constants import DEBIT
+from apps.license.models import LicenseDetailsModel
 from apps.license.services.effective_cif_mode import (
     INDIVIDUAL_ITEM,
     LEGACY,
@@ -12,6 +13,25 @@ from apps.license.services.effective_cif_mode import (
     individual_licence_ids,
     resolve_effective_cif_mode,
 )
+
+
+def assert_individual_cif_ceiling(item, requested_cif, addback=Decimal('0')):
+    """Individual-mode guard (opt-in: legacy licences keep the historical path).
+
+    The ceiling is the live ledger balance of this exact source row plus ``addback`` (the row's own persisted debit).
+    Called at validation and again under the licence lock at save, so concurrent requests cannot both pass.
+    """
+    if item is None or requested_cif is None or resolve_effective_cif_mode(item.license) != INDIVIDUAL_ITEM:
+        return
+    ceiling = effective_source_row_cif_available(
+        licence=item.license,
+        item=item,
+        legacy_available=lambda: Decimal(str(item.available_value_calculated or 0)),
+    ) + addback
+    if requested_cif > ceiling:
+        raise serializers.ValidationError({
+            'cif_fc': f'CIF {requested_cif} exceeds the available CIF {ceiling} for import source row {item.pk}.'
+        })
 
 
 class RowDetailsSerializer(serializers.ModelSerializer):
@@ -145,30 +165,9 @@ class RowDetailsSerializer(serializers.ModelSerializer):
         # stopped storing these fields in migration 0009; adding them to this
         # nested payload makes Django reject a PDF-imported BOE at save time.
         item = attrs.get('sr_number') or getattr(self.instance, 'sr_number', None)
-        requested_cif = attrs.get('cif_fc')
-        if (
-            item is not None
-            and requested_cif is not None
-            and resolve_effective_cif_mode(item.license) == INDIVIDUAL_ITEM
-        ):
-            # This guard is intentionally opt-in: legacy licences retain the
-            # historical BOE validation path.  For individual mode, the
-            # ceiling is the live ledger balance for this exact source row.
-            # An edit gets its currently persisted debit back before comparing.
-            ceiling = effective_source_row_cif_available(
-                licence=item.license,
-                item=item,
-                legacy_available=lambda: Decimal(str(item.available_value_calculated or 0)),
-            )
-            if self.instance is not None:
-                ceiling += Decimal(str(self.instance.cif_fc or 0))
-            if requested_cif > ceiling:
-                raise serializers.ValidationError({
-                    'cif_fc': (
-                        f'CIF {requested_cif} exceeds the available CIF {ceiling} '
-                        f'for import source row {item.pk}.'
-                    )
-                })
+        # An edit gets its currently persisted debit back before comparing.
+        addback = Decimal(str(self.instance.cif_fc or 0)) if self.instance is not None else Decimal('0')
+        assert_individual_cif_ceiling(item, attrs.get('cif_fc'), addback)
         return attrs
 
     class Meta:
@@ -351,6 +350,16 @@ class BillOfEntrySerializer(serializers.ModelSerializer):
                 allotment.is_boe = True
                 allotment.save()
 
+        # Serialise debits per licence, then re-check the ceiling: validation ran before any lock (check-then-act race).
+        lic_ids = sorted({d['sr_number'].license_id for d in item_details_data if d.get('sr_number')})
+        if lic_ids:
+            list(LicenseDetailsModel.objects.select_for_update().filter(pk__in=lic_ids).order_by('pk'))
+        for item_data in item_details_data:
+            existing = RowDetails.objects.filter(
+                bill_of_entry=boe, sr_number=item_data['sr_number'],
+                transaction_type=item_data.get('transaction_type', DEBIT)).first()  # replay: its own debit is already in the ledger
+            assert_individual_cif_ceiling(item_data['sr_number'], item_data.get('cif_fc'), existing.cif_fc if existing else Decimal('0'))
+
         # Create nested item details
         for item_data in item_details_data:
             # Keyed on the DB unique key (boe, sr_number, transaction_type): a replayed create cannot double-debit.
@@ -363,6 +372,22 @@ class BillOfEntrySerializer(serializers.ModelSerializer):
             )
 
         return boe
+
+    @staticmethod
+    def _recheck_ceiling_under_lock(boe, sr_number, sr_number_id, transaction_type, item_id, item_data):
+        """Lock the licence, then re-check the individual-mode CIF ceiling (validation ran before any lock)."""
+        from apps.license.models import LicenseImportItemsModel
+        item = sr_number if hasattr(sr_number, 'license_id') else LicenseImportItemsModel.objects.select_related('license').filter(pk=sr_number_id).first()
+        if item is None or item_data.get('cif_fc') is None:
+            return
+        list(LicenseDetailsModel.objects.select_for_update().filter(pk=item.license_id))
+        rows = RowDetails.objects.filter(bill_of_entry=boe)
+        existing = (rows.filter(pk=item_id) if item_id else rows.filter(sr_number_id=sr_number_id, transaction_type=transaction_type)).first()
+        if existing is not None and existing.is_frozen:
+            return
+        # Only a debit on the same source row is already inside the ledger balance being compared against.
+        addback = existing.cif_fc if existing is not None and existing.sr_number_id == sr_number_id else Decimal('0')
+        assert_individual_cif_ceiling(item, item_data['cif_fc'], Decimal(str(addback or 0)))
 
     @transaction.atomic
     def update(self, instance, validated_data):
@@ -437,6 +462,8 @@ class BillOfEntrySerializer(serializers.ModelSerializer):
 
                 # Check if item has an id - if yes, update it; if no, use update_or_create
                 item_id = item_data.get('id')
+
+                self._recheck_ceiling_under_lock(instance, sr_number, sr_number_id, transaction_type, item_id, item_data)
 
                 # Prepare clean data
                 # Nested payloads can include BOE-level planning metadata from

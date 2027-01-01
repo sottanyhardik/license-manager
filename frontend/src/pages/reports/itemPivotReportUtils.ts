@@ -25,8 +25,8 @@ export function buildItemPivotReportPath({ format, normClass, selectedCompanies 
 // Heading of the all-notification total section. Every norm uses this same text.
 export const TOTAL_SUMMARY_TITLE = "TOTAL SUMMARY — ALL NOTIFICATIONS";
 
-export const ITEM_FIELD_KEYS = ['hsn_code','description','total_qty','allotted_qty','allotted_cif','debited_qty','boe_used_cif','billed_qty','billed_cif','balance_qty','restriction_percent','restriction_value','plan_qty','planned_cif'];
-export const ITEM_FIELD_LABELS = ['HSN CODE','DESCRIPTION','TOTAL QTY','ALLOTTED QTY','ALLOTTED CIF','DEBITED QTY','DEBITED CIF','BILLED QTY','BILLED CIF','BALANCE QTY','RESTRICTION %','RESTRICTION VAL','PLAN QTY','PLANNED CIF'];
+export const ITEM_FIELD_KEYS = ['hsn_code','description','total_qty','allotted_qty','allotted_cif','debited_qty','boe_used_cif','billed_qty','billed_cif','balance_qty','reallocated_qty','split_status','restriction_percent','restriction_value','plan_qty','planned_cif'];
+export const ITEM_FIELD_LABELS = ['HSN CODE','DESCRIPTION','TOTAL QTY','ALLOTTED QTY','ALLOTTED CIF','DEBITED QTY','DEBITED CIF','BILLED QTY','BILLED CIF','BALANCE QTY','REALLOCATED QTY','STATUS','RESTRICTION %','RESTRICTION VAL','PLAN QTY','PLANNED CIF'];
 
 // RUTILE blocks carry a UNIT PRICE column right after BALANCE QTY: total balance CIF / total balance QTY.
 export function itemFieldKeys(item: any): string[] {
@@ -44,6 +44,7 @@ export function itemFieldLabels(item: any): string[] {
 export const ALWAYS_SHOWN_ITEM_FIELDS = ['hsn_code', 'description'];
 
 export function hasPivotValue(value: unknown): boolean {
+    if (typeof value === 'string' && Number.isNaN(Number(value))) return value !== '';  // text cells, e.g. split STATUS
     return value != null && value !== '' && Number(value) !== 0;
 }
 
@@ -155,3 +156,10 @@ export function sumItemSummaryGroups(groups: any[], base: any): any {
     for (const row of merged.values()) if (row.split) row.balance_cif = null;
     return { ...base, item_summary: [...merged.values()], item_summary_subtotal_rows: [...mergedSubtotal.values()], item_summary_totals: { total_cif: totalCif } };
 }
+
+// Reallocated qty is a signed planning move (+ on the over-debited member, - on the one absorbing it), so it is not clamped at 0.
+export const signedPivotQty = (value: unknown) => {
+    const n = Number(value);
+    if (value == null || value === '' || !Number.isFinite(n)) return '—';
+    return `${n > 0 ? '+' : ''}${n.toLocaleString('en-IN', { minimumFractionDigits: 3, maximumFractionDigits: 3 })}`;
+};

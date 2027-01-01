@@ -329,3 +329,22 @@ def test_shortage_clears_a_stored_plan_that_exceeds_the_live_balance(e126):
     assert auto_plan(e126, lic)
     LicenseExportItemModel.objects.filter(license=lic).update(cif_fc=Decimal("5"))  # balance collapses
     assert auto_plan(e126, lic) == [], "stale over-balance plan must not survive a SHORTAGE re-plan"
+
+
+@pytest.mark.parametrize("pko_d,olive_d,pko_expect,olive_expect", [
+    ("0", "0", ("0.000", "Partial"), ("0.000", "Partial")),
+    ("500", "0", ("0.000", "Complete"), ("0.000", "Partial")),
+    ("650", "0", ("150.000", "Complete"), ("-150.000", "Partial")),
+    ("300", "100", ("0.000", "Partial"), ("0.000", "Partial")),
+])
+def test_pivot_reallocated_and_status_columns(e126, pko_d, olive_d, pko_expect, olive_expect):
+    lic, pko, olive = scenario(e126, f"ST-{pko_d}-{olive_d}", pko_d, olive_d)
+    for cell, (realloc, status) in ((pko, pko_expect), (olive, olive_expect)):
+        assert (Decimal(cell["reallocated_qty"]), cell["split_status"]) == (Decimal(realloc), status)
+
+
+def test_pivot_status_is_exception_when_reallocation_is_not_allowed(e126):
+    SionPlanningRule.objects.filter(pk=e126["rule"].pk).update(allow_excess_reallocation=False)
+    lic, pko, olive = scenario(e126, "ST-EXC", "650", "0")
+    assert pko["split_status"] == "Exception"
+    assert pko["split_status"] == "Exception" and olive["split_status"] == "Partial"

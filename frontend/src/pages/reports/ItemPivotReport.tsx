@@ -23,7 +23,7 @@ import ItemPivotFilters from "./ItemPivotFilters";
 import C969EntitlementTable, { C969GroupSummary } from "./C969EntitlementTable";
 import { openAuthedFile } from "../../utils/documentDownload";
 import { usePurchaseStatusOptions } from "../../hooks/useMasterOptions";
-import { buildItemPivotReportPath, isClassifiedCategory, itemSummaryDisplayRows, itemSummaryName, itemSummarySubtotal, summaryUnitPrice, sumItemSummaryGroups, toFiniteNumber, visibleItemFields, TOTAL_SUMMARY_TITLE, type ItemPivotPathOptions } from "./itemPivotReportUtils";
+import { buildItemPivotReportPath, isClassifiedCategory, itemSummaryDisplayRows, itemSummaryName, itemSummarySubtotal, signedPivotQty, summaryUnitPrice, sumItemSummaryGroups, toFiniteNumber, visibleItemFields, TOTAL_SUMMARY_TITLE, type ItemPivotPathOptions } from "./itemPivotReportUtils";
 
 // Default Purchase Status selection on first load — Global Exim, MITC,
 // Conversion (matches the bulk License Balance report's default filter).
@@ -216,7 +216,7 @@ function PivotTotalCells({ group }: { group: any }) {
         const total = group.totals?.items?.[item.key];
         const bg = {backgroundColor: itemBgColor(itemIndex)};
         return visibleItemFields(item, group).map(({ key }) => {
-            const text =['hsn_code','description','restriction_percent'].includes(key) ? '—' : key === 'unit_price' && total?.[key] == null ? '—' : pivotNumber(total?.[key], key.includes('cif') || key.includes('value') || key === 'unit_price' ? 2 : 3);
+            const text =['hsn_code','description','restriction_percent','split_status'].includes(key) ? '—' : key === 'reallocated_qty' ? signedPivotQty(total?.[key]) : key === 'unit_price' && total?.[key] == null ? '—' : pivotNumber(total?.[key], key.includes('cif') || key.includes('value') || key === 'unit_price' ? 2 : 3);
             return <TableCell key={`${item.key}-total-${key}`} className={cn('border p-2', ['total_qty','allotted_qty','allotted_cif','debited_qty','boe_used_cif','billed_qty','billed_cif','balance_qty','unit_price','restriction_value','plan_qty','planned_cif'].includes(key) && 'text-right')} style={bg}>{text}</TableCell>;
         });
     })}</>;
@@ -318,7 +318,7 @@ function CanonicalPivot({ groups, onCondition, onTransfer, onReplan, onIssue, se
                         const cell = license.items?.[item.key];
                         const bg = {backgroundColor: itemBgColor(itemIndex)};
                         return visibleItemFields(item, group).map(({ key }) => {
-                            const display =!cell ? '—' : (key === 'description' || key === 'hsn_code' ? (cell[key] || '—') : key === 'restriction_percent' && cell[key] != null ? <Badge>{cell[key]}%</Badge> : key === 'unit_price' && cell[key] == null ? '—' : pivotNumber(cell[key], key.includes('cif') || key.includes('value') || key === 'unit_price' ? 2 : 3));
+                            const display =!cell ? '—' : (key === 'description' || key === 'hsn_code' ? (cell[key] || '—') : key === 'restriction_percent' && cell[key] != null ? <Badge>{cell[key]}%</Badge> : key === 'split_status' ? (cell[key] ? <Badge variant={cell[key] === 'Exception' ? 'destructive' : cell[key] === 'Complete' ? 'success' : 'secondary'}>{cell[key]}</Badge> : '—') : key === 'reallocated_qty' ? signedPivotQty(cell[key]) : key === 'unit_price' && cell[key] == null ? '—' : pivotNumber(cell[key], key.includes('cif') || key.includes('value') || key === 'unit_price' ? 2 : 3));
                             return <TableCell key={`${item.key}-${key}`} className={cn('border p-2', ['total_qty','allotted_qty','allotted_cif','debited_qty','boe_used_cif','billed_qty','billed_cif','balance_qty','unit_price','restriction_value','plan_qty','planned_cif'].includes(key) && 'text-right', (key === 'debited_qty' || key === 'boe_used_cif') && 'text-warning', key === 'allotted_cif' && 'text-info', (key === 'billed_qty' || key === 'billed_cif') && 'text-purple-700', key === 'balance_qty' && 'text-success')} style={bg}>{display}</TableCell>;
                         });
                     });

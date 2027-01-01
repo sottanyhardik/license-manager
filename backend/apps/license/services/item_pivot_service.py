@@ -641,6 +641,15 @@ class ItemPivotService:
                 # Compare the effective (already reconciled/capped) plan to
                 # availability before planning; do not subtract it twice.
                 over_planned_cif = max(_decimal(cell["effective_planned_cif"]) - _decimal(cell["available_cif"]), ZERO_CIF) if has_item_cif_cap else ZERO_CIF
+                if cell.get("planning_strategy") == "split_by_percent":
+                    # Signed planning move vs the original % share (+ on the over-debited member, - on the one absorbing it).
+                    cell["reallocated_qty"] = _text(adjusted_qty - _decimal(cell["percentage_target_qty"]))
+                    cell["split_status"] = (
+                        "Exception" if over_utilized_qty > ZERO_QTY or over_utilized_cif > ZERO_CIF
+                        else "Complete" if _decimal(cell["balance_qty"]) <= ZERO_QTY else "Partial"
+                    )
+                else:
+                    cell["reallocated_qty"], cell["split_status"] = None, None
                 cell["available_qty"] = _text(available_qty)
                 cell["balance_qty_after_plan"] = _text(balance_after_plan)
                 cell.update({"actual_used_qty": _text(actual_used_qty), "actual_used_cif": _text(actual_used_cif), "item_available_cif_before_plan": _text(available_cif) if has_item_cif_cap else None, "item_balance_cif_after_plan": _text(max(available_cif - _decimal(cell["effective_planned_cif"]), ZERO_CIF)) if has_item_cif_cap else None, "over_utilized_qty": _text(over_utilized_qty), "over_utilized_cif": _text(over_utilized_cif), "over_planned_qty": _text(over_planned_qty), "over_planned_cif": _text(over_planned_cif)})
@@ -709,7 +718,7 @@ class ItemPivotService:
                 applicable = [row["items"][key] for row in group["licenses"] if key in row["items"]]
                 totals["items"][key] = {
                     field: _text(sum((_decimal(cell.get(field)) for cell in applicable), ZERO_CIF if field in {"restriction_value", "planned_cif", "boe_used_cif", "allotted_cif", "billed_cif", "balance_cif"} else ZERO_QTY))
-                    for field in ("total_qty", "allotted_qty", "allotted_cif", "debited_qty", "billed_qty", "boe_used_cif", "billed_cif", "balance_qty", "balance_cif", "restriction_value", "plan_qty", "planned_cif")
+                    for field in ("total_qty", "allotted_qty", "allotted_cif", "debited_qty", "billed_qty", "boe_used_cif", "billed_cif", "balance_qty", "balance_cif", "restriction_value", "plan_qty", "planned_cif", "reallocated_qty")
                 }
                 totals["items"][key]["unit_price"] = _unit_price(totals["items"][key]["balance_cif"], totals["items"][key]["balance_qty"])
             group["totals"] = {

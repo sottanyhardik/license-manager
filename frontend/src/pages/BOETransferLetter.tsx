@@ -1,3 +1,4 @@
+import { ErrorState } from "@/components/ui/error-state";
 import { useEffect, useState, type ReactNode } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import { toast } from "sonner";
@@ -67,12 +68,7 @@ export default function BOETransferLetter({ boeId: propId, isModal = false, onCl
             )}
 
             {error && (
-                <div role="alert" className="mb-4 flex items-center justify-between gap-3 rounded-lg border border-destructive/30 bg-destructive/10 px-3.5 py-2.5 text-sm text-destructive">
-                    <span>{error}</span>
-                    <Button variant="outline" size="sm" onClick={() => setAttempt((n) => n + 1)}>
-                        <RefreshCw className="size-4" />Retry
-                    </Button>
-                </div>
+                <ErrorState className="py-6" title="Could not load BOE" message={error} onRetry={() => setAttempt((n) => n + 1)} />
             )}
 
             {boe && (

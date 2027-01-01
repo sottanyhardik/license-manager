@@ -95,10 +95,13 @@ export default function AdvancedFilter({
     };
 
     const humanize = (fieldName: string) => fieldName
-        .replace(/__?(gte|lte|icontains|exact)$/i, "")
-        .replace(/_/g, " ")
-        .replace(/\b\w/g, (c) => c.toUpperCase())
-        .replace(/^Balance Balance /, "Balance ");
+        .replace(/__?(gte|lte|icontains|exact|isnull)$/i, "")
+        .replace(/_+/g, " ")
+        .replace(/^flags /i, "")
+        .replace(/ range$/i, "") // range/date_range controls append their own "Range" suffix
+        .replace(/\b(\w+) \1\b/gi, "$1") // "balance balance cif" -> "balance cif"
+        .replace(/\b\w/g, (c) => c.toUpperCase());
+    const stripExclude = (text: string) => text.replace(/^exclude\s+/i, "");
     const isLicenseFilter = Object.keys(filterConfig).some((name) => /license|exporter|notification|norm|purchase|expired|balance/i.test(name));
     const primaryFilterNames = isLicenseFilter
         ? ["exporter", "license_number", "notification_number", "norm_class", "purchase_status", "license_status", "is_expired"]
@@ -268,7 +271,7 @@ export default function AdvancedFilter({
                 return (
                     <Col key={fieldName}>
                         <Label className="mb-2">{label}</Label>
-                        <DebouncedAsyncSelect endpoint={config.fk_endpoint || config.endpoint} labelField={config.label_field || "name"} value={filterValues[fieldName] || ""} onChange={(val) => handleFilterChange(fieldName, val)} ariaLabel={`Exclude ${label}`} placeholder={`Exclude ${label.toLowerCase()}`} isClearable isMulti maxVisibleChips={1} debounceDelay={300} />
+                        <DebouncedAsyncSelect endpoint={config.fk_endpoint || config.endpoint} labelField={config.label_field || "name"} value={filterValues[fieldName] || ""} onChange={(val) => handleFilterChange(fieldName, val)} ariaLabel={`Exclude ${stripExclude(label)}`} placeholder={`Exclude ${stripExclude(label).toLowerCase()}`} isClearable isMulti maxVisibleChips={1} debounceDelay={300} />
                     </Col>
                 );
 

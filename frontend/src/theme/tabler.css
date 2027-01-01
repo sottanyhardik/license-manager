@@ -864,7 +864,7 @@ article.entity-card + article.entity-card { margin-top: 4px; }
     display: flex;
     flex-wrap: wrap;
     gap: 12px;
-    flex: 1;
+    flex: 1 1 12rem;
     min-width: 0;
 }
 .entity-card-actions {

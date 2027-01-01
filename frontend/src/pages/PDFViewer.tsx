@@ -1,3 +1,4 @@
+import { ErrorState } from "@/components/ui/error-state";
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Loader2, RefreshCw, TriangleAlert } from "lucide-react";
@@ -77,15 +78,7 @@ export default function PDFViewer() {
     if (error) {
         return (
             <div className="flex h-screen flex-col items-center justify-center gap-4 bg-muted/30 px-4">
-                <div role="alert" className="w-full max-w-lg rounded-lg border border-destructive/30 bg-card p-5 text-destructive">
-                    <div className="mb-2 flex items-center gap-2 text-base font-semibold">
-                        <TriangleAlert className="size-5" />Error Loading PDF
-                    </div>
-                    <p className="mb-4 text-sm">{error}</p>
-                    <Button variant="outline" onClick={() => window.location.reload()}>
-                        <RefreshCw className="size-4" />Retry
-                    </Button>
-                </div>
+                <ErrorState title="Error Loading PDF" message={error} onRetry={() => window.location.reload()} />
             </div>
         );
     }

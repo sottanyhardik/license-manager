@@ -1,6 +1,6 @@
 # allotment/signals.py
 from django.db.models import Exists, OuterRef
-from django.db.models.signals import m2m_changed, post_save, post_delete
+from django.db.models.signals import m2m_changed, post_save, post_delete, pre_delete
 from django.dispatch import receiver
 
 from apps.allotment.models import AllotmentItems, AllotmentModel
@@ -68,3 +68,14 @@ def sync_is_boe_from_boe_link(sender, instance, action, reverse, pk_set, **kwarg
         sync_is_boe(getattr(instance, "_is_boe_clear_ids", []))
     elif action in ("post_add", "post_remove"):
         sync_is_boe([instance.pk] if reverse else (pk_set or []))
+
+
+@receiver(pre_delete, sender=BillOfEntryModel, dispatch_uid="allotment_is_boe_remember_links_on_boe_delete")
+def remember_links_before_boe_delete(sender, instance, **kwargs):
+    """Deleting a BOE drops its link rows without m2m_changed, so note the allotments while the rows still exist."""
+    instance._is_boe_delete_ids = list(instance.allotment.values_list("pk", flat=True))
+
+
+@receiver(post_delete, sender=BillOfEntryModel, dispatch_uid="allotment_is_boe_sync_after_boe_delete")
+def sync_is_boe_after_boe_delete(sender, instance, **kwargs):
+    sync_is_boe(getattr(instance, "_is_boe_delete_ids", []))

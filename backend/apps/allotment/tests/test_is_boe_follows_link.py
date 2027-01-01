@@ -82,3 +82,21 @@ def test_migration_aligns_stale_flags_in_both_directions(allot):
     assert flag(stale_true) is False
     assert flag(ok) is True
     assert flag(allot) is False
+
+
+def test_deleting_the_boe_clears_the_flag_unless_another_link_remains(allot):
+    """Deleting a BOE removes its link rows without an m2m_changed signal; the flag must still follow."""
+    b1, b2 = _boe(3), _boe(4)
+    b1.allotment.add(allot)
+    b2.allotment.add(allot)
+    b1.delete()
+    assert flag(allot) is True            # still linked through b2
+    b2.delete()
+    assert flag(allot) is False
+
+
+def test_queryset_delete_of_boes_clears_the_flag(allot):
+    b = _boe(5)
+    b.allotment.add(allot)
+    BillOfEntryModel.objects.filter(pk=b.pk).delete()
+    assert flag(allot) is False

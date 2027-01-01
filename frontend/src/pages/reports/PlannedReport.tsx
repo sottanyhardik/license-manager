@@ -153,7 +153,7 @@ export default function PlannedReport() {
                     <Card>
                         <CardContent className="flex flex-col items-center py-12 text-center">
                             <Loader2 className="mb-3 size-10 animate-spin text-primary" />
-                            <h5 className="text-muted-foreground">Loading Planned Report…</h5>
+                            <h2 className="text-muted-foreground">Loading Planned Report…</h2>
                             <p className="text-muted-foreground text-sm">Please wait while we fetch the data</p>
                         </CardContent>
                     </Card>
@@ -162,8 +162,8 @@ export default function PlannedReport() {
                 {!loading && !hasQuery && (
                     <Card>
                         <CardContent className="py-5 text-center">
-                            <Tag className="size-4" aria-hidden="true" />
-                            <h5 className="mt-3 text-primary">Select Filters to View Report</h5>
+                            <Tag className="mx-auto size-8 text-muted-foreground" aria-hidden="true" />
+                            <h2 className="mt-3 text-primary">Select Filters to View Report</h2>
                             <p className="text-muted-foreground">Please select item names, search by product description, or search by HSN code to load the report data</p>
                         </CardContent>
                     </Card>
@@ -173,7 +173,7 @@ export default function PlannedReport() {
                     <Card>
                         <CardContent className="py-5 text-center">
                             <Inbox className="size-4" aria-hidden="true" />
-                            <h5 className="mt-3 text-muted-foreground">No items found</h5>
+                            <h2 className="mt-3 text-muted-foreground">No items found</h2>
                             <p className="text-muted-foreground">Try adjusting your filters to see more results.</p>
                             <div className="mt-3 text-left" style={{maxWidth: '600px', margin: '0 auto'}}>
                                 <p className="text-sm text-muted-foreground mb-2"><strong>Tip:</strong> When searching by Product Description or HSN Code, consider:</p>

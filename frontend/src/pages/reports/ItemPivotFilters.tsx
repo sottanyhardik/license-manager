@@ -66,7 +66,7 @@ export default function ItemPivotFilters({
     const activeFiltersVisible = Boolean(hasActiveFilters);
 
     return (
-        <div className="mb-4 max-w-[1400px] overflow-hidden rounded-xl border border-border bg-card shadow-sm">
+        <div className="mb-4 overflow-hidden rounded-xl border border-border bg-card shadow-sm">
             <div className="flex flex-col items-start justify-between gap-2 border-b border-border px-3 py-3 sm:flex-row sm:items-center sm:gap-0 sm:px-4">
                 <h2 className="mb-0 flex items-center gap-2 text-base font-semibold">
                     <SlidersHorizontal className="size-4" aria-hidden="true" />
@@ -85,7 +85,7 @@ export default function ItemPivotFilters({
                 )}
             </div>
             <div className="px-3 py-3 sm:px-4 sm:py-4">
-                <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4 lg:gap-4">
+                <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4 lg:gap-4">
                     <div>
                         <label className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-muted-foreground" htmlFor={minBalanceId}>
                             <DollarSign className="size-4" aria-hidden="true" />
@@ -121,7 +121,7 @@ export default function ItemPivotFilters({
                         </select>
                     </div>
 
-                    <div>
+                    <div className="sm:col-span-2">
                         <label className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-muted-foreground" htmlFor={purchaseStatusId}>
                             <ShoppingCart className="size-4" aria-hidden="true" />
                             Purchase Status
@@ -141,6 +141,7 @@ export default function ItemPivotFilters({
                             styles={skin({
                                 menuPortal: (base) => ({ ...base, zIndex: 9999 }),
                                 control: (base) => ({ ...base, minHeight: "38px" }),
+                                valueContainer: (base) => ({ ...base, maxHeight: "76px", overflowY: "auto" }),
                             })}
                         />
                     </div>

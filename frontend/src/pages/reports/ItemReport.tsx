@@ -250,7 +250,7 @@ export default function ItemReport() {
                     {!loading && !hasQuery && (
                         <Card>
                             <CardContent className="py-5 text-center">
-                                <Tag className="size-4" aria-hidden="true" />
+                                <Tag className="mx-auto size-8 text-muted-foreground" aria-hidden="true" />
                                 <h2 className="mt-3 text-base font-semibold text-primary">Select Filters to View Report</h2>
                                 <p className="text-muted-foreground">Please select item names, search by product description, or search by HSN code to load the report data</p>
                             </CardContent>

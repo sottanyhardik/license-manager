@@ -6,7 +6,7 @@ export function SplitAllocationPreview({ allocation }: { allocation: SplitAlloca
     const successful = allocation.status === "ALLOCATED";
     return <section aria-label="Split allocation preview" className="mt-2 rounded-md border bg-muted/20 p-3 text-xs">
         <div className="flex flex-wrap items-center justify-between gap-2">
-            <h4 className="font-semibold">Allocation</h4>
+            <h3 className="font-semibold">Allocation</h3>
             <Badge variant={successful ? "default" : "destructive"}>{allocation.status.replace(/_/g, " ")}</Badge>
         </div>
         <dl className="mt-2 grid gap-2 sm:grid-cols-3">

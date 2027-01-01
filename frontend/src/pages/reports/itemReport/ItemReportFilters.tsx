@@ -91,7 +91,7 @@ export default function ItemReportFilters({
             <div className="col-span-full">
                 <div className="surface-card">
                     <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
-                        <h5 className="mb-0 flex items-center gap-1.5 text-sm font-semibold">
+                        <h2 className="mb-0 flex items-center gap-1.5 text-sm font-semibold">
                             <SlidersHorizontal className="size-4" aria-hidden="true" />
                             Filters
                             {isPending && (
@@ -100,7 +100,7 @@ export default function ItemReportFilters({
                                     Updating...
                                 </span>
                             )}
-                        </h5>
+                        </h2>
                         {hasActiveFilters && (
                             <Button variant="outline" size="sm" onClick={onClearFilters} className="h-8 px-3 text-xs">
                                 <XCircle className="size-4" />
@@ -109,7 +109,7 @@ export default function ItemReportFilters({
                         )}
                     </div>
                     <div style={{ padding: '12px 14px' }}>
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
+                        <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
                             <div>
                                 <label className="form-label text-xs font-semibold mb-1 flex items-center gap-1" htmlFor={minBalanceId}>
                                     <DollarSign className="size-3.5" aria-hidden="true" />
@@ -223,7 +223,7 @@ export default function ItemReportFilters({
                             </div>
                         </div>
 
-                        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
+                        <div className="mt-2 grid grid-cols-1 items-start gap-2 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
                             <div>
                                 <label className="form-label text-xs font-semibold mb-1 flex items-center gap-1" htmlFor={restrictedId}>
                                     <ShieldCheck className="size-3.5" aria-hidden="true" />
@@ -296,7 +296,7 @@ export default function ItemReportFilters({
                             </div>
                         </div>
 
-                        <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
+                        <div className="mt-2 grid grid-cols-1 items-start gap-2 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
                             <div className="sm:col-span-1 lg:col-span-2">
                                 <label className="form-label text-xs font-semibold mb-1 flex items-center gap-1" htmlFor={productDescriptionId}>
                                     <FileText className="size-3.5" aria-hidden="true" />

@@ -251,10 +251,10 @@ export default function LicensePurchaseProfitReport() {
             {/* Filter toolbar */}
             <Card className="mb-6">
                 <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
-                    <h5 className="mb-0 flex items-center gap-2 text-sm font-semibold">
+                    <h2 className="mb-0 flex items-center gap-2 text-sm font-semibold">
                         <SlidersHorizontal className="size-4" aria-hidden="true" />
                         Filters
-                    </h5>
+                    </h2>
                     <div className="flex items-center gap-2">
                         <Button variant="ghost" size="sm" onClick={handleReset} disabled={!hasActiveFilters}>
                             <RotateCcw className="size-3.5" aria-hidden="true" />
@@ -263,7 +263,7 @@ export default function LicensePurchaseProfitReport() {
                     </div>
                 </div>
                 <CardContent className="p-4">
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-3 xl:grid-cols-5">
+                    <div className="grid grid-cols-1 items-start gap-3 md:grid-cols-3 xl:grid-cols-5">
                         <div>
                             <FilterLabel htmlFor={fromDateId} icon={CalendarRange}>From Date</FilterLabel>
                             <Input id={fromDateId} type="date" value={fromDate} onChange={(e) => setFromDate(e.target.value)} />
@@ -356,7 +356,7 @@ export default function LicensePurchaseProfitReport() {
                 <Card>
                     <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
                         <FileBarChart2 className="size-10 text-muted-foreground" aria-hidden="true" />
-                        <h5 className="text-foreground">License Purchase &amp; Profit Report</h5>
+                        <h2 className="text-foreground">License Purchase &amp; Profit Report</h2>
                         <p className="max-w-sm text-muted-foreground">Select a date range to view the report.</p>
                     </CardContent>
                 </Card>
@@ -365,7 +365,7 @@ export default function LicensePurchaseProfitReport() {
             {canApply && isInitialLoading && (
                 <Card>
                     <div className="border-b border-border px-4 py-3">
-                        <h5 className="mb-0 text-sm font-semibold">License Summary</h5>
+                        <h2 className="mb-0 text-sm font-semibold">License Summary</h2>
                     </div>
                     <CardContent className="p-0">
                         <div className="w-full overflow-auto">
@@ -407,7 +407,7 @@ export default function LicensePurchaseProfitReport() {
                 <Card>
                     <CardContent className="flex flex-col items-center gap-3 py-16 text-center">
                         <TriangleAlert className="size-10 text-destructive" aria-hidden="true" />
-                        <h5 className="text-destructive">Failed to Load Report</h5>
+                        <h2 className="text-destructive">Failed to Load Report</h2>
                         <p className="max-w-sm text-muted-foreground">{error}</p>
                         <Button onClick={refetch}>
                             <RotateCcw className="size-4" aria-hidden="true" />
@@ -421,7 +421,7 @@ export default function LicensePurchaseProfitReport() {
                 <Card>
                     <CardContent className="py-16 text-center">
                         <Inbox className="mx-auto size-10 text-muted-foreground" aria-hidden="true" />
-                        <h5 className="mt-3 text-muted-foreground">No licenses found</h5>
+                        <h2 className="mt-3 text-muted-foreground">No licenses found</h2>
                         <p className="text-muted-foreground">Try adjusting your filters — a different date range, norm, license number, excluded licenses, or exporter.</p>
                     </CardContent>
                 </Card>
@@ -493,7 +493,7 @@ export default function LicensePurchaseProfitReport() {
                     <Card>
                         {isRefetching && <div className="h-0.5 animate-pulse bg-primary" aria-hidden="true" />}
                         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3">
-                            <h5 className="mb-0 text-sm font-semibold">License Summary</h5>
+                            <h2 className="mb-0 text-sm font-semibold">License Summary</h2>
                             <div className="flex items-center gap-2">
                                 <div className="relative">
                                     <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />

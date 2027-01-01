@@ -44,6 +44,9 @@ function DialogContent({
                 className={cn(
                     "fixed left-1/2 top-1/2 z-[1051] grid w-full max-w-lg -translate-x-1/2 -translate-y-1/2 max-h-[calc(100dvh-2rem)] gap-4 overflow-y-auto rounded-lg border border-border bg-card p-6 shadow-lg",
                     "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 duration-200",
+                    // <=640px: bottom sheet (DESIGN.md "Modals / drawers")
+                    "max-[640px]:top-auto max-[640px]:bottom-0 max-[640px]:left-0 max-[640px]:w-full max-[640px]:max-w-none max-[640px]:translate-x-0 max-[640px]:translate-y-0 max-[640px]:max-h-[90dvh] max-[640px]:rounded-b-none max-[640px]:rounded-t-xl max-[640px]:pb-[max(1.5rem,env(safe-area-inset-bottom))]",
+                    "max-[640px]:data-[state=open]:zoom-in-100 max-[640px]:data-[state=closed]:zoom-out-100 max-[640px]:data-[state=open]:slide-in-from-bottom max-[640px]:data-[state=closed]:slide-out-to-bottom",
                     className
                 )}
                 {...props}

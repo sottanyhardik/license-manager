@@ -28,7 +28,7 @@ Workspace kinds: **Shell** = `WorkspaceShell` (header + tabs; only Reconciliatio
 |---|---|---|---|
 | `/login`, `/forgot-password`, `/401`, `/403`, `*` | Login, PasswordReset, Unauthorized, Forbidden, NotFound | Page | public |
 | `/`, `/dashboard` | Dashboard | Page | auth |
-| `/licenses`, `/licenses/create`, `/licenses/:id/edit` | MasterList / MasterForm | Page (**not yet a workspace**) | LICENSE_ROLES / LICENSE_MANAGER |
+| `/licenses/*` | LicensesWorkspace: list + create/edit drawer (`/licenses/create`, `/:id/edit`); bare `/licenses/:id` → overview | Drawer | LICENSE_ROLES; create/edit LICENSE_MANAGER (else /403) |
 | `/licenses/:id/overview` | LicenseOverviewPage, tabs overview · boes-allotments · planning · items · invoice-ledger · ledger (LEDGER_ROLES) | Page with tabs | LICENSE_OVERVIEW_ROLES |
 | `/licenses/:id/balance` | redirect → overview | – | – |
 | `/planning` | LicensePlanningWorkspace, tabs rules · simulation · versions · audit | Page with tabs | LICENSE_MANAGER |
@@ -50,7 +50,7 @@ Workspace kinds: **Shell** = `WorkspaceShell` (header + tabs; only Reconciliatio
 | `/profile`, `/pdf-viewer` | Profile, PDFViewer | Page | auth |
 
 ### What changed vs the first inventory
-- `/bill-of-entries`, `/trades`, `/incentive-licenses`, `/allotments`, `/masters/:entity` are now splat routes to Drawer workspaces; create/edit are drawer states, so the separate `/…/create` and `/…/:id/edit` routes for those no longer exist (URLs still resolve inside the splat). **Licenses are the exception**: still separate create/edit pages.
+- `/bill-of-entries`, `/trades`, `/incentive-licenses`, `/allotments`, `/masters/:entity` are now splat routes to Drawer workspaces; create/edit are drawer states, so the separate `/…/create` and `/…/:id/edit` routes for those no longer exist (URLs still resolve inside the splat). Licenses joined them later (LicensesWorkspace).
 - Masters list is now gated (MASTER_READ_ROLES); BOE write actions gated on BOE_MANAGER (a6124654).
 - Tabbed Shell is adopted by 3 screens only; the others have no tabs, so the target "workspace tabs" (Import, Reporting, Master Data Centre) are still not realised.
 - Design doc for all of this: `workspace-architecture.md` (written by another session, design-only at the time).

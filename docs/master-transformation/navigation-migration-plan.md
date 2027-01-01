@@ -15,7 +15,7 @@ workspace per PR, run frontend + relevant backend tests and browser check before
    routes (Exports, DGFT Intelligence) are **not shown**. Single nav config shared by AppHeader/CommandPalette/mobile;
    delete the stale `routes/config.js` `routes[]` once confirmed unused. Role filtering via existing `hasAnyRole`.
 2. **Breadcrumbs** — PageHeader already takes `breadcrumbs`; audit pages missing them.
-3. **Licence workspace** (Licenses create/edit are still full pages; only the overview has tabs) — add Documents and Audit tabs only if backed by existing data (documents: header doc
+3. **Licence workspace** (Licenses create/edit are now a drawer; only the overview has tabs) — add Documents and Audit tabs only if backed by existing data (documents: header doc
    actions; audit: `masters/activity-logs/` filtered by licence — verify filter exists).
 4. **Reconciliation Centre** — DONE: already one workspace with tabs (c734b942); sidebar now shows a single entry (read-only users land on the Issues tab).
 5. **Reporting Workspace** (still open: 11 report pages, each its own route/heavy component; workspace-architecture.md advises shell header only, not one merged component) — one `/reports` shell with tabs for Item Pivot, Item Report, Planned, Purchase-Profit;

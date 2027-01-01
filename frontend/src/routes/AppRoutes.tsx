@@ -23,6 +23,7 @@ const Profile = lazyLoadWithRetry(() => import("../pages/Profile"));
 const MasterList = lazyLoadWithRetry(() => import("../pages/masters/MasterList"));
 const MasterForm = lazyLoadWithRetry(() => import("../pages/masters/MasterForm"));
 const AllotmentAction = lazyLoadWithRetry(() => import("../pages/AllotmentAction"));
+const LicensesWorkspace = lazyLoadWithRetry(() => import("../pages/licenses/LicensesWorkspace"));
 const BOETransferLetter = lazyLoadWithRetry(() => import("../pages/BOETransferLetter"));
 
 const ReportsNav = lazy(() => import("../pages/reports/ReportsNav"));
@@ -108,19 +109,9 @@ export default function AppRoutes() {
                 />
 
                 {/* License CRUD */}
-                <Route path="/licenses" element={
+                <Route path="/licenses/*" element={
                     <ProtectedRoute requiredAnyRole={LICENSE_ROLES}>
-                        <AdminLayout><MasterList /></AdminLayout>
-                    </ProtectedRoute>
-                } />
-                <Route path="/licenses/create" element={
-                    <ProtectedRoute requiredRole="LICENSE_MANAGER">
-                        <AdminLayout><MasterForm /></AdminLayout>
-                    </ProtectedRoute>
-                } />
-                <Route path="/licenses/:id/edit" element={
-                    <ProtectedRoute requiredRole="LICENSE_MANAGER">
-                        <AdminLayout><MasterForm /></AdminLayout>
+                        <AdminLayout><LicensesWorkspace /></AdminLayout>
                     </ProtectedRoute>
                 } />
                 <Route path="/reports/item-pivot/rules" element={

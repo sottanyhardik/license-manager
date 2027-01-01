@@ -1,7 +1,7 @@
 import { Suspense, lazy, useContext, useMemo, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
-import { RecordDrawer, useWorkspaceMutation, useWorkspaceRoute, workspaceKeys } from "@/components/workspace";
+import { FilterTabs, RecordDrawer, useWorkspaceMutation, useWorkspaceRoute, workspaceKeys } from "@/components/workspace";
 import { PageLoader } from "@/components/LoadingFallback";
 import MasterList from "../masters/MasterList";
 import TradeViewDrawer from "../masters/TradeViewDrawer";
@@ -32,6 +32,8 @@ export default function TradesWorkspace() {
     const editing = route.mode === "create" || route.mode === "edit";
     return (
         <>
+            <FilterTabs label="Trade direction" param="direction" defaultValue=""
+                tabs={[{ value: "", label: "All" }, { value: "PURCHASE", label: "Purchase" }, { value: "SALE", label: "Sale" }]} />
             <MasterList workspace={route} />
             <RecordDrawer
                 open={editing}

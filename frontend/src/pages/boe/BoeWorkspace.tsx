@@ -1,7 +1,7 @@
 import { Suspense, lazy, useContext, useRef, useState } from "react";
 import { Navigate } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
-import { RecordDrawer, useWorkspaceMutation, useWorkspaceRoute } from "@/components/workspace";
+import { FilterTabs, RecordDrawer, useWorkspaceMutation, useWorkspaceRoute } from "@/components/workspace";
 import { PageLoader } from "@/components/LoadingFallback";
 import MasterList from "../masters/MasterList";
 
@@ -28,6 +28,8 @@ export default function BoeWorkspace() {
 
     return (
         <>
+            <FilterTabs label="Bill of Entry view" param="is_invoice" defaultValue="False"
+                tabs={[{ value: "False", label: "Without invoice" }, { value: "True", label: "With invoice" }, { value: "all", label: "All" }]} />
             <MasterList workspace={{ createHref: route.createHref, openEdit: route.openEdit, openView: route.openView, onOpenRecord: route.openView, mode: route.mode, recordId: route.recordId, close: route.close }} />
             <RecordDrawer
                 open={editing}

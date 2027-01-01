@@ -25,3 +25,5 @@ def is_license_expired(expiry_date, today) -> bool:
 # LIC-011/013: "expiring soon" window in days. Other windows (15/60-day item-report grace, 30-day active grace) are
 # documented conflicts C-3 pending owner approval and are NOT unified here.
 EXPIRING_SOON_DAYS = 30
+# Dashboard "critical" expiry band (was the FE literal EXPIRY_CRITICAL_DAYS = 7).
+CRITICAL_EXPIRY_DAYS = 7

@@ -20,7 +20,7 @@ from apps.core.utils.exceptions import api_error
 from apps.license.services.c969_link_review import c969_link_mismatches
 from apps.license.models import LicenseDetailsModel, LicenseExportItemModel
 from apps.license.services.balance_calculator import LicenseBalanceCalculator
-from apps.core.business_rules.policy import NULL_BALANCE_THRESHOLD
+from apps.core.business_rules.policy import CRITICAL_EXPIRY_DAYS, NULL_BALANCE_THRESHOLD
 
 
 class DashboardDataView(APIView):
@@ -143,12 +143,27 @@ class DashboardDataView(APIView):
             if expiring_live_balance.get(lid, Decimal('0')) >= NULL_BALANCE_THRESHOLD
         )
 
+        # Critical = subset of the expiring-soon set ending within CRITICAL days (tomorrow..today+7). Computed here so
+        # the card counts every such licence, not just the 5 rows of the top-5 list (audit C5).
+        critical_ids = set(
+            LicenseDetailsModel.objects.filter(
+                id__in=expiring_candidate_ids,
+                license_expiry_date__gt=today,
+                license_expiry_date__lte=today + timedelta(days=CRITICAL_EXPIRY_DAYS),
+            ).values_list('id', flat=True)
+        ) if expiring_candidate_ids else set()
+        expiring_critical = sum(
+            1 for lid in critical_ids
+            if expiring_live_balance.get(lid, Decimal('0')) >= NULL_BALANCE_THRESHOLD
+        )
+
         return {
             'total': total_count,
             'active': active_count,
             'expired': expired_count,
             'null_dfia': null_count,
             'expiring_soon': expiring_count,
+            'expiring_critical': expiring_critical,
         }
 
     def _get_allotment_stats(self):

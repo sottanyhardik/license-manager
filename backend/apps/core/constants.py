@@ -79,7 +79,7 @@ NOTIFICATION_NORM_CHOICES = (
 # License Purchase Types
 # ───────────────────────────────
 GE = "GE"
-MI = "NP"
+MI = "MI"  # live PurchaseStatus code (MITC); was "NP", which silently dropped 30 licences from GE/MI/IP/SM reports (audit C9)
 IP = "IP"
 SM = "SM"
 OT = "OT"

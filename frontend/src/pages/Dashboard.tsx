@@ -37,6 +37,7 @@ type LicenceStats = {
     expired: number;
     null_dfia: number;
     expiring_soon: number;
+    expiring_critical: number;
 };
 type RecentBoe = {
     id: string | number;
@@ -78,7 +79,7 @@ type DashboardStats = {
 };
 
 const EMPTY_STATS: DashboardStats = {
-    licenses: { total: 0, active: 0, expired: 0, null_dfia: 0, expiring_soon: 0 },
+    licenses: { total: 0, active: 0, expired: 0, null_dfia: 0, expiring_soon: 0, expiring_critical: 0 },
     allotments: { total: 0, recent: [] },
     boe: { total: 0, pending_invoices: 0, recent: [] },
 };
@@ -399,17 +400,7 @@ export default function Dashboard() {
                                 icon={AlertTriangle}
                                 title="Expiring soon"
                                 description="Critical (< 7 days)"
-                                count={expiringLicenses.filter(
-                                    (lic) =>
-                                        getExpiryDays(
-                                            lic.license_expiry_date,
-                                            lic.days_to_expiry
-                                        ) <= EXPIRY_CRITICAL_DAYS &&
-                                        getExpiryDays(
-                                            lic.license_expiry_date,
-                                            lic.days_to_expiry
-                                        ) > 0
-                                ).length}
+                                count={stats.licenses.expiring_critical ?? 0}
                                 tone="danger"
                                 onViewAll={goExpiringSoon}
                             />

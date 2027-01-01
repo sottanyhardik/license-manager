@@ -24,6 +24,7 @@ export const NAV_SECTIONS: NavSection[] = [
     ] },
     { id: "planning", label: "Mapping & Planning", icon: "diagram-3", items: [
         { path: "/planning", label: "Auto Plan", icon: "diagram-3", roles: ["LICENSE_MANAGER"] },
+        { path: "/sion", label: "SION Workspace", icon: "diagram-2", roles: ["LICENSE_MANAGER"] },
     ] },
     { id: "reports", label: "Reports", icon: "bar-chart-line", roles: REPORT_ROLES, items: [
         { path: "/reports", label: "All reports", icon: "bar-chart-line" },

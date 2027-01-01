@@ -153,7 +153,7 @@ export default function ReconciliationPanel({ embedded = false }: { embedded?: b
             />
             )}
 
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-4 2xl:grid-cols-7">
+            <div className="grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-7">
                 <StatCard label="Total BOE" value={val("total_boe") as ReactNode} icon={ReceiptText} tone="primary" loading={summaryLoading} />
                 <StatCard label="Total Import Invoices" value={val("total_import_invoices") as ReactNode} icon={FileText} tone="info" loading={summaryLoading} />
                 <StatCard label="Matched" value={val("matched") as ReactNode} icon={CheckCircle2} tone="success" loading={summaryLoading} />

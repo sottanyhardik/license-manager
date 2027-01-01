@@ -8,7 +8,7 @@ import { Plus, Pencil, Trash2, Search, Users } from "lucide-react";
 import { deleteUser, listUsers } from "../../api/users";
 import { AuthContext } from "../../context/AuthContext";
 import { getErrorMessage } from "../../utils/errorUtils";
-import { ROLE_LABELS, ROLE_BADGE_COLOR, ROLE_BADGE_STYLE } from "../../utils/roleConstants";
+import { ROLE_LABELS } from "../../utils/roleConstants";
 import EmptyState from "@/components/EmptyState";
 import { WorkspaceShell } from "@/components/workspace";
 import { ADMIN_TABS, goAdminTab } from "./adminTabs";
@@ -40,11 +40,6 @@ interface UserRecord {
     roles?: string[];
     date_joined?: string;
 }
-
-const BOOTSTRAP_TO_BADGE: Record<string, "default" | "secondary" | "destructive" | "success" | "warning" | "info"> = {
-    primary: "default", success: "success", danger: "destructive",
-    warning: "warning", info: "info", secondary: "secondary", dark: "secondary",
-};
 
 export default function UserList() {
     const navigate = useNavigate();
@@ -228,20 +223,9 @@ export default function UserList() {
                                                     <span className="text-xs text-muted-foreground">No roles</span>
                                                 ) : (
                                                     <div className="flex flex-wrap gap-1">
-                                                        {(u.roles ?? []).map((r) => {
-                                                            const customStyle = ROLE_BADGE_STYLE?.[r as keyof typeof ROLE_BADGE_STYLE];
-                                                            const bootstrapColor = ROLE_BADGE_COLOR?.[r as keyof typeof ROLE_BADGE_COLOR];
-                                                            const label = ROLE_LABELS[r as keyof typeof ROLE_LABELS] ?? r;
-                                                            if (customStyle) {
-                                                                return (
-                                                                    <span key={r} className="inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium" style={customStyle}>
-                                                                        {label}
-                                                                    </span>
-                                                                );
-                                                            }
-                                                            const variant = BOOTSTRAP_TO_BADGE[bootstrapColor ?? "secondary"] ?? "secondary";
-                                                            return <Badge key={r} variant={variant} className="text-xs">{label}</Badge>;
-                                                        })}
+                                                        {(u.roles ?? []).map((r) => (
+                                                            <Badge key={r} variant="secondary" className="text-xs">{ROLE_LABELS[r as keyof typeof ROLE_LABELS] ?? r}</Badge>
+                                                        ))}
                                                     </div>
                                                 )}
                                             </TableCell>

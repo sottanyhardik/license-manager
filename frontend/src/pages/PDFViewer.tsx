@@ -64,8 +64,8 @@ export default function PDFViewer() {
 
     if (loading) {
         return (
-            <div className="flex h-screen flex-col items-center justify-center gap-3 bg-muted/30 px-4">
-                <div className="flex min-w-[18rem] flex-col items-center gap-3 rounded-lg border bg-card px-6 py-5 shadow-sm">
+            <div role="status" aria-live="polite" className="flex h-screen flex-col items-center justify-center gap-3 bg-muted/30 px-4">
+                <div className="flex min-w-[18rem] flex-col items-center gap-3 rounded-lg border bg-card px-6 py-5">
                     <Loader2 className="size-7 animate-spin text-primary" />
                     <p className="text-sm font-medium text-foreground">Generating PDF…</p>
                     <p className="text-xs text-muted-foreground">This may take a moment for larger reports.</p>
@@ -77,7 +77,7 @@ export default function PDFViewer() {
     if (error) {
         return (
             <div className="flex h-screen flex-col items-center justify-center gap-4 bg-muted/30 px-4">
-                <div role="alert" className="w-full max-w-lg rounded-lg border border-destructive/30 bg-card p-5 text-destructive shadow-sm">
+                <div role="alert" className="w-full max-w-lg rounded-lg border border-destructive/30 bg-card p-5 text-destructive">
                     <div className="mb-2 flex items-center gap-2 text-base font-semibold">
                         <TriangleAlert className="size-5" />Error Loading PDF
                     </div>
@@ -98,7 +98,7 @@ export default function PDFViewer() {
                 onClick={() => window.location.reload()}
                 title="Refresh PDF"
                 aria-label="Refresh PDF"
-                className="fixed bottom-4 right-4 z-[1000] size-11 rounded-full shadow-md transition-transform hover:scale-105 active:scale-95"
+                className="fixed bottom-4 right-4 z-[1000] size-11 rounded-full shadow-md"
             >
                 <RefreshCw className="size-4" />
             </Button>

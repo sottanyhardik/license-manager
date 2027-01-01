@@ -7,3 +7,4 @@ export { useWorkspaceMutation } from "./useWorkspaceMutation";
 export { useWorkspaceRoute } from "./useWorkspaceRoute";
 export type { WorkspaceMode } from "./useWorkspaceRoute";
 export { workspaceKeys } from "./workspaceKeys";
+export { default as LinkTabs } from "./LinkTabs";

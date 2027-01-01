@@ -2,7 +2,8 @@ import { useContext } from "react";
 import { Navigate } from "react-router-dom";
 import { useParams } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
-import { useWorkspaceRoute } from "@/components/workspace";
+import { LinkTabs, useWorkspaceRoute } from "@/components/workspace";
+import { masterEntities } from "../../routes/config";
 import { USER_ADMIN_ROLES } from "../../routes/authorizationRoles";
 import MasterList from "./MasterList";
 
@@ -19,5 +20,10 @@ export default function MasterWorkspace() {
     if ((route.mode === "create" || route.mode === "edit") && !hasAnyRole(USER_ADMIN_ROLES)) return <Navigate to="/403" replace />;
     // A bare /masters/:entity/:id is not a route today; send it to the list.
     if (route.mode === "view") return <Navigate to={`/masters/${entity}${route.search}`} replace />;
-    return <MasterList workspace={route} />;
+    return (
+        <>
+            <LinkTabs label="Master data" tabs={masterEntities.filter((m) => !(m as { deprecated?: boolean }).deprecated)} />
+            <MasterList workspace={route} />
+        </>
+    );
 }

@@ -17,7 +17,7 @@ export default function ConditionEditor({ group, ops, onChange }: { group: Pivot
         renderLeaf={({ node, onChange: change, onRemove }) => {
             if (isGroup(node)) return null;
             const current = ops.find((o) => o.op === node.op);
-            return <div className="grid items-start gap-2 border-l border-border pl-3 sm:grid-cols-[minmax(190px,0.9fr)_minmax(200px,1.6fr)_32px]">
+            return <div className="grid grid-cols-1 items-start gap-2 border-l border-border pl-3 sm:grid-cols-[minmax(190px,0.9fr)_minmax(200px,1.6fr)_32px]">
                 <select aria-label="Condition type" value={node.op} className={SELECT}
                     onChange={(e) => change({ op: e.target.value, value: e.target.value === "always" ? [] : node.value?.length ? node.value : [""] })}>
                     {ops.map((o) => <option key={o.op} value={o.op}>{o.label}</option>)}

@@ -34,7 +34,7 @@ export function ExpressionTreeEditor({ group, onChange, ruleName }: ExpressionTr
             renderLeaf={({ node, index, onChange: change, onRemove }) => {
                 if (isGroup(node)) return null;
                 const n = index + 1;
-                return <div className="grid min-h-10 items-center gap-2 border-l border-border pl-3 sm:grid-cols-[minmax(130px,0.8fr)_minmax(150px,0.9fr)_minmax(180px,1.5fr)_32px]">
+                return <div className="grid min-h-10 grid-cols-1 items-center gap-2 border-l border-border pl-3 sm:grid-cols-[minmax(130px,0.8fr)_minmax(150px,0.9fr)_minmax(180px,1.5fr)_32px]">
                     <select aria-label={`Condition ${n} field`} value={node.field} className={FIELD}
                         onChange={(e) => { const field = e.target.value; change(withConditionOperator({ ...node, field }, defaultOperatorForPlanningField(field))); }}>
                         {PLANNING_MATCH_FIELDS.map(([value, label]) => <option key={value} value={value}>{label}</option>)}

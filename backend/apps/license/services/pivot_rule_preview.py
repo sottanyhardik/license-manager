@@ -60,7 +60,7 @@ def rule_sets(*, upsert: PivotCategoryRule | None = None, delete_id: int | None 
     return current, tuple(to_row(r) for r in kept if r.is_active)
 
 
-def _lines():
+def pivot_lines():
     """(licence id, licence number, hsn, description, norm) for every import line the pivot would show."""
     norm = Subquery(
         LicenseExportItemModel.objects.filter(license=OuterRef("license_id"), norm_class__isnull=False)
@@ -79,7 +79,7 @@ def preview_change(*, upsert: PivotCategoryRule | None = None, delete_id: int | 
     current, proposed = rule_sets(upsert=upsert, delete_id=delete_id, reorder=reorder)
     groups = defaultdict(lambda: {"licences": {}, "lines": 0})  # (hsn, text, norm) -> holders
     scanned_lines, scanned_licences = 0, set()
-    for licence_id, number, hsn, description, norm in _lines().iterator():
+    for licence_id, number, hsn, description, norm in pivot_lines().iterator():
         scanned_lines += 1
         scanned_licences.add(licence_id)
         norm = norm or ""

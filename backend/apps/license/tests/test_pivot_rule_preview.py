@@ -157,3 +157,69 @@ def test_a_stale_reorder_preview_is_a_conflict(admin, dfias, mutate):
 
 def test_a_malformed_reorder_preview_is_a_bad_request(admin, dfias):
     assert admin.post(reverse(URL), {"reorder": {"norm_scope": "", "stage": "x", "ids": [1]}}, format="json").status_code == 400
+
+
+# --- column order preview -------------------------------------------------------------------
+
+from apps.license.models import PivotNormColumns  # noqa: E402
+
+COLUMNS_URL = "license:pivot-column-orders-preview"
+
+
+def _columns_preview(client, body):
+    response = client.post(reverse(COLUMNS_URL), body, format="json")
+    assert response.status_code == 200, response.content
+    return response.json()
+
+
+def test_a_new_norm_order_shows_the_columns_before_and_after(admin, dfias):
+    # E5 has no column order yet: PKO then SUGAR by fallback. Listing SUGAR first reverses them,
+    # and giving E5 a block ahead of A3627 moves the whole block.
+    body = _columns_preview(admin, {"columns": {"norm_scope": "e5", "position": 5, "categories": ["sugar", "PKO"]}})
+    [e5] = [n for n in body["norms"] if n["norm"] == "E5"]
+    assert (e5["before"], e5["after"]) == (["PKO", "SUGAR"], ["SUGAR", "PKO"])
+    assert e5["moved"] == ["SUGAR", "PKO"]
+    assert body["norm_order_before"] == ["A3627", "E5"] and body["norm_order_after"] == ["E5", "A3627"]
+    assert body["changed"] and body["moved_columns"] == 2
+    assert not PivotNormColumns.objects.filter(norm_scope="E5").exists()  # nothing was saved
+
+
+def test_moving_a_norm_block_changes_the_norm_order_but_no_column(admin, dfias):
+    PivotNormColumns.objects.create(norm_scope="E5", position=50, categories=[])
+    a3627 = PivotNormColumns.objects.get(norm_scope="A3627")
+    body = _columns_preview(admin, {"positions": {str(a3627.id): 60}})
+    assert body["norms"] == [] and body["changed"]
+    assert body["norm_order_before"] == ["A3627", "E5"] and body["norm_order_after"] == ["E5", "A3627"]
+    assert PivotNormColumns.objects.get(pk=a3627.pk).position == 10
+
+
+def test_reordering_columns_nobody_uses_changes_nothing_visible(admin, dfias):
+    # A3627's configured columns are mostly absent from these DFIAs; only RUTILE is present.
+    row = PivotNormColumns.objects.get(norm_scope="A3627")
+    body = _columns_preview(admin, {"id": row.id, "columns": {"categories": list(reversed(row.categories))}})
+    assert body["changed"] is False and body["norms"] == [] and body["moved_columns"] == 0
+
+
+def test_an_unchanged_order_is_not_a_change(admin, dfias):
+    row = PivotNormColumns.objects.get(norm_scope="A3627")
+    assert _columns_preview(admin, {"id": row.id, "columns": {"categories": row.categories}})["changed"] is False
+
+
+@pytest.mark.parametrize("body, status", [
+    ({"columns": {"norm_scope": "E5", "categories": ["PKO", "pko"]}}, 400),
+    ({"columns": {"norm_scope": "", "categories": []}}, 400),
+    ({"id": 10**9, "columns": {"categories": []}}, 404),
+    ({"positions": {"abc": 1}}, 400),
+    ({"positions": {"999999999": 5}}, 404),
+    ({}, 400),
+])
+def test_bad_column_previews_are_rejected(admin, dfias, body, status):
+    assert admin.post(reverse(COLUMNS_URL), body, format="json").status_code == status
+
+
+def test_viewers_cannot_preview_column_orders():
+    viewer = User.objects.create_user(username="pv-viewer2", email="pvv2@example.com", password="RoleP@ssw0rd123")
+    viewer.groups.add(Group.objects.get_or_create(name="LICENSE_VIEWER")[0])
+    client = APIClient()
+    client.force_authenticate(viewer)
+    assert client.post(reverse(COLUMNS_URL), {"positions": {}}, format="json").status_code == 403

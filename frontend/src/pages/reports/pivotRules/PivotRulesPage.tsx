@@ -15,9 +15,10 @@ import {
     deletePivotRule, getPivotRuleMeta, listPivotRules, previewPivotChange, reorderPivotRules, testPivotRule, updatePivotRule,
     type PivotImpact, type PivotPreviewRequest, type PivotRule, type PivotRuleMeta, type PivotRuleTestResult,
 } from "@/services/api/pivotRuleApi";
-import ChangeConfirmDialog, { type PendingChange } from "./ChangeConfirmDialog";
 import ColumnOrderPanel from "./ColumnOrderPanel";
+import ImpactSummary from "./ImpactSummary";
 import RuleSheet from "./RuleSheet";
+import { usePreviewedChange } from "./usePreviewedChange";
 import { moveTo } from "./columnOrder";
 import { describeImpact } from "./impact";
 import { describeCondition, newDraft } from "./pivotRuleCondition";
@@ -67,10 +68,8 @@ export default function PivotRulesPage() {
     const [dragId, setDragId] = useState<number | null>(null);
     const [overId, setOverId] = useState<number | null>(null);
     const [reordering, setReordering] = useState(false);
-    const [checking, setChecking] = useState(false);
-    const [applying, setApplying] = useState(false);
-    const [pending, setPending] = useState<PendingChange | null>(null);
-    const busy = reordering || checking || applying;
+    const change = usePreviewedChange(() => { setDragId(null); setOverId(null); });
+    const busy = reordering || change.busy;
 
     const load = useCallback(async () => {
         try {
@@ -89,21 +88,10 @@ export default function PivotRulesPage() {
     const draft = useMemo(() => newDraft(scope, (visible[visible.length - 1]?.priority ?? 0) + 10), [scope, visible]);
 
     // Preview first. When no DFIA would move the change is applied straight away; otherwise the user confirms it.
-    const withPreview = async (request: PivotPreviewRequest, title: string, apply: () => Promise<void>) => {
-        if (busy) return;
-        setChecking(true);
-        let impact: PivotImpact | null = null;
-        try { impact = await previewPivotChange(request); } catch { impact = null; }
-        setChecking(false);
-        if (impact && !impact.moved_licences) { await apply(); return; }
-        setPending({ title, impact, apply });
-    };
-    const confirmPending = async () => {
-        if (!pending) return;
-        setApplying(true);
-        try { await pending.apply(); } finally { setApplying(false); setPending(null); }
-    };
-    const cancelPending = () => { setPending(null); setDragId(null); setOverId(null); };
+    const withPreview = (request: PivotPreviewRequest, title: string, apply: () => Promise<void>) => change.run(title, async () => {
+        const impact = await previewPivotChange(request);
+        return { changes: impact.moved_licences > 0, content: <ImpactSummary impact={impact} /> };
+    }, apply);
 
     const toggle = (rule: PivotRule, active: boolean) => withPreview(
         { id: rule.id, rule: { is_active: active } },
@@ -204,7 +192,7 @@ export default function PivotRulesPage() {
             )}
         </CardContent></Card>
         <TestPanel scopes={scopes} scope={scope} />
-        <ChangeConfirmDialog pending={pending} applying={applying} onCancel={cancelPending} onConfirm={confirmPending} />
+        {change.dialog}
         </>}
         {meta && <RuleSheet open={sheetOpen} rule={editing} draft={draft} meta={meta} onClose={() => setSheetOpen(false)} onSaved={() => { setSheetOpen(false); void load(); }} />}
         <ConfirmDialog show={!!toDelete} title="Delete this rule?" severity="danger" confirmText="Delete"

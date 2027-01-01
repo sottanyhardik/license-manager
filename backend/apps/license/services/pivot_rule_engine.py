@@ -248,16 +248,17 @@ def category_sort_order(category: Optional[str]) -> int:
     return {r.category: r.sort_order for r in rules_for("")}.get(category, 99)
 
 
-def pivot_category_sort_key(category: Optional[str], norm: str = "") -> tuple:
+def pivot_category_sort_key(category: Optional[str], norm: str = "", columns=None) -> tuple:
     """Column sort key under a SION norm: (block, position).
 
     A configured norm's categories sort inside that norm's block, first by its listed order, then by
     the fallback order. Blocks never interleave. Norms without a row come after every block, one
     block per SION, each in the fallback order.
+    ``columns`` ((norm, position, categories) rows) sorts under a what-if column order instead of the live one.
     """
-    _rules()
+    live = _rules() and _cache["columns"]
     norm = (norm or "").strip().upper()
-    blocks = sorted(_cache["columns"], key=lambda c: (c[1], c[0]))
+    blocks = sorted(columns if columns is not None else live, key=lambda c: (c[1], c[0]))
     names = [c[0] for c in blocks]
     if norm not in names:
         return (len(blocks), norm, category_sort_order(category))

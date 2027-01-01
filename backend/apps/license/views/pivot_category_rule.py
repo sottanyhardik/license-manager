@@ -9,6 +9,7 @@ from rest_framework.response import Response
 from apps.accounts.permissions import LicensePermission
 from apps.license.models import PivotCategoryRule, PivotNormColumns
 from apps.license.services import pivot_rule_engine as engine
+from apps.license.services.pivot_column_preview import preview_columns
 from apps.license.services.pivot_rule_preview import StaleOrder, preview_change
 from apps.license.services.product_classification import classify_product
 
@@ -216,3 +217,32 @@ class PivotNormColumnsViewSet(viewsets.ModelViewSet):
 
     def perform_update(self, serializer):
         serializer.save(modified_by=self.request.user)
+
+    @action(detail=False, methods=("post",))
+    def preview(self, request):
+        """How the pivot's columns would be laid out if this change were saved. Nothing is written.
+
+        Body: ``{"columns": {...fields}, "id": <existing id, optional>}`` (a norm's column list, or a new norm)
+        or ``{"positions": {"<id>": <block position>, ...}}`` (moving norm blocks)."""
+        data = request.data
+        if isinstance(data.get("positions"), dict):
+            try:
+                positions = {int(k): int(v) for k, v in data["positions"].items()}
+            except (TypeError, ValueError):
+                return Response({"positions": "Must map row ids to whole-number positions."}, status=400)
+            if not set(positions) <= set(PivotNormColumns.objects.filter(pk__in=positions).values_list("pk", flat=True)):
+                return Response({"positions": "Unknown column-order row."}, status=404)
+            return Response(preview_columns(positions=positions))
+        if not isinstance(data.get("columns"), dict):
+            return Response({"columns": "Send the proposed column order, or positions."}, status=400)
+        instance = None
+        if data.get("id") is not None:
+            instance = PivotNormColumns.objects.filter(pk=data["id"]).first()
+            if instance is None:
+                return Response({"id": "Column order not found."}, status=404)
+        serializer = self.get_serializer(instance, data=data["columns"], partial=instance is not None)
+        serializer.is_valid(raise_exception=True)
+        base = {"norm_scope": instance.norm_scope, "position": instance.position, "categories": instance.categories} if instance else {"position": 100}
+        proposed = PivotNormColumns(**{**base, **serializer.validated_data})
+        proposed.pk = instance.pk if instance else None
+        return Response(preview_columns(upsert=proposed))

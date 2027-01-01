@@ -78,3 +78,16 @@ export type PivotPreviewRequest =
 /** Which DFIAs would change pivot column if this change were saved. Writes nothing. */
 export const previewPivotChange = (body: PivotPreviewRequest) =>
     api.post<PivotImpact>(`${BASE}preview/`, body).then((r) => r.data);
+
+export type PivotColumnLayout = {
+    changed: boolean; moved_columns: number; scanned_licences: number;
+    norms: { norm: string; before: string[]; after: string[]; moved: string[] }[];
+    norm_order_before: string[]; norm_order_after: string[];
+};
+export type PivotColumnPreviewRequest =
+    | { id?: number; columns: Partial<Omit<PivotNormColumns, "id">> }
+    | { positions: Record<number, number> };
+
+/** How the pivot's columns would be laid out if this column-order change were saved. Writes nothing. */
+export const previewColumnChange = (body: PivotColumnPreviewRequest) =>
+    api.post<PivotColumnLayout>(`${COLUMNS}preview/`, body).then((r) => r.data);

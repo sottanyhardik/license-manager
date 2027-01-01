@@ -1,0 +1,84 @@
+"""Increment 14 (owner decision 2027-01-01): AllotmentModel.is_boe follows the BOE link."""
+import importlib
+
+import pytest
+from django.apps import apps as django_apps
+from django.utils import timezone
+
+from apps.allotment.models import AllotmentModel
+from apps.bill_of_entry.models import BillOfEntryModel
+from apps.core.models import CompanyModel
+
+pytestmark = pytest.mark.django_db
+
+
+def _boe(n):
+    return BillOfEntryModel.objects.create(bill_of_entry_number=f"9{n:08d}", bill_of_entry_date=timezone.now().date())
+
+
+@pytest.fixture
+def allot():
+    company = CompanyModel.objects.create(iec="5550001111", name="IsBoe Co")
+    return AllotmentModel.objects.create(company=company)
+
+
+def flag(a):
+    return AllotmentModel.objects.values_list("is_boe", flat=True).get(pk=a.pk)
+
+
+def test_forward_add_remove_and_clear(allot):
+    b1, b2 = _boe(1), _boe(2)
+    assert flag(allot) is False
+    b1.allotment.add(allot)
+    assert flag(allot) is True
+    b2.allotment.add(allot)
+    b1.allotment.remove(allot)
+    assert flag(allot) is True            # still linked through b2
+    b2.allotment.clear()
+    assert flag(allot) is False
+
+
+def test_forward_set_replaces_links(allot):
+    b1 = _boe(3)
+    b1.allotment.set([allot])
+    assert flag(allot) is True
+    b1.allotment.set([])
+    assert flag(allot) is False
+
+
+def test_reverse_side_add_remove_clear(allot):
+    b1 = _boe(4)
+    allot.bill_of_entry.add(b1)
+    assert flag(allot) is True
+    allot.bill_of_entry.remove(b1)
+    assert flag(allot) is False
+    allot.bill_of_entry.add(b1)
+    allot.bill_of_entry.clear()
+    assert flag(allot) is False
+
+
+def test_sync_does_not_touch_modified_on(allot):
+    before = AllotmentModel.objects.values_list("modified_on", flat=True).get(pk=allot.pk)
+    _boe(5).allotment.add(allot)
+    assert AllotmentModel.objects.values_list("modified_on", flat=True).get(pk=allot.pk) == before
+
+
+def test_migration_aligns_stale_flags_in_both_directions(allot):
+    company = allot.company
+    stale_false = AllotmentModel.objects.create(company=company)        # linked but flag False
+    stale_true = AllotmentModel.objects.create(company=company, is_boe=True)  # flag True but no link
+    ok = AllotmentModel.objects.create(company=company)
+    _boe(6).allotment.add(ok)
+    # Reproduce the drift the signal now prevents (as in the reviewed snapshot): queryset update bypasses signals.
+    b = _boe(7)
+    b.allotment.add(stale_false)
+    AllotmentModel.objects.filter(pk=stale_false.pk).update(is_boe=False)
+    assert flag(stale_false) is False and flag(stale_true) is True
+
+    mod = importlib.import_module("apps.allotment.migrations.0016_is_boe_follows_boe_link")
+    mod.align_is_boe(django_apps, None)
+
+    assert flag(stale_false) is True
+    assert flag(stale_true) is False
+    assert flag(ok) is True
+    assert flag(allot) is False

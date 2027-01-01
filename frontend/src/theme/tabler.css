@@ -816,6 +816,12 @@ main > .container-fluid {
 .entity-card:hover { box-shadow: var(--tb-shadow-2) !important; }
 .entity-card + .entity-card,
 article.entity-card + article.entity-card { margin-top: 4px; }
+.entity-card.tone-primary { border-left: 3px solid var(--tb-brand) !important; }
+.entity-card.tone-success { border-left: 3px solid var(--tb-success) !important; }
+.entity-card.tone-warning { border-left: 3px solid var(--tb-warning) !important; }
+.entity-card.tone-danger  { border-left: 3px solid var(--tb-danger) !important; }
+.entity-card.tone-info    { border-left: 3px solid var(--tb-info) !important; }
+.entity-card.tone-neutral { border-left: 3px solid var(--tb-border-strong) !important; }
 .entity-card.is-dispute {
     border-color: var(--tb-danger) !important;
     border-width: 1px !important;

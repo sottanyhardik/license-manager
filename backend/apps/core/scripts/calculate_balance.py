@@ -1,8 +1,17 @@
-from django.db.models import Sum, Q
+from decimal import ROUND_HALF_UP, Decimal
 
-from apps.core.constants import ARO, DEBIT
-from apps.core.utils.decimal_utils import round_decimal_down as round_down, to_float
-from apps.core.business_rules.policy import NULL_BALANCE_THRESHOLD
+from django.db.models import Sum
+
+from apps.core.constants import ARO, DEBIT, DEC_0
+from apps.core.utils.decimal_utils import to_decimal, to_float
+from apps.core.business_rules.policy import NULL_BALANCE_THRESHOLD, quantize_money
+
+# Stored precision: quantities 3dp (approved), values 2dp (business_rules.policy money rule).
+QTY_PLACES = Decimal("0.001")
+
+
+def _q3(value) -> Decimal:
+    return to_decimal(value, DEC_0).quantize(QTY_PLACES, rounding=ROUND_HALF_UP)
 
 
 def _get_aggregated_values(instance):
@@ -27,23 +36,27 @@ def _get_aggregated_values(instance):
     """
     from apps.license.services.balance_calculator import ItemBalanceCalculator, LicenseBalanceCalculator
 
+    from apps.bill_of_entry.models import genuinely_hidden_boe_ids
+    from apps.license.services.balance_calculator import exclude_hidden
+
     prefetch_cache = getattr(instance, '_prefetched_objects_cache', {})
 
     # ------------------------------------------------------------------ #
-    # item_details (RowDetails): debited rows only                        #
-    # Prefetch-cache path: zero extra queries, exact same result as SQL.  #
+    # item_details (RowDetails): DEBIT rows, EXCLUDING genuinely hidden   #
+    # (previous-owner) BOEs, exactly like the Decimal service does.       #
     # ------------------------------------------------------------------ #
     if 'item_details' in prefetch_cache:
-        rows = prefetch_cache['item_details']
-        debited_qty = sum(float(r.qty or 0) for r in rows if r.transaction_type == DEBIT)
-        debited_value = sum(float(r.cif_fc or 0) for r in rows if r.transaction_type == DEBIT)
+        rows = [r for r in prefetch_cache['item_details'] if r.transaction_type == DEBIT]
+        hidden = genuinely_hidden_boe_ids(boe_ids={r.bill_of_entry_id for r in rows if r.bill_of_entry_id}) if rows else set()
+        rows = [r for r in rows if r.bill_of_entry_id not in hidden]
+        debited_qty = sum((to_decimal(r.qty, DEC_0) for r in rows), DEC_0)
+        debited_value = sum((to_decimal(r.cif_fc, DEC_0) for r in rows), DEC_0)
     else:
-        item_agg = instance.item_details.aggregate(
-            debited_qty=Sum('qty', filter=Q(transaction_type=DEBIT)),
-            debited_value=Sum('cif_fc', filter=Q(transaction_type=DEBIT))
+        item_agg = exclude_hidden(instance.item_details.filter(transaction_type=DEBIT)).aggregate(
+            debited_qty=Sum('qty'), debited_value=Sum('cif_fc'),
         )
-        debited_qty = to_float(item_agg['debited_qty'])
-        debited_value = to_float(item_agg['debited_value'])
+        debited_qty = to_decimal(item_agg['debited_qty'], DEC_0)
+        debited_value = to_decimal(item_agg['debited_value'], DEC_0)
 
     # ------------------------------------------------------------------ #
     # allotment_details (AllotmentItems): ARO stays a plain local aggregate;
@@ -62,11 +75,11 @@ def _get_aggregated_values(instance):
     return {
         'debited_qty': debited_qty,
         'debited_value': debited_value,
-        'aro_qty': to_float(aro_agg['aro_qty']),
-        'aro_value': to_float(aro_agg['aro_value']),
-        'allotted_qty': to_float(allotted_qty),
-        'allotted_value': to_float(allotted_value),
-        'direct_sale_qty': to_float(direct_sale_qty),
+        'aro_qty': to_decimal(aro_agg['aro_qty'], DEC_0),
+        'aro_value': to_decimal(aro_agg['aro_value'], DEC_0),
+        'allotted_qty': to_decimal(allotted_qty, DEC_0),
+        'allotted_value': to_decimal(allotted_value, DEC_0),
+        'direct_sale_qty': to_decimal(direct_sale_qty, DEC_0),
     }
 
 
@@ -91,36 +104,39 @@ def calculate_available_quantity(instance, agg_values=None):
     if agg_values is None:
         agg_values = _get_aggregated_values(instance)
 
-    credit = to_float(instance.quantity)
-    debited = agg_values['debited_qty'] + agg_values['aro_qty']
-    allotted = agg_values['allotted_qty']
-    direct_sale_qty = agg_values['direct_sale_qty']
-    value = round_down(credit - debited - allotted - direct_sale_qty, 0)
-    return max(round(value, 2), 0)
+    from apps.license.services.balance_calculator import ItemBalanceCalculator
+
+    # Same formula object as the Decimal service (ItemBalanceCalculator.available_from_components).
+    return _q3(ItemBalanceCalculator.available_from_components(
+        instance.quantity,
+        agg_values['debited_qty'] + agg_values['aro_qty'],
+        agg_values['allotted_qty'],
+        agg_values['direct_sale_qty'],
+    ))
 
 
 def calculate_debited_quantity(instance, agg_values=None):
     if agg_values is None:
         agg_values = _get_aggregated_values(instance)
-    return round(agg_values['debited_qty'] + agg_values['aro_qty'] + agg_values['direct_sale_qty'], 2)
+    return _q3(agg_values['debited_qty'] + agg_values['aro_qty'] + agg_values['direct_sale_qty'])
 
 
 def calculate_allotted_quantity(instance, agg_values=None):
     if agg_values is None:
         agg_values = _get_aggregated_values(instance)
-    return round(agg_values['allotted_qty'], 2)
+    return _q3(agg_values['allotted_qty'])
 
 
 def calculate_debited_value(instance, agg_values=None):
     if agg_values is None:
         agg_values = _get_aggregated_values(instance)
-    return round(agg_values['debited_value'] + agg_values['aro_value'], 2)
+    return quantize_money(agg_values['debited_value'] + agg_values['aro_value'])
 
 
 def calculate_allotted_value(instance, agg_values=None):
     if agg_values is None:
         agg_values = _get_aggregated_values(instance)
-    return round(agg_values['allotted_value'], 2)
+    return quantize_money(agg_values['allotted_value'])
 
 
 def calculate_available_value(instance):
@@ -183,7 +199,7 @@ def update_balance_values(item):
     # Iterate over each item in the dictionary
     for attr, value in values.items():
         # If the item's current value is different from the new value, update it
-        if float(getattr(item, attr)) != float(value):
+        if Decimal(str(getattr(item, attr) or 0)) != Decimal(str(value)):
             setattr(item, attr, value)
             is_changed = True
 

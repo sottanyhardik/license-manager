@@ -2006,6 +2006,16 @@ class ItemBalanceCalculator:
         return {row["sr_number_id"]: to_decimal(row["total"], DEC_0) for row in rows}
 
     @staticmethod
+    def available_from_components(total_quantity, debited, allotted, direct_sale) -> Decimal:
+        """The one Available Quantity formula: quantity - debited - outstanding allotted - direct sale, floored at 0.
+
+        Shared by the per-item service method, the bulk method and the stored-field writer
+        (`apps.core.scripts.calculate_balance`), so they can never disagree (owner decision 2027-01-01).
+        """
+        available = to_decimal(total_quantity, DEC_0) - debited - allotted - direct_sale
+        return available if available >= DEC_0 else DEC_0
+
+    @staticmethod
     def calculate_available_quantity(import_item) -> Decimal:
         """
         Available Quantity for an import item = current stored `quantity`
@@ -2046,8 +2056,7 @@ class ItemBalanceCalculator:
         allotted, _allotted_cif = LicenseBalanceCalculator.get_outstanding_allotment_totals(import_item, types=('AT', ARO))
         direct_sale_qty = ItemBalanceCalculator.calculate_direct_sale_quantity(import_item)
 
-        available = total_quantity - debited - allotted - direct_sale_qty
-        return available if available >= DEC_0 else DEC_0
+        return ItemBalanceCalculator.available_from_components(total_quantity, debited, allotted, direct_sale_qty)
 
     @staticmethod
     def calculate_debited_quantity_for_items(item_ids) -> dict:
@@ -2123,12 +2132,11 @@ class ItemBalanceCalculator:
 
         result = {}
         for item in items:
-            total_quantity = to_decimal(item.quantity, DEC_0)
             debited = debited_map.get(item.id, DEC_0)
             outstanding_qty, _outstanding_cif = outstanding_map.get(item.id, (DEC_0, DEC_0))
             direct_sale_qty = direct_sale_map.get(item.id, DEC_0)
-            available = total_quantity - debited - outstanding_qty - direct_sale_qty
-            result[item.id] = available if available >= DEC_0 else DEC_0
+            result[item.id] = ItemBalanceCalculator.available_from_components(
+                item.quantity, debited, outstanding_qty, direct_sale_qty)
         return result
 
     @classmethod

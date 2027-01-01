@@ -1062,19 +1062,19 @@ export default function TradeForm({ recordId, onClose, onSaved, onOpenTrade, onD
                 {/* Invoice Details + BOE/Remarks card */}
                 <div className="rounded-xl border border-border bg-card mb-3">
                     <div className="flex items-center gap-2 border-b border-border px-4 py-3 rounded-t-[12px]">
-                        <h6 className="font-semibold m-0">
+                        <h2 className="m-0 flex items-center gap-2 text-sm font-semibold text-foreground">
                             <FileText className="size-4" aria-hidden="true" />
                             Invoice & Reference Details
-                        </h6>
+                        </h2>
                     </div>
                     <div className="p-4">
                 <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 mb-3">
                     <div>
-                        <div className="flex justify-between items-center mb-2">
-                            <label className="text-xs font-semibold text-muted-foreground">Invoice Number (optional)</label>
+                        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                            <label className="text-sm font-medium">Invoice Number (optional)</label>
                             <button
                                 type="button"
-                                className="flex items-center gap-1.5 rounded border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-xs font-medium text-primary cursor-pointer hover:bg-primary/10"
+                                className="flex items-center gap-1.5 whitespace-nowrap rounded border border-primary/30 bg-primary/5 px-2.5 py-1 text-xs font-medium text-primary cursor-pointer hover:bg-primary/10"
                                 onClick={handlePrefillInvoiceNumber}
                                 disabled={
                                     !formData.direction ||

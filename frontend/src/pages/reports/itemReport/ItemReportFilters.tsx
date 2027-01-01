@@ -109,7 +109,7 @@ export default function ItemReportFilters({
                         )}
                     </div>
                     <div style={{ padding: '12px 14px' }}>
-                        <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
+                        <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5">
                             <div>
                                 <label className="form-label text-xs font-semibold mb-1 flex items-center gap-1" htmlFor={minBalanceId}>
                                     <DollarSign className="size-3.5" aria-hidden="true" />

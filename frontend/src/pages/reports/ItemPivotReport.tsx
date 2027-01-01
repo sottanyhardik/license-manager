@@ -699,11 +699,11 @@ export default function ItemPivotReport() {
                                 <>
                                     <span className="inline-flex items-center gap-1">
                                         <Bell className="size-3.5" aria-hidden="true" />
-                                        {getTotalNotificationCount()} Notifications
+                                        {getTotalNotificationCount()} {getTotalNotificationCount() === 1 ? 'Notification' : 'Notifications'}
                                     </span>
                                     <span className="inline-flex items-center gap-1">
                                         <FileText className="size-3.5" aria-hidden="true" />
-                                        {getTotalLicenseCount()} Licenses
+                                        {getTotalLicenseCount()} {getTotalLicenseCount() === 1 ? 'License' : 'Licenses'}
                                     </span>
                                 </>
                             )}

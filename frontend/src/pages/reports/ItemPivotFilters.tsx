@@ -85,7 +85,7 @@ export default function ItemPivotFilters({
                 )}
             </div>
             <div className="px-3 py-3 sm:px-4 sm:py-4">
-                <div className="grid grid-cols-1 items-start gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4 lg:gap-4">
+                <div className="grid grid-cols-1 items-end gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4 lg:gap-4">
                     <div>
                         <label className="mb-1.5 flex items-center gap-2 text-xs font-semibold text-muted-foreground" htmlFor={minBalanceId}>
                             <DollarSign className="size-4" aria-hidden="true" />

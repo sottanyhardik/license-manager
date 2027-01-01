@@ -90,7 +90,8 @@ export default function NormCardGrid({ availableNorms, activeNormTab, setActiveN
                                             )}
                                         </div>
                                         {description && (
-                                            <span style={{
+                                            <span title={String(description)} style={{
+                                                overflowWrap: 'anywhere',
                                                 fontSize: 12, lineHeight: '1.3', marginTop: 3,
                                                 color: isActive ? 'var(--primary-foreground)' : 'var(--tb-text-secondary)',
                                                 overflow: 'hidden', display: '-webkit-box',

@@ -221,3 +221,78 @@ def test_standard_rule_does_not_pool_distinct_physical_products():
         (available.pk, Decimal("7.000"), Decimal("70.00")),
     ]
     assert all(line["import_item"] != exhausted.pk for line in lines)
+
+
+def test_persisted_plan_never_exceeds_individual_item_cif_ceiling():
+    """cc92090b persist-level check: the canonical stage must not re-spend qty x full price.
+
+    Dietary fibre has a $1.00 individual CIF ceiling; at the 50% rate floor it is planned with
+    qty 2 (funded $1.00). Persisting must keep its CIF <= 1.00, not qty x rule price (= 2.00).
+    """
+    from apps.license.models import LicenseExportItemModel, LicenseItemPlan
+
+    head = HeadSIONNormsModel.objects.create(name="Persist ceiling")
+    sion = SionNormClassModel.objects.create(head_norm=head, norm_class=f"Z{head.pk}")
+    licence = LicenseDetailsModel.objects.create(
+        license_number=f"PERSIST-CEIL-{head.pk}", individual_item_cif_override=True,
+    )
+    LicenseExportItemModel.objects.create(license=licence, norm_class=sion, cif_fc=Decimal("10128.53"))
+    hsn = HSCodeModel.objects.create(hs_code="08023100", product_description="Shared HSN persist")
+    fibre = LicenseImportItemsModel.objects.create(
+        license=licence, serial_number=1, hs_code=hsn, description="Dietary Fibre",
+        quantity=Decimal("4080.880"), available_quantity=Decimal("4080.880"), cif_fc=Decimal("1.00"),
+    )
+    LicenseImportItemsModel.objects.create(
+        license=licence, serial_number=2, hs_code=hsn, description="Sibling source",
+        quantity=Decimal("2.000"), available_quantity=Decimal("2.000"), cif_fc=Decimal("10127.53"),
+    )
+    target = ItemNameModel.objects.create(name=f"Persist target {head.pk}")
+    SionPlanningRule.objects.create(
+        sion=sion, name="shared HSN", import_item=target, priority=1,
+        expression={"field": "HSN", "comparator": "CONTAINS", "value": "08023100"},
+        max_unit_price=Decimal("1.00"),
+    )
+
+    SionPlanningExecutionService.plan_sion(sion, [licence.pk], persist=True, mode="ALL", force_plan=True)
+
+    plan = LicenseItemPlan.objects.get(license=licence, import_item=fibre, is_active=True)
+    assert plan.planned_cif_fc <= Decimal("1.00"), (plan.planned_quantity, plan.unit_price, plan.planned_cif_fc)
+
+
+def test_persisted_capped_lines_do_not_drain_shared_pool_below_rate_floor():
+    """cc92090b: two lines each funded below qty x price by their own ceilings, inside a shared pool.
+
+    A is funded 3000 (asks 6000 at price 1), B is funded 7000 (asks 14000); pool 10000. Persisted CIF must be
+    exactly the funded amounts, so neither effective rate falls below the 50% floor.
+    """
+    from apps.license.models import LicenseExportItemModel, LicenseItemPlan
+
+    head = HeadSIONNormsModel.objects.create(name="Persist pool drift")
+    sion = SionNormClassModel.objects.create(head_norm=head, norm_class=f"Y{head.pk}")
+    licence = LicenseDetailsModel.objects.create(
+        license_number=f"PERSIST-POOL-{head.pk}", individual_item_cif_override=True,
+    )
+    LicenseExportItemModel.objects.create(license=licence, norm_class=sion, cif_fc=Decimal("10000.00"))
+    hsn = HSCodeModel.objects.create(hs_code="08023100", product_description="Shared HSN pool")
+    a = LicenseImportItemsModel.objects.create(
+        license=licence, serial_number=1, hs_code=hsn, description="Source A",
+        quantity=Decimal("6000.000"), available_quantity=Decimal("6000.000"), cif_fc=Decimal("3000.00"),
+    )
+    b = LicenseImportItemsModel.objects.create(
+        license=licence, serial_number=2, hs_code=hsn, description="Source B",
+        quantity=Decimal("14000.000"), available_quantity=Decimal("14000.000"), cif_fc=Decimal("7000.00"),
+    )
+    target = ItemNameModel.objects.create(name=f"Pool target {head.pk}")
+    SionPlanningRule.objects.create(
+        sion=sion, name="shared HSN", import_item=target, priority=1,
+        expression={"field": "HSN", "comparator": "CONTAINS", "value": "08023100"},
+        max_unit_price=Decimal("1.00"),
+    )
+
+    SionPlanningExecutionService.plan_sion(sion, [licence.pk], persist=True, mode="ALL", force_plan=True)
+
+    plans = {p.import_item_id: p for p in LicenseItemPlan.objects.filter(license=licence, is_active=True)}
+    assert plans[a.pk].planned_cif_fc <= Decimal("3000.00")
+    assert plans[b.pk].planned_cif_fc <= Decimal("7000.00")
+    for p in plans.values():
+        assert p.planned_cif_fc / p.planned_quantity >= Decimal("0.5"), (p.planned_quantity, p.planned_cif_fc)

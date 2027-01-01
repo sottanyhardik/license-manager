@@ -163,6 +163,7 @@ class PivotCategoryRuleViewSet(viewsets.ModelViewSet):
             rules = {r.id: r for r in PivotCategoryRule.objects.select_for_update().filter(norm_scope=scope, stage=stage)}
             if len(ids) != len(set(ids)) or set(ids) != set(rules):
                 return Response({"ids": "The list changed. Reload the rules and try again."}, status=409)
+            before_ids = sorted(rules, key=lambda i: (rules[i].priority, i))
             now = timezone.now()
             for position, rule_id in enumerate(ids, start=1):
                 rule = rules[rule_id]
@@ -170,7 +171,8 @@ class PivotCategoryRuleViewSet(viewsets.ModelViewSet):
             # bulk_update skips save()/signals; modified_on feeds the report-cache fingerprint, so set it above.
             PivotCategoryRule.objects.bulk_update(rules.values(), ["priority", "modified_by", "modified_on"])
         engine.clear_cache()
-        self._audit("UPDATE", "RULES_REORDERED", None, after={"norm_scope": scope, "stage": stage, "ids": ids})
+        self._audit("UPDATE", "RULES_REORDERED", None, before={"ids": before_ids},
+                    after={"norm_scope": scope, "stage": stage, "ids": ids})
         return Response(self.get_serializer(PivotCategoryRule.objects.filter(norm_scope=scope, stage=stage), many=True).data)
 
     @action(detail=False, methods=("get",))

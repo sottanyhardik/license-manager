@@ -65,3 +65,14 @@ def test_viewer_can_explain_but_not_no_role_user():
     body = {"norm": "E132", "quantity": "100.000"}
     assert client("viewer", "LICENSE_VIEWER").post(url, body, format="json").status_code == 200
     assert client("norole").post(url, body, format="json").status_code == 403
+
+
+def test_reorder_is_audited_with_old_and_new_order():
+    c = _client()
+    make = lambda p: c.post(reverse("license:pivot-category-rules-list"), {
+        "norm_scope": "ZZ8", "stage": 1, "priority": p, "category": f"C{p}", "condition": {"op": "always"}}, format="json").data["id"]
+    a, b = make(10), make(20)
+    r = c.post(reverse("license:pivot-category-rules-reorder"), {"norm_scope": "ZZ8", "stage": 1, "ids": [b, a]}, format="json")
+    assert r.status_code == 200
+    row = ActivityLog.objects.filter(module="PIVOT_RULE", description="RULES_REORDERED").latest("id")
+    assert row.extra["before"]["ids"] == [a, b] and row.extra["after"]["ids"] == [b, a]

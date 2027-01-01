@@ -125,3 +125,6 @@ flowchart LR
   API2[/pivot-category-rules/] --> PCR[(PivotCategoryRule)]
   API3[/sion-rules/ NEW/] --> RC
 ```
+
+## Decision log
+- **PIVOT_RULE activity-log type: approved by the owner.** `ActivityLog.module` is free text, so no migration. Create/update/delete/reorder write rows; reorder records old and new id order in `extra.before/after`.

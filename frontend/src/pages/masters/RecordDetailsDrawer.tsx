@@ -23,7 +23,7 @@ const HIDDEN = /^(id|.*_ids?|created_.*|modified_.*|updated_.*|is_deleted|.*pass
 /** Read-only key/value view of a list row, for modules with no dedicated detail view (BOE, allotments, incentive). */
 export default function RecordDetailsDrawer({ open, title, row, fields, onClose, loading, error, onEdit }: Props) {
     const entries = Object.entries(row ?? {}).filter(([k, v]) =>
-        (fields?.length ? fields.includes(k) : !HIDDEN.test(k)) && ["string", "number", "boolean"].includes(typeof v) && v !== "");
+        k !== "id" && (fields?.length ? fields.includes(k) : !HIDDEN.test(k)) && ["string", "number", "boolean"].includes(typeof v) && v !== "");
     return (
         <RecordDrawer open={open} title={title} description="Read-only view" onClose={onClose}>
             <div className="px-4 pb-4">

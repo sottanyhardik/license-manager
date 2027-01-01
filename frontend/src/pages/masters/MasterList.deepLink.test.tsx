@@ -56,3 +56,13 @@ describe("details drawer deep link", () => {
     expect(screen.queryByText(/not on the current page/i)).not.toBeInTheDocument();
   });
 });
+
+describe("details drawer fields", () => {
+  it("never shows the internal id row, even when list_display includes it", async () => {
+    (api.get as ReturnType<typeof vi.fn>).mockImplementation((url: string) =>
+      Promise.resolve({ data: url === "bill-of-entries/999/" ? { id: 999, bill_of_entry_number: "DEEP-999" } : { ...META, list_display: ["id", "bill_of_entry_number"] } }));
+    renderAt("/bill-of-entries/999", ["BOE_VIEWER"]);
+    await screen.findByText("DEEP-999");
+    expect(screen.queryByText("Id")).not.toBeInTheDocument();
+  });
+});

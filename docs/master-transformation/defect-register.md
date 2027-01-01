@@ -1,5 +1,40 @@
 # Defect register
 
+> **Reconciled 2027-01-01** against `git log` (HEAD `054f4d4c`) and `baseline-2027-01-01.md`. The rows below are HISTORICAL text and still say "uncommitted"; that is no longer true (working tree has no source changes). Read the table in this section as the current status. Evidence standard: a fix counts as closed only where a committed test covers it and that test passed in the 2027-01-01 baseline. Statuses I could not check against a specific test are marked accordingly, not closed.
+
+**ID collision:** DEF-006 and DEF-007 are each used for two different defects (BOE negative debit vs USER_MANAGER superuser takeover; overdrawn balance vs task creator visibility). The historical rows are kept; cite them by title. New IDs are never reused.
+
+| ID | Current status | Landing commit(s) | Evidence / caveat |
+|---|---|---|---|
+| DEF-001, DEF-002, DEF-003 | LANDED (HEAD) | `553dd061` touches `license/models/core.py` and `item_report.py`; exact fix commits not individually attributed | Active-DFIA tests pass in baseline. DEF-003 is an owner decision already recorded. |
+| DEF-004 | LANDED, **not yet re-proven** | `179bfffd` | Its guard `test_report_preload.py` failed in the full run (NEW-001) though it passes alone. Keep open-for-review until stable. |
+| DEF-005 payments | LANDED (HEAD) | not attributed | No dedicated check in this pass. |
+| DEF-006 (BOE negative debit) | CLOSED | `054f4d4c` | `test_row_details_non_negative.py` passes in baseline. |
+| DEF-006 (USER_MANAGER takeover) | LANDED | `bc9d99c9` | Role-matrix test passes in baseline; owner decision on ordinary-user password reset still open. |
+| DEF-007 (balance floor) | LANDED, **2 stale tests** | `553dd061` | `test_all_conditions.py` x2 assert the old floor and fail (owner reversed the rule). Tests need updating to the approved rule. |
+| DEF-007 (task creator) | LANDED | `90ddcb57` | `apps/tasks/tests.py` passes in baseline. |
+| DEF-008 | LANDED | `7eea5db4` | no specific check run. |
+| DEF-009, 010, 011 | LANDED, unattributed | n/a | Suites green; owner open-question on DEF-009 (old stored lines) unchanged. |
+| DEF-012, 014, 015, 016, 017 | LANDED, unattributed | n/a | `test_pivot_trusted_totals.py`: 37 pass. DEF-016 changes stored quantities at next balance refresh; approval is recorded as pending in the resume state, so treat as **landed but not re-approved**. |
+| DEF-013 | BLOCKED, owner rule | n/a | billed_cif vs quantity treatment of paired SALE still undecided. |
+| DEF-018 | OPEN (P1) | n/a | 4 strict xfails reproduce it. Blocked on owner decision. |
+| DEF-019 | OPEN (P3) | n/a | 1 strict xfail (`test_l5`). Blocked. |
+| DEF-014b | OPEN | n/a | Two meanings of BALANCE QTY; not changed. The DEF-021 fix deliberately keeps the matrix meaning (availability) in the per-item rows. |
+| **DEF-021** | **FIXED (uncommitted, 2027-01-01), pending independent review** | working tree | `itemSummaryDisplayRows` (itemPivotReportUtils.ts) shows one row per canonical item (from the backend `item_summary`) whenever the matrix merged several into one column; `sumItemSummaryGroups` and `ItemSummaryTable` use it. SUBTOTAL still comes from the matrix rows, so no total changes. Per-item BALANCE CIF is blank because a category column cannot apportion it. Evidence: 2 new vitest cases; `pivot-render.real.spec.ts` 11/11 on a disposable DB (the `test.fail` marker removed; the helper now sums item rows and compares them to SUBTOTAL). Fixture shows 3 rows with 1 / 26 / 1 licences, totals 3,600 / 3,599 / 29,066.75 unchanged. |
+| DEF-022..027 (a11y) | LANDED | `054f4d4c` (frontend) | Axe sweep not re-run in this baseline; unit tests/lint/typecheck/build pass. Browser verification outstanding. |
+| PERF-001, PERF-002 | LANDED | `054f4d4c` | query-budget tests pass; timings not re-measured. |
+| PERF-003 | OPEN | n/a | needs approval (response shape). |
+| PERF-004 | LANDED, unattributed | n/a | not re-measured. |
+| OBS-003 | STILL FAILING | n/a | 2 allotment tests; file has an unattributed uncommitted edit. |
+| **NEW-001** | **FIXED (uncommitted), pending review** | working tree | Root cause: the import-row grouped queries (`import_license_grouped`, `import_license_group_grouped`, and the batched `_grouped_rows`) ordered only by `items__name`, so which row's description/HSN represented an item with several rows was arbitrary and could differ between the batched and unbatched paths. A transactional test earlier in the run (`test_module3_allocation_scenarios`) changed physical row order and exposed it. Fix: tie-break on `description`, `hs_code__hs_code` in all three. This can change which description is displayed for such items (display only, no figures). Verified: polluter + preload + active DFIA + pivot tests 75 pass / 5 xfail. |
+| **NEW-002** | **FIXED (uncommitted)** | working tree | Test used a fixed 40 ms sleep for two 5 ms downloads. Replaced with `vi.waitFor` on the same condition; all assertions kept. Full vitest 837/837. |
+| **NEW-003** | OPEN (P3, docs) | n/a | Duplicate defect IDs (above); resume state pointed at HEAD 7850f488 and "uncommitted" changes long after they were committed. |
+| **NEW-004** | INFO | n/a | Commit `054f4d4c` is titled docs-only but contains 209 files (41 modified, 168 added): 119 screenshots, ~33 docs, 9 e2e specs, ~11 backend files incl. product code (BOE serializer/model/view, reconciliation query service, active-licenses report) and ~30 frontend source files. Message does not describe it. |
+
+---
+
+## Historical register (as written 2026-12-31, unedited below)
+
 | ID | Sev | Status | Defect | Evidence / fix |
 |---|---|---|---|---|
 | DEF-001 | P1 | FIXED (uncommitted) | `GET /api/licenses/active-dfia-report/` returned 500 for every request; broke Parle SION E1/E5/E132 pages. Causes: `import_license_grouped` selected `items__unit_price` (field gone from ItemNameModel); `get_per_cif` called without `()` in `get_item_data`, `cif_value_balance_biscuits`, `item_report.py`. | Fix in `license/models/core.py`, `license/item_report.py`. Stub workaround removed from `test_active_dfia_report_view.py`; license suite 2045 pass. Live recrawl clean. |

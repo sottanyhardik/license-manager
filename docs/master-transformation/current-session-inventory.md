@@ -1,4 +1,8 @@
-# Current-session inventory (read-only forensic pass, 2026-12-31)
+# Current-session inventory
+
+> **Update 2027-01-01:** HEAD `054f4d4c`, 0 ahead/0 behind origin; the 3 unpushed commits and the 18 modified / 118 untracked files listed below were since committed (chiefly in `054f4d4c`). Remaining dirty: `.DS_Store`, one allotment test and one a11y JSON (unattributed peer edits), untracked `.claude/skills/` and `skills-lock.json`. Unmerged branches: 32. Stash and dfia-parser worktree unchanged. The text below is the 2026-12-31 snapshot.
+
+# (historical) forensic pass, 2026-12-31
 
 Checkout: `feature/fix-to-production` @ a49f3833. No merges, resets or source edits were made.
 

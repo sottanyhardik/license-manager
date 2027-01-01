@@ -1,4 +1,16 @@
-# Session resume state (2026-12-31, updated)
+# Session resume state (reconciled 2027-01-01)
+
+**Current truth (supersedes the 2026-12-31 notes below, which are kept as history):**
+- Branch `feature/fix-to-production` @ `054f4d4c`, 0 ahead / 0 behind origin. No source changes are uncommitted; everything the older notes call "uncommitted" is in HEAD (see `defect-register.md` reconciliation table and `integration-register.md`).
+- Current test baseline: `baseline-2027-01-01.md` (backend 3,578 pass / 5 fail / 5 xfail; vitest 834 pass / 1 fail; tsc 0 errors; lint 0 errors, 12 warnings; build OK).
+- Peer session(s) still active in this tree (unattributed edits to an allotment test, an a11y JSON, new `.claude/skills/`). Re-check `git status` before any commit; never stage their files.
+- Owner-approved scope for this pass: documentation reconciliation and baseline only. Blocked on owner: DEF-013, 016, 018, 019.
+- Demo superuser: none exists locally (deleted during an earlier DB re-sync); none created this pass.
+- Uncommitted (mine): NEW-001 tie-break (`license/models/core.py`, `services/report_preload.py`), NEW-002 test wait, DEF-021 (`ItemPivotReport.tsx`, `itemPivotReportUtils.ts` + new test, `e2e/pivot-render.real.spec.ts`), docs. Peer changes in the same tree: `tests/test_all_conditions.py`, allotment replan test, `e2e/boe-flows.real.spec.ts`, a11y JSONs, ~14 new upper-case docs. Commit only my own paths.
+- Next: (1) plan for DEF-018, DEF-021, workspace consolidation, dynamic pivot, command centre (separate doc, no implementation); (2) stabilise NEW-001/NEW-002; (3) update the 2 stale `test_all_conditions.py` tests once the owner confirms the negative-balance expectation; (4) browser/a11y re-run on a disposable DB.
+
+---
+## Historical notes (2026-12-31)
 
 - Branch `feature/fix-to-production`. Do not switch branches. Nothing committed this session (owner commits).
 - Env: Postgres/Django :8000/Vite :5173 running. Demo superuser `demo_superuser` (id 27) created in the LOCAL `lmanagement` DB; credentials in gitignored `backend/.demo_credentials.env` (0600). Never print. Delete user before any DB sync to shared envs.

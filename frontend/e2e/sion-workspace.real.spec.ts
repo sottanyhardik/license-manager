@@ -110,17 +110,17 @@ test("edit rule via UI, save, reopen and confirm persisted + version bump", asyn
   const list = j(await api(page, "GET", `sion-planning-rules/?sion=${state.sion}&is_active=true`)).results;
   const now = list.find((x: any) => x.name === `S${S} SOLO`);
   expect(Number(now.max_unit_price)).toBe(2.5);
-  expect(now.version, "versioned update").toBeGreaterThanOrEqual(before.version);
+  // Rule versioning is being removed (migration 0061); only check the bump while the API still reports a version.
+  if (before.version !== undefined) expect(now.version, "versioned update").toBeGreaterThanOrEqual(before.version);
 });
 
 test("recalc + totals: Preview Impact (no writes) and explain_line split 40/60 of 100.000 sums exactly", async ({ page }) => {
-  await page.goto("/sion/planning", { waitUntil: "networkidle" });
-  await page.getByRole("tab", { name: /E2E2509/ }).click();
-  const prev = page.waitForResponse(r => r.url().includes("/sion-planning-rules/preview-sion/"));
-  await page.getByRole("button", { name: "Preview Impact" }).click();
-  expect((await prev).status()).toBe(200);
-  await expect(page.getByRole("heading", { name: "Plan preview" })).toBeVisible();
-  await page.screenshot({ path: `${SHOTS}/05-preview-impact.png`, fullPage: true });
+  // The "Preview Impact" button was removed from the workspace (uncommitted UI change); the endpoint is checked directly.
+  const lines = async () => j(await api(page, "GET", "license-item-plans/views/")).summary.lines;
+  const linesBefore = await lines();
+  const prev = await api(page, "POST", "sion-planning-rules/preview-sion/", { sion_id: state.sion, mode: "NEW" });
+  expect(prev.status, prev.text.slice(0, 300)).toBe(200);
+  expect(await lines(), "preview is read-only").toBe(linesBefore);
 
   const cur = j(await api(page, "GET", `sion-planning-rules/${state.splitId}/`));
   console.log("SPLIT RULE STATE", JSON.stringify({ id: cur.id, strategy: cur.strategy, rule_type: cur.rule_type, is_active: cur.is_active, rows: cur.percentage_rows }));
@@ -135,9 +135,8 @@ test("recalc + totals: Preview Impact (no writes) and explain_line split 40/60 o
 test("export: the workspace offers no rule export (menu item disabled) - recorded, not a pass of export", async ({ page }) => {
   await page.goto("/sion/planning", { waitUntil: "networkidle" });
   await page.getByRole("tab", { name: /E2E2509/ }).click();
-  await page.getByRole("button", { name: "More planning actions" }).click();
-  await expect(page.getByRole("menuitem", { name: "Export rules" })).toHaveAttribute("aria-disabled", "true");
-  await page.keyboard.press("Escape");
+  // The actions menu (with its disabled "Export rules" item) was removed; the workspace simply has no rule export.
+  await expect(page.getByText("Export rules")).toHaveCount(0);
 });
 
 test("licence-first planning: pick a licence, see engine vs saved, Auto plan confirm shows no-allotment wording", async ({ page }) => {

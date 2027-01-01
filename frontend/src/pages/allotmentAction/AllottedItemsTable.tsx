@@ -110,7 +110,7 @@ export default function AllottedItemsTable({ allotment, groups: allottedDetailGr
                         {allottedDetailGroups.map((detail) => (
                             <TableRow
                                 key={detail.allocationIds.join("-")}
-                                className={cn("border-b border-border/40 transition-colors", detail.ledger ? "hover:bg-muted/30" : "bg-yellow-100 hover:bg-yellow-200/70")}
+                                className={cn("border-b border-border/40 transition-colors", detail.ledger ? "hover:bg-muted/30" : "bg-warning/10 hover:bg-warning/15")}
                                 title={detail.ledger ? undefined : "No ledger uploaded for this licence"}
                             >
                                 <TableCell className="px-3 py-1.5 font-mono text-xs font-semibold text-foreground whitespace-nowrap overflow-hidden text-ellipsis">{detail.license_number}</TableCell>

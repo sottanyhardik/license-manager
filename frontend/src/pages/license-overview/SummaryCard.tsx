@@ -11,7 +11,7 @@ export interface SummaryCardProps {
 const VARIANT_CLASSES: Record<Required<SummaryCardProps>["variant"], string> = {
     default: "text-foreground",
     primary: "text-primary",
-    success: "text-emerald-700 dark:text-emerald-400",
+    success: "text-success",
     danger: "text-destructive",
     muted: "text-muted-foreground",
 };

@@ -14,58 +14,58 @@ interface AccentStyle {
 
 /**
  * Closed-union color map, spelled out as full static Tailwind class strings
- * (never string-concatenated) so the classes survive Tailwind's build-time
+ * (never string-concatenated), mapped to semantic tokens per DESIGN.md so the classes survive Tailwind's build-time
  * purge — `bg-${accent}-500/5` would not.
  */
 const ACCENT_STYLES: Record<StatAccent, AccentStyle> = {
     blue: {
-        icon: "text-blue-500 dark:text-blue-400",
-        iconChip: "bg-blue-500/10",
-        tint: "bg-blue-500/5",
-        ring: "ring-blue-500/20",
-        ringHighlighted: "ring-blue-500/40",
+        icon: "text-primary",
+        iconChip: "bg-primary/10",
+        tint: "bg-primary/5",
+        ring: "ring-primary/20",
+        ringHighlighted: "ring-primary/40",
     },
     indigo: {
-        icon: "text-indigo-500 dark:text-indigo-400",
-        iconChip: "bg-indigo-500/10",
-        tint: "bg-indigo-500/5",
-        ring: "ring-indigo-500/20",
-        ringHighlighted: "ring-indigo-500/40",
+        icon: "text-primary",
+        iconChip: "bg-primary/10",
+        tint: "bg-primary/5",
+        ring: "ring-primary/20",
+        ringHighlighted: "ring-primary/40",
     },
     purple: {
-        icon: "text-purple-500 dark:text-purple-400",
-        iconChip: "bg-purple-500/10",
-        tint: "bg-purple-500/5",
-        ring: "ring-purple-500/20",
-        ringHighlighted: "ring-purple-500/40",
+        icon: "text-primary",
+        iconChip: "bg-primary/10",
+        tint: "bg-primary/5",
+        ring: "ring-primary/20",
+        ringHighlighted: "ring-primary/40",
     },
     orange: {
-        icon: "text-orange-500 dark:text-orange-400",
-        iconChip: "bg-orange-500/10",
-        tint: "bg-orange-500/5",
-        ring: "ring-orange-500/20",
-        ringHighlighted: "ring-orange-500/40",
+        icon: "text-brass-text",
+        iconChip: "bg-warning/10",
+        tint: "bg-warning/5",
+        ring: "ring-warning/20",
+        ringHighlighted: "ring-warning/40",
     },
     red: {
-        icon: "text-red-500 dark:text-red-400",
-        iconChip: "bg-red-500/10",
-        tint: "bg-red-500/5",
-        ring: "ring-red-500/20",
-        ringHighlighted: "ring-red-500/40",
+        icon: "text-destructive",
+        iconChip: "bg-destructive/10",
+        tint: "bg-destructive/5",
+        ring: "ring-destructive/20",
+        ringHighlighted: "ring-destructive/40",
     },
     cyan: {
-        icon: "text-cyan-500 dark:text-cyan-400",
-        iconChip: "bg-cyan-500/10",
-        tint: "bg-cyan-500/5",
-        ring: "ring-cyan-500/20",
-        ringHighlighted: "ring-cyan-500/40",
+        icon: "text-info",
+        iconChip: "bg-info/10",
+        tint: "bg-info/5",
+        ring: "ring-info/20",
+        ringHighlighted: "ring-info/40",
     },
     green: {
-        icon: "text-green-500 dark:text-green-400",
-        iconChip: "bg-green-500/10",
-        tint: "bg-green-500/5",
-        ring: "ring-green-500/20",
-        ringHighlighted: "ring-green-500/40",
+        icon: "text-success",
+        iconChip: "bg-success/10",
+        tint: "bg-success/5",
+        ring: "ring-success/20",
+        ringHighlighted: "ring-success/40",
     },
 };
 
@@ -105,8 +105,7 @@ export default function StatCard({ icon: Icon, title, value, helper, accent, hig
             </div>
             <div
                 className={cn(
-                    "tabular-nums font-bold text-foreground",
-                    highlighted ? "text-lg leading-none" : "text-lg leading-none"
+                    "font-mono tabular-nums font-semibold text-foreground text-lg leading-none"
                 )}
             >
                 {value}

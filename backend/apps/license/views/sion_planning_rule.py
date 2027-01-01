@@ -3,6 +3,8 @@ import re
 from datetime import date, timedelta
 from decimal import Decimal, InvalidOperation
 
+from django.core.exceptions import ValidationError as DjangoValidationError
+
 from django.db import transaction
 from django.db.models import Max, Q
 from rest_framework import serializers, status, viewsets
@@ -426,6 +428,8 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
             return Response(exc.as_dict(), status=status.HTTP_403_FORBIDDEN)
         except PlanningError as exc:
             return Response(exc.as_dict(), status=status.HTTP_400_BAD_REQUEST)
+        except DjangoValidationError as exc:  # a saved rule the engine rejects (e.g. unsupported field)
+            return Response({"error": "; ".join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
         return Response(result)
 
     @action(detail=True, methods=("get", "patch"), url_path="allocation-strategy")
@@ -630,8 +634,13 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
             )
         except CompanyIsolationError as exc:
             return Response(exc.as_dict(), status=status.HTTP_403_FORBIDDEN)
-        except (PlanningError, ValueError, TypeError) as exc:
-            payload = exc.as_dict() if isinstance(exc, PlanningError) else {"error": str(exc)}
+        except (PlanningError, ValueError, TypeError, DjangoValidationError) as exc:
+            if isinstance(exc, PlanningError):
+                payload = exc.as_dict()
+            elif isinstance(exc, DjangoValidationError):
+                payload = {"error": "; ".join(exc.messages)}
+            else:
+                payload = {"error": str(exc)}
             return Response(payload, status=status.HTTP_400_BAD_REQUEST)
         return Response(result)
 

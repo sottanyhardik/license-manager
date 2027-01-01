@@ -360,6 +360,9 @@ const LedgerUpload = () => {
             }
             if (allErrors.length > 0) {
                 setAsyncError(buildAsyncUploadErrorMessage(allErrors));
+            } else if (allFileTasks.length === 0) {
+                // The server accepted the upload but found no licence to process; never leave the user with no feedback.
+                setAsyncError("No licences were found in the uploaded file(s), so nothing was queued. Check that each file is a DFIA ledger export with the required columns.");
             }
         } catch (err) {
             setAsyncError(getLedgerUploadErrorMessage(err));

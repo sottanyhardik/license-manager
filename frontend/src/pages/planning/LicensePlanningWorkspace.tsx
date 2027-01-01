@@ -66,6 +66,25 @@ function LicensePreview({ preview, onViewPlan }: { preview: SionPlanningPreview;
     </section>;
 }
 
+/** Response of POST sion-planning-rules/<id>/test/ (a different shape from a plan preview). */
+type RuleTestResult = { rule?: { name?: string }; licenses_requested?: number; results?: { license_id: number; license_number?: string; matched_lines?: unknown[] }[]; conflicts?: { license_id: number; message?: string }[]; can_plan?: boolean };
+const isRuleTest = (value: unknown): value is RuleTestResult => !!value && typeof value === "object" && "results" in value && !("licenses" in value);
+
+function RuleTestPanel({ result }: { result: RuleTestResult }) {
+    const matched = (result.results ?? []).filter((row) => (row.matched_lines?.length ?? 0) > 0);
+    const conflicts = result.conflicts ?? [];
+    const number = (id: number) => result.results?.find((row) => row.license_id === id)?.license_number ?? id;
+    return <section aria-label="Rule test result" className="rounded-lg border bg-muted/20 p-3">
+        <h2 className="font-semibold">Rule test{result.rule?.name ? ` · ${result.rule.name}` : ""}</h2>
+        <div className="mt-2 grid gap-2 text-sm sm:grid-cols-3">
+            <span><strong>Licences checked:</strong> {result.licenses_requested ?? result.results?.length ?? 0}</span>
+            <span><strong>Licences matched:</strong> {matched.length}</span>
+            <span><strong>Can plan:</strong> {result.can_plan ? "Yes" : "No"}</span>
+        </div>
+        {conflicts.length > 0 && <div role="alert" className="mt-2 text-sm text-destructive"><p className="font-medium">Conflicts: {conflicts.length}</p><ul className="list-disc pl-5">{conflicts.map((conflict, index) => <li key={index}>Licence {number(conflict.license_id)}: {conflict.message ?? "Conflict"}</li>)}</ul></div>}
+    </section>;
+}
+
 function AllocationStrategySummary({ rule }: { rule?: SionPlanningRule }) {
     if (!rule) return null;
     const strategyLabel = { STANDARD: "Standard", SPLIT_BY_UNIT_VALUE: "Split by Unit Value", SPLIT_BY_PERCENT: "Split by %" }[rule.strategy || "STANDARD"];
@@ -277,7 +296,7 @@ export default function LicensePlanningWorkspace() {
         <div className="sticky top-0 z-30 -mx-1 rounded-lg border border-border/70 bg-background/95 px-3 py-2 shadow-sm backdrop-blur">
             <div className="flex flex-wrap items-center gap-2">
                 <div className="mr-auto" />
-                <Button onClick={() => { if (!sion) return; const next = { ...emptyRule(sion), priority: Math.max(0, ...rules.map((rule) => rule.priority)) + 1 }; setDraft(next); selectRule(null); requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[aria-label='Rule name']")?.focus()); }} disabled={!sion} title={sion ? undefined : "Select a SION norm first"}><Plus className="size-4" />New Rule</Button>
+                <Button onClick={() => { if (!sion) return; const next = { ...emptyRule(sion), priority: Math.max(0, ...rules.map((rule) => rule.priority)) + 1 }; setWorkbenchTab("rules"); setDraft(next); selectRule(null); requestAnimationFrame(() => document.querySelector<HTMLInputElement>("[aria-label='Rule name']")?.focus()); }} disabled={!sion} title={sion ? undefined : "Select a SION norm first"}><Plus className="size-4" />New Rule</Button>
                 <Button variant="outline" onClick={previewSion} disabled={!!busy || !canExecuteSion}><Eye className="size-4" />Preview Impact</Button>
                 <Button variant="outline" onClick={runSelectedTest} disabled={!selectedRule?.id || !!busy || hasUnsavedChanges}><CheckCircle2 className="size-4" />Validate</Button>
                 <DropdownMenu><DropdownMenuTrigger asChild><Button variant="outline" aria-label="More planning actions"><MoreHorizontal className="size-4" /></Button></DropdownMenuTrigger><DropdownMenuContent align="end"><DropdownMenuItem disabled={!!busy || !canExecuteSion} onSelect={() => void planSion("ALL", "EXPIRED")}><Zap />Plan all expired licences</DropdownMenuItem><DropdownMenuItem disabled={!!busy || !canExecuteSion} onSelect={() => void planSion("ALL", "EXPIRING_SOON")}><Zap />Plan licences expiring soon</DropdownMenuItem><DropdownMenuItem disabled={!!busy || !canExecuteSion} onSelect={() => setConfirmForceAll(true)}><Zap />Re-plan all eligible licences</DropdownMenuItem><DropdownMenuItem disabled><History />Version history</DropdownMenuItem><DropdownMenuItem disabled>Export rules</DropdownMenuItem></DropdownMenuContent></DropdownMenu>
@@ -381,7 +400,7 @@ export default function LicensePlanningWorkspace() {
                     </section>
                 </section>
             </TabsContent>
-            <TabsContent value="simulation">{requestedLicenseNumber && requestedSion && scopedPreview ? <ScopedPreview preview={scopedPreview} /> : preview ? <LicensePreview preview={preview} onViewPlan={(licenseId) => navigate(`/licenses/${licenseId}/overview?tab=planning`)} /> : <section className="rounded-xl border bg-card p-8 text-center"><Eye className="mx-auto size-7 text-muted-foreground" /><h3 className="mt-2 font-semibold">Run a safe simulation</h3><p className="mt-1 text-sm text-muted-foreground">Preview matched licences, availability and proposed planning CIF without saving plans.</p><Button className="mt-4" variant="outline" onClick={previewSion} disabled={!canExecuteSion}>Preview impact</Button></section>}</TabsContent>
+            <TabsContent value="simulation">{requestedLicenseNumber && requestedSion && scopedPreview ? <ScopedPreview preview={scopedPreview} /> : preview && isRuleTest(preview) ? <RuleTestPanel result={preview} /> : preview ? <LicensePreview preview={preview} onViewPlan={(licenseId) => navigate(`/licenses/${licenseId}/overview?tab=planning`)} /> : <section className="rounded-xl border bg-card p-8 text-center"><Eye className="mx-auto size-7 text-muted-foreground" /><h3 className="mt-2 font-semibold">Run a safe simulation</h3><p className="mt-1 text-sm text-muted-foreground">Preview matched licences, availability and proposed planning CIF without saving plans.</p><Button className="mt-4" variant="outline" onClick={previewSion} disabled={!canExecuteSion}>Preview impact</Button></section>}</TabsContent>
             <TabsContent value="versions"><section className="rounded-xl border bg-card p-4"><h3 className="font-semibold">Version History</h3><Table label="Rule versions" className="mt-3"><TableHeader><TableRow><TableHead>Version</TableHead><TableHead>Status</TableHead><TableHead>Rule Count</TableHead><TableHead>Last Modified</TableHead></TableRow></TableHeader><TableBody><TableRow><TableCell>v{Math.max(0, ...rules.map((r) => r.version ?? 0)) || "Not available"}</TableCell><TableCell><Badge>Active</Badge></TableCell><TableCell>{rules.length}</TableCell><TableCell>{displayDate(selectedRule?.modified_on)}</TableCell></TableRow></TableBody></Table></section></TabsContent>
             <TabsContent value="audit"><section className="rounded-xl border bg-card p-4"><h3 className="font-semibold">Audit Log</h3><p className="mt-2 text-sm text-muted-foreground">Rule changes are shown from the existing rule version metadata.</p><Table label="Rule audit log" className="mt-3"><TableHeader><TableRow><TableHead>Timestamp</TableHead><TableHead>User</TableHead><TableHead>Action</TableHead><TableHead>Rule</TableHead></TableRow></TableHeader><TableBody>{rules.slice(0, 10).map((rule) => <TableRow key={rule.id}><TableCell>{displayDate(rule.modified_on)}</TableCell><TableCell>{rule.modified_by_username ?? "Not available"}</TableCell><TableCell>Rule configuration</TableCell><TableCell>{rule.name}</TableCell></TableRow>)}</TableBody></Table></section></TabsContent>
         </Tabs></>}

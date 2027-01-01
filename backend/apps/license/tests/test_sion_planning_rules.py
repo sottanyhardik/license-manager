@@ -1109,3 +1109,20 @@ def test_norm_preview_runs_canonical_waterfall_in_saved_priority_order(rule_worl
     assert quantities == [Decimal("0"), Decimal("0")]
     assert result["licenses"][0]["change_status"] == "SHORTAGE"
     assert not LicenseItemPlan.objects.exists()
+
+
+@pytest.mark.parametrize("endpoint", ("test", "preview-sion"))
+def test_saved_rule_with_unsupported_field_is_a_400_not_a_500(rule_world, endpoint):
+    # Found in the browser: Validate / Preview Impact returned an HTML 500 for a saved rule the engine rejects.
+    company, sion, _license_obj, _item, rule = rule_world
+    type(rule).objects.filter(pk=rule.pk).update(
+        expression={"field": "NOT_A_FIELD", "operator": "CONTAINS", "value": "X"},
+    )
+    client, _user = _client(company)
+    client.raise_request_exception = False
+    url = (f"/api/sion-planning-rules/{rule.pk}/test/" if endpoint == "test"
+           else "/api/sion-planning-rules/preview-sion/")
+    body = {} if endpoint == "test" else {"sion_id": sion.pk}
+    response = client.post(url, body, format="json")
+    assert response.status_code == 400, response.content[:200]
+    assert "Unsupported rule field" in response.json()["error"]

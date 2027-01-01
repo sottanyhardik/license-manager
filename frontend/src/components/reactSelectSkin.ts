@@ -34,7 +34,8 @@ const base: Styles = {
     // react-select hard-codes white text on a selected option; use the token that pairs with --primary.
     option: (b, s) => (s.isSelected ? { ...b, color: "var(--primary-foreground)" } : b),
     // Above Radix dialogs (z-1050/1061) and the app's own popovers.
-    menuPortal: (b) => ({ ...b, zIndex: 1070 }),
+    // pointerEvents: a modal Radix drawer sets body{pointer-events:none}; a body-portaled menu inherits it, so clicks fall through and nothing can be picked.
+    menuPortal: (b) => ({ ...b, zIndex: 1070, pointerEvents: "auto" }),
     menu: (b) => ({ ...b, zIndex: 1070 }),
     // The empty search input collapses to ~2px; give it a 24px target (axe target-size, WCAG 2.5.8).
     input: (b) => ({ ...b, gridTemplateColumns: "0 minmax(24px, min-content)" }),

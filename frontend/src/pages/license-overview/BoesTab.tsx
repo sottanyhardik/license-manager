@@ -100,11 +100,11 @@ export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
         <div>
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border/60 bg-card px-3 py-2">
                 <div className="flex items-center gap-2">
-                    <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-amber-100 dark:bg-amber-500/15">
-                        <Receipt className="size-3.5 text-amber-700 dark:text-amber-400" aria-hidden="true" />
+                    <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-brass-soft">
+                        <Receipt className="size-3.5 text-brass-text" aria-hidden="true" />
                     </span>
                     <span className="text-xs font-bold uppercase tracking-widest text-muted-foreground">Bills of Entry</span>
-                    <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-700 ring-1 ring-amber-200 dark:bg-amber-500/10 dark:text-amber-400 dark:ring-amber-500/20">
+                    <span className="rounded-full bg-brass-soft px-2 py-0.5 text-xs font-semibold text-brass-text">
                         {allBoes.length} total{search || noAllotmentOnly ? `, ${rows.length} shown` : ""}
                     </span>
                 </div>
@@ -158,9 +158,9 @@ export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
                                 <div>Qty: <span className="tabular-nums font-medium text-foreground">{fmtNum(b.qty)}</span></div>
                                 <div>Unit Price: <span className="tabular-nums font-medium text-foreground">{b.unit_price == null ? "—" : fmtNum(b.unit_price)}</span></div>
                             </div>
-                            <div className="mt-2 flex items-center justify-between rounded-lg bg-amber-50/60 px-2 py-1 dark:bg-amber-500/10">
+                            <div className="mt-2 flex items-center justify-between rounded-lg bg-brass-soft px-2 py-1">
                                 <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">CIF</span>
-                                <span className="tabular-nums text-xs font-bold text-amber-700 dark:text-amber-400">{fmtNum(b.cif_fc)}</span>
+                                <span className="tabular-nums text-xs font-bold text-brass-text">{fmtNum(b.cif_fc)}</span>
                             </div>
                         </div>
                     ))}
@@ -204,10 +204,10 @@ export default function BoesTab({ licenseId, isActive }: BoesTabProps) {
 
             {rows.length > 0 && (
                 <div className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/20 bg-warning/5 px-3 py-2">
-                    <span className="text-xs font-bold uppercase tracking-widest text-amber-700 dark:text-amber-400">
+                    <span className="text-xs font-bold uppercase tracking-widest text-brass-text">
                         Total CIF{search ? " (filtered)" : ""}
                     </span>
-                    <span className="text-base font-bold tabular-nums text-amber-700 dark:text-amber-400">{fmtNum(totalCif)}</span>
+                    <span className="text-base font-bold tabular-nums text-brass-text">{fmtNum(totalCif)}</span>
                 </div>
             )}
         </div>

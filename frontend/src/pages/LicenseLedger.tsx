@@ -340,14 +340,14 @@ function LicenseWiseLedger({
                                         <TableCell colSpan={3} className="px-2.5 py-1 text-right text-xs">
                                             Total
                                         </TableCell>
-                                        <TableCell numeric className="px-2.5 py-1 text-xs text-emerald-300">
+                                        <TableCell numeric className="px-2.5 py-1 text-xs text-primary-foreground">
                                             {fmt(company.purchase_total)}
                                         </TableCell>
-                                        <TableCell numeric className="px-2.5 py-1 text-xs text-red-300">
+                                        <TableCell numeric className="px-2.5 py-1 text-xs text-primary-foreground">
                                             {fmt(company.sale_total)}
                                             <span className={cn(
                                                 "ml-1 text-xs",
-                                                company.profit_loss >= 0 ? "text-emerald-300" : "text-red-300",
+                                                company.profit_loss >= 0 ? "text-primary-foreground" : "text-primary-foreground",
                                             )}>
                                                 {company.profit_loss >= 0 ? '+' : ''}{fmt(company.profit_loss)}
                                             </span>

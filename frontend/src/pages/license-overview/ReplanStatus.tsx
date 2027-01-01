@@ -50,8 +50,8 @@ export default function ReplanStatus({ licenseId, onCompleted }: { licenseId: st
     const failed = state === "REPLAN_FAILED";
     const running = state === "REPLAN_RUNNING";
     const detail = status.data.replan_request?.last_error_message || status.data.replan_request?.last_error_code;
-    return <div role={failed ? "alert" : "status"} className={`mb-4 flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm ${failed ? "border-destructive/50 bg-destructive/5" : "border-amber-400/50 bg-amber-50"}`}>
-        {failed ? <AlertTriangle className="size-4 text-destructive" /> : running ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4 text-amber-700" />}
+    return <div role={failed ? "alert" : "status"} className={`mb-4 flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm ${failed ? "border-destructive/50 bg-destructive/5" : "border-warning/50 bg-warning/10"}`}>
+        {failed ? <AlertTriangle className="size-4 text-destructive" /> : running ? <Loader2 className="size-4 animate-spin" /> : <CheckCircle2 className="size-4 text-brass-text" />}
         <Badge variant={failed ? "destructive" : "secondary"}>{failed ? "Replan failed" : running ? "Replan running" : "Replan pending"}</Badge>
         <span>{failed ? detail || "The planning worker reported a failure." : "Your update was saved; planning continues in the background."}</span>
         {failed && <Button type="button" size="sm" variant="outline" className="ml-auto" disabled={retry.isPending} onClick={() => retry.mutate()}><RotateCw className="size-3.5" />Retry replan</Button>}

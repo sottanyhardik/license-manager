@@ -936,7 +936,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
         && Object.keys(metadata.nested_field_defs || {}).length === 0;
     const entityTitle = entityName
         ?.split("-")
-        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+        .map(word => (word === "hs" || word === "sion") ? word.toUpperCase() : word.charAt(0).toUpperCase() + word.slice(1))
         .join(" ");
     const entityDescriptions: Record<string, string> = {
         licenses: "Review license balances, planning, and utilization",
@@ -963,7 +963,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                 description={
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
                         <span className="font-medium text-foreground">{workspaceDescription}</span>
-                        <span aria-hidden="true" className="text-border">•</span>
+                        <span aria-hidden="true" className="hidden text-border sm:inline">•</span>
                         <span className="tabular-nums text-muted-foreground">{totalRecords.toLocaleString("en-IN")} record{totalRecords === 1 ? "" : "s"}</span>
                         {isRefreshing && <span role="status" className="text-muted-foreground">Updating…</span>}
                     </div>
@@ -1013,7 +1013,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                                     }
                                 }}
                             >
-                                <RefreshCw className="size-3.5" />
+                                <CloudDownload className="size-3.5" aria-hidden="true" />
                                 <span className="hidden sm:inline">Fetch All</span>
                             </Button>
                         )}
@@ -1021,7 +1021,6 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                 }
                 onRefresh={workspace ? invalidateList : undefined}
                 refreshing={isRefreshing}
-                kpis={workspace ? [{ label: `Total ${entityTitle}`, value: totalRecords.toLocaleString("en-IN"), loading: loading }] : undefined}
                 primaryAction={canWrite ? (
                             drawerEligible ? (
                             <Button size="sm" aria-label="Add New" onClick={() => mastersWs ? navigate(workspace!.createHref) : setDrawerRecord({})}>
@@ -1069,7 +1068,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
             {!holdFilterSpace && <AdvancedFilter
                 key={entityName} // Force remount when entity changes to clear search and filters
                 filterConfig={metadata.filter_config || {}}
-                searchFields={metadata.search_fields || []}
+                searchFields={humanizeSearchFields(metadata.search_fields || [])}
                 onFilterChange={handleFilterChange}
                 initialFilters={uiFilterParams}
                 defaultFilters={entityName === 'allotments' ? getDefaultFilters(entityName) : (metadata.default_filters || {})}
@@ -1083,6 +1082,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                 defaultFilters={entityName === 'allotments' ? getDefaultFilters(entityName) : (metadata.default_filters || {})}
                 filterConfig={metadata.filter_config || {}}
                 onFilterChange={handleFilterChange}
+                hideViewTabFilter={entityName === 'bill-of-entries'}
             />
 
             {/* Table */}
@@ -1105,7 +1105,8 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                                 <div className="empty-sub">Try adjusting filters or create a new BOE.</div>
                             </div>
                         ) : (
-                            <div>
+                            <div className="[&_.entity-card-summary]:basis-48!">
+                                {/* basis-48! (beats the unlayered tabler.css): the shared .entity-card-summary has flex-basis 0, so on phones it collapsed to ~10px and the action buttons overlapped the stats */}
                                 {data.map(item => {
                                     const fmtInr = (val) => val ? `₹${Number(val).toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—';
                                     const fmtQty = (val) => val ? Number(val).toLocaleString('en-IN', { maximumFractionDigits: 3 }) : '—';
@@ -1847,6 +1848,10 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
     );
 }
 
+// Placeholder copy only (AdvancedFilter uses searchFields for nothing else): "port__name" -> "port name", first 4 + ellipsis.
+const humanizeSearchFields = (fields: string[]) =>
+    fields.slice(0, 4).map((f, i, a) => f.replace(/_+/g, " ").trim() + (i === a.length - 1 && fields.length > 4 ? " …" : ""));
+
 /**
  * ActiveFilters display for MasterList using AdvancedFilter
  * Converts API params (with __gte, __lte suffixes) to human-readable filter items
@@ -1856,7 +1861,9 @@ function MasterListActiveFiltersDisplay({
     defaultFilters,
     filterConfig,
     onFilterChange,
+    hideViewTabFilter,
 }: {
+    hideViewTabFilter?: boolean;
     filterParams: Record<string, any>;
     defaultFilters: Record<string, any>;
     filterConfig: Record<string, any>;
@@ -1870,6 +1877,8 @@ function MasterListActiveFiltersDisplay({
             if (value === null || value === undefined || value === '' || value === false) {
                 return;
             }
+            // The BOE view tabs already show (and own) this filter.
+            if (key === 'is_invoice' && hideViewTabFilter) return;
 
             const defaultValue = defaultFilters[key];
             if (defaultValue !== undefined && value === defaultValue) {
@@ -1895,7 +1904,7 @@ function MasterListActiveFiltersDisplay({
         });
 
         return items;
-    }, [filterParams, defaultFilters, filterConfig]);
+    }, [filterParams, defaultFilters, filterConfig, hideViewTabFilter]);
 
     // Don't display if no active filters
     if (activeFilters.length === 0) {

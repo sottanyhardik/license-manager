@@ -1,5 +1,7 @@
 import { Inbox, Pencil, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { saveFilterState } from "../../../utils/filterPersistence";
 
 interface GenericMasterCardsProps {
@@ -36,25 +38,7 @@ export default function GenericMasterCards({
     canWrite = true,
     onView,
 }: GenericMasterCardsProps) {
-    if (loading) {
-        return (
-            <div className="py-5 text-center">
-                <span className="inline-block size-5 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden="true" />
-                <div className="mt-2 text-muted-foreground">Loading {entityTitle}...</div>
-            </div>
-        );
-    }
-
-    if (data.length === 0) {
-        return (
-            <div className="py-5 text-center text-muted-foreground">
-                <Inbox className="size-4" aria-hidden="true" />
-                <div className="mt-2">No {entityTitle ? entityTitle.toLowerCase() : "records"} found</div>
-            </div>
-        );
-    }
-
-    const columns = metadata.list_display || [];
+    const columns: string[] = metadata.list_display || [];
     const formatLabel = (column: string) => column.replace(/_/g, " ").replace(/\b\w/g, c => c.toUpperCase());
     const getValue = (item: Record<string, any>, column: string) => {
         const fieldKey = column.replace(/__/g, "_");
@@ -64,69 +48,95 @@ export default function GenericMasterCards({
         if (typeof value === "object") return JSON.stringify(value);
         return String(value);
     };
+    // Numbers/dates/codes read as figures: right-align pure numerics, mono for identifiers.
+    // Only decimals / grouped numbers: zero-padded IDs (IEC, HS code) stay left-aligned.
+    const isNumeric = (v: string | null) => v !== null && /^-?(\d+\.\d+|\d{1,3}(,\d{3})+(\.\d+)?)$/.test(v);
+
+    if (loading) {
+        return (
+            <div role="status" aria-label={`Loading ${entityTitle ?? "records"}`} className="space-y-2">
+                {Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-10 w-full" />)}
+            </div>
+        );
+    }
+
+    if (data.length === 0) {
+        return (
+            <div role="status" className="flex flex-col items-center gap-2 py-12 text-center text-muted-foreground">
+                <Inbox className="size-6" aria-hidden="true" />
+                <div className="text-sm font-medium text-foreground">No {entityTitle ? entityTitle.toLowerCase() : "records"} found</div>
+                <div className="text-xs">Try adjusting the search or filters.</div>
+            </div>
+        );
+    }
+
+    const hasActions = canWrite || !!onView;
 
     return (
-        <div>
-            {data.map(item => (
-                <div
-                    key={item.id}
-                    className="mb-1.5 flex items-center gap-3 rounded-xl border border-border bg-card px-3.5 py-2.5 shadow-sm"
-                >
-                    <div className="flex min-w-0 flex-1 items-start gap-2">
-                        {columns.map((column: string, index: number) => {
+        <Table label={entityTitle ?? "Records"}>
+            <TableHeader>
+                <TableRow>
+                    {columns.map(column => {
+                        const numeric = data.length > 0 && data.every(item => { const v = getValue(item, column); return v === null || isNumeric(v); }) && data.some(item => getValue(item, column) !== null);
+                        return <TableHead key={column} numeric={numeric} className="uppercase tracking-wide">{formatLabel(column)}</TableHead>;
+                    })}
+                    {hasActions && <TableHead className="text-right"><span className="sr-only">Actions</span></TableHead>}
+                </TableRow>
+            </TableHeader>
+            <TableBody>
+                {data.map(item => (
+                    <TableRow key={item.id}>
+                        {columns.map((column, index) => {
                             const value = getValue(item, column);
+                            const numeric = isNumeric(value);
                             return (
-                                <div key={column} className="min-w-0 flex-1">
-                                    <div className="mb-0.5 truncate text-xs font-semibold uppercase tracking-[0.5px] text-muted-foreground/70">
-                                        {formatLabel(column)}
-                                    </div>
-                                    <div className={cn(
-                                        "break-words text-sm",
-                                        index === 0 ? "font-semibold text-primary" : "font-normal text-muted-foreground"
-                                    )}>
-                                        {value ?? <span className="text-border">—</span>}
-                                    </div>
-                                </div>
+                                <TableCell key={column} numeric={numeric} title={value && value.length > 28 ? value : undefined} className={cn("max-w-[28ch] truncate", index === 0 ? "font-medium text-foreground" : "text-muted-foreground")}>
+                                    {value ?? <span aria-label="No value" className="text-muted-foreground/60">—</span>}
+                                </TableCell>
                             );
                         })}
-                    </div>
-
-                    <div className="flex shrink-0 items-center gap-1.5 self-center">
-                        {onView && (
-                            <button type="button" onClick={() => onView(item.id)} title="Details"
-                                className="flex cursor-pointer items-center gap-1 rounded-md border border-border px-2.5 py-1 text-xs text-foreground hover:bg-muted">
-                                Details
-                            </button>
+                        {hasActions && (
+                            <TableCell className="w-px whitespace-nowrap">
+                                <div className="flex items-center justify-end gap-1.5">
+                                    {onView && (
+                                        <button type="button" onClick={() => onView(item.id)} title="Details"
+                                            className="inline-flex h-8 cursor-pointer items-center rounded-md border border-border px-2.5 text-xs text-foreground hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                                            Details
+                                        </button>
+                                    )}
+                                    {canWrite && (<>
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                if (onEdit) { onEdit(item); return; }
+                                                saveFilterState(entityName, {
+                                                    filters: filterParams,
+                                                    pagination: { currentPage, pageSize },
+                                                    search: "",
+                                                });
+                                                navigate(`/masters/${entityName}/${item.id}/edit`);
+                                            }}
+                                            title="Edit"
+                                            className="inline-flex h-8 cursor-pointer items-center gap-1 rounded-md border border-primary/30 bg-primary/5 px-2.5 text-xs text-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        >
+                                            <Pencil className="size-3.5" aria-hidden="true" /> Edit
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => onDelete(item)}
+                                            title="Delete"
+                                            aria-label="Delete"
+                                            className="inline-flex size-8 cursor-pointer items-center justify-center rounded-md border border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                        >
+                                            <Trash2 className="size-3.5" aria-hidden="true" />
+                                        </button>
+                                    </>)}
+                                </div>
+                            </TableCell>
                         )}
-                        {canWrite && (<>
-                        <button
-                            type="button"
-                            onClick={() => {
-                                if (onEdit) { onEdit(item); return; }
-                                saveFilterState(entityName, {
-                                    filters: filterParams,
-                                    pagination: { currentPage, pageSize },
-                                    search: "",
-                                });
-                                navigate(`/masters/${entityName}/${item.id}/edit`);
-                            }}
-                            title="Edit"
-                            className="flex cursor-pointer items-center gap-1 rounded-md border border-primary/30 bg-primary/5 px-2.5 py-1 text-xs text-primary hover:bg-primary/10"
-                        >
-                            <Pencil className="size-4" aria-hidden="true" /> Edit
-                        </button>
-                        <button
-                            type="button"
-                            onClick={() => onDelete(item)}
-                            title="Delete"
-                            className="flex cursor-pointer items-center gap-1 rounded-md border border-destructive/30 bg-destructive/10 px-2.5 py-1 text-xs text-destructive hover:bg-destructive/20"
-                        >
-                            <Trash2 className="size-4" aria-hidden="true" />
-                        </button>
-                        </>)}
-                    </div>
-                </div>
-            ))}
-        </div>
+                    </TableRow>
+                ))}
+            </TableBody>
+        </Table>
     );
 }

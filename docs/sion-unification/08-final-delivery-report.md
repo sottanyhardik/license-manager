@@ -42,7 +42,8 @@ Item Mapping, Allocations and History tabs are link cards, not embedded pages.
 - Backend `apps/license` full suite (mid-work): 2252 passed, 4 xfailed, 0 failed.
 - After e132 move: 660 passed, 1 xfailed (selected subset). After audit change: 31 passed (rules API + pivot rule API).
 - Frontend: typecheck and eslint clean on touched files; vitest 74 passed (condition-tree, planning, pivotRules); routes+components 86 passed.
-- Full backend suite was **not** re-run after the last four commits; full frontend vitest not run.
+- **Full backend suite (2027-01-01, after all SION commits):** 3683 passed, 4 xfailed, 0 failed, 3m28s (`pytest -n 4 -x`, own test DB). Run on the working tree, which also held uncommitted changes from other work (BOE, trade, item_pivot), so it does not isolate the SION commits.
+- Full frontend vitest not run.
 
 ## 10. Playwright
 - `sion-workspace.real.spec.ts`: 10/10 passed (runs 3 and 4; run 2 failed once with an empty split preview, cause not found).

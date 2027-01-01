@@ -595,6 +595,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
     const handleFetchOwnership = useCallback(async (item: { id: number; license_number?: string }) => {
         setFetchingOwnershipIds(prev => { const n = new Set(prev); n.add(item.id); return n; });
         try {
+        qc.invalidateQueries({ queryKey: ['entity-record', entityName] }); // deep-linked drawer record
             const r = await api.post(`license-actions/${item.id}/fetch-ownership/`);
             const owner = r.data?.current_owner?.name || '—';
             toast.success(`Ownership updated: ${owner} (${r.data?.transfers_count ?? 0} transfers)`);
@@ -917,7 +918,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
     const detailsFetchQ = useQuery({
         queryKey: ['entity-record', entityName, workspace?.recordId],
         queryFn: async () => (await api.get(`${['licenses', 'allotments', 'trades', 'bill-of-entries', 'incentive-licenses'].includes(entityName) ? '' : 'masters/'}${entityName}/${workspace!.recordId}/`)).data,
-        enabled: detailsOpen && !loading && !detailsRowInList,
+        enabled: detailsOpen && !loading && (listResponse !== undefined || listFailed) && !detailsRowInList, // wait until the list has settled (isLoading is false while the list query is still disabled)
         retry: false,
     });
     const drawerEligible = !['licenses', 'allotments', 'trades', 'bill-of-entries', 'incentive-licenses'].includes(entityName)
@@ -1757,6 +1758,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                 <TradeViewDrawer
                     tradeId={viewTradeId}
                     canWrite={canWrite}
+                    error={detailsFetchQ.isError}
                     onClose={() => setViewTradeId(null)}
                     onEdit={(id) => {
                         saveFilterState(entityName, { filters: filterParams, pagination: { currentPage, pageSize }, search: '' });

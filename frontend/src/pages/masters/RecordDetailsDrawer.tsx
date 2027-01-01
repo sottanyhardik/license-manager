@@ -10,6 +10,8 @@ interface Props {
     fields?: string[];
     onClose: () => void;
     loading?: boolean;
+    /** The by-id fetch failed (404/403/network). */
+    error?: boolean;
     /** Writers only. */
     onEdit?: () => void;
 }
@@ -19,7 +21,7 @@ const label = (key: string) => key.replace(/_/g, " ").replace(/^./, (c) => c.toU
 const HIDDEN = /^(id|.*_ids?|created_.*|modified_.*|updated_.*|is_deleted|.*password.*|.*token.*|.*secret.*)$/i;
 
 /** Read-only key/value view of a list row, for modules with no dedicated detail view (BOE, allotments, incentive). */
-export default function RecordDetailsDrawer({ open, title, row, fields, onClose, loading, onEdit }: Props) {
+export default function RecordDetailsDrawer({ open, title, row, fields, onClose, loading, error, onEdit }: Props) {
     const entries = Object.entries(row ?? {}).filter(([k, v]) =>
         (fields?.length ? fields.includes(k) : !HIDDEN.test(k)) && ["string", "number", "boolean"].includes(typeof v) && v !== "");
     return (
@@ -37,6 +39,8 @@ export default function RecordDetailsDrawer({ open, title, row, fields, onClose,
                     </dl>
                 ) : loading ? (
                     <p className="text-sm text-muted-foreground" role="status">Loading…</p>
+                ) : error ? (
+                    <p className="text-sm text-muted-foreground" role="alert">Record not found or not accessible.</p>
                 ) : (
                     <p className="text-sm text-muted-foreground">This record is not on the current page of the list.</p>
                 )}

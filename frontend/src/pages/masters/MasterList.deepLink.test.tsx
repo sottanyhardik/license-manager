@@ -17,7 +17,7 @@ vi.mock("../../services/api", () => ({ boeApi: { fetchBOEList: vi.fn(() => Promi
 import MasterList from "./MasterList";
 import api from "../../api/axios";
 
-function renderAt(path: string, roles: string[]) {
+function renderAt(path: string, roles: string[], recordId = "999") {
   const has = (r: string) => roles.includes(r);
   const auth = { user: { id: 1, roles }, loading: false, hasRole: has, hasAnyRole: (rs: string[]) => rs.some(has), isSuperAdmin: () => false, canManageUsers: () => false };
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -25,7 +25,7 @@ function renderAt(path: string, roles: string[]) {
     <QueryClientProvider client={qc}>
       <AuthContext.Provider value={auth as never}>
         <MemoryRouter initialEntries={[path]}>
-          <Routes><Route path="/bill-of-entries/*" element={<MasterList workspace={{ createHref: "/bill-of-entries/create", openEdit: vi.fn(), openView: vi.fn(), onOpenRecord: vi.fn(), mode: "view", recordId: "999" }} />} /></Routes>
+          <Routes><Route path="/bill-of-entries/*" element={<MasterList workspace={{ createHref: "/bill-of-entries/create", openEdit: vi.fn(), openView: vi.fn(), onOpenRecord: vi.fn(), mode: "view", recordId }} />} /></Routes>
         </MemoryRouter>
       </AuthContext.Provider>
     </QueryClientProvider>,
@@ -38,6 +38,21 @@ describe("details drawer deep link", () => {
       Promise.resolve({ data: url === "bill-of-entries/999/" ? { id: 999, bill_of_entry_number: "DEEP-999" } : META }));
     renderAt("/bill-of-entries/999", ["BOE_VIEWER"]);
     expect(await screen.findByText("DEEP-999")).toBeInTheDocument();
+    expect(screen.queryByText(/not on the current page/i)).not.toBeInTheDocument();
+  });
+
+  it("does not fetch by id when the record is already on the loaded page", async () => {
+    (api.get as ReturnType<typeof vi.fn>).mockReset().mockImplementation(() => Promise.resolve({ data: META }));
+    renderAt("/bill-of-entries/5", ["BOE_VIEWER"], "5");
+    expect((await screen.findAllByText("BOE-5")).length).toBeGreaterThan(0);
+    expect((api.get as ReturnType<typeof vi.fn>).mock.calls.some(([u]) => u === "bill-of-entries/5/")).toBe(false);
+  });
+
+  it("says the record is not found or not accessible when the fetch fails (404/403)", async () => {
+    (api.get as ReturnType<typeof vi.fn>).mockReset().mockImplementation((url: string) =>
+      url === "bill-of-entries/999/" ? Promise.reject({ response: { status: 404 } }) : Promise.resolve({ data: META }));
+    renderAt("/bill-of-entries/999", ["BOE_VIEWER"]);
+    expect(await screen.findByText(/not found or not accessible/i)).toBeInTheDocument();
     expect(screen.queryByText(/not on the current page/i)).not.toBeInTheDocument();
   });
 });

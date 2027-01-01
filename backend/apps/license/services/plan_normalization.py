@@ -2,7 +2,7 @@
 from decimal import Decimal
 
 ZERO_QTY = Decimal("0.000")
-PLANNING_TOLERANCE = Decimal("10.000")
+from apps.license.services.planning_tolerances import PLANNING_STATUS_QTY_TOLERANCE as PLANNING_TOLERANCE  # noqa: E402
 
 
 def normalize_requested_plan(*, requested_qty, available_qty):

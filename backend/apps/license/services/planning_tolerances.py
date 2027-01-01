@@ -9,6 +9,11 @@ from decimal import Decimal
 PLANNING_AVAILABLE_QTY_TOLERANCE = Decimal("200.000")
 PLANNING_BALANCE_CIF_TOLERANCE = Decimal("500.00")
 PLANNING_REMAINING_QTY_TOLERANCE = Decimal("100.000")
+# Pivot/Item-summary status: a planned item whose unplanned remainder is <= this is "planned", else "partially_planned".
+# Single definition (was duplicated in item_pivot_item_summary and plan_normalization).
+# CONFLICT C6 (docs/clean-rules/CONFLICTING_RULES.md): planner 200/500, reconciliation 100 and this 10 disagree;
+# values are unchanged pending owner approval of one regime.
+PLANNING_STATUS_QTY_TOLERANCE = Decimal("10.000")
 
 
 def _decimal(value) -> Decimal:

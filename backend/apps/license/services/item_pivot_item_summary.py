@@ -8,7 +8,7 @@ from decimal import Decimal, ROUND_HALF_UP
 
 ZERO_QTY = Decimal("0.000")
 ZERO_CIF = Decimal("0.00")
-PLANNING_QTY_TOLERANCE = Decimal("10.000")
+from apps.license.services.planning_tolerances import PLANNING_STATUS_QTY_TOLERANCE as PLANNING_QTY_TOLERANCE  # noqa: E402
 QTY_FIELDS = ("total_qty", "boe_used_qty", "allotted_qty", "actual_used_qty", "available_qty", "planned_qty", "balance_qty", "over_utilized_qty", "over_planned_qty")
 CIF_FIELDS = ("boe_used_cif", "allotted_cif", "actual_used_cif", "available_cif", "planned_cif", "balance_cif", "over_utilized_cif", "over_planned_cif")
 

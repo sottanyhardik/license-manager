@@ -1105,8 +1105,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                                 <div className="empty-sub">Try adjusting filters or create a new BOE.</div>
                             </div>
                         ) : (
-                            <div className="[&_.entity-card-summary]:basis-48!">
-                                {/* basis-48! (beats the unlayered tabler.css): the shared .entity-card-summary has flex-basis 0, so on phones it collapsed to ~10px and the action buttons overlapped the stats */}
+                            <div>
                                 {data.map(item => {
                                     const fmtInr = (val) => val ? `₹${Number(val).toLocaleString('en-IN', { maximumFractionDigits: 0 })}` : '—';
                                     const fmtQty = (val) => val ? Number(val).toLocaleString('en-IN', { maximumFractionDigits: 3 }) : '—';

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useContext, type ReactNode } from "react";
-import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
+import { Link, Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import PageHeader from "@/components/PageHeader";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
@@ -7,6 +7,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AuthContext } from "@/context/AuthContext";
 import { ALLOTMENT_ROLES, LICENSE_ROLES, USER_ADMIN_ROLES } from "@/routes/authorizationRoles";
+import MappingReviewPanel from "./MappingReviewPanel";
+import PlanningTab from "./PlanningTab";
 import RuleCatalogPanel from "@/pages/reports/pivotRules/RuleCatalogPanel";
 
 // Existing pages are reused as-is; their own routes stay reachable.
@@ -34,6 +36,8 @@ function LinkCard({ title, body, to, note }: { title: string; body: string; to?:
 export default function SionWorkspace() {
     const { tab } = useParams();
     const navigate = useNavigate();
+    const [params] = useSearchParams();
+    const licenceId = Number(params.get("licence")) || null;
     const { hasAnyRole } = useContext(AuthContext);
     if (!tab) return <Navigate to="/sion/overview" replace />;
     if (!(TABS as readonly string[]).includes(tab)) return <Navigate to="/sion/overview" replace />;
@@ -50,12 +54,16 @@ export default function SionWorkspace() {
             <LinkCard title="Validation" body="Explain a line: rule matches and split preview, read-only." to="/sion/validation" />
             <LinkCard title="History" body="Who changed which rule, and when." to="/sion/history" />
         </div>,
-        planning: <Suspense fallback={<Loading />}><LicensePlanningWorkspace /></Suspense>,
+        planning: <div className="space-y-4"><PlanningTab />
+            <Suspense fallback={<Loading />}><LicensePlanningWorkspace /></Suspense></div>,
         rules: <Suspense fallback={<Loading />}><PivotRulesPage /></Suspense>,
-        "item-mapping": <div className="grid gap-3 md:grid-cols-2">
+        "item-mapping": <div className="space-y-4">
+            {licenceId ? <MappingReviewPanel licenseId={licenceId} />
+                : <p className="text-sm text-muted-foreground">Choose a licence on the <Link className="underline" to="/sion/planning">Planning tab</Link> to review its item mapping.</p>}
+            <div className="grid gap-3 md:grid-cols-2">
             <LinkCard title="Item names" body="The canonical item identities that rules map to." to={canLicences ? "/masters/item-names" : undefined} />
             <LinkCard title="Item Pivot report" body="Licence lines grouped by item under the saved rules." to="/reports/item-pivot" />
-        </div>,
+            </div></div>,
         allocations: <div className="grid gap-3 md:grid-cols-2">
             <LinkCard title="Allotments" body="Create and review allotments." to={canAllot ? "/allotments" : undefined} />
         </div>,
@@ -69,7 +77,7 @@ export default function SionWorkspace() {
     return <div className="w-full space-y-4">
         <PageHeader breadcrumbs={[{ label: "Home", to: "/" }, { label: "SION" }]} title="SION workspace"
             description="Planning, rules, item mapping, allocations and validation for SION norms in one place." />
-        <Tabs value={tab} onValueChange={(t) => navigate(`/sion/${t}`)}>
+        <Tabs value={tab} onValueChange={(t) => navigate(`/sion/${t}${licenceId ? `?licence=${licenceId}` : ""}`)}>
             <TabsList aria-label="SION workspace sections">
                 {TABS.map((t) => <TabsTrigger key={t} value={t}>{LABELS[t]}</TabsTrigger>)}
             </TabsList>

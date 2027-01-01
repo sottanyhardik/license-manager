@@ -6,6 +6,9 @@ import { AuthContext } from "@/context/AuthContext";
 import SionWorkspace from "./SionWorkspace";
 
 vi.mock("@/services/api/sionRuleApi");
+vi.mock("./PlanningTab", () => ({ default: () => <p>planning-tab</p> }));
+vi.mock("./MappingReviewPanel", () => ({ default: ({ licenseId }: { licenseId: number }) => <p>mapping-{licenseId}</p> }));
+vi.mock("@/pages/planning/LicensePlanningWorkspace", () => ({ default: () => <p>rules-by-sion</p> }));
 
 const renderAt = (path: string, roles: string[]) => render(
     <AuthContext.Provider value={{ hasAnyRole: (r: string[]) => r.some((x) => roles.includes(x)) } as never}>
@@ -26,5 +29,18 @@ describe("SionWorkspace", () => {
     it("validation tab renders the explain panel", () => {
         renderAt("/sion/validation", ["LICENSE_MANAGER"]);
         expect(screen.getByRole("button", { name: "Explain" })).toBeTruthy();
+    });
+    it("planning tab shows the licence plan above the SION rules", async () => {
+        renderAt("/sion/planning", ["LICENSE_MANAGER"]);
+        expect(screen.getByText("planning-tab")).toBeTruthy();
+        expect(await screen.findByText("rules-by-sion")).toBeTruthy();
+    });
+    it("item mapping uses the chosen licence, else prompts for one", () => {
+        renderAt("/sion/item-mapping?licence=7", ["LICENSE_MANAGER"]);
+        expect(screen.getByText("mapping-7")).toBeTruthy();
+    });
+    it("item mapping without a licence prompts to choose one", () => {
+        renderAt("/sion/item-mapping", ["LICENSE_MANAGER"]);
+        expect(screen.getByText(/Choose a licence/)).toBeTruthy();
     });
 });

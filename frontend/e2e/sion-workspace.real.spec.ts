@@ -140,6 +140,18 @@ test("export: the workspace offers no rule export (menu item disabled) - recorde
   await page.keyboard.press("Escape");
 });
 
+test("licence-first planning: pick a licence, see engine vs saved, Auto plan confirm shows no-allotment wording", async ({ page }) => {
+  await page.goto("/sion/planning?licence=2509", { waitUntil: "networkidle" });
+  await expect(page.getByRole("heading", { name: "Licence plan" })).toBeVisible();
+  await expect(page.getByText(/Engine plan \(qty \/ CIF\)/).first()).toBeVisible();
+  await page.getByRole("button", { name: "Auto plan" }).click();
+  await expect(page.getByText(/creates no allotment/)).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click(); // read-only check: never confirm here
+  await page.getByRole("tab", { name: "Item Mapping" }).click();
+  await expect(page).toHaveURL(/licence=2509/);
+  await page.screenshot({ path: `${SHOTS}/09-licence-first-planning.png`, fullPage: true });
+});
+
 test("permissions: read-only licence viewer cannot create/plan; no-role user denied /sion/planning data", async ({ browser }) => {
   const mkUser = async (name: string, roles: string[]) => {
     const admin = await (await browser.newContext({ baseURL: process.env.PLAYWRIGHT_BASE_URL })).newPage();

@@ -57,7 +57,7 @@ function formatValue(value: unknown, digits: number) {
 function UnrecognisedTable({ items }: { items: UnrecognisedItem[] }) {
     return (
         <Card className="mb-4 rounded-md shadow-none">
-            <CardHeader className="border-b bg-amber-50 py-3">
+            <CardHeader className="border-b bg-warning/10 py-3">
                 <h2 className="text-base font-semibold">Unclassified C969 Lines — to classify</h2>
                 <p className="text-xs text-muted-foreground">
                     {items.length === 0

@@ -17,6 +17,7 @@ import {
 } from "@/services/api/pivotRuleApi";
 import ColumnOrderPanel from "./ColumnOrderPanel";
 import ImpactSummary from "./ImpactSummary";
+import RuleCatalogPanel from "./RuleCatalogPanel";
 import RuleSheet from "./RuleSheet";
 import { usePreviewedChange } from "./usePreviewedChange";
 import { moveTo } from "./columnOrder";
@@ -192,6 +193,7 @@ export default function PivotRulesPage() {
             )}
         </CardContent></Card>
         <TestPanel scopes={scopes} scope={scope} />
+        <RuleCatalogPanel defaultNorm={scope} />
         {change.dialog}
         </>}
         {meta && <RuleSheet open={sheetOpen} rule={editing} draft={draft} meta={meta} onClose={() => setSheetOpen(false)} onSaved={() => { setSheetOpen(false); void load(); }} />}

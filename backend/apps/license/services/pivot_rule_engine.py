@@ -17,6 +17,7 @@ from typing import Optional
 
 from django.core.exceptions import ValidationError
 
+from apps.license.services.sion.condition_tree import MAX_DEPTH, MAX_NODES, evaluate_tree, validate_tree  # noqa: F401
 from apps.license.services.pivot_rule_defaults import (
     AMBIGUOUS, CONFIRMED, UNIQUE, RuleRow, default_column_order, default_rules,
 )
@@ -24,8 +25,6 @@ from apps.license.services.pivot_rule_defaults import (
 logger = logging.getLogger(__name__)
 
 UNMATCHED = "UNMATCHED"
-MAX_NODES = 128
-MAX_DEPTH = 12
 _RECHECK_SECONDS = 2.0
 
 
@@ -89,51 +88,45 @@ _LEAVES = {
 _REGEX_LEAVES = {"phrase_regex", "name_regex", "name_regex_start"}
 
 
-def evaluate(node: dict, ctx: _Ctx) -> bool:
+def _group(node: dict):
     operator = str(node.get("operator", "")).upper()
-    if operator:
-        children = node.get("conditions") or []
-        if operator == "AND":
-            return bool(children) and all(evaluate(c, ctx) for c in children)  # empty = match nothing
-        if operator == "OR":
-            return any(evaluate(c, ctx) for c in children)
-        return bool(children) and not evaluate(children[0], ctx)
-    return _LEAVES[node["op"]](ctx, node.get("value") or [])
+    return (operator.lower(), node.get("conditions") or []) if operator else None
+
+
+def evaluate(node: dict, ctx: _Ctx) -> bool:
+    return evaluate_tree(node, group=_group, leaf=lambda n: _LEAVES[n["op"]](ctx, n.get("value") or []))
+
+
+def _validate_group(n: dict, depth: int):
+    operator = str(n.get("operator", "")).upper()
+    if not operator:
+        return None
+    kids = n.get("conditions")
+    if operator not in {"AND", "OR", "NOT"} or not isinstance(kids, list):
+        raise ValidationError("Group needs operator AND/OR/NOT and a conditions list.")
+    if operator == "NOT" and len(kids) != 1:
+        raise ValidationError("NOT takes exactly one condition.")
+    return kids
+
+
+def _validate_leaf(n: dict) -> None:
+    op, value = n.get("op"), n.get("value", [])
+    if op not in _LEAVES:
+        raise ValidationError(f"Unknown condition '{op}'.")
+    if op != "always" and (not isinstance(value, list) or not value or not all(isinstance(x, str) for x in value)):
+        raise ValidationError(f"'{op}' needs a non-empty list of text values.")
+    for pattern in value if op in _REGEX_LEAVES else []:
+        try:
+            re.compile(pattern)
+        except re.error as exc:
+            raise ValidationError(f"Invalid pattern {pattern!r}: {exc}")
 
 
 def validate_condition(node) -> None:
     """Reject anything the evaluator would not understand. Used by the API before saving."""
-    count = 0
-
-    def walk(n, depth):
-        nonlocal count
-        count += 1
-        if count > MAX_NODES or depth > MAX_DEPTH:
-            raise ValidationError("Condition is too large or deeply nested.")
-        if not isinstance(n, dict):
-            raise ValidationError("Every condition node must be an object.")
-        operator = str(n.get("operator", "")).upper()
-        if operator:
-            kids = n.get("conditions")
-            if operator not in {"AND", "OR", "NOT"} or not isinstance(kids, list):
-                raise ValidationError("Group needs operator AND/OR/NOT and a conditions list.")
-            if operator == "NOT" and len(kids) != 1:
-                raise ValidationError("NOT takes exactly one condition.")
-            for kid in kids:
-                walk(kid, depth + 1)
-            return
-        op, value = n.get("op"), n.get("value", [])
-        if op not in _LEAVES:
-            raise ValidationError(f"Unknown condition '{op}'.")
-        if op != "always" and (not isinstance(value, list) or not value or not all(isinstance(x, str) for x in value)):
-            raise ValidationError(f"'{op}' needs a non-empty list of text values.")
-        for pattern in value if op in _REGEX_LEAVES else []:
-            try:
-                re.compile(pattern)
-            except re.error as exc:
-                raise ValidationError(f"Invalid pattern {pattern!r}: {exc}")
-
-    walk(node, 0)
+    validate_tree(node, group=_validate_group, leaf=_validate_leaf, error=ValidationError,
+                  too_large="Condition is too large or deeply nested.",
+                  not_object="Every condition node must be an object.")
 
 
 # ---- rule source: DB rows with code-default fallback, process-cached -----------------------

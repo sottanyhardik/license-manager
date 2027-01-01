@@ -1,4 +1,6 @@
 """CRUD + test endpoint for the editable Item Pivot classification rules."""
+import logging
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -12,6 +14,8 @@ from apps.license.services import pivot_rule_engine as engine
 from apps.license.services.pivot_column_preview import preview_columns
 from apps.license.services.pivot_rule_preview import StaleOrder, preview_change
 from apps.license.services.product_classification import classify_product
+
+logger = logging.getLogger(__name__)
 
 # What the rule editor may offer. Keys are the engine's leaf ops.
 CONDITION_OPS = [
@@ -77,11 +81,31 @@ class PivotCategoryRuleViewSet(viewsets.ModelViewSet):
     filterset_fields = ("norm_scope", "is_active")
     queryset = PivotCategoryRule.objects.all()
 
+    def _audit(self, action, event, rule_id, before=None, after=None):
+        from apps.core.models import ActivityLog
+        u = self.request.user
+        try:  # audit failure must never fail the request
+            ActivityLog.objects.create(
+                user=u, username=u.username or "", action=action, module="PIVOT_RULE",
+                resource_id=str(rule_id or ""), description=event, endpoint=self.request.path,
+                method=self.request.method, status_code=200,
+                extra={"event": event, "rule_id": rule_id, "before": before, "after": after})
+        except Exception:
+            logger.exception("Unable to persist pivot rule audit event %s", event)
+
     def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user, modified_by=self.request.user)
+        rule = serializer.save(created_by=self.request.user, modified_by=self.request.user)
+        self._audit("CREATE", "RULE_CREATED", rule.pk, after=rule.condition)
 
     def perform_update(self, serializer):
-        serializer.save(modified_by=self.request.user)
+        before = serializer.instance.condition
+        rule = serializer.save(modified_by=self.request.user)
+        self._audit("UPDATE", "RULE_UPDATED", rule.pk, before=before, after=rule.condition)
+
+    def perform_destroy(self, instance):
+        rule_id, before = instance.pk, instance.condition
+        instance.delete()
+        self._audit("DELETE", "RULE_DELETED", rule_id, before=before)
 
     @action(detail=False, methods=("post",))
     def preview(self, request):
@@ -146,6 +170,7 @@ class PivotCategoryRuleViewSet(viewsets.ModelViewSet):
             # bulk_update skips save()/signals; modified_on feeds the report-cache fingerprint, so set it above.
             PivotCategoryRule.objects.bulk_update(rules.values(), ["priority", "modified_by", "modified_on"])
         engine.clear_cache()
+        self._audit("UPDATE", "RULES_REORDERED", None, after={"norm_scope": scope, "stage": stage, "ids": ids})
         return Response(self.get_serializer(PivotCategoryRule.objects.filter(norm_scope=scope, stage=stage), many=True).data)
 
     @action(detail=False, methods=("get",))

@@ -52,6 +52,7 @@ const LicenseDownloadRequests = lazyLoadWithRetry(() => import("../pages/License
 const LicenseDownloadRequestDetail = lazyLoadWithRetry(() => import("../pages/LicenseDownloadRequestDetail"));
 const LicenseOverviewPage = lazy(() => import("../pages/license-overview/LicenseOverviewPage"));
 const PivotRulesPage = lazy(() => import("../pages/reports/pivotRules/PivotRulesPage"));
+const SionWorkspace = lazy(() => import("../pages/sion/SionWorkspace"));
 const LicensePlanningWorkspace = lazy(() => import("../pages/planning/LicensePlanningWorkspace"));
 const PDFViewer = lazy(() => import("../pages/PDFViewer"));
 
@@ -117,6 +118,11 @@ export default function AppRoutes() {
                 <Route path="/reports/item-pivot/rules" element={
                     <ProtectedRoute requiredRole="LICENSE_MANAGER">
                         <AdminLayout><PivotRulesPage /></AdminLayout>
+                    </ProtectedRoute>
+                } />
+                <Route path="/sion/:tab?" element={
+                    <ProtectedRoute requiredRole="LICENSE_MANAGER">
+                        <AdminLayout><SionWorkspace /></AdminLayout>
                     </ProtectedRoute>
                 } />
                 <Route path="/planning" element={

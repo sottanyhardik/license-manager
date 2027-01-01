@@ -15,12 +15,11 @@ from django.db import transaction
 from apps.core.models import SionNormClassModel
 
 from apps.license.models import LicenseDetailsModel, SionPlanningRule
+from apps.license.services.sion.condition_tree import MAX_DEPTH, MAX_NODES, evaluate_tree, validate_tree  # noqa: F401
 from apps.license.services.canonical_planning_service import (
     CanonicalPlanningService, CompanyIsolationError, SionPlanningError,
 )
 
-MAX_DEPTH = 12
-MAX_NODES = 128
 FIELDS = {
     "available_qty", "total_qty", "available_value", "cif_fc",
     "license_balance_cif", "hs_code", "description", "condition_type",
@@ -97,36 +96,28 @@ def normalize_expression(expression: Any) -> dict:
 
 def validate_expression(expression: Any) -> None:
     expression = normalize_expression(expression)
-    count = 0
     leaves = set()
 
-    def walk(node, depth=0):
-        nonlocal count
-        count += 1
-        if count > MAX_NODES or depth > MAX_DEPTH:
-            raise ValidationError("Rule expression is too large or deeply nested.")
-        if not isinstance(node, dict):
-            raise ValidationError("Every rule expression node must be an object.")
+    def group(node, depth):
         op = _op(node)
         if op in {"and", "or"}:
             children = node.get("args", node.get("conditions"))
             if not isinstance(children, list):
                 raise ValidationError(f"{op.upper()} requires a conditions list.")
-            if not children and depth == 0:
-                return
-            if not children:
+            if not children and depth != 0:
                 raise ValidationError(f"Nested {op.upper()} requires a condition.")
-            for child in children:
-                walk(child, depth + 1)
-            return
+            return children
         if op == "not":
             child = node.get("arg", node.get("condition"))
             if child is None and isinstance(node.get("conditions"), list) and len(node["conditions"]) == 1:
                 child = node["conditions"][0]
             if child is None:
                 raise ValidationError("NOT requires one condition.")
-            walk(child, depth + 1)
-            return
+            return [child]
+        return None
+
+    def leaf(node):
+        op = _op(node)
         if op not in CMP_OPS:
             raise ValidationError(f"Unsupported rule operator: {op or '<empty>'}.")
         field = FIELD_ALIASES.get(node.get("field"), node.get("field"))
@@ -142,7 +133,9 @@ def validate_expression(expression: Any) -> None:
             raise ValidationError("Conflicting rule conditions are not allowed.")
         leaves.add(signature)
 
-    walk(expression)
+    validate_tree(expression, group=group, leaf=leaf, error=ValidationError,
+                  too_large="Rule expression is too large or deeply nested.",
+                  not_object="Every rule expression node must be an object.")
 
 
 def _decimal(value):
@@ -162,24 +155,17 @@ def evaluate_expression(expression: dict, context: dict) -> bool:
     expression = normalize_expression(expression)
     validate_expression(expression)
 
-    # An empty root is explicitly match-none.  Do not let Python's
-    # mathematically-correct ``all([]) is True`` turn a cleared rule into a
-    # match-all production rule.
-    if _op(expression) in {"and", "or"} and not expression.get(
-        "args", expression.get("conditions")
-    ):
-        return False
-
-    def evaluate(node):
+    def group(node):
         op = _op(node)
         if op in {"and", "or"}:
-            values = [evaluate(child) for child in node.get("args", node.get("conditions"))]
-            return all(values) if op == "and" else any(values)
+            return op, node.get("args", node.get("conditions"))
         if op == "not":
             child = node.get("arg", node.get("condition"))
-            if child is None:
-                child = node["conditions"][0]
-            return not evaluate(child)
+            return "not", [node["conditions"][0] if child is None else child]
+        return None
+
+    def leaf(node):
+        op = _op(node)
         field = FIELD_ALIASES.get(node.get("field"), node.get("field"))
         left, right = context.get(field), node["value"]
         if op in {"gt", "gte", "lt", "lte"}:
@@ -212,7 +198,8 @@ def evaluate_expression(expression: dict, context: dict) -> bool:
         )
         return equal if op == "eq" else not equal
 
-    return evaluate(expression)
+    # An empty root is explicitly match-none (evaluate_tree: empty AND/OR -> False).
+    return evaluate_tree(expression, group=group, leaf=leaf)
 
 
 def _item_context(item, license_balance):

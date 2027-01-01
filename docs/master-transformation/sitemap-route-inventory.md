@@ -15,6 +15,8 @@ There is **no sidebar**. Navigation is the top bar `AppHeader` (desktop menus + 
 | Masters | `masterEntities` in config.js (8 entities) |
 | User menu | `/profile`, `/admin/activity-log`, `/admin/users` |
 
+Update: commit c734b942 (after this inventory was first drafted from a partial read) already introduced `components/workspace/WorkspaceShell` and per-module workspaces for Trades, BOE, Allotments, Incentive, Masters, Admin and Reconciliation; re-verify the route table below against it. Sidebar now comes from `routes/navConfig.ts` (commit b043b07f), not the AppHeader menus.
+
 Note: `routes/config.js` `routes[]` is a second, older nav list (7 entries, all `protected:false`) — confirm whether it is still consumed before relying on it.
 
 ## 2. Frontend routes (all registered in AppRoutes.tsx)
@@ -30,7 +32,7 @@ Note: `routes/config.js` `routes[]` is a second, older nav list (7 entries, all 
 | `/bill-of-entries`, `/create`, `/:id/edit`, `/:id/generate-transfer-letter` | MasterList, MasterForm, BOETransferLetter | BOE_ROLES / BOE_DOCUMENT_ROLES |
 | `/trades`, `/create`, `/:id/edit` | MasterList, TradeForm | TRADE_ROLES |
 | `/incentive-licenses`, `/create`, `/:id/edit` | MasterList, MasterForm | INCENTIVE_LICENSE_ROLES |
-| `/reconciliation`, `/reconciliation-issues` | ReconciliationPanel (6 tabs), ReconciliationIssues | RECON_WRITE / RECON_READ |
+| `/reconciliation`, `/reconciliation-issues` | ReconciliationWorkspace (WorkspaceShell; tabs "Work queues" = ReconciliationPanel, "Issues (read-only)" = ReconciliationIssues; audit log inside the panel). Both URLs are real routes that preselect the tab (commit c734b942) | RECON_WRITE / RECON_READ |
 | `/ledger-upload` | LedgerUpload | LEDGER_UPLOAD_ROLES |
 | `/license-ledger/*` | LicenseLedgerWorkspace (list + drawer; `/:id[/:company]` now redirects to overview Ledger tab for users with LEDGER_ROLES + LICENSE_OVERVIEW_ROLES) | LEDGER_ROLES |
 | `/license-ledger/download-requests[/:requestId]`, `/package-readiness/:jobId` | LicenseDownloadRequests(+Detail), LicenseLedgerPackageReadiness | LEDGER_ROLES / LEDGER_MANAGE_ROLES |

@@ -34,7 +34,7 @@ export default function AppSidebar() {
                     // Collapsed rail: one icon per section linking to its first page; the full list returns on expand.
                     if (collapsed) {
                         return (
-                            <Link key={s.id} to={s.items[0].path} title={s.label} aria-label={s.label}
+                            <Link key={s.id} to={s.items[0].href} title={s.label} aria-label={s.label}
                                 className={cn(link, "justify-center", s.id === activeSection && "bg-accent")}>
                                 <Icon name={s.icon} className="size-4" aria-hidden="true" />
                             </Link>
@@ -52,7 +52,7 @@ export default function AppSidebar() {
                                 <ul className="ml-4 mt-0.5 space-y-0.5 border-l border-border pl-2">
                                     {s.items.map((i) => (
                                         <li key={i.path}>
-                                            <Link to={i.path} aria-current={i.path === activePath ? "page" : undefined}
+                                            <Link to={i.href} aria-current={i.path === activePath ? "page" : undefined}
                                                 className={cn(link, i.path === activePath && "bg-accent font-medium")}>{i.label}</Link>
                                         </li>
                                     ))}

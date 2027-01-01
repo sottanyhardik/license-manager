@@ -9,9 +9,16 @@ describe("navConfig", () => {
         expect(labels(["LICENSE_VIEWER"])).toEqual(["Licenses", "Masters", "Settings"]);
         expect(labels(["LICENSE_MANAGER", "BOE_MANAGER", "REPORT_VIEWER"])).not.toContain("Exports");
     });
-    it("gives a trade viewer only the read-only reconciliation page", () => {
+    it("gives a trade viewer one Reconciliation entry that opens the read-only tab", () => {
         const items = as(["TRADE_VIEWER"]).find((s) => s.id === "reconciliation")!.items.map((i) => i.label);
-        expect(items).toEqual(["Reconciliation Issues"]);
+        expect(items).toEqual(["Reconciliation"]);
+        expect(as(["TRADE_VIEWER"]).find((x) => x.id === "reconciliation")!.items[0].href).toBe("/reconciliation-issues");
+        expect(as(["BOE_MANAGER"]).find((x) => x.id === "reconciliation")!.items[0].href).toBe("/reconciliation");
+    });
+    it("highlights the one Reconciliation entry on either URL", () => {
+        const s = as(["BOE_MANAGER"]);
+        expect(activeNavPath("/reconciliation-issues", s)).toBe("/reconciliation");
+        expect(activeNavPath("/reconciliation", s)).toBe("/reconciliation");
     });
     it("gates user admin pages on adminOnly", () => {
         const settings = (admin: boolean) => as([], admin).find((s) => s.id === "settings")!.items.map((i) => i.label);

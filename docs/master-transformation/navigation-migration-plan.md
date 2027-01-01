@@ -7,6 +7,7 @@ workspace per PR, run frontend + relevant backend tests and browser check before
 ## Done
 | Step | Result |
 |---|---|
+| Sidebar regroup | `navConfig.ts` + `AppSidebar` (b043b07f) |
 | Licence workspace Ledger tab | `/licenses/:id/overview?tab=ledger[&company=]`; `/license-ledger/:id[/:company]` redirects there for users with LEDGER_ROLES + LICENSE_OVERVIEW_ROLES, else drawer kept (commit 5fa55a1b) |
 
 ## Proposed order (each = one reviewed change)
@@ -16,7 +17,7 @@ workspace per PR, run frontend + relevant backend tests and browser check before
 2. **Breadcrumbs** — PageHeader already takes `breadcrumbs`; audit pages missing them.
 3. **Licence workspace** — add Documents and Audit tabs only if backed by existing data (documents: header doc
    actions; audit: `masters/activity-logs/` filtered by licence — verify filter exists).
-4. **Reconciliation Centre** — fold `/reconciliation-issues` into `/reconciliation` as a tab; alias old URL.
+4. **Reconciliation Centre** — DONE: already one workspace with tabs (c734b942); sidebar now shows a single entry (read-only users land on the Issues tab).
 5. **Reporting Workspace** — one `/reports` shell with tabs for Item Pivot, Item Report, Planned, Purchase-Profit;
    keep `/reports/*` as aliases (they are deep-linked from nav and tests).
 6. **Imports workspace** — BOE register + CIF comparison tab (moved from reconciliation); no new APIs.

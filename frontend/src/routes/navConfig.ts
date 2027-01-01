@@ -4,7 +4,9 @@ import {
     RECONCILIATION_READ_ROLES, RECONCILIATION_WRITE_ROLES, REPORT_ROLES, TRADE_ROLES, USER_ADMIN_ROLES,
 } from "./authorizationRoles";
 
-export interface NavItem { path: string; label: string; icon: string; roles?: string[]; adminOnly?: boolean }
+export interface NavItem { path: string; label: string; icon: string; roles?: string[]; adminOnly?: boolean;
+    /** One workspace, two URLs: link goes to `path` for `fullRoles`, else to `readOnlyPath`; both highlight the entry. */
+    readOnlyPath?: string; fullRoles?: string[] }
 export interface NavSection { id: string; label: string; icon: string; items: NavItem[]; roles?: string[] }
 
 /** Single source for the sidebar and the mobile drawer. Only routes that exist; Exports / DGFT sections are deliberately absent. */
@@ -28,8 +30,8 @@ export const NAV_SECTIONS: NavSection[] = [
         ...reportEntities,
     ] },
     { id: "reconciliation", label: "Reconciliation", icon: "check2-square", items: [
-        { path: "/reconciliation", label: "Reconciliation", icon: "check2-square", roles: RECONCILIATION_WRITE_ROLES },
-        { path: "/reconciliation-issues", label: "Reconciliation Issues", icon: "exclamation-triangle", roles: RECONCILIATION_READ_ROLES },
+        { path: "/reconciliation", label: "Reconciliation", icon: "check2-square", roles: RECONCILIATION_READ_ROLES,
+            fullRoles: RECONCILIATION_WRITE_ROLES, readOnlyPath: "/reconciliation-issues" },
     ] },
     { id: "masters", label: "Masters", icon: "database", items: masterEntities.filter((m) => !(m as { deprecated?: boolean }).deprecated) },
     { id: "settings", label: "Settings", icon: "gear", items: [
@@ -39,19 +41,23 @@ export const NAV_SECTIONS: NavSection[] = [
     ] },
 ];
 
-export function visibleNavSections(hasAnyRole: (r: string[]) => boolean, isAdmin: boolean): NavSection[] {
+export type VisibleNavItem = NavItem & { href: string };
+export type VisibleNavSection = Omit<NavSection, "items"> & { items: VisibleNavItem[] };
+
+export function visibleNavSections(hasAnyRole: (r: string[]) => boolean, isAdmin: boolean): VisibleNavSection[] {
     const ok = (i: NavItem) => (!i.roles || hasAnyRole(i.roles)) && (!i.adminOnly || isAdmin);
     return NAV_SECTIONS
         .filter((s) => !s.roles || hasAnyRole(s.roles))
-        .map((s) => ({ ...s, items: s.items.filter(ok) }))
+        .map((s) => ({ ...s, items: s.items.filter(ok).map((i) => ({ ...i, href: i.readOnlyPath && !hasAnyRole(i.fullRoles ?? []) ? i.readOnlyPath : i.path })) }))
         .filter((s) => s.items.length > 0);
 }
 
 /** Longest matching path wins, so /license-ledger/download-requests doesn't also light up /license-ledger. */
-export function activeNavPath(pathname: string, sections: NavSection[]): string | undefined {
-    return sections.flatMap((s) => s.items).map((i) => i.path)
-        .filter((p) => pathname === p || pathname.startsWith(p + "/"))
-        .sort((a, b) => b.length - a.length)[0];
+export function activeNavPath(pathname: string, sections: VisibleNavSection[]): string | undefined {
+    const hit = (p: string) => pathname === p || pathname.startsWith(p + "/");
+    return sections.flatMap((s) => s.items)
+        .flatMap((i) => [i.path, i.readOnlyPath].filter((p): p is string => !!p && hit(p)).map((p) => ({ p, key: i.path })))
+        .sort((a, b) => b.p.length - a.p.length)[0]?.key;
 }
 
 export const isAdminUser = (isSuperAdmin: () => boolean, hasAnyRole: (r: string[]) => boolean) =>

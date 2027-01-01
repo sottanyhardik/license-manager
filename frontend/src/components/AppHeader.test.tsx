@@ -92,7 +92,7 @@ describe("AppHeader navigation menus", () => {
 });
 
 describe("AppHeader reconciliation entries", () => {
-    it("offers only the read-only issues page to a trade viewer", async () => {
+    it("offers one Reconciliation entry that opens the read-only tab to a trade viewer", async () => {
         const roles = ["TRADE_VIEWER"];
         const value = { ...authValue, hasAnyRole: (r: string[]) => r.some(x => roles.includes(x)) };
         render(
@@ -105,8 +105,7 @@ describe("AppHeader reconciliation entries", () => {
             </MemoryRouter>,
         );
         await userEvent.setup().click(screen.getByTestId("mobile-nav-toggle"));
-        const names = within(screen.getByTestId("mobile-nav-drawer")).getAllByRole("link").map(i => i.textContent?.trim());
-        expect(names).toContain("Reconciliation Issues");
-        expect(names).not.toContain("Reconciliation");
+        const link = within(screen.getByTestId("mobile-nav-drawer")).getByRole("link", { name: "Reconciliation" });
+        expect(link).toHaveAttribute("href", "/reconciliation-issues");
     });
 });

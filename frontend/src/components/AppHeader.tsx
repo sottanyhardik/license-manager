@@ -217,7 +217,7 @@ export default function AppHeader() {
                                 <section className="tb-mobile-nav-group" key={group.id} aria-label={group.label}>
                                     <div className="tb-mobile-nav-group-label"><Icon name={group.icon} className="size-3.5" aria-hidden="true" />{group.label}</div>
                                     {group.items.map(item => (
-                                        <Link key={item.path} to={item.path} className={`tb-mobile-nav-link${item.path === activePath ? " is-active" : ""}`} onClick={closeMobileNav}><Icon name={item.icon} className="size-4" aria-hidden="true" /> {item.label}</Link>
+                                        <Link key={item.path} to={item.href} className={`tb-mobile-nav-link${item.path === activePath ? " is-active" : ""}`} onClick={closeMobileNav}><Icon name={item.icon} className="size-4" aria-hidden="true" /> {item.label}</Link>
                                     ))}
                                 </section>
                             ))}

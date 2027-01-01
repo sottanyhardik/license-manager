@@ -76,3 +76,27 @@ def test_concurrent_allocations_cannot_exceed_plan(allotment_client, allotment_o
     assert codes[0] == 201 and codes[1] >= 400, codes
     assert total == Decimal("60.000")
     assert AuditEvent.objects.filter(action=AuditEvent.ALLOCATION).count() == 1
+
+
+def test_allocate_is_capped_by_the_dataset_remaining_including_untargeted_allotments(
+        allotment_client, allotment_obj, veg_oil_split):
+    """An untargeted 'Actual' allotment is attributed to the plan line (dataset), so a PLAN allocation may only use
+    what is left after it - even though the PLAN-only ledger would still show the full line as free."""
+    item, line = veg_oil_split["import_item"], veg_oil_split["pko_line"]
+    item.quantity = item.available_quantity = Decimal("1000.000")  # stock is not the limit here; the plan is
+    item.save(update_fields=["quantity", "available_quantity"])
+    _set_live_balance(veg_oil_split["license"], Decimal("100000.00"))
+    line.planned_quantity = line.remaining_quantity = Decimal("100.000")
+    line.planned_cif_fc = line.remaining_cif_fc = Decimal("5000.00")
+    line.save(update_fields=["planned_quantity", "remaining_quantity", "planned_cif_fc", "remaining_cif_fc"])
+    allotment_obj.unit_value_per_unit = Decimal("18.007")
+    allotment_obj.save(update_fields=["unit_value_per_unit"])
+    other = AllotmentModel.objects.create(company=allotment_obj.company, required_quantity=Decimal("1000"),
+                                          unit_value_per_unit=Decimal("18.007"), planning_target_item=line.item_name)
+    AllotmentItems.objects.create(allotment=other, item=item, allocation_basis="ACTUAL", search_mode="ACTUAL",
+                                  qty=Decimal("70.000"), cif_fc=Decimal("1260.49"))
+    ok = _allocate(allotment_client, allotment_obj, item.id, "30.000", "540.21", plan_line_id=line.id)
+    assert ok.status_code == 201, ok.data
+    over = _allocate(allotment_client, allotment_obj, item.id, "1.000", "18.01", plan_line_id=line.id)
+    code = over.data["errors"][0]["code"]
+    assert over.status_code == 400 and "PLAN" in code, over.data

@@ -82,8 +82,8 @@ class AllotmentActionViewSet(ViewSet):
         # bulk status avoids N+1 queries for grids; the direct helper keeps
         # singleton callers on the exact same contract.
         if plan and plan_status is None:
-            from apps.license.services.plan_enforcement import plan_line_status_for
-            plan_status = plan_line_status_for(plan)
+            from apps.license.services.sion.plan_views import status_with_unlinked_for
+            plan_status = status_with_unlinked_for(plan)
         plan_qty = max(Decimal(str((plan_status or {}).get('remaining_quantity', zero_qty))), zero_qty)
         plan_cif = max(Decimal(str((plan_status or {}).get('remaining_cif_fc', zero_cif))), zero_cif)
         plan_active = bool(plan and plan.is_active and not plan.is_deleted and not plan.is_cancelled)
@@ -199,8 +199,8 @@ class AllotmentActionViewSet(ViewSet):
             }
 
         if has_active_plan:
-            from apps.license.services.plan_enforcement import plan_line_status_for_many
-            statuses = plan_line_status_for_many(plan_lines)
+            from apps.license.services.sion.plan_views import status_with_unlinked
+            statuses = status_with_unlinked(plan_lines)
             exhausted = not any(
                 status['remaining_quantity'] > 0 and status['remaining_cif_fc'] > 0
                 for status in statuses.values()
@@ -910,7 +910,7 @@ class AllotmentActionViewSet(ViewSet):
         # A line's live balance is immutable planned capacity minus ledger
         # debits recorded against its ``plan_line`` FK.  It cannot be safely
         # filtered on the old mutable remaining_* columns.
-        from apps.license.services.plan_enforcement import plan_line_status_for_many
+        from apps.license.services.sion.plan_views import status_with_unlinked
         # PLAN eligibility is ledger-derived and therefore cannot safely be
         # expressed as a stored-column SQL predicate.  The status helper has
         # to inspect every filtered plan line, so materialise that ordered
@@ -920,7 +920,7 @@ class AllotmentActionViewSet(ViewSet):
         # query.  Reusing the same immutable read removes those redundant
         # round trips without changing the candidate set or its order.
         filtered_plans = list(queryset)
-        plan_statuses = plan_line_status_for_many(filtered_plans)
+        plan_statuses = status_with_unlinked(filtered_plans)
         def _decimal_filter(value):
             try:
                 return Decimal(value) if value else None
@@ -1370,8 +1370,8 @@ class AllotmentActionViewSet(ViewSet):
                             'error': 'The selected item does not match the selected Planning Target Item.',
                         })
                         continue
-                    from apps.license.services.plan_enforcement import plan_line_status_for
-                    selected_plan_status = plan_line_status_for(locked_plan_line)
+                    from apps.license.services.sion.plan_views import status_with_unlinked_for
+                    selected_plan_status = status_with_unlinked_for(locked_plan_line)
                     remaining_plan_qty = selected_plan_status['remaining_quantity']
                     remaining_plan_cif = selected_plan_status['remaining_cif_fc']
                     if remaining_plan_qty <= 0 or remaining_plan_cif <= 0:

@@ -40,10 +40,19 @@ def _unlinked_shares(plans) -> dict:
 
     if not plans:
         return {}
+    from apps.license.models import LicenseItemPlan
+
+    counted = Q(allocation_basis="PLAN", planning_target_item__isnull=False)
+    lic_ids = {p.license_id for p in plans}
+    # One cheap probe: most licences have no such allotment, so skip the plan/source loading entirely.
+    if not AllotmentItems.objects.filter(_ALLOTTED_FILTER, item__license_id__in=lic_ids).exclude(counted).exists():
+        return {}
+    plans = list(LicenseItemPlan.objects.filter(
+        license_id__in={p.license_id for p in plans}, is_active=True, is_deleted=False, is_cancelled=False,
+    ).select_related("import_item"))
     sources = LicenseImportItemsModel.objects.filter(license_id__in={p.license_id for p in plans}) \
         .select_related("hs_code").prefetch_related("items")
     gkey = {s.id: (s.license_id, plan_group_key(s)) for s in sources}
-    counted = Q(allocation_basis="PLAN", planning_target_item__isnull=False)
     used: dict = {}  # (group, target or None) -> [qty, cif]
     for r in AllotmentItems.objects.filter(_ALLOTTED_FILTER, item_id__in=gkey).exclude(counted) \
             .values("item_id", "allotment__planning_target_item_id").annotate(q=Sum("qty"), c=Sum("cif_fc")):
@@ -82,12 +91,19 @@ def status_with_unlinked(plans) -> dict:
 
     status = plan_line_status_for_many(plans)
     for pk, (q, c) in _unlinked_shares(plans).items():
+        if pk not in status:
+            continue
         st = status[pk]
         st["used_quantity"] += q
         st["used_cif_fc"] += c
         st["remaining_quantity"] = max(Decimal("0"), st["original_quantity"] - st["used_quantity"])
         st["remaining_cif_fc"] = max(Decimal("0"), st["original_cif_fc"] - st["used_cif_fc"])
     return status
+
+
+def status_with_unlinked_for(plan_line) -> dict:
+    """Single-line form of status_with_unlinked (Allotment's cap and the candidate lists use this)."""
+    return status_with_unlinked([plan_line])[plan_line.pk]
 
 
 def _add(bucket, p, st):

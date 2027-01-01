@@ -149,11 +149,12 @@ class TestPlanModeSplitRows:
         assert one_row.status_code == full_page.status_code == 200
         assert len(full_page.data["available_items"]) == 8
         # The status, availability and serializer maps are fixed batches.  A
-        # 19-query cold-request ceiling (measured constant at 1 and 8 rows;
-        # raised from 16 when %-pool and cif_mode batches were added) leaves
+        # 20-query cold-request ceiling (measured constant at 1 and 8 rows;
+        # raised from 16 when %-pool and cif_mode batches were added, 19 -> 20 for the
+        # untargeted-allotment attribution probe) leaves
         # authentication/metadata room while rejecting a per-plan-line lookup.
         # The relative assertion below is the actual N+1 guard.
-        assert len(full_page_queries) <= 19
+        assert len(full_page_queries) <= 20
         # Batch loaders and relation prefetches make query volume independent
         # of page rows.  A small allowance covers serializer work only needed
         # when a populated page exposes a second related import item, while

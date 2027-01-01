@@ -1,6 +1,6 @@
 # Final Readiness Report: Clean Rules programme (refreshed in Increment 19)
 
-Date 2027-01-01. Branch feature/fix-to-production. Nothing pushed; nothing deployed. Supersedes the Increment 9 version.
+Date 2027-01-01. Branch feature/fix-to-production. Nothing deployed. Nothing was pushed when this was written; the branch (including this report) was pushed to origin afterwards (origin `6bff8cab`). Supersedes the Increment 9 version.
 
 ## Verdict
 **Still NOT complete and NOT approved for production under the directive's own acceptance criteria.** Since Increment 9 all the owner decisions that were

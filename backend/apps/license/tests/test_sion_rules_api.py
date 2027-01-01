@@ -50,3 +50,18 @@ def test_pivot_rule_writes_are_audited():
     ev = list(ActivityLog.objects.filter(module="PIVOT_RULE").values_list("description", flat=True))
     assert {"RULE_CREATED", "RULE_UPDATED", "RULE_DELETED"} <= set(ev)
     assert not PivotCategoryRule.objects.filter(pk=rid).exists()
+
+
+def test_viewer_can_explain_but_not_no_role_user():
+    def client(name, group=None):
+        u = User.objects.create_user(username=name, email=f"{name}@example.com", password="RoleP@ssw0rd123")
+        if group:
+            u.groups.add(Group.objects.get_or_create(name=group)[0])
+        c = APIClient()
+        c.force_authenticate(u)
+        return c
+
+    url = reverse("license:sion-rules-explain")
+    body = {"norm": "E132", "quantity": "100.000"}
+    assert client("viewer", "LICENSE_VIEWER").post(url, body, format="json").status_code == 200
+    assert client("norole").post(url, body, format="json").status_code == 403

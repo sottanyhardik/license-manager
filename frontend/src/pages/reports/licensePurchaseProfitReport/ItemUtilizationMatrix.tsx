@@ -68,7 +68,7 @@ export default function ItemUtilizationMatrix({ headers, rows, totals, staticTot
         return (
             <Card>
                 <div className="border-b border-border px-4 py-3">
-                    <h5 className="mb-0 text-sm font-semibold">Item Utilization Matrix</h5>
+                    <h2 className="mb-0 text-sm font-semibold">Item Utilization Matrix</h2>
                 </div>
                 <CardContent className="py-10 text-center text-muted-foreground">
                     No import items to display
@@ -80,7 +80,7 @@ export default function ItemUtilizationMatrix({ headers, rows, totals, staticTot
     return (
         <Card className="mt-6">
             <div className="border-b border-border px-4 py-3">
-                <h5 className="mb-0 text-sm font-semibold">Item Utilization Matrix</h5>
+                <h2 className="mb-0 text-sm font-semibold">Item Utilization Matrix</h2>
             </div>
             <CardContent className="p-0">
                 <Table label="Item utilisation matrix" maxHeight="70vh">

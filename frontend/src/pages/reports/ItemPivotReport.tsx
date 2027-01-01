@@ -106,20 +106,7 @@ function useFrozenColumnOffsets(measureKeys: string[]) {
 
 // Shared style for the compact Condition / Transfer / Note action pills that
 // sit next to each DFIA number. Soft tint + coloured text/border, icon inline.
-const ACTION_PILL_BASE = {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'flex-start',
-    gap: 5,
-    width: '100%',
-    fontSize: 12,
-    fontWeight: 600,
-    lineHeight: 1.3,
-    padding: '3px 8px',
-    borderRadius: 6,
-    whiteSpace: 'nowrap',
-    cursor: 'pointer',
-};
+const ACTION_PILL_CLASS = 'inline-flex w-full cursor-pointer items-center justify-start gap-[5px] whitespace-nowrap rounded-md px-2 py-[3px] text-xs font-semibold leading-[1.3] focus-visible:outline-2 focus-visible:outline-ring';
 
 // Purchase-status badge palette now lives in theme/tokens.js (single source of truth).
 const PURCHASE_STATUS_STYLES = PURCHASE_STATUS_PALETTE;
@@ -161,7 +148,7 @@ function ActionButton({ icon: Icon, label, onClick, disabled, available, style, 
                 type="button"
                 disabled
                 title={`No ${label.toLowerCase()} is available`}
-                style={{...ACTION_PILL_BASE, opacity: .5}}
+                className={cn(ACTION_PILL_CLASS, 'opacity-50')}
                 aria-label={`No ${label.toLowerCase()} is available`}
             >
                 {label}
@@ -172,7 +159,8 @@ function ActionButton({ icon: Icon, label, onClick, disabled, available, style, 
         <button
             type="button"
             onClick={onClick}
-            style={{...ACTION_PILL_BASE, ...style}}
+            className={ACTION_PILL_CLASS}
+            style={style}
             aria-label={ariaLabel || label}
         >
             <Icon className="size-3.5" aria-hidden="true" />
@@ -332,7 +320,7 @@ function CanonicalPivot({ groups, onCondition, onTransfer, onReplan, onIssue, se
                             return <TableCell key={`${item.key}-${key}`} className={cn('border p-2', ['total_qty','allotted_qty','allotted_cif','debited_qty','boe_used_cif','billed_qty','billed_cif','balance_qty','unit_price','restriction_value','plan_qty','planned_cif'].includes(key) && 'text-right', (key === 'debited_qty' || key === 'boe_used_cif') && 'text-warning', key === 'allotted_cif' && 'text-info', (key === 'billed_qty' || key === 'billed_cif') && 'text-purple-700', key === 'balance_qty' && 'text-success')} style={bg}>{display}</TableCell>;
                         });
                     });
-                    return <TableRow key={license.license_id} className={cn('align-middle hover:bg-muted/40', license.issue_count && 'border-l-4 border-l-red-600')}><TableCell className="sticky left-0 z-10 border bg-background p-2 text-right">{index + 1}</TableCell><TableCell className="dfia-sticky-cell sticky z-20 border bg-background p-2" style={{left: 58, pointerEvents: 'auto'}}>{canOpenLicence ? <Link to={`/licenses/${license.license_id}/overview`} className="font-semibold text-primary underline hover:text-primary/80 focus-visible:outline focus-visible:outline-2">{license.license_number}</Link> : <span className="font-semibold">{license.license_number}</span>}{license.highest_issue && <Badge variant="destructive" className="ml-1 text-xs">{license.highest_issue.replace('_', ' ')}</Badge>}<div className="mt-1 flex flex-col gap-1 text-xs">{license.condition_available ? <button type="button" onClick={(event) => { event.stopPropagation(); onCondition(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-warning-text)', backgroundColor: 'var(--tb-warning-soft)', border: '1px solid var(--tb-warning-border, #FAC9A8)'}}><FileText className="size-3.5" aria-hidden="true" />Condition</button> : <button type="button" disabled title="No condition sheet is available" style={{...ACTION_PILL_BASE, opacity: .5}}>Condition</button>}{license.transfer_available ? <button type="button" onClick={(event) => { event.stopPropagation(); onTransfer(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-info-text)', backgroundColor: 'var(--tb-info-soft)', border: '1px solid var(--tb-info-border, #BBD4ED)'}}><ArrowLeftRight className="size-3.5" aria-hidden="true" />Transfer</button> : <button type="button" disabled title="No transfer status is available" style={{...ACTION_PILL_BASE, opacity: .5}}>Transfer</button>}<button type="button" onClick={(event) => { event.stopPropagation(); onReplan(license); }} style={{...ACTION_PILL_BASE, color: 'var(--tb-brand-active)', backgroundColor: 'var(--tb-brand-50)', border: '1px solid var(--tb-brand-100)'}}><Target className="size-3.5" aria-hidden="true" />Re Plan me</button></div></TableCell><TableCell className="border p-2 whitespace-nowrap">{license.expiry_date || '—'}</TableCell><TableCell className="border p-2 min-w-48 whitespace-normal">{license.exporter || '—'}</TableCell>{['total_cif','debited_cif','allotted_cif','planned_cif','balance_cif'].map(key => <TableCell key={key} className={cn('border p-2 text-right whitespace-nowrap', key === 'debited_cif' && 'text-warning', key === 'allotted_cif' && 'text-info', key === 'balance_cif' && 'text-success')}>{pivotNumber(license[key], 2)}</TableCell>)}<TableCell className="border p-2 text-center">{license.issue_count ? <button type="button" onClick={() => onIssue(license)}><Badge variant="destructive">{license.issue_count} Issues</Badge></button> : <Badge variant="secondary" className="text-success">OK</Badge>}</TableCell>{pivotCells}</TableRow>;
+                    return <TableRow key={license.license_id} className={cn('align-middle hover:bg-muted/40', license.issue_count && 'border-l-4 border-l-red-600')}><TableCell className="sticky left-0 z-10 border bg-background p-2 text-right">{index + 1}</TableCell><TableCell className="dfia-sticky-cell sticky z-20 border bg-background p-2" style={{left: 58, pointerEvents: 'auto'}}>{canOpenLicence ? <Link to={`/licenses/${license.license_id}/overview`} className="font-semibold text-primary underline hover:text-primary/80 focus-visible:outline focus-visible:outline-2">{license.license_number}</Link> : <span className="font-semibold">{license.license_number}</span>}{license.highest_issue && <Badge variant="destructive" className="ml-1 text-xs">{license.highest_issue.replace('_', ' ')}</Badge>}<div className="mt-1 flex flex-col gap-1 text-xs">{license.condition_available ? <button type="button" onClick={(event) => { event.stopPropagation(); onCondition(license); }} className={ACTION_PILL_CLASS} style={{color: 'var(--tb-warning-text)', backgroundColor: 'var(--tb-warning-soft)', border: '1px solid var(--tb-warning-border, #FAC9A8)'}}><FileText className="size-3.5" aria-hidden="true" />Condition</button> : <button type="button" disabled title="No condition sheet is available" className={cn(ACTION_PILL_CLASS, 'opacity-50')}>Condition</button>}{license.transfer_available ? <button type="button" onClick={(event) => { event.stopPropagation(); onTransfer(license); }} className={ACTION_PILL_CLASS} style={{color: 'var(--tb-info-text)', backgroundColor: 'var(--tb-info-soft)', border: '1px solid var(--tb-info-border, #BBD4ED)'}}><ArrowLeftRight className="size-3.5" aria-hidden="true" />Transfer</button> : <button type="button" disabled title="No transfer status is available" className={cn(ACTION_PILL_CLASS, 'opacity-50')}>Transfer</button>}<button type="button" onClick={(event) => { event.stopPropagation(); onReplan(license); }} className={ACTION_PILL_CLASS} style={{color: 'var(--tb-brand-active)', backgroundColor: 'var(--tb-brand-50)', border: '1px solid var(--tb-brand-100)'}}><Target className="size-3.5" aria-hidden="true" />Re Plan me</button></div></TableCell><TableCell className="border p-2 whitespace-nowrap">{license.expiry_date || '—'}</TableCell><TableCell className="border p-2 min-w-48 whitespace-normal">{license.exporter || '—'}</TableCell>{['total_cif','debited_cif','allotted_cif','planned_cif','balance_cif'].map(key => <TableCell key={key} className={cn('border p-2 text-right whitespace-nowrap', key === 'debited_cif' && 'text-warning', key === 'allotted_cif' && 'text-info', key === 'balance_cif' && 'text-success')}>{pivotNumber(license[key], 2)}</TableCell>)}<TableCell className="border p-2 text-center">{license.issue_count ? <button type="button" onClick={() => onIssue(license)}><Badge variant="destructive">{license.issue_count} Issues</Badge></button> : <Badge variant="secondary" className="text-success">OK</Badge>}</TableCell>{pivotCells}</TableRow>;
                 })}<TableRow className="border-t-4 border-double border-border bg-muted font-bold"><TableCell className="sticky left-0 z-10 border bg-muted p-2 text-right" colSpan={2}>TOTAL — {group.license_count} LICENCES</TableCell><TableCell className="border bg-muted p-2">—</TableCell><TableCell className="border bg-muted p-2">—</TableCell>{['total_cif','debited_cif','allotted_cif','planned_cif','balance_cif'].map(key => <TableCell key={key} className="border bg-muted p-2 text-right whitespace-nowrap">{pivotNumber(group.totals?.[key], 2)}</TableCell>)}<TableCell className="border bg-muted p-2">{group.issue_license_count || 'OK'}</TableCell><PivotTotalCells group={group} /></TableRow></TableBody></Table></div></CardContent>
         </Card> : null})}
     </div>;
@@ -667,6 +655,7 @@ export default function ItemPivotReport() {
 
     const getTotalLicenseCount = () => {
         if (!reportData) return 0;
+        if (Array.isArray(reportData.groups)) return Number((reportData.global_summary || reportData.summary)?.license_count ?? reportData.grand_total?.license_count ?? 0);
         let total = 0;
         Object.values(reportData.licenses_by_norm_notification || {}).forEach(notifications => {
             Object.values(notifications).forEach(licenses => {
@@ -678,6 +667,7 @@ export default function ItemPivotReport() {
 
     const getTotalNotificationCount = () => {
         if (!reportData) return 0;
+        if (Array.isArray(reportData.groups)) return reportData.groups.length;
         let total = 0;
         Object.values(reportData.licenses_by_norm_notification || {}).forEach(notifications => {
             total += Object.keys(notifications).length;
@@ -687,8 +677,8 @@ export default function ItemPivotReport() {
 
     return (
         <div className="min-h-screen bg-background">
-            {/* Sticky PageHeader wrapper for large report */}
-            <div className="sticky top-0 z-10 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/85">
+            {/* Not sticky: the notification banner + header tiers own the sticky stack below the top nav */}
+            <div className="border-b border-border bg-background">
                 <PageHeader
                     breadcrumbs={[{ label: "Home", to: "/" }, { label: "Reports", to: "/reports" }, { label: "Item Pivot Report" }]}
                     title="Item Pivot Report"
@@ -915,7 +905,7 @@ export default function ItemPivotReport() {
                                             className="sticky top-0 z-30 flex flex-col gap-3 text-primary-foreground shadow-sm sm:flex-row sm:items-center sm:justify-between"
                                             style={{background: 'linear-gradient(135deg, var(--tb-brand), var(--tb-brand-hover))'}}>
                                             <div className="min-w-0 flex-1">
-                                                <h5 className="mb-1 flex flex-wrap items-center gap-2 font-semibold">
+                                                <h3 className="mb-1 flex flex-wrap items-center gap-2 font-semibold">
                                                     <Bell className="size-4 shrink-0" aria-hidden="true" />
                                                     <span className="truncate">Notification {notification}</span>
                                                     {notification === 'Unknown' && (
@@ -930,7 +920,7 @@ export default function ItemPivotReport() {
                                                             {psLabel}
                                                         </span>
                                                     )}
-                                                </h5>
+                                                </h3>
                                                 <small className="opacity-75">
                                                     {licenses.length} License{licenses.length !== 1 ? 's' : ''}
                                                 </small>
@@ -1158,7 +1148,8 @@ export default function ItemPivotReport() {
                                                                                     type="button"
                                                                                     title="View condition sheet"
                                                                                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); setConditionModal({ licenseNumber: license.license_number, content: license.condition_sheet }); }}
-                                                                                    style={{ ...ACTION_PILL_BASE, color: 'var(--tb-warning-text)', backgroundColor: 'var(--tb-warning-soft)', border: '1px solid var(--tb-warning-border, #FAC9A8)' }}
+                                                                                    className={ACTION_PILL_CLASS}
+                                                                                    style={{ color: 'var(--tb-warning-text)', backgroundColor: 'var(--tb-warning-soft)', border: '1px solid var(--tb-warning-border, #FAC9A8)' }}
                                                                                 >
                                                                                     <FileText className="size-3.5 shrink-0" aria-hidden="true" />
                                                                                     Condition
@@ -1169,7 +1160,8 @@ export default function ItemPivotReport() {
                                                                                     type="button"
                                                                                     title="View transfer status"
                                                                                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); setTransferModal({ licenseNumber: license.license_number, content: license.latest_transfer }); }}
-                                                                                    style={{ ...ACTION_PILL_BASE, color: 'var(--tb-info-text)', backgroundColor: 'var(--tb-info-soft)', border: '1px solid var(--tb-info-border, #BBD4ED)' }}
+                                                                                    className={ACTION_PILL_CLASS}
+                                                                                    style={{ color: 'var(--tb-info-text)', backgroundColor: 'var(--tb-info-soft)', border: '1px solid var(--tb-info-border, #BBD4ED)' }}
                                                                                 >
                                                                                     <ArrowLeftRight className="size-3.5 shrink-0" aria-hidden="true" />
                                                                                     Transfer
@@ -1180,7 +1172,8 @@ export default function ItemPivotReport() {
                                                                                     type="button"
                                                                                     title="View notes"
                                                                                     onClick={(e) => { e.preventDefault(); e.stopPropagation(); setNoteModal({ licenseNumber: license.license_number, content: license.balance_report_notes }); }}
-                                                                                    style={{ ...ACTION_PILL_BASE, color: 'var(--tb-danger-text)', backgroundColor: 'var(--tb-danger-soft)', border: '1px solid var(--tb-danger-border, #F0B8B8)' }}
+                                                                                    className={ACTION_PILL_CLASS}
+                                                                                    style={{ color: 'var(--tb-danger-text)', backgroundColor: 'var(--tb-danger-soft)', border: '1px solid var(--tb-danger-border, #F0B8B8)' }}
                                                                                 >
                                                                                     <StickyNote className="size-3.5 shrink-0" aria-hidden="true" />
                                                                                     Note
@@ -1190,7 +1183,7 @@ export default function ItemPivotReport() {
                                                                                 type="button"
                                                                                 title={license.plan_source === 'manual' ? 'Re-plan utilization (already planned)' : 'Plan utilization'}
                                                                                 onClick={(e) => { e.preventDefault(); e.stopPropagation(); setPlanLicense({ id: license.id, number: license.license_number, balance: Number(license.balance_cif || 0) }); setShowPlanModal(true); }}
-                                                                                style={{ ...ACTION_PILL_BASE, color: 'var(--tb-brand-active)', backgroundColor: 'var(--tb-brand-50)', border: '1px solid var(--tb-brand-100)' }}
+                                                                                style={{ color: 'var(--tb-brand-active)', backgroundColor: 'var(--tb-brand-50)', border: '1px solid var(--tb-brand-100)' }}
                                                                             >
                                                                                 <Target className="size-3.5 shrink-0" aria-hidden="true" />
                                                                                 {license.plan_source === 'manual' ? 'Re Plan me' : 'Plan me'}
@@ -1473,10 +1466,10 @@ export default function ItemPivotReport() {
                                                 const summary = reportData?.notification_summary?.[activeNormTab]?.[groupKey] || {};
                                                 return (
                                                     <div className="mt-4 px-3 pb-3">
-                                                        <h6 className="mb-3 text-primary">
+                                                        <h3 className="mb-3 text-primary">
                                                             <Calculator className="size-4" aria-hidden="true" />
                                                             Summary
-                                                        </h6>
+                                                        </h3>
                                                         <div style={{maxWidth: '1400px'}}>
                                                             <Table style={{tableLayout: 'fixed', width: '1400px'}} label="Item pivot data">
                                                                 <TableHeader className="table-light">
@@ -1627,9 +1620,9 @@ export default function ItemPivotReport() {
                                             className="flex-row items-center gap-3 text-primary-foreground"
                                             style={{ background: 'linear-gradient(135deg, var(--tb-brand), var(--tb-brand-hover))' }}>
                                             <Calculator className="size-4" aria-hidden="true" />
-                                            <h5 className="mb-0 font-semibold">
+                                            <h3 className="mb-0 font-semibold">
                                                 {activeNormTab} — Norms Total Summary
-                                            </h5>
+                                            </h3>
                                             <span className="chip chip-neutral ml-auto">{totalLicenses} Licenses</span>
                                         </CardHeader>
                                         <CardContent className="p-0">
@@ -1707,20 +1700,20 @@ export default function ItemPivotReport() {
                             ) && (
                                 <Card className="mb-4">
                                     <CardHeader>
-                                        <h5 className="flex items-center gap-2 font-semibold">
+                                        <h3 className="flex items-center gap-2 font-semibold">
                                             <Info className="size-4" aria-hidden="true" />
                                             SION Norm {activeNormTab} - Notes & Conditions
-                                        </h5>
+                                        </h3>
                                     </CardHeader>
                                     <CardContent>
                                         <div className="space-y-4">
                                             {/* Notes Section */}
                                             {reportData?.norm_notes_conditions?.[activeNormTab]?.notes?.length > 0 && (
                                                 <div>
-                                                    <h6 className="mb-3 flex items-center gap-2 text-primary">
+                                                    <h3 className="mb-3 flex items-center gap-2 text-primary">
                                                         <StickyNote className="size-4" aria-hidden="true" />
                                                         Notes
-                                                    </h6>
+                                                    </h3>
                                                     <div className="list-group">
                                                         {reportData?.norm_notes_conditions?.[activeNormTab]?.notes
                                                             .sort((a, b) => a.display_order - b.display_order)
@@ -1741,10 +1734,10 @@ export default function ItemPivotReport() {
                                             {/* Conditions Section */}
                                             {reportData?.norm_notes_conditions?.[activeNormTab]?.conditions?.length > 0 && (
                                                 <div>
-                                                    <h6 className="mb-3 flex items-center gap-2 text-warning">
+                                                    <h3 className="mb-3 flex items-center gap-2 text-warning">
                                                         <TriangleAlert className="size-4" aria-hidden="true" />
                                                         Conditions
-                                                    </h6>
+                                                    </h3>
                                                     <div className="list-group">
                                                         {reportData?.norm_notes_conditions?.[activeNormTab]?.conditions
                                                             .sort((a, b) => a.display_order - b.display_order)

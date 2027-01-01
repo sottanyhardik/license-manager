@@ -137,7 +137,7 @@ export default function PivotRulesPage() {
     }, [toDelete]);
     const open = (rule: PivotRule | null) => { setEditing(rule); setSheetOpen(true); };
 
-    return <div className="mx-auto w-full max-w-7xl space-y-4 p-4">
+    return <div className="w-full space-y-4">
         <PageHeader
             breadcrumbs={[{ label: "Home", to: "/" }, { label: "Reports", to: "/reports" }, { label: "Item Pivot Report", to: "/reports/item-pivot" }, { label: "Pivot rules" }]}
             title="Pivot rules"
@@ -174,7 +174,7 @@ export default function PivotRulesPage() {
                                     className="mr-1 inline-flex cursor-grab touch-none items-center rounded p-0.5 hover:bg-accent focus-visible:outline focus-visible:outline-2 active:cursor-grabbing"
                                     onKeyDown={(e) => { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); stepRule(rule, e.key === "ArrowUp" ? -1 : 1); } }}>
                                     <GripVertical className="size-4" aria-hidden="true" /></button>
-                                {rule.stage}.{rule.priority}</TableCell>
+                                <span title={`Stage ${rule.stage}, priority ${rule.priority}`}>S{rule.stage} · {rule.priority}</span></TableCell>
                             <TableCell className="font-medium">
                                 {rule.outcome === "AMBIGUOUS" ? <Badge variant="secondary">Needs review</Badge> : rule.category}
                                 {rule.resolution === "UNIQUE" && <span className="ml-2 text-xs font-normal text-muted-foreground">exactly one match</span>}

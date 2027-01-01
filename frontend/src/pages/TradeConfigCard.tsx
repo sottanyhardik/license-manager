@@ -53,7 +53,7 @@ export default function TradeConfigCard({ formData, setFormData, id, autoCreateP
                                 <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     LICENSE TYPE <span className="text-destructive">*</span>
                                 </label>
-                                <div className="flex gap-2">
+                                <div className="flex flex-wrap gap-2">
                                     {[{ val:'DFIA', label:'DFIA License', icon: FileText, color:'var(--tb-brand)', soft:'var(--tb-brand-50)' },
                                       { val:'INCENTIVE', label:'Incentive License', icon: Award, color:'var(--tb-warning)', soft:'var(--tb-warning-soft)' }].map(m => {
                                         const Icon = m.icon;

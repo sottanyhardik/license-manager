@@ -95,12 +95,12 @@ export default function AllottedItemsTable({ allotment, groups: allottedDetailGr
                         <TableRow>
                             <TableHead scope="col" className="min-w-[120px] whitespace-nowrap font-semibold text-xs p-2">License</TableHead>
                             <TableHead scope="col" className="min-w-[70px] whitespace-nowrap font-semibold text-xs p-2">Serial</TableHead>
-                            <TableHead scope="col" className="min-w-[240px] font-semibold text-xs p-2">Description</TableHead>
+                            <TableHead scope="col" className="min-w-[180px] font-semibold text-xs p-2">Description</TableHead>
                             <TableHead scope="col" className="min-w-[80px] whitespace-nowrap font-semibold text-xs p-2">HSN Code</TableHead>
-                            <TableHead scope="col" className="min-w-[160px] font-semibold text-xs p-2">Exporter</TableHead>
-                            <TableHead scope="col" className="min-w-[140px] font-semibold text-xs p-2">Transfer<br/>Status</TableHead>
-                            <TableHead scope="col" className="min-w-[100px] font-semibold text-xs p-2">License<br/>Date</TableHead>
-                            <TableHead scope="col" className="min-w-[100px] font-semibold text-xs p-2">Expiry<br/>Date</TableHead>
+                            <TableHead scope="col" className="min-w-[130px] font-semibold text-xs p-2">Exporter</TableHead>
+                            <TableHead scope="col" className="min-w-[120px] font-semibold text-xs p-2">Transfer<br/>Status</TableHead>
+                            <TableHead scope="col" className="min-w-[90px] font-semibold text-xs p-2">License<br/>Date</TableHead>
+                            <TableHead scope="col" className="min-w-[90px] font-semibold text-xs p-2">Expiry<br/>Date</TableHead>
                             <TableHead scope="col" className="min-w-[80px] text-right font-semibold text-xs p-2">Allotted<br/>Qty</TableHead>
                             <TableHead scope="col" className="min-w-[90px] text-right font-semibold text-xs p-2">Allotted<br/>Value</TableHead>
                             <TableHead scope="col" className="min-w-[64px] whitespace-nowrap font-semibold text-xs p-2">Action</TableHead>

@@ -1685,6 +1685,7 @@ export default function MasterList({ workspace }: { workspace?: MasterListWorksp
                             pageSize={pageSize}
                             navigate={navigate}
                             onDelete={handleDelete}
+                            canWrite={canWrite}
                             onEdit={drawerEligible ? (item) => (mastersWs ? workspace!.openEdit(item.id) : setDrawerRecord({ id: item.id })) : undefined}
                         />
                     ))}

@@ -15,6 +15,8 @@ interface GenericMasterCardsProps {
     onDelete: (item: any) => void;
     /** When set, Edit calls this instead of navigating to the edit route. */
     onEdit?: (item: any) => void;
+    /** Hides Edit/Delete for read-only roles. */
+    canWrite?: boolean;
 }
 
 export default function GenericMasterCards({
@@ -29,6 +31,7 @@ export default function GenericMasterCards({
     navigate,
     onDelete,
     onEdit,
+    canWrite = true,
 }: GenericMasterCardsProps) {
     if (loading) {
         return (
@@ -86,6 +89,7 @@ export default function GenericMasterCards({
                     </div>
 
                     <div className="flex shrink-0 items-center gap-1.5 self-center">
+                        {canWrite && (<>
                         <button
                             type="button"
                             onClick={() => {
@@ -110,6 +114,7 @@ export default function GenericMasterCards({
                         >
                             <Trash2 className="size-4" aria-hidden="true" />
                         </button>
+                        </>)}
                     </div>
                 </div>
             ))}

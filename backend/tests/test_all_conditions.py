@@ -449,7 +449,7 @@ class TestLicenseBalanceCalculator:
             result = LicenseBalanceCalculator.calculate_balance(mock_license)
         assert result == Decimal("500.00")  # 1000 - (300 + 200)
 
-    def test_balance_clamped_to_zero_when_debit_exceeds_credit(self):
+    def test_balance_is_negative_when_debit_exceeds_credit(self):  # owner decision DEF-007: no floor
         mock_license = Mock()
         with (
             patch.object(LicenseBalanceCalculator, "calculate_credit", return_value=Decimal("100.00")),
@@ -457,7 +457,7 @@ class TestLicenseBalanceCalculator:
             patch.object(LicenseBalanceCalculator, "calculate_allotment", return_value=Decimal("200.00")),
         ):
             result = LicenseBalanceCalculator.calculate_balance(mock_license)
-        assert result == DEC_0
+        assert result == Decimal("-400.00")  # 100 - (300 + 200)
 
     def test_balance_exact_zero_when_credit_equals_debits(self):
         mock_license = Mock()
@@ -505,7 +505,7 @@ class TestLicenseBalanceCalculator:
         assert result["allotment"] == Decimal("200.00")
         assert result["balance"] == Decimal("500.00")
 
-    def test_all_components_balance_is_zero_when_negative(self):
+    def test_all_components_balance_is_negative_when_overdrawn(self):  # owner decision DEF-007
         mock_license = Mock()
         with (
             patch.object(LicenseBalanceCalculator, "calculate_credit", return_value=Decimal("100.00")),
@@ -513,7 +513,7 @@ class TestLicenseBalanceCalculator:
             patch.object(LicenseBalanceCalculator, "calculate_allotment", return_value=Decimal("200.00")),
         ):
             result = LicenseBalanceCalculator.calculate_all_components(mock_license)
-        assert result["balance"] == DEC_0
+        assert result["balance"] == Decimal("-400.00")
 
 
 # ===========================================================================

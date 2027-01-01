@@ -309,13 +309,15 @@ class TestPlanLineLedgerResidual:
             )
 
         assert response.status_code == 201, response.data
-        mark_replan.assert_called_once_with(
+        mark_replan.assert_any_call(
             license_id=veg_oil_split["license"].id,
             reason="allotment_committed",
             source_model="allotment.AllotmentItems",
             source_pk=str(allotment_obj.id),
             dispatch=False,
         )
+        # Signal-driven balance_changed requests are asynchronous and coalesced; only one may run inline.
+        assert sum(c.kwargs.get("dispatch") is False for c in mark_replan.call_args_list) == 1
         run_replan.assert_called_once_with(321)
 
     def test_deleting_an_allocation_runs_one_inline_durable_replan(
@@ -342,13 +344,15 @@ class TestPlanLineLedgerResidual:
 
         assert response.status_code == 200, response.data
         assert not AllotmentItems.objects.filter(pk=created.id).exists()
-        mark_replan.assert_called_once_with(
+        mark_replan.assert_any_call(
             license_id=veg_oil_split["license"].id,
             reason="allotment_deleted",
             source_model="allotment.AllotmentItems",
             source_pk=str(allotment_obj.id),
             dispatch=False,
         )
+        # Signal-driven balance_changed requests are asynchronous and coalesced; only one may run inline.
+        assert sum(c.kwargs.get("dispatch") is False for c in mark_replan.call_args_list) == 1
         run_replan.assert_called_once_with(654)
 
     def test_allocating_from_cheese_after_pko_only_reduces_cheese(

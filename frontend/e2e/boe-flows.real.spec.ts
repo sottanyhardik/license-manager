@@ -105,7 +105,7 @@ for (const [label, n, fc, qty] of [["negative CIF", "E2E-BOE-NEG-CIF", -50, 5], 
   });
 }
 
-test("over-balance debit (5000 FC against ~1766): accepted by design question; reported balance is floored at 0", async ({ page }) => {
+test("over-balance debit (5000 FC against ~1766): accepted; reported balance goes negative (owner decision DEF-007)", async ({ page }) => {
   await signIn(page);
   await ensureCtx(page);
   const before = await lic(page);
@@ -114,7 +114,9 @@ test("over-balance debit (5000 FC against ~1766): accepted by design question; r
   const after = await lic(page);
   console.log("OVERBALANCE balance", before.balance, "->", after.balance);
   if (r.status < 300) await del(page, (r.json as any).id);
-  expect(after.balance, "BOE accepted a debit larger than the licence balance").toBeGreaterThanOrEqual(0);
+  // Owner decision DEF-007: an overdrawn licence reports its true (negative) balance, exactly before - debit.
+  expect(r.status, r.text.slice(0, 200)).toBeLessThan(300);
+  expect(cents(after.balance)).toBe(cents(before.balance - 5000));
 });
 
 test("delete: removing the BOE restores balance and item quantity exactly", async ({ page }) => {

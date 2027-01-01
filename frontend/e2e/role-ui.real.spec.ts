@@ -36,7 +36,7 @@ const ALLOWED: Record<string, string[]> = {
   "/reconciliation-issues": ["trade_mgr", "boe_mgr"],
   "/admin/users": ["user_mgr"],
   "/admin/activity-log": ["user_mgr"],
-  "/masters/companies": ["lic_viewer", "trade_mgr", "boe_mgr", "user_mgr", "no_roles"], // route is unguarded by design (any signed-in user); the API enforces roles on the data
+  "/masters/companies": ["lic_viewer", "trade_mgr", "boe_mgr", "user_mgr"], // a6124654: /masters/* needs a module role; the API still enforces roles on the data
   "/settings": [],
 };
 // anchors that must NOT be offered in the DOM when the route is forbidden (navigation must never lead to /403)

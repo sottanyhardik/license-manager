@@ -42,15 +42,15 @@ export default function PasswordReset() {
                 transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
             >
                 <div className="overflow-hidden rounded-xl border border-border bg-card shadow-sm">
-                    <div className="border-b border-border bg-primary px-7 py-7 text-primary-foreground sm:px-8">
+                    <div className="border-b border-border bg-primary px-7 py-7 text-primary-foreground dark:bg-muted dark:text-foreground sm:px-8">
                         <div className="mb-4 flex items-center gap-3">
-                            <div className="flex size-10 items-center justify-center rounded-lg border border-primary-foreground/20 bg-primary-foreground/10">
+                            <div className="flex size-10 items-center justify-center rounded-lg border border-current/20 bg-current/10">
                                 <KeyRound className="size-5" />
                             </div>
                             <span className="text-sm font-semibold">License Manager</span>
                         </div>
-                        <h1 className="text-lg font-bold tracking-tight text-primary-foreground">Reset your password</h1>
-                        <p className="mt-1.5 text-sm text-primary-foreground/75">We will send reset instructions to your registered email.</p>
+                        <h1 className="text-lg font-bold tracking-tight text-current">Reset your password</h1>
+                        <p className="mt-1.5 text-sm text-current/75">We will send reset instructions to your registered email.</p>
                     </div>
 
                     <div className="p-6 sm:p-8">

@@ -61,7 +61,7 @@ Item Mapping, Allocations and History tabs are link cards, not embedded pages.
 - Legacy oracle prices differ from DB rule 58 (Cheese 5.50 vs 7.00); parity test compares quantities only.
 - Pivot vs `e132_plan` classification parity is an xfail (fresh DB has no E132 pivot rules).
 - Old-vs-new historical output comparison not run (engines equivalent by construction).
-- Activity Log page reading `?module=PIVOT_RULE` from the URL not verified in a browser.
+- Activity Log `?module=` filter: browser check found the page ignored it; fixed (`ActivityLog.tsx`) and verified by `activity-log-module-filter.real.spec.ts` (1/1). After "Clear" the URL still carries `?module=` until reload.
 - Deleting the legacy oracle is deferred until DB rules are proven equivalent.
 
 ## 13. Git

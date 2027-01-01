@@ -1,6 +1,6 @@
 import { useCallback, useContext, useEffect, useRef, useState, useMemo } from "react";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
 import {
     RefreshCw, LogIn, LogOut, Eye, PlusCircle, Pencil, Trash2,
@@ -86,11 +86,12 @@ function fmtDate(ts: string | null | undefined): string {
 export default function ActivityLog() {
     const { user } = useContext(AuthContext);
     const navigate = useNavigate();
+    const [searchParams] = useSearchParams();
     const [logs, setLogs] = useState<ActivityLogEntry[]>([]);
     const [loading, setLoading] = useState(false);
     const [visibleRows, setVisibleRows] = useState(PAGE_ROWS);
     const initialFilters: FilterState = {
-        username: "", action: "", module: "", date_from: "", date_to: "", search: "", limit: "200",
+        username: "", action: "", module: searchParams.get("module") ?? "", date_from: "", date_to: "", search: "", limit: "200",
     };
     const {
         filters, appliedFilters, isDebouncing, setTextFilter, setImmediateFilter, replaceFilters,

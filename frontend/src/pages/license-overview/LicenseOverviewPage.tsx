@@ -169,7 +169,7 @@ export default function LicenseOverviewPage() {
     };
 
     return (
-        <div className="license-overview-page mx-auto max-w-[1600px] space-y-4">
+        <div className="license-overview-page mx-auto flex max-w-[1600px] flex-col gap-4">
             <PageHeader
                 className="mb-0 rounded-lg border border-border bg-card px-5 py-4 shadow-sm"
                 pretitle="Licence"

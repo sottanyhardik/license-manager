@@ -76,6 +76,7 @@ export function itemSummaryRowsFromMatrix(group: any): any[] {
         const rawName = item.name?.endsWith(sionSuffix) ? item.name.slice(0, -sionSuffix.length) : item.name;
         return {
             item_name: itemSummaryName({ product_category: item.product_category, item_name: rawName }),
+            product_category: item.product_category, raw_name: rawName, canonical_item_id: item.canonical_item_id,
             sion: item.sion,
             hsn_codes: [...new Set(cells.map((cell: any) => cell.hsn_code).filter(Boolean))],
             license_count: cells.length,
@@ -88,20 +89,29 @@ export function itemSummaryRowsFromMatrix(group: any): any[] {
 
 // A matrix column is keyed by product category, so several distinct items can share one column (DEF-021) and
 // itemSummaryRowsFromMatrix would show them as one row named after the first. The backend projection is keyed by
-// canonical item + SION, so when it has more rows than the matrix, show one row per item from it. Quantities
-// line up with the matrix columns (balance_qty there is availability). Per-item balance CIF is not apportionable
-// from a category column, so it stays blank; the SUBTOTAL keeps using the matrix rows and so does not change.
+// canonical item + SION. Matrix columns are keyed `<category>:<SION>` with every unclassified item sharing the
+// `UNCLASSIFIED` bucket, so for each column take the backend rows with the same SION and the same category bucket;
+// when that is more than one item, show one row per item instead of the column row. Otherwise keep the column row
+// and tag it with its canonical item id so the all-notification merge can match it. Quantities line up with the matrix columns (balance_qty there is
+// availability). Per-item balance CIF is not apportionable from a category column, so it stays blank; the SUBTOTAL
+// keeps using the matrix rows, so it does not change.
+export const isClassifiedCategory = (category: unknown) => !!category && category !== 'UNCLASSIFIED';
+const categoryBucket = (category: unknown) => (isClassifiedCategory(category) ? String(category) : 'UNCLASSIFIED');
 export function itemSummaryDisplayRows(group: any): { rows: any[]; subtotalRows: any[] } {
     const matrixRows = itemSummaryRowsFromMatrix(group);
     const items: any[] = group?.item_summary || [];
-    if (items.length <= matrixRows.length) return { rows: matrixRows, subtotalRows: matrixRows };
-    const rows = items.map((row: any) => ({
-        ...row,
-        item_name: row.item_name || itemSummaryName(row),
-        balance_qty: row.available_qty,
-        balance_cif: null,
-        unit_price: summaryUnitPrice(row.planned_cif, row.available_qty),
-    }));
+    const rows = matrixRows.flatMap((column: any) => {
+        const matches = items.filter((row: any) => (row.sion || '') === (column.sion || '')
+            && categoryBucket(row.product_category) === categoryBucket(column.product_category));
+        if (matches.length > 1) {
+            return matches.map((row: any) => ({
+                ...row, split: true, item_name: row.item_name || itemSummaryName(row),
+                balance_qty: row.available_qty, balance_cif: null, unit_price: summaryUnitPrice(row.planned_cif, row.available_qty),
+            }));
+        }
+        // One match: that item's id. None: the column's own id, so a column without a backend row still merges by id across notifications.
+        return [matches.length === 1 ? { ...column, canonical_item_id: matches[0].canonical_item_id } : column];
+    });
     return { rows, subtotalRows: matrixRows };
 }
 
@@ -122,19 +132,25 @@ export function sumItemSummaryGroups(groups: any[], base: any): any {
     const mergedSubtotal = new Map<string, any>(); // matrix rows: the SUBTOTAL must not change when rows are split per item (DEF-021)
     let totalCif = 0;
     const FIELDS = ['license_count', 'total_cif', 'total_qty', 'allotted_qty', 'allotted_cif', 'boe_used_qty', 'boe_used_cif', 'balance_qty', 'balance_cif', 'planned_qty', 'planned_cif'];
-    const add = (into: Map<string, any>, row: any) => {
-        const key = `${row.item_name}\u0000${row.sion}`;
+    // Canonical id when known, so one item is one row whether a notification split it or kept its column row.
+    const add = (into: Map<string, any>, row: any, byCanonical: boolean) => {
+        const key = `${byCanonical && row.canonical_item_id != null ? `id:${row.canonical_item_id}` : row.item_name}\u0000${row.sion}`;
         const acc = into.get(key);
         if (!acc) { into.set(key, { ...row, hsn_codes: [...(row.hsn_codes || [])] }); return; }
         for (const f of FIELDS) acc[f] = (Number(acc[f]) || 0) + (Number(row[f]) || 0);
+        // A split row has the item's own name; a kept row only the category's. Whichever order they arrive in, show the item's.
+        if (row.split && !acc.split) { acc.split = true; acc.item_name = row.item_name; acc.product_category = row.product_category; }
         acc.hsn_codes = [...new Set([...acc.hsn_codes, ...(row.hsn_codes || [])])];
     };
     for (const group of groups) {
         totalCif += (group.licenses || []).filter((l: any) => Object.keys(l.items || {}).length).reduce((t: number, l: any) => t + (Number(l.total_cif) || 0), 0);
         const { rows, subtotalRows } = itemSummaryDisplayRows(group);
-        rows.forEach(row => add(merged, row));
-        subtotalRows.forEach(row => add(mergedSubtotal, row));
+        rows.forEach(row => add(merged, row, true));
+        subtotalRows.forEach(row => add(mergedSubtotal, row, false));
     }
     if (!merged.size) return base;
+    // Balance CIF is not apportionable per item, so an item that any notification split has none; summing the
+    // other notifications' figures would read as complete and be partial.
+    for (const row of merged.values()) if (row.split) row.balance_cif = null;
     return { ...base, item_summary: [...merged.values()], item_summary_subtotal_rows: [...mergedSubtotal.values()], item_summary_totals: { total_cif: totalCif } };
 }

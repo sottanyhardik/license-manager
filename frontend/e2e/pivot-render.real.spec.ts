@@ -34,16 +34,18 @@ async function loadPivot(page: Page): Promise<Rendered> {
     heads.forEach((h, i) => { const j = i + offset; if (j >= 0) out[h.trim().replace(/\s+/g, " ")] = (cells[j] ?? "").trim(); });
     return out;
   };
-  // One row per distinct item (DEF-021) followed by SUBTOTAL. `item` is the per-item rows summed, so existing
-  // assertions still compare the rendered rows against the SUBTOTAL; TOTAL CIF, BALANCE CIF and UNIT PRICE are
-  // licence-level figures that are not additive across items, so they are read from SUBTOTAL.
+  // One row per distinct item (DEF-021) followed by SUBTOTAL. `item` is the per-item rows summed, so assertions that
+  // compare `item` with `subtotal` check the rendered rows against the SUBTOTAL for every additive column (including
+  // TOTAL CIF, which is additive only because no licence spans two items in this fixture). BALANCE CIF and UNIT PRICE
+  // are not additive across items, so they are read from SUBTOTAL. LICENCES is likewise a per-item sum; the distinct
+  // licence count is checked against the backend total in the baseline test.
   const rowCount = await page.locator("table tbody tr").count();
   const subtotal = await grab(rowCount - 1);
   const itemRows: Record<string, string>[] = [];
   for (let i = 0; i < rowCount - 1; i++) itemRows.push(await grab(i));
-  const fmt = (v: number) => (v > 0 ? v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "");
+  const fmt = (v: number) => { const r = Math.round(v * 100) / 100; return r > 0 ? r.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : ""; };
   const item: Record<string, string> = { ...subtotal, ITEM: itemRows.map(r => r["ITEM"]).join(" + "), LICENCES: String(itemRows.reduce((t, r) => t + n(r["LICENCES"]), 0)) };
-  for (const k of ["TOTAL QTY", "ALLOTTED QTY", "ALLOTTED CIF", "DEBITED QTY", "DEBITED CIF", "BALANCE QTY", "PLAN $"]) item[k] = fmt(itemRows.reduce((t, r) => t + n(r[k]), 0));
+  for (const k of ["TOTAL CIF $", "TOTAL QTY", "ALLOTTED QTY", "ALLOTTED CIF", "DEBITED QTY", "DEBITED CIF", "BALANCE QTY", "PLAN $"]) item[k] = fmt(itemRows.reduce((t, r) => t + n(r[k]), 0));
   const text = await page.locator("main").first().innerText();
   return { itemNames: itemRows.map(r => r["ITEM"]), cols: {}, item, subtotal, payload, text };
 }
@@ -83,6 +85,8 @@ test("baseline: rendered licences, CIF and quantity equal the raw-data oracle; S
   const raw = await rawOracle(page);
   console.log("RENDERED", JSON.stringify(r.item));
   expect(n(r.item["LICENCES"])).toBe(raw.count);
+  const totals = r.payload.grand_total?.item_summary_totals;
+  if (totals?.license_count != null) expect(Number(totals.license_count), "distinct licences per the backend").toBe(raw.count);
   expect(cents(n(r.item["TOTAL CIF $"]))).toBe(cents(raw.cif));
   expect(n(r.item["TOTAL QTY"])).toBeCloseTo(raw.qty, 2);
   for (const k of ["TOTAL CIF $", "TOTAL QTY", "BALANCE QTY", "PLAN $"]) expect(r.subtotal[k], `SUBTOTAL ${k}`).toBe(r.item[k]);
@@ -102,10 +106,12 @@ test("rendered totals are conserved against the API cells they are built from", 
 
 test("three distinct items render as three rows, not one row named after the first", async ({ page }) => {
   const r = await loadPivot(page);
-  const names = r.itemNames ?? [];
+  const names = (r.itemNames ?? []).map(x => x.replace(/^\d+\s*·\s*/, ""));   // drop the planning-priority prefix
   const apiNames = (r.payload.grand_total.item_summary as any[]).map(i => i.item_name);
   expect(apiNames).toHaveLength(3);
-  for (const name of apiNames) expect(names.join("|")).toContain(name);
+  expect(names).toHaveLength(3);
+  // each rendered row is exactly one backend item: its name, or "CATEGORY (name)" when items share a category
+  for (const name of apiNames) expect(names.filter(x => x === name || x.endsWith(`(${name})`)), `row for ${name}`).toHaveLength(1);
 });
 
 test("rendered balance quantity equals the all-notification item_summary balance in the same response", async ({ page }) => {

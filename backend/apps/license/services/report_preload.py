@@ -31,7 +31,8 @@ def _grouped_rows(ids, fields):
         LicenseImportItemsModel.objects.filter(license_id__in=ids)
         .values("license_id", *fields)
         .annotate(**_qty_sums())
-        .order_by("license_id", "items__name")
+        # description/hs_code break ties so both paths pick the same row per item name (NEW-001)
+        .order_by("license_id", "items__name", "description", "hs_code__hs_code")
     )
     by_license = defaultdict(list)
     for row in rows:

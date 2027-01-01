@@ -14,7 +14,7 @@ const NORM = "E2E2509";
 const today = new Date().toISOString().slice(0, 10);
 const BAD_TEXT = /NaN|undefined|Infinity|\[object|null/;
 
-type Rendered = { cols: Record<string, number>; item: Record<string, string>; subtotal: Record<string, string>; payload: any; text: string };
+type Rendered = { itemNames?: string[]; cols: Record<string, number>; item: Record<string, string>; subtotal: Record<string, string>; payload: any; text: string };
 
 const n = (s: string | undefined) => (s && s.trim() !== "" && s.trim() !== "—" ? Number(s.replace(/,/g, "")) : 0);
 
@@ -34,10 +34,18 @@ async function loadPivot(page: Page): Promise<Rendered> {
     heads.forEach((h, i) => { const j = i + offset; if (j >= 0) out[h.trim().replace(/\s+/g, " ")] = (cells[j] ?? "").trim(); });
     return out;
   };
-  const item = await grab(0);
-  const subtotal = await grab(1);
+  // One row per distinct item (DEF-021) followed by SUBTOTAL. `item` is the per-item rows summed, so existing
+  // assertions still compare the rendered rows against the SUBTOTAL; TOTAL CIF, BALANCE CIF and UNIT PRICE are
+  // licence-level figures that are not additive across items, so they are read from SUBTOTAL.
+  const rowCount = await page.locator("table tbody tr").count();
+  const subtotal = await grab(rowCount - 1);
+  const itemRows: Record<string, string>[] = [];
+  for (let i = 0; i < rowCount - 1; i++) itemRows.push(await grab(i));
+  const fmt = (v: number) => (v > 0 ? v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "");
+  const item: Record<string, string> = { ...subtotal, ITEM: itemRows.map(r => r["ITEM"]).join(" + "), LICENCES: String(itemRows.reduce((t, r) => t + n(r["LICENCES"]), 0)) };
+  for (const k of ["TOTAL QTY", "ALLOTTED QTY", "ALLOTTED CIF", "DEBITED QTY", "DEBITED CIF", "BALANCE QTY", "PLAN $"]) item[k] = fmt(itemRows.reduce((t, r) => t + n(r[k]), 0));
   const text = await page.locator("main").first().innerText();
-  return { cols: {}, item, subtotal, payload, text };
+  return { itemNames: itemRows.map(r => r["ITEM"]), cols: {}, item, subtotal, payload, text };
 }
 
 /** Raw oracle: sum export CIF and import quantity over every licence on the norm, straight from the licence API. */
@@ -93,9 +101,8 @@ test("rendered totals are conserved against the API cells they are built from", 
 });
 
 test("three distinct items render as three rows, not one row named after the first", async ({ page }) => {
-  test.fail(true, "DEF-021 (audit F-10): the notification summary is built client-side from category-keyed cells, so QUEUE and REPORT materials are folded into the row labelled 'E2E ALUMINIUM FOIL 2509'");
   const r = await loadPivot(page);
-  const names = await page.locator("table tbody tr").evaluateAll(trs => trs.map(tr => (tr.querySelector("th,td") as HTMLElement)?.innerText.trim()));
+  const names = r.itemNames ?? [];
   const apiNames = (r.payload.grand_total.item_summary as any[]).map(i => i.item_name);
   expect(apiNames).toHaveLength(3);
   for (const name of apiNames) expect(names.join("|")).toContain(name);

@@ -86,6 +86,25 @@ export function itemSummaryRowsFromMatrix(group: any): any[] {
     });
 }
 
+// A matrix column is keyed by product category, so several distinct items can share one column (DEF-021) and
+// itemSummaryRowsFromMatrix would show them as one row named after the first. The backend projection is keyed by
+// canonical item + SION, so when it has more rows than the matrix, show one row per item from it. Quantities
+// line up with the matrix columns (balance_qty there is availability). Per-item balance CIF is not apportionable
+// from a category column, so it stays blank; the SUBTOTAL keeps using the matrix rows and so does not change.
+export function itemSummaryDisplayRows(group: any): { rows: any[]; subtotalRows: any[] } {
+    const matrixRows = itemSummaryRowsFromMatrix(group);
+    const items: any[] = group?.item_summary || [];
+    if (items.length <= matrixRows.length) return { rows: matrixRows, subtotalRows: matrixRows };
+    const rows = items.map((row: any) => ({
+        ...row,
+        item_name: row.item_name || itemSummaryName(row),
+        balance_qty: row.available_qty,
+        balance_cif: null,
+        unit_price: summaryUnitPrice(row.planned_cif, row.available_qty),
+    }));
+    return { rows, subtotalRows: matrixRows };
+}
+
 // SUBTOTAL for the Item Summary rows. Unit price is the balance-weighted average of the rows that have one.
 export function itemSummarySubtotal(rows: any[], totalCif?: number): Record<string, number | null> {
     const sum = (key: string) => rows.reduce((total, row) => total + (Number(row[key]) || 0), 0);
@@ -100,17 +119,22 @@ export function itemSummarySubtotal(rows: any[], totalCif?: number): Record<stri
 // All-notification total built as the sum of each notification's Item Summary rows, so the two always reconcile.
 export function sumItemSummaryGroups(groups: any[], base: any): any {
     const merged = new Map<string, any>();
+    const mergedSubtotal = new Map<string, any>(); // matrix rows: the SUBTOTAL must not change when rows are split per item (DEF-021)
     let totalCif = 0;
+    const FIELDS = ['license_count', 'total_cif', 'total_qty', 'allotted_qty', 'allotted_cif', 'boe_used_qty', 'boe_used_cif', 'balance_qty', 'balance_cif', 'planned_qty', 'planned_cif'];
+    const add = (into: Map<string, any>, row: any) => {
+        const key = `${row.item_name}\u0000${row.sion}`;
+        const acc = into.get(key);
+        if (!acc) { into.set(key, { ...row, hsn_codes: [...(row.hsn_codes || [])] }); return; }
+        for (const f of FIELDS) acc[f] = (Number(acc[f]) || 0) + (Number(row[f]) || 0);
+        acc.hsn_codes = [...new Set([...acc.hsn_codes, ...(row.hsn_codes || [])])];
+    };
     for (const group of groups) {
         totalCif += (group.licenses || []).filter((l: any) => Object.keys(l.items || {}).length).reduce((t: number, l: any) => t + (Number(l.total_cif) || 0), 0);
-        for (const row of itemSummaryRowsFromMatrix(group)) {
-            const key = `${row.item_name}\u0000${row.sion}`;
-            const acc = merged.get(key);
-            if (!acc) { merged.set(key, { ...row, hsn_codes: [...row.hsn_codes] }); continue; }
-            for (const f of ['license_count', 'total_cif', 'total_qty', 'allotted_qty', 'allotted_cif', 'boe_used_qty', 'boe_used_cif', 'balance_qty', 'balance_cif', 'planned_qty', 'planned_cif']) acc[f] = (Number(acc[f]) || 0) + (Number(row[f]) || 0);
-            acc.hsn_codes = [...new Set([...acc.hsn_codes, ...row.hsn_codes])];
-        }
+        const { rows, subtotalRows } = itemSummaryDisplayRows(group);
+        rows.forEach(row => add(merged, row));
+        subtotalRows.forEach(row => add(mergedSubtotal, row));
     }
     if (!merged.size) return base;
-    return { ...base, item_summary: [...merged.values()], item_summary_totals: { total_cif: totalCif } };
+    return { ...base, item_summary: [...merged.values()], item_summary_subtotal_rows: [...mergedSubtotal.values()], item_summary_totals: { total_cif: totalCif } };
 }

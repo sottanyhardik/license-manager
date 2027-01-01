@@ -382,7 +382,7 @@ class LicenseDetailsModel(AuditModel):
                 available_quantity_sum=Coalesce(Sum("available_quantity"), Value(DEC_000), output_field=DecimalField()),
                 quantity_sum=Coalesce(Sum("quantity"), Value(DEC_000), output_field=DecimalField()),
             )
-            .order_by("items__name")
+            .order_by("items__name", "description", "hs_code__hs_code")
         )
 
     @cached_property
@@ -446,7 +446,7 @@ class LicenseDetailsModel(AuditModel):
                 available_quantity_sum=Coalesce(Sum("available_quantity"), Value(DEC_000), output_field=DecimalField()),
                 quantity_sum=Coalesce(Sum("quantity"), Value(DEC_000), output_field=DecimalField()),
             )
-            .order_by("items__name")
+            .order_by("items__name", "description", "hs_code__hs_code")
         )
 
     # Deprecated: Use import_license_group_grouped instead

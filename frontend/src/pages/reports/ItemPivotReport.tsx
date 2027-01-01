@@ -23,7 +23,7 @@ import ItemPivotFilters from "./ItemPivotFilters";
 import C969EntitlementTable, { C969GroupSummary } from "./C969EntitlementTable";
 import { openAuthedFile } from "../../utils/documentDownload";
 import { usePurchaseStatusOptions } from "../../hooks/useMasterOptions";
-import { buildItemPivotReportPath, itemSummaryName, itemSummaryRowsFromMatrix, itemSummarySubtotal, summaryUnitPrice, sumItemSummaryGroups, toFiniteNumber, visibleItemFields, TOTAL_SUMMARY_TITLE, type ItemPivotPathOptions } from "./itemPivotReportUtils";
+import { buildItemPivotReportPath, itemSummaryDisplayRows, itemSummaryName, itemSummarySubtotal, summaryUnitPrice, sumItemSummaryGroups, toFiniteNumber, visibleItemFields, TOTAL_SUMMARY_TITLE, type ItemPivotPathOptions } from "./itemPivotReportUtils";
 
 // Default Purchase Status selection on first load — Global Exim, MITC,
 // Conversion (matches the bulk License Balance report's default filter).
@@ -242,8 +242,9 @@ const itemSummaryValue = (value: unknown) => (Number(value) > 0 ? pivotNumber(va
 // One row per item with a SUBTOTAL row. A notification reads the matrix above it; the all-notification total reads the backend projection.
 function ItemSummaryTable({ group }: { group: any }) {
     // The backend owns the row order. Prefixing the name with its SION-rule priority keeps that order auditable.
-    const rows = group?.item_groups
-        ? itemSummaryRowsFromMatrix(group)
+    const display = group?.item_groups ? itemSummaryDisplayRows(group) : null;
+    const rows = display
+        ? display.rows
         : (group?.item_summary || []).map((row: any, _i: number, all: any[]) => {
             // Distinct canonical items can share a category + SION; show the raw item name so they don't look duplicated.
             const name = itemSummaryName(row);
@@ -255,7 +256,7 @@ function ItemSummaryTable({ group }: { group: any }) {
     const distinctCif = group?.item_groups
         ? (group.licenses || []).filter((l: any) => Object.keys(l.items || {}).length).reduce((t: number, l: any) => t + (Number(l.total_cif) || 0), 0)
         : (group?.item_summary_totals?.total_cif != null ? toFiniteNumber(group.item_summary_totals.total_cif) : undefined);
-    const subtotal = itemSummarySubtotal(rows, distinctCif);
+    const subtotal = itemSummarySubtotal(display ? display.subtotalRows : (group?.item_summary_subtotal_rows ?? rows), distinctCif);
     const cellClass = 'border p-2 text-right tabular-nums';
     return <CardContent className="p-0"><div className="overflow-x-auto"><Table className="min-w-[1000px]" label="Item pivot data" containerClassName="overflow-visible rounded-none border-0" focusable={false}><TableHeader className="sticky top-0 z-10 bg-muted"><TableRow><TableHead className="border p-2 text-left">ITEM</TableHead><TableHead className="border p-2">SION</TableHead><TableHead className="border p-2">LICENCES</TableHead><TableHead className="border p-2">HSN CODES</TableHead>{ITEM_SUMMARY_COLUMNS.map(([key, label]) => <TableHead key={key} className="border p-2 text-right whitespace-nowrap">{label}</TableHead>)}</TableRow></TableHeader><TableBody>{rows.map((item: any, index: number) => <TableRow key={`${item.sion}:${item.item_name}:${index}`} className="hover:bg-muted/30"><TableCell className="border p-2 font-semibold">{item.item_name}</TableCell><TableCell className="border p-2 text-center">{item.sion}</TableCell><TableCell className="border p-2 text-right">{item.license_count}</TableCell><TableCell className="border p-2">{item.hsn_codes?.join(', ') || '—'}</TableCell>{ITEM_SUMMARY_COLUMNS.map(([key]) => <TableCell key={key} className={cellClass}>{itemSummaryValue(item[key])}</TableCell>)}</TableRow>)}<TableRow className="bg-muted font-bold"><TableCell colSpan={4} className="border p-2">SUBTOTAL</TableCell>{ITEM_SUMMARY_COLUMNS.map(([key]) => <TableCell key={key} className={cellClass}>{itemSummaryValue(subtotal[key])}</TableCell>)}</TableRow></TableBody></Table></div></CardContent>;
 }

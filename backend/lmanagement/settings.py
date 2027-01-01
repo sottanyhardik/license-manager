@@ -569,7 +569,6 @@ _validate_production_delivery_configuration()
 # ---------------------------------------------------------------------
 # App-specific Config
 # ---------------------------------------------------------------------
-EXPIRY_DAY = 60
 DATA_UPLOAD_MAX_NUMBER_FIELDS = 50000
 
 # Company that owns biscuits-side glass-formers heuristic

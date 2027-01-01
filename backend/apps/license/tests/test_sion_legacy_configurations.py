@@ -6,7 +6,7 @@ import pytest
 from apps.core.models import HeadSIONNormsModel, SionNormClassModel
 from apps.license.models import SionPlanningProfile, SionPlanningRule
 from apps.license.services.e126_plan import plan_e126
-from apps.license.services.e132_plan import plan_e132
+from apps.license.tests.legacy.e132_plan import plan_e132
 from apps.license.services.sion_legacy_configurations import (
     GOLDEN_CASES,
     LEGACY_PLANNER_CONFIGURATIONS,

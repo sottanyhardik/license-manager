@@ -5,7 +5,7 @@ Unit + edge-case tests for the E132 planning classification engine
 import unittest
 from decimal import Decimal
 
-from apps.license.services.e132_plan import (
+from apps.license.tests.legacy.e132_plan import (
     ALUMINIUM, CHEESE, PKO, RBD, YEAST, NUT_NUTS, UNIT_PRICE, PLANNING_ORDER,
     classify_e132_record, plan_e132, plan_e132_per_item, plan_e132_per_item_split,
 )

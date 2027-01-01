@@ -1,9 +1,7 @@
 """Seed the E132 planning-item masters (idempotent).
 
 Creates/activates the ItemNameModel rows the E132 planning classification uses and
-links them to the E132 SION norm class. Item names come from
-apps.license.services.e132_plan (the single source of truth), so the masters can
-never drift from the classifier. Safe to re-run.
+links them to the E132 SION norm class. Item names are the constants below. Safe to re-run.
 
 Usage:
     python manage.py seed_e132_plan_items [--dry-run]
@@ -12,7 +10,14 @@ from django.core.management.base import BaseCommand
 from django.db import transaction
 
 from apps.core.models import ItemNameModel, SionNormClassModel
-from apps.license.services.e132_plan import NORM, PLANNING_ORDER
+
+NORM = "E132"
+# Display/priority order; frozen in core migrations 0007-0011. The legacy hard-coded
+# classifier (tests/legacy/e132_plan.py) is now a test-only golden oracle.
+PLANNING_ORDER = (
+    "NUT & NUTS - E132", "Yeast - E132", "PKO - E132", "RBD - E132",
+    "CHEESE CREAM BUTTER AND FATS - E132", "Aluminium Foil - E132",
+)
 
 # Planning items the E132 rule-set USED to produce, before the "Replace
 # Existing Split Logic" rewrite dropped them (Milk/SWP/DWP/WPC/Raisin/Cereals

@@ -1,3 +1,4 @@
+# TEST-ONLY legacy oracle: moved out of production services; runtime planning is DB-rule driven.
 """
 Norm E132 — deterministic planning classification engine.
 

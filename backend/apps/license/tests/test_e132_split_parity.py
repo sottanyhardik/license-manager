@@ -3,7 +3,7 @@ from decimal import Decimal
 
 import pytest
 
-from apps.license.services import e132_plan
+from apps.license.tests.legacy import e132_plan
 from apps.license.services.sion import rule_catalog
 from apps.license.tests.sion_fixtures import make_e132_veg_oil_split
 

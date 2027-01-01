@@ -1,7 +1,8 @@
 """Corpus parity: pivot classify_scope vs e132_plan.classify_e132_record. Mismatches are documented, not fixed."""
 import pytest
 
-from apps.license.services import e132_plan, pivot_rule_engine
+from apps.license.services import pivot_rule_engine
+from apps.license.tests.legacy import e132_plan
 
 pytestmark = pytest.mark.django_db
 

@@ -620,7 +620,7 @@ class ItemPivotReportView(APIView):
         cache_parts = tuple(sorted((key, tuple(request.GET.getlist(key))) for key in request.GET))
         # The classification registry version is part of the key: a changed rule or label
         # misses the cache at once instead of serving a pivot built by the old rules.
-        cache_key = f"view:item_pivot:{registry_version()}:{hashlib.sha256(repr(cache_parts).encode()).hexdigest()}"
+        cache_key = f"view:item_pivot:{PIVOT_BUILDER_VERSION}:{registry_version()}:{hashlib.sha256(repr(cache_parts).encode()).hexdigest()}"
         cached_report = cache.get(cache_key)
         if cached_report is not None:
             return JsonResponse(cached_report, safe=False)
@@ -2327,6 +2327,10 @@ class ItemPivotReportView(APIView):
                 pass
             raise e
 
+# Bump when the pivot builder changes its output shape/columns, so a cached report from the old code is not served.
+PIVOT_BUILDER_VERSION = "5"
+
+
 class ItemPivotViewSet(viewsets.ViewSet):
     """
     ViewSet for Item Pivot Report.
@@ -2366,11 +2370,24 @@ class ItemPivotViewSet(viewsets.ViewSet):
             return Response({'detail': 'import_item_ids is required.'}, status=400)
         sources = {i.id: i for i in LicenseImportItemsModel.objects.filter(pk__in=ids).select_related('license')}
         rows = []
+        members_of = {}
+        if target_id is not None:
+            from apps.core.models import ItemNameModel
+            from apps.license.services.planning_actual_target_mapping import infer_target_from_text, resolve_targets_for_source
+
+            for source_id, source in sources.items():
+                ids = resolve_targets_for_source(source).target_ids
+                members_of[source_id] = dict(ItemNameModel.objects.filter(pk__in=ids).values_list('pk', 'name')) if len(ids) > 1 else {}
         for source_id, usage in get_item_usage_for_items(sources).items():
             for row in usage['boes']:
                 boe = row.bill_of_entry
+                by_text = False
                 if target_id is not None and boe.planning_target_item_id != target_id:
-                    continue
+                    # Same owner rule as the pivot/planner: an unmapped BOE that names its product belongs to that member.
+                    by_text = (not boe.planning_target_item_id
+                               and infer_target_from_text(boe.product_name, members_of.get(source_id, {})) == target_id)
+                    if not by_text:
+                        continue
                 rows.append({
                     'boe_id': boe.id, 'bill_of_entry_number': boe.bill_of_entry_number,
                     'bill_of_entry_date': boe.bill_of_entry_date.isoformat() if boe.bill_of_entry_date else None,
@@ -2378,7 +2395,9 @@ class ItemPivotViewSet(viewsets.ViewSet):
                     'license_number': sources[source_id].license.license_number,
                     'serial_number': sources[source_id].serial_number,
                     'qty': str(row.qty), 'cif_fc': str(row.cif_fc),
+                    'unit_price': str((row.cif_fc / row.qty).quantize(Decimal('0.0001'))) if row.qty else None,  # as recorded, not capped at the plan price
                     'planning_target': getattr(boe.planning_target_item, 'name', None) or 'Unmapped',
+                    'matched_by': 'product text' if by_text else ('selected' if boe.planning_target_item_id else None),
                 })
         rows.sort(key=lambda r: (r['bill_of_entry_date'] or '', r['bill_of_entry_number'] or ''))
         return Response({

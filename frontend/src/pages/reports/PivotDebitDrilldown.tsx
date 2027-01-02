@@ -4,7 +4,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "
 import { Button } from "@/components/ui/button";
 
 export type DebitDrill = { license_number: string; item_name: string; import_item_ids: number[]; target_item_id: number | null };
-type DebitRow = { boe_id: number; bill_of_entry_number: string; bill_of_entry_date: string | null; company: string | null; port: string | null; serial_number: number; qty: string; cif_fc: string; planning_target: string };
+type DebitRow = { boe_id: number; bill_of_entry_number: string; bill_of_entry_date: string | null; company: string | null; port: string | null; serial_number: number; qty: string; cif_fc: string; unit_price: string | null; matched_by: string | null; planning_target: string };
 type DebitResponse = { count: number; rows: DebitRow[]; total_qty: string; total_cif_fc: string };
 
 const fmt = (value: string, digits: number) => Number(value).toLocaleString("en-IN", { minimumFractionDigits: digits, maximumFractionDigits: digits });
@@ -27,16 +27,16 @@ export default function PivotDebitDrilldown({ drill, onClose }: { drill: DebitDr
                 {error ? <p role="alert" className="text-sm text-destructive">{error}</p> : !data ? <p className="text-sm text-muted-foreground">Loading…</p> : data.count === 0 ? <p className="text-sm text-muted-foreground">No BOE debits.</p> : (
                     <div className="max-h-[60vh] overflow-auto">
                         <table className="w-full text-sm" aria-label="BOE debit records">
-                            <thead className="sticky top-0 bg-muted"><tr>{["BOE No", "Date", "Company", "Port", "Sr", "Mapped to", "Qty", "CIF"].map((h, i) => <th key={h} className={`border p-2 ${i > 5 ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
+                            <thead className="sticky top-0 bg-muted"><tr>{["BOE No", "Date", "Company", "Port", "Sr", "Mapped to", "Qty", "CIF", "Unit price"].map((h, i) => <th key={h} className={`border p-2 ${i > 5 ? "text-right" : "text-left"}`}>{h}</th>)}</tr></thead>
                             <tbody>{data.rows.map((r, i) => (
                                 <tr key={`${r.boe_id}-${i}`}>
                                     <td className="border p-2 font-mono">{r.bill_of_entry_number}</td><td className="border p-2">{r.bill_of_entry_date ?? "—"}</td>
                                     <td className="border p-2">{r.company ?? "—"}</td><td className="border p-2">{r.port ?? "—"}</td><td className="border p-2">{r.serial_number}</td>
-                                    <td className="border p-2">{r.planning_target}</td>
-                                    <td className="border p-2 text-right tabular-nums">{fmt(r.qty, 3)}</td><td className="border p-2 text-right tabular-nums">{fmt(r.cif_fc, 2)}</td>
+                                    <td className="border p-2">{r.planning_target}{r.matched_by === "product text" ? <span className="ml-1 text-xs text-muted-foreground">(by BOE item text)</span> : null}</td>
+                                    <td className="border p-2 text-right tabular-nums">{fmt(r.qty, 3)}</td><td className="border p-2 text-right tabular-nums">{fmt(r.cif_fc, 2)}</td><td className="border p-2 text-right tabular-nums">{r.unit_price ? fmt(r.unit_price, 2) : "—"}</td>
                                 </tr>))}
                             </tbody>
-                            <tfoot><tr className="bg-muted font-semibold"><td colSpan={6} className="border p-2">Total ({data.count})</td><td className="border p-2 text-right tabular-nums">{fmt(data.total_qty, 3)}</td><td className="border p-2 text-right tabular-nums">{fmt(data.total_cif_fc, 2)}</td></tr></tfoot>
+                            <tfoot><tr className="bg-muted font-semibold"><td colSpan={6} className="border p-2">Total ({data.count})</td><td className="border p-2 text-right tabular-nums">{fmt(data.total_qty, 3)}</td><td className="border p-2 text-right tabular-nums">{fmt(data.total_cif_fc, 2)}</td><td className="border p-2" /></tr></tfoot>
                         </table>
                     </div>
                 )}

@@ -31,7 +31,7 @@ from apps.license.views.item_pivot_report import ItemPivotReportView
 E132_SEQUENCE = [
     "FOOD FLAVOUR",
     "YEAST",
-    "PKO",
+    "PALM KERNEL OIL",
     "CHEESE",
     "APPLE DIES",
     "CEREALS",
@@ -82,7 +82,8 @@ def test_e132_sequence_sorts_into_required_order_regardless_of_input_order():
 
 def test_e132_sequence_names_are_registry_categories():
     registry = {cond["name"] for cond in E5_PRODUCT_CONDITIONS}
-    assert set(E132_SEQUENCE) <= registry
+    # The pivot shows classifier category PKO as PALM KERNEL OIL.
+    assert {"PKO" if name == "PALM KERNEL OIL" else name for name in E132_SEQUENCE} <= registry
 
 
 def test_canonical_labels_are_cereals_and_apple_dies_with_no_misspelled_duplicates():

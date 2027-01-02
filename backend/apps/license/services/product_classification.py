@@ -383,15 +383,16 @@ NORM_DISPLAY_SEQUENCES = {
         "CMC",
     ),
     "E126": (
+        "YEAST",
         "FOOD FLAVOUR",
+        "PALM KERNEL OIL",
         "OLIVE OIL",
-        "PKO",
         "ALUMINIUM FOIL",
     ),
     "E132": (
         "FOOD FLAVOUR",
         "YEAST",
-        "PKO",
+        "PALM KERNEL OIL",
         "CHEESE",
         "APPLE DIES",
         "CEREALS",

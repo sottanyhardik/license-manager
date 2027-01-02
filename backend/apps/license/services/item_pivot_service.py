@@ -173,6 +173,15 @@ def _merge_plan_cell(existing, candidate, add_mapped_usage=False):
     return existing
 
 
+# The classification category "PKO" is an internal key; the pivot shows (and orders by) its full name, so the
+# legacy PKO column and the PALM KERNEL OIL split output are one column.
+_DISPLAY_CATEGORY = {"PKO": "PALM KERNEL OIL"}
+
+
+def _display_category(category):
+    return _DISPLAY_CATEGORY.get(category, category)
+
+
 def _rule_matches(rule, record) -> bool:
     from apps.license.services.sion_rule_engine import evaluate_expression
     try:
@@ -354,6 +363,8 @@ class ItemPivotService:
             # A source row with no plan at all (e.g. PKO and Olive both fully debited) whose first
             # matching active rule is a percent split still has one entitlement per split member.
             covered = {p.import_item_id for p in licence_plans}
+            for p in licence_plans:  # a plan also covers every physical source row in its group
+                covered.update(int(i) for i in (p.allocation_provenance or {}).get("source_item_ids", []) if str(i).isdigit())
             split_rules = sorted((r for r in active_rules if r.sion_id and r.sion.norm_class == default_sion), key=lambda r: (r.priority, r.pk))
             for item in import_items:
                 if item.id in covered or not split_rules:
@@ -375,6 +386,60 @@ class ItemPivotService:
                             "excess_other_item_quantity": "0", "audit_remaining_quantity": "0", "sion": default_sion}))
                     split_targets[(first.pk, item.id)].add(row.import_item_id)
 
+            # Owner rule: a BOE / allotment that names its product (PKO / PALM KERNEL / CRUDE, OLIVE, CHEESE ...) belongs to
+            # that split member even when no planning item was picked on it.  Same matcher as the planner's usage.
+            from apps.license.services.planning_actual_target_mapping import infer_target_from_text
+
+            group_members, group_sources = defaultdict(dict), defaultdict(set)
+            for plan in licence_plans:
+                if plan.item_name_id and (plan.allocation_provenance or {}).get("strategy") in {"SPLIT_BY_PERCENT", "SPLIT_BY_PERCENTAGE"}:
+                    group_members[(plan.planning_rule_id, plan.import_item_id)][plan.item_name_id] = plan.item_name.name
+                    group_sources[(plan.planning_rule_id, plan.import_item_id)].update(
+                        int(i) for i in (plan.allocation_provenance or {}).get("source_item_ids", []) if str(i).isdigit()
+                    )
+                    group_sources[(plan.planning_rule_id, plan.import_item_id)].add(plan.import_item_id)
+            inferred_sources = set()
+            for group_key, members in group_members.items():
+                if len(members) < 2:
+                    continue
+                for source_id in group_sources[group_key] - inferred_sources:
+                    inferred_sources.add(source_id)
+                    for row in usage.get(source_id, {}).get("boes", []):
+                        target = None if getattr(row.bill_of_entry, "planning_target_item_id", None) else infer_target_from_text(row.bill_of_entry.product_name, members)
+                        if target:
+                            mapped_usage[(source_id, target)]["boe_used_quantity"] += _decimal(row.qty)
+                            mapped_usage[(source_id, target)]["boe_used_cif"] += _decimal(row.cif_fc)
+                    for row in usage.get(source_id, {}).get("allotments", []):
+                        target = None if getattr(row.allotment, "planning_target_item_id", None) else infer_target_from_text(row.allotment.item_name, members)
+                        if target:
+                            mapped_usage[(source_id, target)]["unlinked_allotment_quantity"] += _decimal(row.qty)
+                            mapped_usage[(source_id, target)]["unlinked_allotment_cif"] += _decimal(row.cif_fc)
+
+            # Live reallocation: a member debited beyond its % share hands the excess to the sibling that still has
+            # entitlement (highest configured price first, like the planner), from CURRENT debits, so no re-plan is
+            # needed to see it.  A rule that does not allow it leaves the excess on the member as an exception.
+            live_excess_other = {}
+            for group_key, members in group_members.items():
+                group_plans = [p for p in licence_plans if (p.planning_rule_id, p.import_item_id) == group_key and p.item_name_id in members]
+                if len(members) < 2 or not group_plans or group_plans[0].planning_rule is None:
+                    continue
+                rule_rows = {row.import_item_id: (row.unit_price, row.priority, row.pk) for row in group_plans[0].planning_rule.percentage_rows.all()}
+                target = {p.item_name_id: _decimal((p.allocation_provenance or {}).get("theoretical_target_qty", 0)) for p in group_plans}
+                actual = {m: sum((_decimal(mapped_usage[(sid, m)]["boe_used_quantity"]) + _decimal(mapped_usage[(sid, m)]["unlinked_allotment_quantity"])
+                                  for sid in group_sources[group_key]), ZERO_QTY) for m in members}
+                excess = {m: max(actual[m] - target.get(m, ZERO_QTY), ZERO_QTY) for m in members}
+                room = {m: max(target.get(m, ZERO_QTY) - actual[m], ZERO_QTY) for m in members}
+                received = {m: ZERO_QTY for m in members}
+                if group_plans[0].planning_rule.allow_excess_reallocation:
+                    for donor in sorted(members, key=lambda m: rule_rows.get(m, (0, 0, 0))[1:]):
+                        for recipient in sorted((m for m in members if m != donor), key=lambda m: (-_decimal(rule_rows.get(m, (0, 0, 0))[0]), rule_rows.get(m, (0, 0, 0))[1:])):
+                            moved = min(excess[donor], room[recipient] - received[recipient])
+                            if moved > ZERO_QTY:
+                                received[recipient] += moved
+                                excess[donor] -= moved
+                for m in members:
+                    live_excess_other[(group_key, m)] = received[m]
+
             for plan in licence_plans:
                 provenance = plan.allocation_provenance or {}
                 rule = plan.planning_rule
@@ -394,7 +459,7 @@ class ItemPivotService:
                     # C969 lines with no description are NO DESCRIPTION, not the UNMAPPED ITEM placeholder.
                     description_for_class = ""
                 hsn_for_class = next((item.hs_code.hs_code for item in source_items if item.hs_code_id), "")
-                product_category = classify_product(hsn_for_class, description_for_class, default_sion)
+                product_category = _display_category(classify_product(hsn_for_class, description_for_class, default_sion))
                 # Collect all descriptions and HSN codes from source items for display.
                 # Deduplicate by case-insensitive comparison, preserve original casing.
                 source_descs = [item.description.strip() for item in source_items if item.description and item.description.strip()]
@@ -413,7 +478,7 @@ class ItemPivotService:
                 # A canonical item with two SIONs must remain two cells.
                 is_percentage = provenance.get("strategy") in {"SPLIT_BY_PERCENT", "SPLIT_BY_PERCENTAGE"}
                 if is_percentage and plan.item_name_id and len(split_targets[(plan.planning_rule_id, plan.import_item_id)]) > 1:
-                    product_category = item_name
+                    product_category = _display_category(item_name.upper() if item_name.upper() in _DISPLAY_CATEGORY.values() else item_name)
                 key = f"{product_category or 'UNCLASSIFIED'}:{sion}"
                 plan_keys[plan.id] = key
                 if is_percentage:
@@ -454,7 +519,7 @@ class ItemPivotService:
                 percentage_target_qty = total_qty
                 own_actual_qty = boe_qty + allot_qty
                 own_excess_qty = max(own_actual_qty - percentage_target_qty, ZERO_QTY) if is_percentage else ZERO_QTY
-                excess_other_item_qty = _decimal(provenance.get("excess_other_item_quantity", 0)) if is_percentage else ZERO_QTY
+                excess_other_item_qty = live_excess_other.get(((plan.planning_rule_id, plan.import_item_id), plan.item_name_id), _decimal(provenance.get("excess_other_item_quantity", 0))) if is_percentage else ZERO_QTY
                 # Item Pivot represents the reconciled physical allocation,
                 # unlike Planning's percentage-target audit.  An over-used
                 # member keeps its own excess; its recipient yields that
@@ -572,7 +637,7 @@ class ItemPivotService:
                 # Classify the unplanned item into a product category
                 # C969 classifies the raw description so a blank line stays NO DESCRIPTION.
                 unplanned_text = (item.description or "").strip() if default_sion == "C969" else item_name_str
-                unplanned_product_category = classify_product(hsn_str, unplanned_text, default_sion)
+                unplanned_product_category = _display_category(classify_product(hsn_str, unplanned_text, default_sion))
                 # Use product category as the key so items with the same
                 # category merge into one column per license.
                 unplanned_key = f"{unplanned_product_category or 'UNCLASSIFIED'}:{sion_str}"
@@ -660,7 +725,7 @@ class ItemPivotService:
                 sion_str = default_sion
                 # C969 classifies the raw description so a blank line stays NO DESCRIPTION.
                 unplanned_text = (item.description or "").strip() if default_sion == "C969" else item_name_str
-                unplanned_product_category = classify_product(hsn_str, unplanned_text, default_sion)
+                unplanned_product_category = _display_category(classify_product(hsn_str, unplanned_text, default_sion))
                 unplanned_key = f"{unplanned_product_category or 'UNCLASSIFIED'}:{sion_str}"
                 unplanned_cell = cells.get(unplanned_key)
                 first_item_name_id = None

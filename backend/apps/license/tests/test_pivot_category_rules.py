@@ -78,11 +78,11 @@ from apps.license.services.product_classification import pivot_category_sort_key
 
 def test_migration_seeds_the_display_order_of_every_configured_norm():
     assert list(PivotNormColumns.objects.values_list("norm_scope", flat=True)) == ["A3627", "E1", "E126", "E132", "C969"]
-    assert PivotNormColumns.objects.get(norm_scope="E126").categories == ["FOOD FLAVOUR", "OLIVE OIL", "PKO", "ALUMINIUM FOIL"]
+    assert PivotNormColumns.objects.get(norm_scope="E126").categories == ["YEAST", "FOOD FLAVOUR", "PALM KERNEL OIL", "OLIVE OIL", "ALUMINIUM FOIL"]
 
 
 def test_editing_a_norm_order_re_sorts_its_columns_and_changes_the_report_version():
-    names = ["FOOD FLAVOUR", "OLIVE OIL", "PKO", "ALUMINIUM FOIL"]
+    names = ["YEAST", "FOOD FLAVOUR", "PALM KERNEL OIL", "OLIVE OIL", "ALUMINIUM FOIL"]
     assert sorted(names, key=lambda n: pivot_category_sort_key(n, "E126")) == names
     before = registry_version()
 
@@ -100,7 +100,7 @@ def test_moving_a_norm_block_and_unlisted_categories_follow_the_listed_ones():
     assert pivot_category_sort_key("RADIATOR", "C969")[0] < pivot_category_sort_key("RUTILE", "A3627")[0]
     # a category a norm does not list sorts after the listed ones, by its fallback order
     assert pivot_category_sort_key("SUGAR", "E126") > pivot_category_sort_key("ALUMINIUM FOIL", "E126")
-    assert pivot_category_sort_key("SUGAR", "E126")[0] == pivot_category_sort_key("PKO", "E126")[0]
+    assert pivot_category_sort_key("SUGAR", "E126")[0] == pivot_category_sort_key("PALM KERNEL OIL", "E126")[0]
 
 
 def test_a_norm_without_a_row_comes_after_every_block():

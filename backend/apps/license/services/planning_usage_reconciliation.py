@@ -81,9 +81,9 @@ def reconcile_split_allocation(source_qty, theoretical_rows, utilization_by_item
 def aggregate_license_usage(license_id: int) -> dict:
     """Return usage keyed by persisted source and canonical target identity.
 
-    Product-name/family inference is deliberately forbidden.  Ambiguous
-    history remains source-level and is surfaced, never silently assigned to
-    a split target.
+    A BOE/allotment that names its product is matched to that split member
+    (``infer_target_from_text``); anything else ambiguous remains source-level
+    and is surfaced, never silently assigned to a split target.
     """
     mapped = defaultdict(_usage_bucket)
     unmapped_by_source = defaultdict(_usage_bucket)
@@ -96,10 +96,32 @@ def aggregate_license_usage(license_id: int) -> dict:
     from apps.license.services.item_usage import eligible_boe_debits_for_license
     license_obj = LicenseDetailsModel.objects.only("pk").get(pk=license_id)
     boe_rows = eligible_boe_debits_for_license(license_obj).select_related(
-        "bill_of_entry__planning_target_item"
+        "bill_of_entry__planning_target_item", "sr_number__hs_code"
     )
+    from apps.core.models import ItemNameModel
+    from apps.license.services.planning_actual_target_mapping import infer_target_from_text, resolve_targets_for_source
+
+    members_by_source = {}
+
+    def text_target(source_item, text):
+        """Owner rule: the BOE item / allotment text names the split member (None when not exactly one)."""
+        if source_item is None or not text:
+            return None
+        if source_item.pk not in members_by_source:
+            ids = resolve_targets_for_source(source_item).target_ids
+            members_by_source[source_item.pk] = dict(ItemNameModel.objects.filter(pk__in=ids).values_list("pk", "name")) if len(ids) > 1 else {}
+        return infer_target_from_text(text, members_by_source[source_item.pk])
+
     for row in boe_rows:
         boe = row.bill_of_entry
+        inferred = None
+        if boe and (not boe.planning_target_item_id or boe.planning_mapping_status in {"INVALID_PERSISTED_TARGET", "UNMAPPED_AMBIGUOUS", "UNMAPPED_NO_TARGET"}):
+            inferred = text_target(row.sr_number, boe.product_name)
+        if inferred:
+            bucket = mapped[(row.sr_number_id, inferred)]
+            bucket["boe_used_quantity"] += row.qty or ZERO
+            bucket["boe_used_cif"] += row.cif_fc or ZERO
+            continue
         if not boe or not boe.planning_target_item_id or boe.planning_mapping_status in {"INVALID_PERSISTED_TARGET", "UNMAPPED_AMBIGUOUS", "UNMAPPED_NO_TARGET"}:
             bucket = unmapped_by_source[row.sr_number_id]
             bucket["boe_used_quantity"] += row.qty or ZERO
@@ -128,6 +150,14 @@ def aggregate_license_usage(license_id: int) -> dict:
     )
     for row in allotment_rows:
         allotment = row.allotment
+        inferred = None
+        if allotment and (not allotment.planning_target_item_id or allotment.planning_mapping_status in {"INVALID_PERSISTED_TARGET", "UNMAPPED_AMBIGUOUS", "UNMAPPED_NO_TARGET"}):
+            inferred = text_target(row.item, allotment.item_name)
+        if inferred:
+            bucket = mapped[(row.item_id, inferred)]
+            bucket["unlinked_allotment_quantity"] += row.qty or ZERO
+            bucket["unlinked_allotment_cif"] += row.cif_fc or ZERO
+            continue
         if not allotment or not allotment.planning_target_item_id or allotment.planning_mapping_status in {"INVALID_PERSISTED_TARGET", "UNMAPPED_AMBIGUOUS", "UNMAPPED_NO_TARGET"}:
             bucket = unmapped_by_source[row.item_id]
             bucket["unlinked_allotment_quantity"] += row.qty or ZERO

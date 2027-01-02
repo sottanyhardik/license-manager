@@ -43,8 +43,8 @@ def e126(db):
     head = HeadSIONNormsModel.objects.create(name="E126 split e2e")
     sion = SionNormClassModel.objects.create(head_norm=head, norm_class="E126", is_active=True)
     company = CompanyModel.objects.create(iec="E126SPL001", name="E126 Split Co")
-    olive = ItemNameModel.objects.create(name="OLIVE OIL E126E2E", is_active=True)
-    pko = ItemNameModel.objects.create(name="PALM KERNEL OIL E126E2E", is_active=True)
+    olive = ItemNameModel.objects.create(name="OLIVE OIL E126E2E", is_active=True, sion_norm_class=sion)
+    pko = ItemNameModel.objects.create(name="PALM KERNEL OIL E126E2E", is_active=True, sion_norm_class=sion)
     rule = SionPlanningRule.objects.create(
         sion=sion, name="VEG OIL", expression=VEG_OIL_EXPRESSION, max_unit_price=Decimal("5.00"),
         unit="KG", priority=2, is_active=True, strategy="SPLIT_BY_PERCENT",
@@ -296,8 +296,9 @@ def test_allotment_offers_exactly_the_pivot_balances(e126, monkeypatch, pko_d, o
 def e132(db, e126):
     head = HeadSIONNormsModel.objects.create(name="E132 split e2e")
     sion = SionNormClassModel.objects.create(head_norm=head, norm_class="E132", is_active=True)
-    pko = ItemNameModel.objects.create(name="PALM KERNEL OIL E132E2E", is_active=True)
-    cheese = ItemNameModel.objects.create(name="CHEESE E132E2E", is_active=True)
+    pko = ItemNameModel.objects.get_or_create(name="PALM KERNEL OIL")[0]   # real item names, as in production
+    cheese = ItemNameModel.objects.get_or_create(name="CHEESE")[0]
+    ItemNameModel.objects.filter(pk__in=[pko.pk, cheese.pk]).update(sion_norm_class=sion)
     rule = SionPlanningRule.objects.create(
         sion=sion, name="VEG OIL", expression=VEG_OIL_EXPRESSION, max_unit_price=Decimal("5.00"),
         unit="KG", priority=2, is_active=True, strategy="SPLIT_BY_PERCENT")
@@ -368,6 +369,7 @@ def test_boe_drilldown_lists_the_debits_behind_each_split_cell(e126):
     assert [r["bill_of_entry_number"] for r in mine["rows"]] == ["DD-1-P1", "DD-1-P2"]
     assert Decimal(mine["total_qty"]) == Decimal(pko["debited_qty"]) == 650
     assert {r["planning_target"] for r in mine["rows"]} == {e126["pko"].name}
+    assert [Decimal(r["unit_price"]) for r in mine["rows"]] == [Decimal("2.0000")] * 2, "actual CIF/qty, as recorded"
     assert Decimal(drill(e126, olive, target_item_id=e126["olive"].id)["total_qty"]) == 100
     assert drill(e126, pko)["count"] == 3, "without a target every debit of the source row is listed"
 
@@ -387,3 +389,125 @@ def test_both_oils_fully_debited_still_shows_the_debits(e126):
     by_name = {i["item_name"]: i for i in items}
     assert {(Decimal(c["total_qty"]), Decimal(c["debited_qty"]), Decimal(c["balance_qty"]), c["split_status"]) for c in by_name.values()} == {(500, 500, 0, "Complete")}
     assert set(by_name) == {e126["pko"].name, e126["olive"].name}
+
+
+def test_pko_split_member_is_shown_as_palm_kernel_oil_column(e126):
+    pko, _ = ItemNameModel.objects.get_or_create(name="PALM KERNEL OIL")
+    ItemNameModel.objects.filter(pk=pko.pk).update(sion_norm_class=e126["sion"])
+    SionPlanningPercentageRow.objects.filter(rule=e126["rule"], import_item=e126["pko"]).update(import_item=pko)
+    e126["pko"] = pko
+    lic, _ = make_license(e126, "PKO-COL", "1000")
+    auto_plan(e126, lic)
+    body = e126["client"].get("/api/reports/item-pivot/", {"sion_norm": "E126", "license_numbers": lic.license_number}).json()
+    cols = {c["key"] for g in body["groups"] for c in g["item_groups"]}
+    assert "PALM KERNEL OIL:E126" in cols and "PKO:E126" not in cols
+    cell = next(i for g in body["groups"] for l in g["licenses"] for k, i in l["items"].items() if k == "PALM KERNEL OIL:E126")
+    assert (Decimal(cell["percentage_target_qty"]), Decimal(cell["plan_qty"])) == (500, 500)
+
+
+def test_e126_columns_follow_the_configured_sequence(e126):
+    from apps.license.services.pivot_rule_engine import pivot_category_sort_key
+
+    order = ["YEAST", "FOOD FLAVOUR", "PALM KERNEL OIL", "OLIVE OIL", "ALUMINIUM FOIL"]
+    shuffled = ["OLIVE OIL", "ALUMINIUM FOIL", "PALM KERNEL OIL", "SANITATION", "FOOD FLAVOUR", "YEAST"]
+    assert sorted(shuffled, key=lambda c: pivot_category_sort_key(c, "E126"))[:5] == order
+
+
+# ── BOE/allotment text decides the split member (owner rule) ──────────────────
+def unmapped_boe(ctx, item, product_name, qty, number, price="1.9"):
+    boe = BillOfEntryModel.objects.create(
+        company=ctx["company"], bill_of_entry_number=number, bill_of_entry_date=date.today(),
+        exchange_rate=Decimal("1"), product_name=product_name)  # no planning target chosen
+    RowDetails.objects.create(
+        bill_of_entry=boe, sr_number=item, transaction_type=DEBIT, qty=Decimal(qty),
+        cif_fc=Decimal(qty) * Decimal(price), cif_inr=Decimal(qty) * Decimal(price))
+    item.refresh_from_db()
+
+
+@pytest.mark.parametrize("text,expected", [
+    ("PALM KERNEL OIL", "pko"), ("crude palm kernel oil", "pko"), ("PKO", "pko"), ("CRUDE", "pko"),
+    ("OLIVE OIL", "olive"), ("extra virgin olive oil", "olive"),
+    ("SUNFLOWER OIL", "olive"),  # not PKO -> the "Olive Oil and other" member
+    ("", None), ("PKO and OLIVE OIL blend", None),
+])
+def test_text_match_picks_exactly_one_member(text, expected):
+    from apps.license.services.planning_actual_target_mapping import infer_target_from_text
+
+    members = {1: "PALM KERNEL OIL", 2: "OLIVE OIL"}
+    assert infer_target_from_text(text, members) == {"pko": 1, "olive": 2, None: None}[expected]
+
+
+def test_unmapped_boes_are_attributed_by_their_product_text_in_plan_and_pivot(e126):
+    lic, item = make_license(e126, "TXT-1", "1000")
+    unmapped_boe(e126, item, "CRUDE PALM KERNEL OIL", "650", "TXT-P")   # 1.90/kg: above the 1.80 plan price
+    unmapped_boe(e126, item, "OLIVE OIL", "100", "TXT-O", price="5.2")
+    unmapped_boe(e126, item, "SUNFLOWER OIL", "50", "TXT-S")           # not PKO: counts as Olive Oil and other
+    plans = {p.item_name_id: p for p in auto_plan(e126, lic)}
+    pko, olive = pivot_cells(e126, lic)
+    assert (Decimal(pko["debited_qty"]), Decimal(olive["debited_qty"])) == (650, 150)
+    assert Decimal(pko["boe_used_cif"]) == Decimal("1235.00"), "actual CIF as recorded, not capped at 1.80/kg"
+    assert (Decimal(pko["own_excess_qty"]), Decimal(pko["balance_qty"])) == (150, 0)
+    # 1000 - 650 - 150 (olive + sunflower) leaves 200 on the source, all of it Olive's to plan
+    assert plans[e126["olive"].id].planned_quantity == Decimal("200.000")
+    assert plans[e126["olive"].id].unit_price <= Decimal("5.50")
+
+
+def test_drilldown_lists_unmapped_boes_matched_by_product_text(e126):
+    lic, item = make_license(e126, "TXT-DD", "1000")
+    unmapped_boe(e126, item, "CRUDE PALM KERNEL OIL", "650", "TXT-DD-P")
+    unmapped_boe(e126, item, "OLIVE OIL", "100", "TXT-DD-O", price="5.2")
+    auto_plan(e126, lic)
+    pko, olive = pivot_cells(e126, lic)
+    rows = drill(e126, pko, target_item_id=e126["pko"].id)
+    assert [(r["bill_of_entry_number"], r["matched_by"]) for r in rows["rows"]] == [("TXT-DD-P", "product text")]
+    assert Decimal(rows["total_qty"]) == Decimal(pko["debited_qty"]) == 650
+    assert Decimal(drill(e126, olive, target_item_id=e126["olive"].id)["total_qty"]) == 100
+
+
+def test_pivot_reallocates_a_new_debit_immediately_without_a_replan(e126):
+    lic, item = make_license(e126, "LIVE-1", "1000")
+    auto_plan(e126, lic)                                            # plan made BEFORE the debit exists
+    unmapped_boe(e126, item, "CRUDE PALM KERNEL OIL", "650", "LIVE-P")
+    pko, olive = pivot_cells(e126, lic)                             # no re-plan
+    assert (Decimal(pko["adjusted_total_qty"]), Decimal(pko["balance_qty"]), pko["split_status"]) == (650, 0, "Complete")
+    assert (Decimal(olive["adjusted_total_qty"]), Decimal(olive["balance_qty"])) == (350, 350)
+    assert Decimal(pko["adjusted_total_qty"]) + Decimal(olive["adjusted_total_qty"]) == 1000
+
+
+def test_debits_on_a_grouped_source_row_are_counted_once(e126):
+    """Regression: a plan group covers several physical rows; rows other than the representative were
+    re-counted through synthetic cells, doubling PKO / Olive debits."""
+    lic, item1 = make_license(e126, "GRP-1", "600")
+    item2 = LicenseImportItemsModel.objects.create(
+        license=lic, serial_number=5, hs_code=item1.hs_code, description=item1.description, unit="KG",
+        quantity=Decimal("400"), available_quantity=Decimal("400"))
+    unmapped_boe(e126, item2, "PALM KERNEL OIL", "300", "GRP-P")
+    unmapped_boe(e126, item2, "OLIVE OIL", "100", "GRP-O", price="5.2")
+    auto_plan(e126, lic)
+    pko, olive = pivot_cells(e126, lic)
+    assert (Decimal(pko["debited_qty"]), Decimal(olive["debited_qty"])) == (300, 100)
+    assert Decimal(pko["balance_qty"]) + Decimal(olive["balance_qty"]) == 1000 - 400
+    assert Decimal(pko["total_qty"]) + Decimal(olive["total_qty"]) == 1000
+
+
+def test_e132_text_attribution_pko_cheese_and_rest(e132):
+    lic, item = make_license(e132, "E132-TXT", "1000")            # PKO 40% = 400, Cheese and rest 60% = 600
+    unmapped_boe(e132, item, "CRUDE PALM KERNEL OIL", "500", "E132-P")   # 100 over its share
+    unmapped_boe(e132, item, "CHEESE", "200", "E132-C", price="5")
+    unmapped_boe(e132, item, "BUTTER / EDIBLE FAT", "100", "E132-R", price="4")  # not PKO -> "rest" member
+    unmapped_boe(e132, item, "", "10", "E132-N")                   # no text: stays unattributed
+    unmapped_boe(e132, item, "PKO AND CHEESE BLEND", "20", "E132-A")  # names both: ambiguous, stays unattributed
+    auto_plan(e132, lic)
+    pko, cheese = pivot_cells(e132, lic)
+    assert (Decimal(pko["debited_qty"]), Decimal(cheese["debited_qty"])) == (500, 300)
+    assert (Decimal(pko["adjusted_total_qty"]), Decimal(cheese["adjusted_total_qty"])) == (500, 500)   # 100 moved
+    assert (Decimal(pko["balance_qty"]), pko["split_status"]) == (0, "Complete")
+    assert Decimal(cheese["balance_qty"]) == 200   # 500 adjusted - 300 debited (the 30 unattributed kg are not guessed)
+
+
+def test_duplicate_debit_rows_are_not_double_counted_by_the_drilldown(e132):
+    lic, item = make_license(e132, "E132-DUP", "1000")
+    unmapped_boe(e132, item, "PALM KERNEL OIL", "100", "E132-D1")
+    pko, _ = pivot_cells(e132, lic)
+    rows = drill(e132, pko, target_item_id=e132["pko"].id)["rows"]
+    assert len(rows) == 1 and Decimal(rows[0]["qty"]) == Decimal(pko["debited_qty"]) == 100

@@ -29,7 +29,9 @@ from apps.license.services.product_classification import (
 from apps.license.views import item_pivot_report as pivot_view_module
 from apps.license.views.item_pivot_report import ItemPivotReportView
 
-E126_LEADING = ["FOOD FLAVOUR", "OLIVE OIL", "PKO", "ALUMINIUM FOIL"]
+E126_LEADING = ["FOOD FLAVOUR", "OLIVE OIL", "PKO", "ALUMINIUM FOIL"]  # classifier category names
+# The pivot shows category PKO as PALM KERNEL OIL and orders E126 as YEAST, FOOD FLAVOUR, PALM KERNEL OIL, OLIVE OIL, then the rest.
+E126_DISPLAY_LEADING = ["YEAST", "FOOD FLAVOUR", "PALM KERNEL OIL", "OLIVE OIL", "ALUMINIUM FOIL"]
 E126_OTHER = ["RBD PAL", "DIETARY FIBRE", "CMC", "SUGAR", "CEREALS"]
 
 # (HSN, description, expected) for E126. Preserves the registry's existing matching and precedence.
@@ -92,26 +94,26 @@ def test_e126_leading_labels_are_canonical_registry_names():
 
 
 def test_e126_leading_sequence_is_exact():
-    ordered = sorted(E126_LEADING + E126_OTHER, key=lambda name: (pivot_category_sort_key(name, "E126"), name))
-    assert ordered[:4] == ["FOOD FLAVOUR", "OLIVE OIL", "PKO", "ALUMINIUM FOIL"]
+    ordered = sorted(E126_DISPLAY_LEADING + E126_OTHER, key=lambda name: (pivot_category_sort_key(name, "E126"), name))
+    assert ordered[:5] == E126_DISPLAY_LEADING
 
 
 def test_e126_other_categories_follow_the_leading_four():
-    leading_key = max(pivot_category_sort_key(name, "E126") for name in E126_LEADING)
+    leading_key = max(pivot_category_sort_key(name, "E126") for name in E126_DISPLAY_LEADING)
     for name in E126_OTHER:
         assert pivot_category_sort_key(name, "E126") > leading_key
 
 
 def test_e126_unclassified_sorts_last_within_the_norm():
     unclassified = pivot_category_sort_key(None, "E126")
-    for name in E126_LEADING + E126_OTHER:
+    for name in E126_DISPLAY_LEADING + E126_OTHER:
         assert pivot_category_sort_key(name, "E126") < unclassified
 
 
 def test_unrelated_norm_orders_are_unchanged():
     e1 = ["OTHER CONFECTIONERY", "DWP/SWP", "WPC", "RBD PAL", "ESSENTIAL OIL", "APPLE DIES",
           "CITRIC ACID", "PP", "PAPER", "CMC"]
-    e132 = ["FOOD FLAVOUR", "YEAST", "PKO", "CHEESE", "APPLE DIES", "CEREALS", "CMC", "ALUMINIUM FOIL", "PP"]
+    e132 = ["FOOD FLAVOUR", "YEAST", "PALM KERNEL OIL", "CHEESE", "APPLE DIES", "CEREALS", "CMC", "ALUMINIUM FOIL", "PP"]
     assert sorted(e1, key=lambda name: pivot_category_sort_key(name, "E1")) == e1
     assert sorted(e132, key=lambda name: pivot_category_sort_key(name, "E132")) == e132
 
@@ -143,7 +145,7 @@ E126_LINES = [
     (6, "1511", "palm olein", "RBD PAL"),
     (7, "", "sugar", "SUGAR"),
 ]
-E126_EXPECTED_ORDER = ["FOOD FLAVOUR", "OLIVE OIL", "PKO", "ALUMINIUM FOIL", "RBD PAL", "CMC", "SUGAR"]
+E126_EXPECTED_ORDER = ["FOOD FLAVOUR", "PALM KERNEL OIL", "OLIVE OIL", "ALUMINIUM FOIL", "RBD PAL", "CMC", "SUGAR"]
 
 
 @pytest.fixture

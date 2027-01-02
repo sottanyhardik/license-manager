@@ -381,6 +381,7 @@ class BillOfEntrySerializer(serializers.ModelSerializer):
         """Create BOE with nested item details"""
         item_details_data = validated_data.pop('item_details', [])
         allotment_data = validated_data.pop('allotment', [])
+        planning_target_item = validated_data.pop('planning_target_item', None)
 
         # Look up on the DB unique key (number, date) only; port is not part of it, so
         # keying on port raised IntegrityError when a racing request used another port.
@@ -415,6 +416,14 @@ class BillOfEntrySerializer(serializers.ModelSerializer):
             # Keyed on the DB unique key (boe, sr_number, transaction_type): a replayed create cannot double-debit.
             RowDetails.objects.update_or_create(
                 bill_of_entry=boe, sr_number=item, transaction_type=ttype, defaults=item_data)
+
+        if planning_target_item is not None:
+            # Same contract as update(): a chosen target is explicit + legality-checked (raises -> create rolls back).
+            boe.planning_target_item = planning_target_item
+            boe.planning_mapping_status = "MAPPED_EXPLICIT"
+            boe.planning_mapping_source = "USER_SELECTED"
+            boe.save(update_fields=["planning_target_item", "planning_mapping_status", "planning_mapping_source", "modified_on"])
+            assert_boe_target_legitimate(boe, planning_target_item)
 
         return boe
 

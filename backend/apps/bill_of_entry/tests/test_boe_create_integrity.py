@@ -43,3 +43,40 @@ class BoeCreateIntegrityTests(BoeHideServiceFixtureMixin, TestCase):
         assert BillOfEntryModel.objects.filter(bill_of_entry_number="7770001").count() == 1
         rows = RowDetails.objects.filter(bill_of_entry=first, transaction_type="D")
         assert rows.count() == 1 and rows.get().cif_fc == Decimal("100.00")
+
+
+class BoeCreateTargetMappingTests(BoeCreateIntegrityTests):
+    """A target chosen at create is MAPPED_EXPLICIT and legality-checked, exactly like update()."""
+
+    def _create_with_target(self, target, resolved_ids=frozenset()):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        payload = self._payload() | {"planning_target_item": target.pk}
+        s = BillOfEntrySerializer(data=payload)
+        assert s.is_valid(), s.errors
+        with patch("apps.license.services.planning_actual_target_mapping.resolve_targets_for_source",
+                   return_value=SimpleNamespace(target_ids=set(resolved_ids))):
+            return s.save()
+
+    def test_chosen_target_is_mapped_explicit(self):
+        from apps.core.models import ItemNameModel
+        target = ItemNameModel.objects.create(name="CREATE TARGET")
+        boe = self._create_with_target(target)
+        boe.refresh_from_db()
+        assert (boe.planning_target_item_id, boe.planning_mapping_status, boe.planning_mapping_source) == (
+            target.pk, "MAPPED_EXPLICIT", "USER_SELECTED")
+
+    def test_illegitimate_target_rolls_back_create(self):
+        import pytest
+        from rest_framework.exceptions import ValidationError
+        from apps.core.models import ItemNameModel
+        target = ItemNameModel.objects.create(name="BAD TARGET")
+        other = ItemNameModel.objects.create(name="ALLOWED TARGET")
+        with pytest.raises(ValidationError):
+            self._create_with_target(target, {other.pk})
+        assert not BillOfEntryModel.objects.filter(bill_of_entry_number="7770001").exists()
+
+    def test_no_target_stays_unmapped(self):
+        s, ok = self._valid()
+        assert ok, s.errors
+        assert s.save().planning_mapping_status == "UNMAPPED_AMBIGUOUS"

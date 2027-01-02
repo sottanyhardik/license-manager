@@ -348,6 +348,25 @@ class AllotmentSerializer(serializers.ModelSerializer):
             'related_company_name', 'display_label', 'allotment_details',
             'allotted_items_count', 'allocated_licenses_count'
         ]
+        # Derived from the chosen target (see update()), never client-supplied.
+        read_only_fields = ['planning_mapping_status', 'planning_mapping_source']
+
+    def validate_planning_target_item(self, target):
+        """Same contract as BOE: only a real conflict blocks (a debit source with configured targets, none being this one)."""
+        if target is None or self.instance is None:
+            return target
+        from apps.license.services.planning_actual_target_mapping import resolve_targets_for_source
+        seen = set()
+        for row in self.instance.allotment_details.select_related('item'):
+            source = row.item
+            if source is None or source.pk in seen:
+                continue
+            seen.add(source.pk)
+            resolved = resolve_targets_for_source(source).target_ids
+            if resolved and target.pk not in resolved:
+                raise serializers.ValidationError(
+                    f'"{target.name}" is not a configured planning target for import item {source.pk}.')
+        return target
 
     def validate_required_quantity(self, value):
         """An edit may not shrink the requirement below what is already allocated."""
@@ -385,6 +404,10 @@ class AllotmentSerializer(serializers.ModelSerializer):
     def update(self, instance, validated_data):
         """Persist mapping changes only; never mutate allocation economics here."""
         allotment_details_data = validated_data.pop("allotment_details", None)
+        if "planning_target_item" in validated_data:
+            chosen = validated_data["planning_target_item"]
+            validated_data["planning_mapping_status"] = "MAPPED_EXPLICIT" if chosen else "UNMAPPED_AMBIGUOUS"
+            validated_data["planning_mapping_source"] = "USER_SELECTED" if chosen else ""
         instance = super().update(instance, validated_data)
 
         if allotment_details_data is not None:

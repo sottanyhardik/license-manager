@@ -10,10 +10,14 @@ import hashlib
 from decimal import Decimal, ROUND_DOWN
 from typing import Any
 
+from django.conf import settings
 from django.db import transaction
+from django.utils import timezone
 
 from apps.core.models import SionNormClassModel
 from apps.license.models import LicenseDetailsModel, LicenseItemPlan, SionPlanningRule
+from apps.license.services.plan_enforcement import save_plan_lines_for_license
+from apps.license.services.planning_tolerances import CIF_SHORT_RATE_FLOOR
 
 ZERO = Decimal("0")
 QTY = Decimal("0.001")
@@ -119,9 +123,10 @@ class ScopedSionPlanningService:
             elif line["rate"] <= ZERO:
                 planned_qty = planned_cif = ZERO; status = "BLOCKED_BY_INVALID_RULE"
             else:
-                affordable = _q(remaining_cif / line["rate"])
+                # CIF-short keeps quantity (owner rule): the rate may drop to the floor, so the cap is cif/(rate*floor).
+                affordable = _q(remaining_cif / (line["rate"] * CIF_SHORT_RATE_FLOOR))
                 planned_qty = min(line["remaining_target"], line["available_qty"], affordable)
-                planned_cif = planned_qty * line["rate"]
+                planned_cif = min(planned_qty * line["rate"], remaining_cif)
                 if planned_qty == line["remaining_target"]: status = "FULLY_PLANNED"
                 elif remaining_cif <= ZERO or affordable <= ZERO: status = "PARTIALLY_PLANNED_CIF_EXHAUSTED"
                 else: status = "CAPPED_BY_BALANCE_QUANTITY"
@@ -166,14 +171,25 @@ class ScopedSionPlanningService:
                 raise ScopedPlanningError("Save blocked by unresolved canonical mappings.")
             sion = SionNormClassModel.objects.get(norm_class__iexact=sion_code)
             rules = SionPlanningRule.objects.filter(sion=sion)
-            # Rule FK is the existing, scoped persistence boundary.  This
-            # replacement cannot touch another licence or SION and is idempotent.
-            LicenseItemPlan.objects.filter(license=licence, planning_rule__in=rules).delete()
+            # Scope: only this SION's rule rows are replaced (other SIONs untouched); persistence goes through the
+            # canonical writer so item_name, baselines, rule priority and plan versioning match every other planner.
+            scoped = LicenseItemPlan.objects.filter(license=licence, planning_rule__in=rules)
+            if getattr(settings, "SION_PLAN_VERSIONING", False):
+                scoped.filter(is_active=True).update(is_active=False, superseded_at=timezone.now())
+            else:
+                scoped.delete()
             by_rule = {r.pk: r for r in rules}
+            plan_lines = []
             for line in result["lines"]:
-                if Decimal(line["new_planned_quantity"]) <= ZERO: continue
+                qty = Decimal(line["new_planned_quantity"])
+                if qty <= ZERO: continue
                 rule = by_rule[line["rule_id"]]
-                LicenseItemPlan.objects.create(import_item_id=line["licence_item"], license=licence, planning_rule=rule,
-                    planned_quantity=Decimal(line["new_planned_quantity"]), unit_price=Decimal(line["new_planned_cif"]) / Decimal(line["new_planned_quantity"]), planned_cif_fc=Decimal(line["new_planned_cif"]), allocation_provenance={"preview_version": preview_version, "sion": sion.norm_class})
+                cif = Decimal(line["new_planned_cif"])
+                plan_lines.append({
+                    "import_item": line["licence_item"], "item_name": rule.import_item_id, "planned_quantity": qty,
+                    "unit_price": cif / qty, "planned_cif_fc": cif, "planning_rule_id": rule.pk,
+                    "planning_rule_priority": rule.priority,
+                    "allocation_provenance": {"preview_version": preview_version, "sion": sion.norm_class}})
+            save_plan_lines_for_license(licence, plan_lines, delete_existing=False, trigger="scoped_sion_save")
             result["saved"] = True
             return result

@@ -24,3 +24,24 @@ def test_reconciliation_reports_excess_instead_of_overplanning_source_capacity()
     assert result["reconciled_total"] == Decimal("100")
     assert result["group_excess_quantity"] == Decimal("30")
     assert result["manual_review_required"] is True
+
+
+def _ceiling(unit_price, remaining_qty, remaining_cif, balance):
+    from types import SimpleNamespace
+    from apps.license.services.planning_usage_reconciliation import apply_operational_cif_ceiling
+    plan = SimpleNamespace(id=1, allocation_provenance={}, planning_rule_id=None, unit_price=Decimal(unit_price))
+    row = {"remaining_quantity": Decimal(remaining_qty), "remaining_cif": Decimal(remaining_cif), "reconciliation_status": "OPEN"}
+    apply_operational_cif_ceiling([(plan, row)], Decimal(balance))
+    return row
+
+
+def test_cif_short_keeps_quantity_down_to_rate_floor():
+    # 1000 kg @ 10 = 10000 CIF needed; 6000 available -> rate 6/kg (>= 50% floor), all 1000 kg kept.
+    row = _ceiling("10", "1000", "10000", "6000")
+    assert (row["remaining_quantity"], row["remaining_cif"]) == (Decimal("1000"), Decimal("6000.00"))
+
+
+def test_cif_short_below_rate_floor_cuts_quantity_to_floor():
+    # 1000 kg @ 10; 2500 available; floor rate 5 -> 500 kg max, CIF 2500 -> 5/kg.
+    row = _ceiling("10", "1000", "10000", "2500")
+    assert (row["remaining_quantity"], row["remaining_cif"]) == (Decimal("500.000"), Decimal("2500.00"))

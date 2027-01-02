@@ -11,6 +11,7 @@ from decimal import Decimal, ROUND_DOWN
 from apps.allotment.models import AllotmentItems
 from apps.license.models import LicenseDetailsModel, LicenseItemPlan
 from apps.license.services.planning_tolerances import (
+    CIF_SHORT_RATE_FLOOR,
     apply_remaining_plan_tolerance,
     effective_planning_balance_cif,
 )
@@ -227,15 +228,13 @@ def apply_operational_cif_ceiling(rows, balance_cif):
         allowed_cif = min(current_cif, capacity)
         adjustment = current_cif - allowed_cif
         if adjustment > ZERO:
+            # CIF-short keeps quantity (owner rule): only the rate drops, never below CIF_SHORT_RATE_FLOOR x unit price.
             if plan.unit_price and plan.unit_price > ZERO:
-                adjusted_qty = (allowed_cif / plan.unit_price).quantize(QTY_QUANTUM, rounding=ROUND_DOWN)
-                adjusted_cif = (adjusted_qty * plan.unit_price).quantize(CIF_QUANTUM, rounding=ROUND_DOWN)
-            elif current_cif > ZERO:
-                adjusted_qty = (current_qty * allowed_cif / current_cif).quantize(QTY_QUANTUM, rounding=ROUND_DOWN)
-                adjusted_cif = allowed_cif.quantize(CIF_QUANTUM, rounding=ROUND_DOWN)
+                adjusted_qty = min(current_qty, (allowed_cif / (plan.unit_price * CIF_SHORT_RATE_FLOOR)).quantize(QTY_QUANTUM, rounding=ROUND_DOWN))
+                adjusted_cif = min(allowed_cif, adjusted_qty * plan.unit_price).quantize(CIF_QUANTUM, rounding=ROUND_DOWN)
             else:
-                adjusted_qty = current_qty
-                adjusted_cif = ZERO
+                adjusted_qty = current_qty if allowed_cif > ZERO else ZERO
+                adjusted_cif = allowed_cif.quantize(CIF_QUANTUM, rounding=ROUND_DOWN)
             row["remaining_quantity"], row["remaining_cif"] = apply_remaining_plan_tolerance(
                 adjusted_qty, adjusted_cif,
             )

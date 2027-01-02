@@ -10,9 +10,7 @@ import hashlib
 from decimal import Decimal, ROUND_DOWN
 from typing import Any
 
-from django.conf import settings
 from django.db import transaction
-from django.utils import timezone
 
 from apps.core.models import SionNormClassModel
 from apps.license.models import LicenseDetailsModel, LicenseItemPlan, SionPlanningRule
@@ -172,12 +170,9 @@ class ScopedSionPlanningService:
             sion = SionNormClassModel.objects.get(norm_class__iexact=sion_code)
             rules = SionPlanningRule.objects.filter(sion=sion)
             # Scope: only this SION's rule rows are replaced (other SIONs untouched); persistence goes through the
-            # canonical writer so item_name, baselines, rule priority and plan versioning match every other planner.
+            # canonical writer so item_name, baselines, and rule priority match every other planner.
             scoped = LicenseItemPlan.objects.filter(license=licence, planning_rule__in=rules)
-            if getattr(settings, "SION_PLAN_VERSIONING", False):
-                scoped.filter(is_active=True).update(is_active=False, superseded_at=timezone.now())
-            else:
-                scoped.delete()
+            scoped.delete()
             by_rule = {r.pk: r for r in rules}
             plan_lines = []
             for line in result["lines"]:
@@ -190,6 +185,6 @@ class ScopedSionPlanningService:
                     "unit_price": cif / qty, "planned_cif_fc": cif, "planning_rule_id": rule.pk,
                     "planning_rule_priority": rule.priority,
                     "allocation_provenance": {"preview_version": preview_version, "sion": sion.norm_class}})
-            save_plan_lines_for_license(licence, plan_lines, delete_existing=False, trigger="scoped_sion_save")
+            save_plan_lines_for_license(licence, plan_lines, delete_existing=False)
             result["saved"] = True
             return result

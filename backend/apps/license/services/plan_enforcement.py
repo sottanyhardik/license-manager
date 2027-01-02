@@ -15,9 +15,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from django.conf import settings
 from django.db import transaction
-from django.utils import timezone
 from django.db.models import DecimalField, Q, Sum, Value
 from django.db.models.functions import Coalesce
 
@@ -224,29 +222,8 @@ def group_used_snapshot(item) -> tuple[Decimal, Decimal]:
     return live_allotted_qty_for(gids), live_allotted_value_for(gids)
 
 
-def _open_plan_run(license_obj, lines, trigger):
-    """New current SionPlanningRun for the licence; the previous one stops being current."""
-    from apps.license.models import SionPlanningRule, SionPlanningRun
-    from apps.license.services.pivot_rule_engine import _planning_signature
-
-    rule_ids = {ln.get("planning_rule_id") for ln in lines if ln.get("planning_rule_id")}
-    rules = list(SionPlanningRule.objects.filter(pk__in=rule_ids).select_related("sion"))
-    sions = {r.sion_id for r in rules}
-    SionPlanningRun.objects.filter(license=license_obj, is_current=True).update(is_current=False)
-    now = timezone.now()
-    return SionPlanningRun.objects.create(
-        license=license_obj, sion_id=next(iter(sions)) if len(sions) == 1 else None,
-        trigger=trigger[:100], rule_fingerprint=_planning_signature(), is_current=True,
-        status="COMPLETED", started_at=now, completed_at=now,
-        config_snapshot={"rules": [
-            {"id": r.pk, "name": r.name, "priority": r.priority, "strategy": r.strategy,
-             "expression": r.expression, "import_item_id": r.import_item_id} for r in rules]},
-        result_summary={"lines": len(lines)},
-    )
-
-
 @transaction.atomic
-def save_plan_lines_for_license(license_obj, lines, *, delete_existing=True, trigger: str = "") -> list:
+def save_plan_lines_for_license(license_obj, lines, *, delete_existing=True) -> list:
     """
     Full-replace: delete a license's existing `LicenseItemPlan` rows and
     create new ones from `lines` (dicts with `import_item`, `item_name`,
@@ -288,20 +265,12 @@ def save_plan_lines_for_license(license_obj, lines, *, delete_existing=True, tri
             baseline_cache[item_id] = group_used_snapshot(item) if item is not None else (DEC_000, DEC_0)
         return baseline_cache[item_id]
 
-    versioning = bool(getattr(settings, "SION_PLAN_VERSIONING", False))
-    run = _open_plan_run(license_obj, lines, trigger) if versioning else None
-
     if delete_existing:
         # `plan_line` is a nullable, migration-compatibility FK with SET_NULL.
         # It is never read as allocation authority.  Consequently no plan row
         # may be retained merely because a historic transaction once pointed at
         # it: plans are calculated projections, not business records.
-        if versioning:
-            # Keep history: old lines stay as inactive rows of their run.
-            LicenseItemPlan.objects.select_for_update().filter(license=license_obj, is_active=True).update(
-                is_active=False, superseded_at=timezone.now())
-        else:
-            LicenseItemPlan.objects.select_for_update().filter(license=license_obj).delete()
+        LicenseItemPlan.objects.select_for_update().filter(license=license_obj).delete()
 
     # A calculated projection can encounter the same source/target/price line
     # through more than one planner branch.  It is the *same ceiling*, not a
@@ -337,7 +306,6 @@ def save_plan_lines_for_license(license_obj, lines, *, delete_existing=True, tri
             allocation_provenance=ln.get("allocation_provenance", {}),
             baseline_used_quantity=baseline_qty,
             baseline_used_cif_fc=baseline_val,
-            run=run,
         ))
     return created
 

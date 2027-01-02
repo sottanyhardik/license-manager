@@ -43,8 +43,6 @@ SECRET_KEY = os.getenv(
     _DEFAULT_DEV_SECRET_KEY,
 )
 DEBUG = os.getenv("DEBUG", "False").lower() == "true"   # PRODUCTION DEFAULT: False
-# Keep superseded plan lines + a SionPlanningRun per save (history) instead of delete-and-recreate.
-SION_PLAN_VERSIONING = os.getenv("SION_PLAN_VERSIONING", "False").lower() == "true"
 DEPLOYMENT_ENV = os.getenv("DJANGO_ENVIRONMENT", "development").lower()
 IS_PRODUCTION = DEPLOYMENT_ENV in {"production", "prod"}
 

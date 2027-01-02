@@ -11,7 +11,7 @@ from collections import defaultdict
 
 from apps.license.models import PivotNormColumns
 from apps.license.services.pivot_rule_defaults import default_column_order
-from apps.license.services.pivot_rule_engine import pivot_category_sort_key
+from apps.license.services.pivot_rule_engine import pivot_category_sort_key, with_planning_order
 from apps.license.services.pivot_rule_preview import pivot_lines
 from apps.license.services.product_classification import classify_product
 
@@ -24,7 +24,7 @@ def column_sets(*, upsert: PivotNormColumns | None = None, positions: dict[int, 
     ``upsert`` is an unsaved/edited row (new when it has no pk); ``positions`` maps row id -> new block position."""
     saved = list(PivotNormColumns.objects.all())
     if not saved:  # the engine's own fallback while the table is empty
-        rows = default_column_order()
+        rows = with_planning_order(default_column_order())
         return rows, rows
 
     def row(r, position=None):
@@ -34,7 +34,7 @@ def column_sets(*, upsert: PivotNormColumns | None = None, positions: dict[int, 
     kept = [row(r, (positions or {}).get(r.pk)) for r in saved if not (upsert is not None and upsert.pk == r.pk)]
     if upsert is not None:
         kept.append(row(upsert))
-    return current, tuple(kept)
+    return with_planning_order(current), with_planning_order(kept)  # the planning rules lead, as in the live pivot
 
 
 def _layout(columns, present: dict[str, set]):

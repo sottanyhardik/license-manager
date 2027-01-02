@@ -266,6 +266,15 @@ class PivotNormColumnsViewSet(viewsets.ModelViewSet):
     def perform_update(self, serializer):
         serializer.save(modified_by=self.request.user)
 
+    @action(detail=False, methods=("get",))
+    def effective(self, request):
+        """One norm's columns in the order the pivot shows them, each with the planning rule that places it
+        (``source`` = planning_rule) or none (``stored_column``: ordered here, below the planning outputs)."""
+        norm = str(request.query_params.get("norm") or "").strip().upper()
+        if not norm:
+            return Response({"norm": "Pass ?norm=<SION norm>."}, status=400)
+        return Response({"norm": norm, "columns": engine.effective_column_order(norm)})
+
     @action(detail=False, methods=("post",))
     def preview(self, request):
         """How the pivot's columns would be laid out if this change were saved. Nothing is written.

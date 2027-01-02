@@ -13,12 +13,11 @@ import RuleCatalogPanel from "@/pages/reports/pivotRules/RuleCatalogPanel";
 
 // Existing pages are reused as-is; their own routes stay reachable.
 const LicensePlanningWorkspace = lazy(() => import("@/pages/planning/LicensePlanningWorkspace"));
-const PivotRulesPage = lazy(() => import("@/pages/reports/pivotRules/PivotRulesPage"));
 
-const TABS = ["overview", "planning", "rules", "item-mapping", "allocations", "validation", "history"] as const;
+const TABS = ["overview", "planning", "item-mapping", "allocations", "validation", "history"] as const;
 type Tab = (typeof TABS)[number];
 const LABELS: Record<Tab, string> = {
-    overview: "Overview", planning: "Planning", rules: "Rules", "item-mapping": "Item Mapping",
+    overview: "Overview", planning: "Planning", "item-mapping": "Item Mapping",
     allocations: "Allocations", validation: "Validation", history: "History",
 };
 
@@ -40,6 +39,8 @@ export default function SionWorkspace() {
     const licenceId = Number(params.get("licence")) || null;
     const { hasAnyRole } = useContext(AuthContext);
     if (!tab) return <Navigate to="/sion/overview" replace />;
+    // The pivot classification rules now live inside Planning (one workspace); old /sion/rules links land there.
+    if (tab === "rules") return <Navigate to="/sion/planning?view=pivot-rules" replace />;
     if (!(TABS as readonly string[]).includes(tab)) return <Navigate to="/sion/overview" replace />;
 
     const canAllot = hasAnyRole(ALLOTMENT_ROLES);
@@ -48,7 +49,7 @@ export default function SionWorkspace() {
     const panels: Record<Tab, ReactNode> = {
         overview: <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
             <LinkCard title="Planning" body="Allocation rules per SION norm: strategies, splits and CIF caps." to="/sion/planning" />
-            <LinkCard title="Rules" body="Pivot classification rules: which report column each licence line falls under." to="/sion/rules" />
+            <LinkCard title="Rules" body="Pivot classification rules: which report column each licence line falls under." to="/sion/planning?view=pivot-rules" />
             <LinkCard title="Item Mapping" body="Item names and the Item Pivot report." to="/sion/item-mapping" />
             <LinkCard title="Allocations" body="Allotments drawn from the planned quantities." to="/sion/allocations" />
             <LinkCard title="Validation" body="Explain a line: rule matches and split preview, read-only." to="/sion/validation" />
@@ -56,7 +57,6 @@ export default function SionWorkspace() {
         </div>,
         planning: <div className="space-y-4"><PlanningTab />
             <Suspense fallback={<Loading />}><LicensePlanningWorkspace /></Suspense></div>,
-        rules: <Suspense fallback={<Loading />}><PivotRulesPage /></Suspense>,
         "item-mapping": <div className="space-y-4">
             {licenceId ? <MappingReviewPanel licenseId={licenceId} />
                 : <p className="text-sm text-muted-foreground">Choose a licence on the <Link className="underline" to="/sion/planning">Planning tab</Link> to review its item mapping.</p>}

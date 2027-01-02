@@ -140,11 +140,83 @@ def _agg(model) -> str:
     return f"{a['n']}:{a['i']}:{a['m'].isoformat() if a['m'] else ''}" if a["n"] else ""
 
 
+def _planning_signature() -> str:
+    """Changes whenever an active planning rule is added, removed, reordered or re-pointed. Planning
+    priorities are bulk-updated (no modified_on), so the values themselves are hashed."""
+    import hashlib
+
+    from apps.license.models import SionPlanningPercentageRow, SionPlanningRule
+
+    rules = list(SionPlanningRule.objects.filter(is_active=True).values_list("id", "sion_id", "priority", "import_item_id"))
+    if not rules:
+        return ""
+    rows = list(SionPlanningPercentageRow.objects.filter(rule__is_active=True).values_list("rule_id", "import_item_id", "priority", "id"))
+    return hashlib.md5(repr((sorted(rules), sorted(rows))).encode()).hexdigest()[:12]
+
+
 def _db_fingerprint() -> Optional[str]:
     from apps.license.models import PivotCategoryRule, PivotNormColumns
 
-    rules, columns = _agg(PivotCategoryRule), _agg(PivotNormColumns)
-    return f"db:{rules}|{columns}" if rules or columns else None
+    rules, columns, plan = _agg(PivotCategoryRule), _agg(PivotNormColumns), _planning_signature()
+    return f"db:{rules}|{columns}|plan:{plan}" if rules or columns or plan else None
+
+
+def planning_column_orders() -> dict:
+    """{norm: output item names} in planning-rule priority order. A split rule contributes its members in
+    their own order, so VEG OIL (split) yields PALM KERNEL OIL then OLIVE OIL at the rule's position."""
+    return {norm: [e["name"] for e in entries] for norm, entries in planning_column_entries().items()}
+
+
+def planning_column_entries() -> dict:
+    """{norm: [{"name", "rule_id", "rule_name"}]}: the planning-rule outputs behind planning_column_orders."""
+    from apps.license.models import PivotNormColumns, SionPlanningRule
+
+    stored = {r.norm_scope: [c.upper() for c in r.categories] for r in PivotNormColumns.objects.all()}
+    rules = (SionPlanningRule.objects.filter(is_active=True, sion__isnull=False).select_related("sion", "import_item")
+             .prefetch_related("percentage_rows__import_item").order_by("priority", "pk"))
+    orders: dict = {}
+    for rule in rules:
+        norm = (rule.sion.norm_class or "").strip().upper()
+        norm_order = stored.get(norm, [])  # members with the same priority keep the stored column order
+        members = sorted(rule.percentage_rows.all(), key=lambda r: (
+            r.priority, norm_order.index(r.import_item.name.upper()) if r.import_item.name.upper() in norm_order else len(norm_order), r.pk))
+        names = [m.import_item.name for m in members] or ([rule.import_item.name] if rule.import_item_id else [])
+        sequence = orders.setdefault(norm, [])
+        for name in names:
+            name = (name or "").strip()
+            if name and name.upper() not in {e["name"].upper() for e in sequence}:
+                sequence.append({"name": name, "rule_id": rule.pk, "rule_name": rule.name})
+    return orders
+
+
+def effective_column_order(norm: str) -> list:
+    """The norm's columns as the pivot lays them out: planning-rule outputs first (with the rule behind each),
+    then the stored columns no rule outputs, which have no planning rule."""
+    from apps.license.models import PivotNormColumns
+
+    norm = (norm or "").strip().upper()
+    entries = list(planning_column_entries().get(norm, []))
+    taken = {e["name"].upper() for e in entries}
+    stored = PivotNormColumns.objects.filter(norm_scope=norm).values_list("categories", flat=True).first() or []
+    rows = [{**e, "source": "planning_rule"} for e in entries]
+    rows += [{"name": c, "rule_id": None, "rule_name": None, "source": "stored_column"} for c in stored if c.upper() not in taken]
+    return rows
+
+
+def with_planning_order(columns) -> tuple:
+    """``columns`` ((norm, position, categories) rows) with each norm's planning-rule outputs in front, in
+    planning priority. Columns no planning rule outputs keep their stored order after them."""
+    orders = planning_column_orders()
+    if not orders:
+        return tuple(columns)
+    merged, seen = [], set()
+    for norm, position, categories in columns:
+        lead = orders.get(norm, [])
+        taken = {n.upper() for n in lead}
+        merged.append((norm, position, tuple(lead) + tuple(c for c in categories if c.upper() not in taken)))
+        seen.add(norm)
+    merged.extend((norm, 1000, tuple(lead)) for norm, lead in orders.items() if norm not in seen)
+    return tuple(merged)
 
 
 def _row(rule) -> RuleRow:
@@ -175,6 +247,7 @@ def _load() -> None:
     rules = tuple(_row(r) for r in PivotCategoryRule.objects.filter(is_active=True)) if fp and _agg(PivotCategoryRule) else default_rules()
     columns = tuple((c.norm_scope, c.position, tuple(c.categories)) for c in PivotNormColumns.objects.all()) \
         if fp and _agg(PivotNormColumns) else default_column_order()
+    columns = with_planning_order(columns)
     _cache.update(fp=fp, rules=rules, columns=columns, scopes={})
 
 
@@ -255,8 +328,8 @@ def pivot_category_sort_key(category: Optional[str], norm: str = "", columns=Non
     names = [c[0] for c in blocks]
     if norm not in names:
         return (len(blocks), norm, category_sort_order(category))
-    sequence = blocks[names.index(norm)][2]
+    sequence = [c.upper() for c in blocks[names.index(norm)][2]]
     block = names.index(norm)
-    if category in sequence:
-        return (block, sequence.index(category))
+    if category and category.upper() in sequence:
+        return (block, sequence.index(category.upper()))
     return (block, len(sequence) + category_sort_order(category))

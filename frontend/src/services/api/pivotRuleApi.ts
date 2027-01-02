@@ -91,3 +91,8 @@ export type PivotColumnPreviewRequest =
 /** How the pivot's columns would be laid out if this column-order change were saved. Writes nothing. */
 export const previewColumnChange = (body: PivotColumnPreviewRequest) =>
     api.post<PivotColumnLayout>(`${COLUMNS}preview/`, body).then((r) => r.data);
+
+export type EffectiveColumn = { name: string; source: "planning_rule" | "stored_column"; rule_id: number | null; rule_name: string | null };
+/** One norm's pivot columns in display order, each with the planning rule that places it (or none). */
+export const getEffectiveColumns = (norm: string) =>
+    api.get<{ norm: string; columns: EffectiveColumn[] }>(`${COLUMNS}effective/`, { params: { norm } }).then((r) => r.data.columns);

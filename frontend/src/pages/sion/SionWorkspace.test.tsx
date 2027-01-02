@@ -16,10 +16,16 @@ const renderAt = (path: string, roles: string[]) => render(
     </AuthContext.Provider>);
 
 describe("SionWorkspace", () => {
-    it("redirects bare /sion to Overview and lists all seven tabs", () => {
+    it("redirects bare /sion to Overview and lists its six tabs", () => {
         renderAt("/sion", []);
         expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(
-            ["Overview", "Planning", "Rules", "Item Mapping", "Allocations", "Validation", "History"]);
+            ["Overview", "Planning", "Item Mapping", "Allocations", "Validation", "History"]);
+    });
+    it("sends the old /sion/rules URL into the Planning workbench's classification-rules tab", async () => {
+        render(<AuthContext.Provider value={{ hasAnyRole: () => true } as never}><MemoryRouter initialEntries={["/sion/rules"]}><Routes>
+            <Route path="/sion/:tab?" element={<SionWorkspace />} /></Routes></MemoryRouter></AuthContext.Provider>);
+        expect(await screen.findByText("rules-by-sion")).toBeTruthy(); // Planning tab (workbench is mocked here)
+        expect(screen.getByRole("tab", { name: "Planning", selected: true })).toBeTruthy();
     });
     it("hides the activity-log link without USER_MANAGER", () => {
         renderAt("/sion/history", ["LICENSE_MANAGER"]);

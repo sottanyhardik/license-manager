@@ -338,7 +338,7 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
         percentage_rows = serializer.validated_data.get("percentage_rows")
         fields = (
             "name", "expression", "max_unit_price", "unit", "is_active",
-            "execution_output", "import_item", "strategy",
+            "execution_output", "import_item", "strategy", "cif_restriction_percentage",
         )
         with transaction.atomic():
             SionRulePriorityService._lock_sion(current.sion_id)

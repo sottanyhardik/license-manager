@@ -150,6 +150,21 @@ class PivotCategoryRuleViewSet(viewsets.ModelViewSet):
         return {f.name: getattr(rule, f.name) for f in PivotCategoryRule._meta.concrete_fields
                 if f.name not in {"id", "created_on", "created_by", "modified_on", "modified_by"}}
 
+    @staticmethod
+    def _replan_moved_licences(licence_ids):
+        """Queue a re-plan for each planned licence whose lines changed pivot column (coalesced; runs off-request)."""
+        from apps.license.models import LicenseItemPlan
+        from apps.license.services.replan_requests import mark_license_replan_source_changed
+
+        planned = LicenseItemPlan.objects.filter(license_id__in=licence_ids, is_active=True, is_deleted=False,
+                                                 is_cancelled=False).values_list("license_id", flat=True).distinct()
+        for licence_id in planned:
+            try:
+                mark_license_replan_source_changed(license_id=licence_id, reason="pivot_rule_reordered",
+                                                   source_model="license.PivotCategoryRule")
+            except Exception:  # the order is already saved; a failed queue must not fail the request
+                logger.exception("Could not queue the re-plan of licence %s after a pivot rule reorder", licence_id)
+
     @action(detail=False, methods=("post",))
     def reorder(self, request):
         """Renumber one scope+stage in the given order (10, 20, 30...). ``ids`` must be exactly that
@@ -159,6 +174,11 @@ class PivotCategoryRuleViewSet(viewsets.ModelViewSet):
             stage, ids = int(request.data.get("stage", 0)), [int(i) for i in request.data.get("ids") or []]
         except (TypeError, ValueError):
             return Response({"ids": "Rule ids and stage must be whole numbers."}, status=400)
+        # Which licences would change pivot column; computed before the write, re-planned after it commits.
+        try:
+            moved_ids = preview_change(reorder=(scope, stage, ids))["moved_licence_ids"]
+        except StaleOrder:
+            return Response({"ids": "The list changed. Reload the rules and try again."}, status=409)
         with transaction.atomic():
             rules = {r.id: r for r in PivotCategoryRule.objects.select_for_update().filter(norm_scope=scope, stage=stage)}
             if len(ids) != len(set(ids)) or set(ids) != set(rules):
@@ -173,6 +193,7 @@ class PivotCategoryRuleViewSet(viewsets.ModelViewSet):
         engine.clear_cache()
         self._audit("UPDATE", "RULES_REORDERED", None, before={"ids": before_ids},
                     after={"norm_scope": scope, "stage": stage, "ids": ids})
+        self._replan_moved_licences(moved_ids)
         return Response(self.get_serializer(PivotCategoryRule.objects.filter(norm_scope=scope, stage=stage), many=True).data)
 
     @action(detail=False, methods=("get",))

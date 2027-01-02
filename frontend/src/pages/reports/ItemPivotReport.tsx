@@ -480,7 +480,8 @@ export default function ItemPivotReport() {
         }
     };
 
-    const loadReport = useCallback(async (normClass) => {
+    // `fresh` adds a unique query value so the server's 5-minute report cache is bypassed (used by the Refresh button).
+    const loadReport = useCallback(async (normClass, fresh = false) => {
         if (!normClass) return;
 
         // Cancel any in-flight request for this report — prevents the classic
@@ -506,7 +507,7 @@ export default function ItemPivotReport() {
                 expiryDateTo,
                 purchaseStatus,
                 licenseNumbers,
-            }), { signal: controller.signal });
+            }) + (fresh ? `&refresh=${Date.now()}` : ""), { signal: controller.signal });
 
             // Only commit state if this request was not superseded
             if (!controller.signal.aborted) {
@@ -729,6 +730,16 @@ export default function ItemPivotReport() {
                                 <Filter className="size-4" />
                                 <span className="hidden sm:inline">{filtersCollapsed ? 'Show' : 'Hide'} Filters</span>
                                 {hasActiveFilters && <Badge variant="secondary" className="ml-1">Active</Badge>}
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => activeNormTab && loadReport(activeNormTab, true)}
+                                disabled={!activeNormTab || loading}
+                                title="Reload this report now from the latest saved data (does not recalculate balances)."
+                            >
+                                <RefreshCw className={`size-3.5 ${loading ? 'animate-spin' : ''}`} />
+                                <span className="hidden sm:inline">Refresh</span>
                             </Button>
                             <Button
                                 variant="outline"

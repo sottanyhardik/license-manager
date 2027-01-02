@@ -110,7 +110,7 @@ export default function PivotRulesPage() {
         try {
             const fresh = await reorderPivotRules({ norm_scope: scope, stage, ids });
             setRules((all) => all.map((r) => fresh.find((f) => f.id === r.id) ?? r));
-            toast.success("Order saved. The pivot re-maps on its next load.");
+            toast.success("Order saved. Licences whose column moved are being re-planned.");
         } catch (e: any) {
             toast.error(e?.response?.status === 409 ? "The rules changed meanwhile. Reloaded." : "Could not save the new order.");
             await load();
@@ -121,7 +121,7 @@ export default function PivotRulesPage() {
         if (!source || !target || source.id === target.id || source.stage !== target.stage || busy) return;
         const group = visible.filter((r) => r.stage === source.stage).map((r) => r.id);
         const ids = moveTo(group, group.indexOf(sourceId), group.indexOf(targetId));
-        await withPreview({ reorder: { norm_scope: scope, stage: source.stage, ids } }, `Move “${source.category || source.key}” in the rule order`, () => applyOrder(source.stage, ids));
+        await applyOrder(source.stage, ids); // saves on drop; the server re-plans the licences whose column moved
     };
     const stepRule = (rule: PivotRule, delta: number) => {
         const group = visible.filter((r) => r.stage === rule.stage);

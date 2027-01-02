@@ -223,3 +223,32 @@ def test_viewers_cannot_preview_column_orders():
     client = APIClient()
     client.force_authenticate(viewer)
     assert client.post(reverse(COLUMNS_URL), {"positions": {}}, format="json").status_code == 403
+
+
+# --- reorder re-plans the licences it moves -----------------------------------------------
+
+def test_reorder_queues_a_replan_only_for_planned_licences_that_moved(admin, dfias):
+    from apps.core.models import ItemNameModel
+    from apps.license.models import LicenseItemPlan, LicenseReplanRequest
+
+    PivotCategoryRule.objects.create(norm_scope="", priority=1, category="SWEETENER", key="T.SW",
+                                     condition={"op": "text_any", "value": ["sugar"]})
+    LicenseImportItemsModel.objects.filter(license__license_number="PV-SUGAR").update(
+        description="dietary fibre with sugar", hs_code=HSCodeModel.objects.get_or_create(hs_code="08021100")[0])
+    ids = _generic_ids()
+    sweet, fibre = (PivotCategoryRule.objects.get(norm_scope="", category=c).id for c in ("SWEETENER", "DIETARY FIBRE"))
+    swapped = [fibre if i == sweet else sweet if i == fibre else i for i in ids]
+    name = ItemNameModel.objects.get_or_create(name="PV SUGAR")[0]
+
+    def plan(number):
+        item = LicenseImportItemsModel.objects.get(license__license_number=number)
+        LicenseItemPlan.objects.create(license=item.license, import_item=item, item_name=name, planned_quantity=Decimal("5"),
+                                       unit_price=Decimal("1"), planned_cif_fc=Decimal("5"))
+
+    plan("PV-SUGAR")      # moved and planned -> re-plan
+    plan("PV-PKO-1")      # planned but not moved -> nothing
+
+    LicenseReplanRequest.objects.all().delete()  # the fixtures' own signals queued some
+    assert admin.post(reverse("license:pivot-category-rules-reorder"), {"norm_scope": "", "stage": 0, "ids": swapped}, format="json").status_code == 200
+    queued = set(LicenseReplanRequest.objects.values_list("license__license_number", flat=True))
+    assert queued == {"PV-SUGAR"}

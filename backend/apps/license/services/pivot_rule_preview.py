@@ -110,6 +110,7 @@ def preview_change(*, upsert: PivotCategoryRule | None = None, delete_id: int | 
         "scanned_licences": len(scanned_licences),
         "moved_lines": moved_lines,
         "moved_licences": len(moved_licences),
+        "moved_licence_ids": sorted(moved_licences),
         "truncated": len(ordered) > MAX_MOVES,
         "moves": [
             {"from": before, "to": after, "lines": move["lines"], "licences": len(move["licences"]),

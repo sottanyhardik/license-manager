@@ -255,33 +255,16 @@ describe("PivotRulesPage", () => {
             expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         });
 
-        it("previews a drag with the proposed order and only saves it once confirmed", async () => {
+        it("saves a drag straight away, with no preview or dialog, even when DFIAs would move", async () => {
             api.previewPivotChange.mockResolvedValue(MOVES);
             renderPage();
             await screen.findByText("ALPHA");
             fireEvent.dragStart(row("ALPHA"), { dataTransfer });
             fireEvent.drop(row("BETA"), { dataTransfer });
 
-            const dialog = await screen.findByRole("dialog");
-            expect(api.previewPivotChange).toHaveBeenCalledWith({ reorder: { norm_scope: "", stage: 0, ids: [11, 10] } });
-            expect(within(dialog).getByText(/Move “ALPHA” in the rule order/)).toBeInTheDocument();
-            expect(api.reorderPivotRules).not.toHaveBeenCalled();
-            // the list still shows the old order behind the dialog
-            expect(screen.getAllByRole("row", { hidden: true }).slice(1).map((r) => r.textContent?.match(/ALPHA|BETA/)?.[0])).toEqual(["ALPHA", "BETA"]);
-
-            fireEvent.click(within(dialog).getByRole("button", { name: /apply change/i }));
             await waitFor(() => expect(api.reorderPivotRules).toHaveBeenCalledWith({ norm_scope: "", stage: 0, ids: [11, 10] }));
-        });
-
-        it("drops a cancelled drag without saving anything", async () => {
-            api.previewPivotChange.mockResolvedValue(MOVES);
-            renderPage();
-            await screen.findByText("ALPHA");
-            fireEvent.dragStart(row("ALPHA"), { dataTransfer });
-            fireEvent.drop(row("BETA"), { dataTransfer });
-            fireEvent.click(within(await screen.findByRole("dialog")).getByRole("button", { name: "Cancel" }));
-            await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
-            expect(api.reorderPivotRules).not.toHaveBeenCalled();
+            expect(api.previewPivotChange).not.toHaveBeenCalled(); // the server re-plans the moved licences on save
+            expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
         });
 
         it("offers to apply anyway when the impact cannot be checked", async () => {

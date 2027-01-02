@@ -84,7 +84,7 @@ def push_to_peer(peer: SyncPeer, events: list[dict[str, Any]]) -> bool:
 def push_to_all_peers(events: list[dict[str, Any]]) -> dict[str, bool]:
     """Push events to all active peers. Returns {server_id: success}."""
     results = {}
-    for peer in SyncPeer.objects.filter(is_active=True):
+    for peer in SyncPeer.objects.filter(is_active=True).order_by("server_id"):
         result = push_to_peer(peer, events)
         results[peer.server_id] = result
         _record_delivery_result(peer, events, result)
@@ -297,6 +297,6 @@ def sync_from_peer(peer: SyncPeer) -> int:
 def sync_from_all_peers() -> dict[str, int]:
     """Pull changes from all active peers. Returns {server_id: events_applied}."""
     results = {}
-    for peer in SyncPeer.objects.filter(is_active=True):
+    for peer in SyncPeer.objects.filter(is_active=True).order_by("server_id"):
         results[peer.server_id] = sync_from_peer(peer)
     return results

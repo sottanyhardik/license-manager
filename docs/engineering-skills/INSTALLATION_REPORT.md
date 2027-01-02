@@ -52,11 +52,10 @@ Findings (from static import scan + graph; not yet human-verified):
 | Playwright e2e | not run (needs live backend/seeded DB) |
 | ADHD output rules | not separately tested; rules are in CLAUDE.md and the skill |
 
-Backend pytest: a first run with `-x` stopped at `test_sync_transport.py::TestPushToAllPeers::test_one_bad_peer_does_not_stop_the_others` (peer-B/peer-C result swapped). The file passed alone (86 passed) and the full re-run without `-x` passed, so it is an order-dependent flake. Worth a look at peer ordering in `sync/push.py`.
+Backend pytest: a first run with `-x` stopped at `test_sync_transport.py::TestPushToAllPeers::test_one_bad_peer_does_not_stop_the_others` (peer-B/peer-C result swapped). The file passed alone (86 passed) and the full re-run without `-x` passed, so it is an order-dependent flake. Fixed: `push_to_all_peers` and the delete-check loop in `sync/push.py` now `order_by("server_id")` (unordered queryset was the cause).
 
 ## Outstanding
 
-1. Investigate the flaky sync push test.
-2. Unslop pass on the hotspot files, one PR each, with regression tests.
-3. Cycle review and dedupe of the three duplicated definitions.
-4. Decide whether `.claude/skills/` should be committed.
+1. Unslop pass on the hotspot files, one PR each, with regression tests.
+2. Cycle review and dedupe of the three duplicated definitions.
+3. Decide whether `.claude/skills/` should be committed.

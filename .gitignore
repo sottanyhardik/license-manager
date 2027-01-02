@@ -98,3 +98,6 @@ dgft_udin*
 .claude/skills/
 skills-lock.json
 artifacts/3411008090.pdf
+
+# graphify output (regenerate: graphify update .)
+graphify-out/

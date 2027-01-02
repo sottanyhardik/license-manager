@@ -2328,7 +2328,7 @@ class ItemPivotReportView(APIView):
             raise e
 
 # Bump when the pivot builder changes its output shape/columns, so a cached report from the old code is not served.
-PIVOT_BUILDER_VERSION = "5"
+PIVOT_BUILDER_VERSION = "6"
 
 
 class ItemPivotViewSet(viewsets.ViewSet):

@@ -79,6 +79,15 @@ def reconcile_split_allocation(source_qty, theoretical_rows, utilization_by_item
     }
 
 
+def effective_target_id(record):
+    """The one usage-attribution rule (planning AND Item Pivot): a persisted target wins whatever the status
+    (owner decision 2027-01-02; legacy BOEs kept a stale UNMAPPED_AMBIGUOUS). Only INVALID_PERSISTED_TARGET
+    is an explicit 'this target is not legal' marker and is not credited."""
+    if record is None or not record.planning_target_item_id or record.planning_mapping_status == "INVALID_PERSISTED_TARGET":
+        return None
+    return record.planning_target_item_id
+
+
 def aggregate_license_usage(license_id: int) -> dict:
     """Return usage keyed by persisted source and canonical target identity.
 
@@ -116,14 +125,14 @@ def aggregate_license_usage(license_id: int) -> dict:
     for row in boe_rows:
         boe = row.bill_of_entry
         inferred = None
-        if boe and (not boe.planning_target_item_id or boe.planning_mapping_status in {"INVALID_PERSISTED_TARGET", "UNMAPPED_AMBIGUOUS", "UNMAPPED_NO_TARGET"}):
+        if boe and effective_target_id(boe) is None:
             inferred = text_target(row.sr_number, boe.product_name)
         if inferred:
             bucket = mapped[(row.sr_number_id, inferred)]
             bucket["boe_used_quantity"] += row.qty or ZERO
             bucket["boe_used_cif"] += row.cif_fc or ZERO
             continue
-        if not boe or not boe.planning_target_item_id or boe.planning_mapping_status in {"INVALID_PERSISTED_TARGET", "UNMAPPED_AMBIGUOUS", "UNMAPPED_NO_TARGET"}:
+        if effective_target_id(boe) is None:
             bucket = unmapped_by_source[row.sr_number_id]
             bucket["boe_used_quantity"] += row.qty or ZERO
             bucket["boe_used_cif"] += row.cif_fc or ZERO
@@ -135,7 +144,7 @@ def aggregate_license_usage(license_id: int) -> dict:
                 "mapping_status": boe.planning_mapping_status if boe else "UNMAPPED_AMBIGUOUS",
             })
             continue
-        bucket = mapped[(row.sr_number_id, boe.planning_target_item_id)]
+        bucket = mapped[(row.sr_number_id, effective_target_id(boe))]
         bucket["boe_used_quantity"] += row.qty or ZERO
         bucket["boe_used_cif"] += row.cif_fc or ZERO
 
@@ -152,14 +161,14 @@ def aggregate_license_usage(license_id: int) -> dict:
     for row in allotment_rows:
         allotment = row.allotment
         inferred = None
-        if allotment and (not allotment.planning_target_item_id or allotment.planning_mapping_status in {"INVALID_PERSISTED_TARGET", "UNMAPPED_AMBIGUOUS", "UNMAPPED_NO_TARGET"}):
+        if allotment and effective_target_id(allotment) is None:
             inferred = text_target(row.item, allotment.item_name)
         if inferred:
             bucket = mapped[(row.item_id, inferred)]
             bucket["unlinked_allotment_quantity"] += row.qty or ZERO
             bucket["unlinked_allotment_cif"] += row.cif_fc or ZERO
             continue
-        if not allotment or not allotment.planning_target_item_id or allotment.planning_mapping_status in {"INVALID_PERSISTED_TARGET", "UNMAPPED_AMBIGUOUS", "UNMAPPED_NO_TARGET"}:
+        if effective_target_id(allotment) is None:
             bucket = unmapped_by_source[row.item_id]
             bucket["unlinked_allotment_quantity"] += row.qty or ZERO
             bucket["unlinked_allotment_cif"] += row.cif_fc or ZERO
@@ -171,7 +180,7 @@ def aggregate_license_usage(license_id: int) -> dict:
                 "mapping_status": allotment.planning_mapping_status if allotment else "UNMAPPED_AMBIGUOUS",
             })
             continue
-        bucket = mapped[(row.item_id, allotment.planning_target_item_id)]
+        bucket = mapped[(row.item_id, effective_target_id(allotment))]
         bucket["unlinked_allotment_quantity"] += row.qty or ZERO
         bucket["unlinked_allotment_cif"] += row.cif_fc or ZERO
 

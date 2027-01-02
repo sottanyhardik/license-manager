@@ -45,3 +45,14 @@ def test_cif_short_below_rate_floor_cuts_quantity_to_floor():
     # 1000 kg @ 10; 2500 available; floor rate 5 -> 500 kg max, CIF 2500 -> 5/kg.
     row = _ceiling("10", "1000", "10000", "2500")
     assert (row["remaining_quantity"], row["remaining_cif"]) == (Decimal("500.000"), Decimal("2500.00"))
+
+
+def test_effective_target_id_is_the_single_attribution_rule():
+    from types import SimpleNamespace as NS
+    from apps.license.services.planning_usage_reconciliation import effective_target_id
+    assert effective_target_id(None) is None
+    assert effective_target_id(NS(planning_target_item_id=None, planning_mapping_status="MAPPED_EXPLICIT")) is None
+    # persisted target wins even with the stale status legacy BOEs carry
+    assert effective_target_id(NS(planning_target_item_id=7, planning_mapping_status="UNMAPPED_AMBIGUOUS")) == 7
+    assert effective_target_id(NS(planning_target_item_id=7, planning_mapping_status="MAPPED_EXPLICIT")) == 7
+    assert effective_target_id(NS(planning_target_item_id=7, planning_mapping_status="INVALID_PERSISTED_TARGET")) is None

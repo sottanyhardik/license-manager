@@ -208,6 +208,7 @@ class ItemPivotService:
             .order_by("planning_rule_priority", "id")
         )
         from apps.license.services.sion.plan_views import _unlinked_shares
+        from apps.license.services.planning_usage_reconciliation import effective_target_id
 
         untargeted_shares = _unlinked_shares(plans, untargeted_only=True)
         plans_by_license = defaultdict(list)
@@ -224,12 +225,12 @@ class ItemPivotService:
         mapped_usage = defaultdict(lambda: {"boe_used_quantity": ZERO_QTY, "boe_used_cif": ZERO_CIF, "unlinked_allotment_quantity": ZERO_QTY, "unlinked_allotment_cif": ZERO_CIF})
         for source_id, values in usage.items():
             for row in values["boes"]:
-                target_id = getattr(row.bill_of_entry, "planning_target_item_id", None)
+                target_id = effective_target_id(row.bill_of_entry)
                 if target_id:
                     mapped_usage[(source_id, target_id)]["boe_used_quantity"] += _decimal(row.qty)
                     mapped_usage[(source_id, target_id)]["boe_used_cif"] += _decimal(row.cif_fc)
             for row in values["allotments"]:
-                target_id = getattr(row.allotment, "planning_target_item_id", None)
+                target_id = effective_target_id(row.allotment)
                 if target_id:
                     mapped_usage[(source_id, target_id)]["unlinked_allotment_quantity"] += _decimal(row.qty)
                     mapped_usage[(source_id, target_id)]["unlinked_allotment_cif"] += _decimal(row.cif_fc)
@@ -405,12 +406,12 @@ class ItemPivotService:
                 for source_id in group_sources[group_key] - inferred_sources:
                     inferred_sources.add(source_id)
                     for row in usage.get(source_id, {}).get("boes", []):
-                        target = None if getattr(row.bill_of_entry, "planning_target_item_id", None) else infer_target_from_text(row.bill_of_entry.product_name, members)
+                        target = None if effective_target_id(row.bill_of_entry) else infer_target_from_text(row.bill_of_entry.product_name, members)
                         if target:
                             mapped_usage[(source_id, target)]["boe_used_quantity"] += _decimal(row.qty)
                             mapped_usage[(source_id, target)]["boe_used_cif"] += _decimal(row.cif_fc)
                     for row in usage.get(source_id, {}).get("allotments", []):
-                        target = None if getattr(row.allotment, "planning_target_item_id", None) else infer_target_from_text(row.allotment.item_name, members)
+                        target = None if effective_target_id(row.allotment) else infer_target_from_text(row.allotment.item_name, members)
                         if target:
                             mapped_usage[(source_id, target)]["unlinked_allotment_quantity"] += _decimal(row.qty)
                             mapped_usage[(source_id, target)]["unlinked_allotment_cif"] += _decimal(row.cif_fc)

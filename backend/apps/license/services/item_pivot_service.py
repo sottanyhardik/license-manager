@@ -198,6 +198,9 @@ class ItemPivotService:
             .select_related("item_name", "import_item", "planning_rule")
             .order_by("planning_rule_priority", "id")
         )
+        from apps.license.services.sion.plan_views import _unlinked_shares
+
+        untargeted_shares = _unlinked_shares(plans, untargeted_only=True)
         plans_by_license = defaultdict(list)
         for plan in plans:
             plans_by_license[plan.license_id].append(plan)
@@ -207,9 +210,6 @@ class ItemPivotService:
         )
         # Mapping is read from the persisted BOE/allotment target relationship
         # while the canonical allocation rows are still unique.  This is one
-        from apps.license.services.sion.plan_views import _unlinked_shares
-
-        untargeted_shares = _unlinked_shares(plans, untargeted_only=True)
         # batched usage population for the entire report, never one query per
         # pivot cell or licence.
         mapped_usage = defaultdict(lambda: {"boe_used_quantity": ZERO_QTY, "boe_used_cif": ZERO_CIF, "unlinked_allotment_quantity": ZERO_QTY, "unlinked_allotment_cif": ZERO_CIF})
@@ -443,6 +443,12 @@ class ItemPivotService:
                     boe_cif = sum((usage_totals[item.id]["boe_cif"] for item in source_items), ZERO_CIF)
                     allot_qty = sum((usage_totals[item.id]["allot_qty"] for item in source_items), ZERO_QTY)
                     allot_cif = sum((usage_totals[item.id]["allot_cif"] for item in source_items), ZERO_CIF)
+                # Untargeted allotments are spread over the source's plan lines (owner D1), exactly as the plan dataset does.
+                share_qty, share_cif = untargeted_shares.get(plan.pk, (ZERO_QTY, ZERO_CIF))
+                if not source_fallback:
+                    allot_qty += share_qty
+                    allot_cif += share_cif
+                    usage_is_mapped = usage_is_mapped or bool(share_qty or share_cif)  # a slice of the source, like mapped usage
                 billed_qty = sum((usage_totals[item.id]["billed_qty"] for item in source_items), ZERO_QTY)
                 billed_cif = sum((usage_totals[item.id]["billed_cif"] for item in source_items), ZERO_CIF)
                 percentage_target_qty = total_qty
@@ -481,12 +487,6 @@ class ItemPivotService:
                     plan_restriction_value = source_total_cif * _decimal(plan_restriction_pct) / Decimal("100")
                 # Allocate only this target's adjusted share of its source
                 # balance.  Never repeat the full licence balance per item.
-                # Untargeted allotments are spread over the source's plan lines (owner D1), exactly as the plan dataset does.
-                share_qty, share_cif = untargeted_shares.get(plan.pk, (ZERO_QTY, ZERO_CIF))
-                if not source_fallback:
-                    allot_qty += share_qty
-                    allot_cif += share_cif
-                    usage_is_mapped = usage_is_mapped or bool(share_qty or share_cif)  # a slice of the source, like mapped usage
                 # A licence's CIF is a shared budget.  A proportional source
                 # value is useful display information, but is *not* an item
                 # CIF cap and must never create an item-CIF exception.  Only
@@ -538,6 +538,17 @@ class ItemPivotService:
                     _merge_plan_cell(cells[key], candidate_cell, add_mapped_usage=add_slice)
                     if add_slice:
                         counted_slices.add(slice_id)
+                    elif (source_fallback and (share_qty or share_cif) and key in mapped_usage_keys and slice_id not in counted_slices
+                          and set(source_ids) <= {row["import_item_id"] for row in cells[key]["source_items"]}):
+                        # This line's own usage is unmapped (fallback) but the cell it merges into holds mapped usage of the same
+                        # source: its D1 share of the untargeted allotments would otherwise be carried by no cell.
+                        cell = cells[key]
+                        cell["allotted_qty"] = _text(_decimal(cell["allotted_qty"]) + share_qty)
+                        cell["allotted_cif"] = _text(_decimal(cell["allotted_cif"]) + share_cif)
+                        cell["balance_qty"] = _text(max(_decimal(cell["balance_qty"]) - share_qty, ZERO_QTY))
+                        if cell.get("available_cif") is not None:
+                            cell["available_cif"] = _text(max(_decimal(cell["available_cif"]) - share_cif, ZERO_CIF))
+                        counted_slices.add(slice_id)
                 else:
                     cells[key] = candidate_cell
                     if usage_is_mapped:
@@ -576,17 +587,6 @@ class ItemPivotService:
                 item_usage_billed_qty = usage_totals[item.id]["billed_qty"]
                 item_usage_billed_cif = usage_totals[item.id]["billed_cif"]
                 item_total_qty = _decimal(item.quantity)
-                    elif (source_fallback and (share_qty or share_cif) and key in mapped_usage_keys and slice_id not in counted_slices
-                          and set(source_ids) <= {row["import_item_id"] for row in cells[key]["source_items"]}):
-                        # This line's own usage is unmapped (fallback) but the cell it merges into holds mapped usage of the same
-                        # source: its D1 share of the untargeted allotments would otherwise be carried by no cell.
-                        cell = cells[key]
-                        cell["allotted_qty"] = _text(_decimal(cell["allotted_qty"]) + share_qty)
-                        cell["allotted_cif"] = _text(_decimal(cell["allotted_cif"]) + share_cif)
-                        cell["balance_qty"] = _text(max(_decimal(cell["balance_qty"]) - share_qty, ZERO_QTY))
-                        if cell.get("available_cif") is not None:
-                            cell["available_cif"] = _text(max(_decimal(cell["available_cif"]) - share_cif, ZERO_CIF))
-                        counted_slices.add(slice_id)
                 item_total_cif = _decimal(item.cif_fc)
                 balance_qty_unplanned = max(item_total_qty - item_usage_boe_qty - item_usage_allot_qty - item_usage_billed_qty, ZERO_QTY)
                 # Look up CIF restriction for this unplanned item

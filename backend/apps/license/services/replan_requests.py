@@ -106,3 +106,29 @@ def mark_license_replan_source_changed(*, license_id: int, reason: str, source_m
         if dispatch and (created or request.status == LicenseReplanRequest.STATUS_PENDING):
             transaction.on_commit(lambda request_id=request.pk: _publish_after_commit(request_id))
         return request
+
+
+def queue_sion_replan_after_rule_change(sion_id: int, *, reason: str, rule_id=None) -> int:
+    """Re-plan every live licence of a SION after its planning rules changed.
+
+    Requests coalesce per licence, so repeated saves while a replan is pending
+    add no work; the batch task runs them one at a time (the throttle).
+    Expired licences are skipped: their plans no longer drive allocation.
+    """
+    from datetime import date
+
+    from apps.license.tasks import replan_sion_batch
+    ids = list(LicenseDetailsModel.objects.filter(
+        export_license__norm_class_id=sion_id, license_expiry_date__gte=date.today(),
+    ).values_list("pk", flat=True).distinct())
+    requests = [
+        request_license_replan(
+            license_id=pk, reason=reason, scope=LicenseReplanRequest.SCOPE_SION, sion_id=sion_id,
+            source_model="license.SionPlanningRule", source_pk=rule_id, dispatch=False,
+        )
+        for pk in ids
+    ]
+    request_ids = [r.pk for r in requests]
+    if request_ids:
+        transaction.on_commit(lambda: replan_sion_batch.delay(request_ids))
+    return len(request_ids)

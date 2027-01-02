@@ -348,7 +348,7 @@ class CanonicalPlanningService:
             # Layer 4). Reused rather than reimplemented so the baseline-snapshot
             # semantics can never drift from the rest of the system.
             created = save_plan_lines_for_license(
-                license_obj, plan_lines, delete_existing=True,
+                license_obj, plan_lines, delete_existing=True, trigger="canonical_plan",
             )
 
             plan_id = CanonicalPlanningService._compute_plan_id(

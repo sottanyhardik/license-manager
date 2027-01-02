@@ -297,6 +297,8 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
         response["Cache-Control"] = "no-store"
         return response
 
+    _REPLAN_EVENTS = {"RULE_CREATED", "RULE_UPDATED", "RULE_ACTIVATED", "RULE_DEACTIVATED", "RULE_REORDERED", "RULE_ALLOCATION_STRATEGY_UPDATED"}
+
     def _audit(self, event, *, rule=None, sion_id=None, extra=None):
         from apps.core.models import ActivityLog
         try:
@@ -317,6 +319,15 @@ class SionPlanningRuleViewSet(viewsets.ModelViewSet):
             )
         except Exception:
             logger.exception("Unable to persist SION planning audit event %s", event)
+        sid = getattr(rule, "sion_id", sion_id)
+        if sid and event in self._REPLAN_EVENTS:
+            try:
+                from apps.license.services.replan_requests import queue_sion_replan_after_rule_change
+                queue_sion_replan_after_rule_change(
+                    int(sid), reason=f"sion_rule_{event[5:].lower()}", rule_id=getattr(rule, "pk", None),
+                )
+            except Exception:
+                logger.exception("Unable to queue replan after %s", event)
 
     def perform_create(self, serializer):
         values = serializer.validated_data

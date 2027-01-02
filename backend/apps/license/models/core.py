@@ -1392,6 +1392,13 @@ class LicenseItemPlan(AuditModel):
     is_active = models.BooleanField(default=True, db_index=True)
     is_deleted = models.BooleanField(default=False, db_index=True)
     is_cancelled = models.BooleanField(default=False, db_index=True)
+    # Plan versioning (settings.SION_PLAN_VERSIONING): the run that wrote this
+    # line, and when a later replan superseded it (row kept as history).
+    run = models.ForeignKey(
+        "license.SionPlanningRun", on_delete=models.SET_NULL, null=True, blank=True,
+        related_name="plan_lines",
+    )
+    superseded_at = models.DateTimeField(null=True, blank=True)
 
     def clean(self):
         super().clean()
@@ -1849,12 +1856,21 @@ class SionPlanningRun(AuditModel):
     run_uid = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     profile = models.ForeignKey(
         SionPlanningProfile, on_delete=models.PROTECT, related_name="runs",
+        null=True, blank=True,
     )
     sion = models.ForeignKey(
         "core.SionNormClassModel", on_delete=models.PROTECT,
-        related_name="planning_runs",
+        related_name="planning_runs", null=True, blank=True,
     )
-    profile_version = models.PositiveIntegerField()
+    profile_version = models.PositiveIntegerField(null=True, blank=True)
+    # Licence plan versions (no profile): one run = one saved plan of a licence.
+    license = models.ForeignKey(
+        "license.LicenseDetailsModel", on_delete=models.CASCADE, null=True, blank=True,
+        related_name="plan_runs",
+    )
+    trigger = models.CharField(max_length=100, blank=True, default="")
+    rule_fingerprint = models.CharField(max_length=32, blank=True, default="")
+    is_current = models.BooleanField(default=False, db_index=True)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="PENDING", db_index=True)
     started_at = models.DateTimeField(null=True, blank=True)
     completed_at = models.DateTimeField(null=True, blank=True)
